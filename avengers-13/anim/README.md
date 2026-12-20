@@ -10,8 +10,15 @@ pose asli, dan tidak ada warna RGB baru.
 
 | Animasi | Karakter | Frame | Waktu |
 |---|---|---|---|
-| idle | ke-13 karakter | 16 | 110 ms, loop |
-| walk_in_place | captain-america, black-panther, hawkeye, hulk, thor | 8 | 120 ms, loop |
+| idle | ke-13 karakter + `iron-man-standing` | 16 | 110 ms, loop |
+| walk_in_place | captain-america, black-panther, hawkeye, hulk, thor, iron-man-standing | 8 | 120 ms, loop |
+
+**`iron-man-standing` (Tony berdiri) adalah pose baru**, karena sprite Iron Man asli berpose mendarat. Isinya
+digabung dari pixel yang sudah ada (lihat `iron-man-standing/make_stand.py`):
+- badan dan kaki dari pose berdiri Captain America, tanpa perisai dan dengan separuh kiri dicerminkan;
+- warnanya diganti ke palet armor Iron Man sendiri;
+- helm diambil dari sprite Iron Man, dengan lubang tembus di dalamnya ditambal;
+- arc reactor dicat di tengah dada.
 
 Isi folder setiap karakter:
 - `base_1x.png`: sprite asli yang diperkecil 4x dengan nearest-neighbor
@@ -60,9 +67,10 @@ Butuh Python 3, Pillow, numpy, scipy, dan [sprite-forge](https://github.com/isab
 `pip install -e sprite-forge`). Sprite-forge tidak disalin ke repo ini.
 
 ```bash
-python3 walk_front.py            # walk: captain-america, black-panther, hawkeye, hulk
+python3 iron-man-standing/make_stand.py   # pose berdiri Tony -> iron-man-standing/base_1x.png
+python3 walk_front.py            # walk: captain-america, black-panther, hawkeye, hulk, iron-man-standing
 python3 thor/make_walk.py        # walk: thor
 python3 make_walk_manifests.py   # JSON walk
-python3 idle.py                  # idle ke-13 karakter + idle_report.json
+python3 idle.py                  # idle ke-13 karakter + iron-man-standing + idle_report.json
 python3 make_idle_preview.py     # pratinjau gabungan + idle_index.json + validasi sheet
 ```

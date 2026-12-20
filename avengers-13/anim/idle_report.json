@@ -152,6 +152,25 @@
   ]
  },
  {
+  "character": "iron-man-standing",
+  "mode": "stand",
+  "frames": 16,
+  "distinct_frames": 7,
+  "new_rgb": 0,
+  "touches_new_edge": false,
+  "min_opaque_delta": -16,
+  "max_opaque_delta": 24,
+  "sink_row": 48,
+  "sink_row_cost": 0,
+  "mid_row": 35,
+  "mid_row_cost": 18,
+  "crackle_pieces": 0,
+  "size": [
+   45,
+   60
+  ]
+ },
+ {
   "character": "vision",
   "mode": "float",
   "frames": 16,

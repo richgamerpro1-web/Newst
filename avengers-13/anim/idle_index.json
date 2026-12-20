@@ -13,6 +13,14 @@
    "mode": "stand",
    "distinct_frames": 8
   },
+  "iron_man_standing": {
+   "sheet": "iron-man-standing/out/idle/iron_man_standing_idle_sheet_1x.png",
+   "manifest": "iron-man-standing/out/idle/iron_man_standing_idle.json",
+   "frame_width": 45,
+   "frame_height": 60,
+   "mode": "stand",
+   "distinct_frames": 7
+  },
   "war_machine": {
    "sheet": "war-machine/out/idle/war_machine_idle_sheet_1x.png",
    "manifest": "war-machine/out/idle/war_machine_idle.json",

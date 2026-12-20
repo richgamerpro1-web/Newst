@@ -4,7 +4,7 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).parent
-ORDER = ["iron-man", "war-machine", "falcon", "doctor-strange", "spider-man", "vision", "hawkeye",
+ORDER = ["iron-man", "iron-man-standing", "war-machine", "falcon", "doctor-strange", "spider-man", "vision", "hawkeye",
          "scarlet-witch", "captain-america", "thor", "hulk", "black-widow", "black-panther"]
 
 rep = {d["character"]: d for d in json.load(open(ROOT / "idle_report.json"))}

@@ -24,6 +24,8 @@ CONFIGS = {
                             half=(42,), full=(37, 41, 42, 47), stretch=40, fist=(5, 13, 31, 35)),
     "hawkeye":         dict(hip=37, floor=48, legs={"L": (9, 20), "R": (26, 37)},
                             half=(43,), full=(39, 43, 44, 48), stretch=44, fist=None),
+    "iron-man-standing": dict(hip=40, floor=53, legs={"L": (9, 18), "R": (21, 31)},
+                            half=(48,), full=(42, 48, 49, 53), stretch=47, fist=(6, 12, 29, 38)),
     "hulk":            dict(hip=45, floor=64, legs={"L": (6, 28), "R": (29, 50)},
                             half=(53,), full=(47, 52, 53, 54, 64), stretch=52, fist=(8, 16, 32, 35), shadow=[(0, 0, 0)], outline=(0, 38, 0)),
 }

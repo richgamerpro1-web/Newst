@@ -4,7 +4,7 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).parent
-WALK = ["captain-america", "black-panther", "hawkeye", "hulk", "thor"]
+WALK = ["captain-america", "black-panther", "hawkeye", "hulk", "thor", "iron-man-standing"]
 FRAMES, MS = 8, 120
 for n in WALK:
     t = n.replace("-", "_")

@@ -78,6 +78,10 @@ CONFIGS = {
         blink=dict(top=[(30, 28), (31, 28)], bottom=[(31, 29), (32, 29)], lid=(196, 115, 104), lash=(104, 57, 65))),
     "iron-man": dict(mode="stand", band=(26, 33), mid=(17, 24),
         flame=lambda a: pred(a, lambda r, g, b, al: (r > 240) & (g > 190), (14, 29, 39, 43))),   # jets under fist/foot
+    "iron-man-standing": dict(mode="stand", band=(45, 51), mid=(31, 39),
+        lag=[lambda a: boxmask(a, (5, 12, 30, 38)) & (a[..., 3] > 0),                 # left fist
+             lambda a: boxmask(a, (27, 34, 30, 38)) & (a[..., 3] > 0)],                # right fist
+        swap=dict(pairs=[((134, 255, 252), (255, 255, 255))], frames=[6, 7, 8])),     # arc reactor + eyes flare
     "vision": dict(mode="float", amp=2,
         lag=[lambda a: pred(a, lambda r, g, b, al: (r > g) & (b < 120) & ~((r > 150) & (g < 60)), (6, 46, 34, 52))]),  # cape hem
     "falcon": dict(mode="float", amp=2,
