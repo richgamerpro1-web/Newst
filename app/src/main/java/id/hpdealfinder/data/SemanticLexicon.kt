@@ -125,6 +125,29 @@ object MallHuntConstants {
         "chatbot", "prompt", "stable diffusion", "runway", "elevenlabs"
     )
 
+    /** Frasa "berlaku selama stok ada" yang JANGAN dianggap stok habis. */
+    private val STILL_AVAILABLE_PHRASES = listOf(
+        "sampai stok habis", "hingga stok habis", "sampai persediaan habis", "hingga persediaan habis",
+        "sampai habis", "hingga habis", "selama stok", "selama persediaan", "sebelum habis",
+        "sebelum kehabisan", "jangan sampai kehabisan", "takut kehabisan", "while stock", "while supplies"
+    )
+
+    private val SOLD_OUT_REGEX = Regex(
+        "(?<![a-z])(sold ?out|stok(nya)? (sudah |udah |telah )?habis|(sudah|udah|telah) habis|habis terjual|" +
+            "(promo|voucher|kuota|slot|tiket|kupon) (sudah |udah )?habis|ludes|sudah tutup|" +
+            "(sudah|udah|telah) berakhir|expired|kehabisan)(?![a-z])"
+    )
+
+    /**
+     * Deteksi postingan yang menyatakan promo sudah habis / berakhir, tanpa salah menangkap
+     * kalimat seperti "berlaku sampai stok habis" atau "promo berakhir 31 Des".
+     */
+    fun looksSoldOutOrEnded(text: String): Boolean {
+        var lower = text.lowercase(Locale.ROOT)
+        STILL_AVAILABLE_PHRASES.forEach { phrase -> lower = lower.replace(phrase, " ") }
+        return SOLD_OUT_REGEX.containsMatchIn(lower)
+    }
+
     fun isAiTopicText(text: String): Boolean {
         val lower = text.lowercase(Locale.ROOT)
         return AI_WORD_REGEX.containsMatchIn(lower) ||

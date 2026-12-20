@@ -33,6 +33,16 @@ interface PromoDao {
     @Query("SELECT * FROM promos WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): PromoEntity?
 
+    @Query("SELECT id FROM promos WHERE id IN (:ids)")
+    suspend fun getExistingIds(ids: List<String>): List<String>
+
+    @Query("SELECT * FROM promos WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<String>): List<PromoEntity>
+
+    /** Promo tersimpan yang tanggal berakhirnya jatuh pada salah satu tanggal ISO yang diberikan. */
+    @Query("SELECT * FROM promos WHERE isSaved = 1 AND tanggalBerakhir IN (:isoDates)")
+    suspend fun getSavedEndingOn(isoDates: List<String>): List<PromoEntity>
+
     @Query("SELECT * FROM promos WHERE dedupSignature = :signature AND isInFeed = 1 LIMIT 1")
     suspend fun getByDedupSignature(signature: String): PromoEntity?
 

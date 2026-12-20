@@ -24,6 +24,8 @@ import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SettingsEthernet
 import androidx.compose.material.icons.outlined.SwapHoriz
@@ -49,7 +51,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import id.hpdealfinder.data.SortMode
 import id.hpdealfinder.data.ai.AiProviderId
@@ -96,6 +101,12 @@ fun AiSettingsSheet(
     var reduceTransparency by remember(currentPrefs) { mutableStateOf(currentPrefs.reduceTransparency) }
     var glassDiffusion by remember(currentPrefs) { mutableFloatStateOf(currentPrefs.glassDiffusion) }
     var themeMode by remember(currentPrefs) { mutableStateOf(currentPrefs.themeMode) }
+
+    // Sumber Threads resmi & notifikasi
+    var threadsApiToken by remember(currentPrefs) { mutableStateOf(currentPrefs.threadsApiToken) }
+    var scraperBridgeUrl by remember(currentPrefs) { mutableStateOf(currentPrefs.scraperBridgeUrl) }
+    var notifyNewPromos by remember(currentPrefs) { mutableStateOf(currentPrefs.notifyNewPromos) }
+    var notifyExpiringSaved by remember(currentPrefs) { mutableStateOf(currentPrefs.notifyExpiringSaved) }
 
     BackHandler(onBack = onDismiss)
 
@@ -253,7 +264,8 @@ fun AiSettingsSheet(
                 title = "2. Multi-AI Gratis (Tanpa API Key)"
             )
             GlasmioGroupedSection(
-                footer = "Timeout 5 detik per model. Jika sibuk/429, otomatis berpindah AI-1 s/d AI-8 lalu AI Offline v1.0."
+                footer = "Maksimal 3 AI dicoba per postingan (batas 20 detik per AI). AI yang sibuk/429 diistirahatkan sementara. " +
+                    "AI-9 memakai Gemini lewat Firebase sebagai cadangan di luar Pollinations. Jika semua gagal, AI Offline dipakai."
             ) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -342,6 +354,72 @@ fun AiSettingsSheet(
                         .fillMaxWidth()
                         .padding(14.dp)
                         .testTag("input_monitored_handles")
+                )
+            }
+
+            // 4b. Sumber Threads resmi (opsional)
+            SectionHeader(
+                icon = Icons.Outlined.VpnKey,
+                title = "4b. Threads API Resmi & Scraper Bridge (Opsional)"
+            )
+            GlasmioGroupedSection(
+                footer = "Token Threads API (izin threads_keyword_search) membuat pencarian jauh lebih stabil " +
+                    "dibanding membaca halaman web. Token hanya disimpan di perangkat ini."
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = threadsApiToken,
+                        onValueChange = { threadsApiToken = it.trim() },
+                        label = { Text("Token Threads Graph API") },
+                        placeholder = { Text("THAA...") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("input_threads_api_token")
+                    )
+                    OutlinedTextField(
+                        value = scraperBridgeUrl,
+                        onValueChange = { scraperBridgeUrl = it.trim() },
+                        label = { Text("URL Scraper Bridge (https://)") },
+                        placeholder = { Text("https://contoh.com/api/threads") },
+                        singleLine = true,
+                        isError = scraperBridgeUrl.isNotBlank() && !scraperBridgeUrl.startsWith("https://"),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("input_scraper_bridge_url")
+                    )
+                }
+            }
+
+            // 4c. Notifikasi
+            SectionHeader(
+                icon = Icons.Outlined.Notifications,
+                title = "4c. Notifikasi"
+            )
+            GlasmioGroupedSection(
+                footer = "Notifikasi promo baru dikirim setelah sinkronisasi latar belakang dan mengikuti filter kota. " +
+                    "Pengingat dikirim H-1 dan hari terakhir untuk promo tersimpan yang tanggal berakhirnya diketahui."
+            ) {
+                GlasmioSwitchRow(
+                    title = "Promo baru",
+                    subtitle = "Kabari saat ada promo Mall, Promo, atau Gratisan baru",
+                    checked = notifyNewPromos,
+                    onCheckedChange = { notifyNewPromos = it },
+                    switchTag = "switch_notify_new"
+                )
+                GlasmioSectionDivider()
+                GlasmioSwitchRow(
+                    title = "Pengingat promo tersimpan",
+                    subtitle = "Ingatkan sebelum promo tersimpan berakhir",
+                    checked = notifyExpiringSaved,
+                    onCheckedChange = { notifyExpiringSaved = it },
+                    switchTag = "switch_notify_expiring"
                 )
             }
 
@@ -495,7 +573,11 @@ fun AiSettingsSheet(
                             liquidGlassEnabled = liquidGlassEnabled,
                             reduceTransparency = reduceTransparency,
                             glassDiffusion = glassDiffusion,
-                            themeMode = themeMode
+                            themeMode = themeMode,
+                            threadsApiToken = threadsApiToken.trim(),
+                            scraperBridgeUrl = scraperBridgeUrl.trim(),
+                            notifyNewPromos = notifyNewPromos,
+                            notifyExpiringSaved = notifyExpiringSaved
                         )
                     )
                 },

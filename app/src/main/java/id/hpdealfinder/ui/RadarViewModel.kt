@@ -25,6 +25,8 @@ import id.hpdealfinder.data.local.ThreadsAccountProfile
 import id.hpdealfinder.data.local.UserPrefs
 import id.hpdealfinder.data.local.UserPrefsRepository
 import id.hpdealfinder.data.scraper.ThreadsScraperService
+import id.hpdealfinder.data.PromoDateParser
+import id.hpdealfinder.worker.ExpiryReminderWorker
 import id.hpdealfinder.worker.PromoSyncWorker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -211,7 +213,12 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
 
         val baseFilteredFeed = feed.filter { item ->
             val matchEffort = filters.effort == null || item.effortLevel == filters.effort
-            val matchStock = !prefs.hideSoldOut || item.statusStok != StockStatus.HABIS
+            // "Sembunyikan habis" juga menyembunyikan promo yang tanggal berakhirnya sudah lewat.
+            val matchStock = !prefs.hideSoldOut || (
+                item.statusStok != StockStatus.HABIS &&
+                    item.validityStatus != PromoValidityStatus.KEDALUWARSA &&
+                    !PromoDateParser.isPast(item.tanggalBerakhir, now)
+                )
             val matchCity = matchesCityFilter(item, cityFilter)
             val matchQuery = matchesExpandedQuery(item, expandedTerms)
             val matchAllFree = !filters.onlyAllFree || isAllFreeMatch(item)
@@ -296,6 +303,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
                     intervalHours = currentPrefs.periodicIntervalHours
                 )
             }
+            runCatching { ExpiryReminderWorker.schedule(getApplication()) }
             // Restore active saved account cookie to WebView CookieManager seamlessly
             currentPrefs.activeAccount?.cookieHeader?.takeIf { it.isNotBlank() }?.let { cookieStr ->
                 applyCookieHeaderToWebView(cookieStr)
@@ -675,6 +683,10 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     fun handleIncomingShareText(sharedText: String) {
         if (sharedText.isBlank()) return
         openAddSheet(prefillText = sharedText.trim())
+    }
+
+    fun showMessage(message: String) {
+        _snackbarMessage.value = message
     }
 
     fun clearSnackbar() {

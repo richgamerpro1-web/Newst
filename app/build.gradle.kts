@@ -74,10 +74,19 @@ android {
       isReturnDefaultValues = true
     }
   }
+  lint {
+    // Laporan teks dibaca CI untuk menampilkan error lint sebagai anotasi.
+    textReport = true
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
   }
+}
+
+// Room mengekspor skema database tiap versi ke app/schemas/ supaya migrasi bisa diuji & dilacak.
+ksp {
+  arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 // Configure the Secrets Gradle Plugin to use .env and .env.example files

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -38,10 +39,12 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import id.hpdealfinder.data.MallHuntConstants
+import id.hpdealfinder.data.PromoDateParser
 import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.local.PromoItem
 import id.hpdealfinder.ui.glasmio.GlasmioGroupedSection
@@ -63,6 +66,7 @@ fun PromoDetailSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val semantic = LocalMallHuntColors.current
     val glassColors = GlasmioTheme.colors
+    val context = LocalContext.current
 
     BackHandler(onBack = onDismiss)
 
@@ -273,6 +277,19 @@ fun PromoDetailSheet(
                 GlasmioSectionDivider()
                 DetailLine("Periode Promo", "${item.periodeTeks} (Mulai: ${item.tanggalMulai} · Batas: ${item.tanggalBerakhir})")
                 GlasmioSectionDivider()
+                val daysLeft = PromoDateParser.daysUntil(item.tanggalBerakhir)
+                if (daysLeft != null) {
+                    DetailLine(
+                        "Sisa Waktu Promo",
+                        when {
+                            daysLeft < 0 -> "Sudah berakhir"
+                            daysLeft == 0 -> "Berakhir hari ini"
+                            daysLeft == 1 -> "Berakhir besok"
+                            else -> "Berakhir dalam $daysLeft hari"
+                        }
+                    )
+                    GlasmioSectionDivider()
+                }
                 DetailLine("Batas Kuota", item.kuotaInfo)
                 GlasmioSectionDivider()
                 DetailLine("Status AI", "${item.aiSourceLabel} (Skor relevansi ${item.relevanceScore}%)")
@@ -404,6 +421,19 @@ fun PromoDetailSheet(
                     )
                     Spacer(modifier = Modifier.size(8.dp))
                     Text(if (item.isSaved) "Tersimpan (14 hr)" else "Simpan Ringkasan")
+                }
+
+                OutlinedButton(
+                    onClick = { sharePromo(context, item) },
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .height(50.dp)
+                        .testTag("detail_share")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Share,
+                        contentDescription = "Bagikan promo"
+                    )
                 }
 
                 if (item.isSaved) {

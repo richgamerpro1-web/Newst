@@ -64,7 +64,13 @@ data class UserPrefs(
     val liquidGlassEnabled: Boolean = true,
     val reduceTransparency: Boolean = false,
     val glassDiffusion: Float = 0.5f,
-    val themeMode: AppThemeMode = AppThemeMode.SYSTEM
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    /** Token Threads Graph API resmi (opsional, izin threads_keyword_search). */
+    val threadsApiToken: String = "",
+    /** URL scraper bridge milik sendiri (opsional), harus https://. */
+    val scraperBridgeUrl: String = "",
+    val notifyNewPromos: Boolean = true,
+    val notifyExpiringSaved: Boolean = true
 ) {
     val activeAccount: ThreadsAccountProfile?
         get() = threadsAccounts.firstOrNull { it.id == activeAccountId }
@@ -94,6 +100,8 @@ data class UserPrefs(
         }
         return ScraperConfig(
             monitoredHandles = mergedHandles,
+            externalScraperBridgeUrl = scraperBridgeUrl.trim(),
+            officialThreadsToken = threadsApiToken.trim(),
             activeAccountHandle = personalHandle,
             activeCookieHeader = activeAccount?.cookieHeader?.takeIf { it.isNotBlank() }
         )
@@ -123,6 +131,10 @@ class UserPrefsRepository(private val context: Context) {
         val REDUCE_TRANSPARENCY = booleanPreferencesKey("reduce_transparency")
         val GLASS_DIFFUSION = floatPreferencesKey("glass_diffusion")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val THREADS_API_TOKEN = stringPreferencesKey("threads_api_token")
+        val SCRAPER_BRIDGE_URL = stringPreferencesKey("scraper_bridge_url")
+        val NOTIFY_NEW_PROMOS = booleanPreferencesKey("notify_new_promos")
+        val NOTIFY_EXPIRING_SAVED = booleanPreferencesKey("notify_expiring_saved")
     }
 
     val prefsFlow: Flow<UserPrefs> = context.mallHuntPrefs.data.map { prefs ->
@@ -161,7 +173,11 @@ class UserPrefsRepository(private val context: Context) {
             liquidGlassEnabled = prefs[Keys.LIQUID_GLASS_ENABLED] ?: true,
             reduceTransparency = prefs[Keys.REDUCE_TRANSPARENCY] ?: false,
             glassDiffusion = (prefs[Keys.GLASS_DIFFUSION] ?: 0.5f).coerceIn(0f, 1f),
-            themeMode = AppThemeMode.fromName(prefs[Keys.THEME_MODE])
+            themeMode = AppThemeMode.fromName(prefs[Keys.THEME_MODE]),
+            threadsApiToken = prefs[Keys.THREADS_API_TOKEN].orEmpty(),
+            scraperBridgeUrl = prefs[Keys.SCRAPER_BRIDGE_URL].orEmpty(),
+            notifyNewPromos = prefs[Keys.NOTIFY_NEW_PROMOS] ?: true,
+            notifyExpiringSaved = prefs[Keys.NOTIFY_EXPIRING_SAVED] ?: true
         )
     }
 
@@ -269,6 +285,10 @@ class UserPrefsRepository(private val context: Context) {
             it[Keys.REDUCE_TRANSPARENCY] = updated.reduceTransparency
             it[Keys.GLASS_DIFFUSION] = updated.glassDiffusion.coerceIn(0f, 1f)
             it[Keys.THEME_MODE] = updated.themeMode.name
+            it[Keys.THREADS_API_TOKEN] = updated.threadsApiToken.trim()
+            it[Keys.SCRAPER_BRIDGE_URL] = updated.scraperBridgeUrl.trim()
+            it[Keys.NOTIFY_NEW_PROMOS] = updated.notifyNewPromos
+            it[Keys.NOTIFY_EXPIRING_SAVED] = updated.notifyExpiringSaved
         }
     }
 }

@@ -2,7 +2,7 @@ name: Build MallHunt AI APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "claude/**" ]
   pull_request:
   workflow_dispatch:
 
@@ -52,13 +52,41 @@ jobs:
           fi
 
       - name: Run unit tests
-        run: gradle --no-daemon testDebugUnitTest
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon testDebugUnitTest 2>&1 | tee build-test.log
 
       - name: Run Android lint
-        run: gradle --no-daemon lintDebug
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon lintDebug 2>&1 | tee build-lint.log
 
       - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleDebug 2>&1 | tee build-apk.log
+
+      # Tampilkan error kompilasi/test/lint sebagai anotasi supaya terbaca langsung di ringkasan run.
+      - name: Report build errors
+        if: failure()
+        shell: bash
+        run: |
+          for f in build-*.log; do
+            [ -f "$f" ] || continue
+            grep -E "^e: |FAILED|AssertionError|Exception:|What went wrong|^> |Lint found|Error: " "$f" \
+              | grep -v "^> Task .* (UP-TO-DATE|NO-SOURCE|SKIPPED|FROM-CACHE)$" \
+              | head -45 | sed 's/%/%25/g' | while IFS= read -r line; do
+                echo "::error title=$f::${line}"
+              done
+          done
+          if [ -f app/build/reports/lint-results-debug.txt ]; then
+            grep -E "Error:" app/build/reports/lint-results-debug.txt | head -20 | sed 's/%/%25/g' | while IFS= read -r line; do
+              echo "::error title=lint::${line}"
+            done
+          fi
 
       - name: Upload test and lint reports
         if: always()

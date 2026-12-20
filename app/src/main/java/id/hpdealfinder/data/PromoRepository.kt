@@ -28,7 +28,9 @@ import java.util.Locale
 data class SyncOutcome(
     val fetchedPosts: Int,
     val detectedPromos: Int,
-    val diagnostic: String
+    val diagnostic: String,
+    /** Item yang benar-benar baru masuk database pada sinkronisasi ini (untuk notifikasi). */
+    val newItems: List<PromoItem> = emptyList()
 )
 
 class PromoRepository(
@@ -198,9 +200,13 @@ class PromoRepository(
         }
 
         val instantItems = refinedCandidates.map { it.third }
+        val previouslyKnownIds = withContext(Dispatchers.IO) {
+            instantItems.map { it.id }.chunked(400).flatMap { dao.getExistingIds(it) }.toHashSet()
+        }
         if (instantItems.isNotEmpty()) {
             upsertWithMerge(instantItems)
         }
+        val candidateNewIds = instantItems.map { it.id }.filterNot { previouslyKnownIds.contains(it) }
 
         // Stage 2: Smart Incremental Sync — ONLY run remote Multi-AI on posts that have NOT been AI-enriched yet
         if (aiConfig.preferredProvider != AiProviderId.AI_OFFLINE && refinedCandidates.isNotEmpty()) {
@@ -240,11 +246,17 @@ class PromoRepository(
         prefs.recordSync(MallHuntConstants.currentWibDateIso(now), now)
         purgeExpiredRecords()
 
+        // Item yang digabung ke postingan lama (repost) memakai ID lama, jadi tidak ikut dihitung baru.
+        val newItems = withContext(Dispatchers.IO) {
+            candidateNewIds.chunked(400).flatMap { dao.getByIds(it) }.map { it.toDomain() }
+        }
+
         return Result.success(
             SyncOutcome(
                 fetchedPosts = scraped.posts.size,
                 detectedPromos = instantItems.size,
-                diagnostic = scraped.diagnosticMessage
+                diagnostic = scraped.diagnosticMessage,
+                newItems = newItems
             )
         )
     }
@@ -358,7 +370,7 @@ class PromoRepository(
         val score = (45 + hits * 10 + (if (post.likeCount > 20) 10 else 0)).coerceIn(40, 96)
 
         val validity = when {
-            listOf("sold out", "habis", "ludes", "berakhir", "expired").any { lower.contains(it) } -> "KEDALUWARSA"
+            MallHuntConstants.looksSoldOutOrEnded(post.text) -> "KEDALUWARSA"
             listOf("tersedia", "masih ada", "ready", "berlaku", "hari ini", "minggu ini").any { lower.contains(it) } || isAi || category == "SOSIAL" -> "AKTIF"
             else -> "PERLU_VERIFIKASI"
         }
@@ -400,6 +412,16 @@ class PromoRepository(
                 val finalFreeItem = if (preferIncomingAi) item.freeItem else existing.freeItem
                 val finalRingkasan = if (preferIncomingAi) item.ringkasan else existing.ringkasan
                 val finalSyarat = if (preferIncomingAi) item.syaratKlaim else existing.syaratKlaim
+                // Jangan hapus tanggal berakhir yang sudah diketahui hanya karena sumber baru tidak menyebutnya.
+                val keepExistingDates = item.tanggalBerakhir == PromoDateParser.NOT_MENTIONED &&
+                    existing.tanggalBerakhir != PromoDateParser.NOT_MENTIONED
+                val finalTanggalBerakhir = if (keepExistingDates) existing.tanggalBerakhir else item.tanggalBerakhir
+                val finalPeriode = if (keepExistingDates) existing.periodeTeks else item.periodeTeks
+                val finalValidity = when {
+                    preservedStatus == StockStatus.HABIS -> PromoValidityStatus.KEDALUWARSA
+                    PromoDateParser.isPast(finalTanggalBerakhir) -> PromoValidityStatus.KEDALUWARSA
+                    else -> item.validityStatus
+                }
 
                 item.copy(
                     id = existing.id,
@@ -409,6 +431,9 @@ class PromoRepository(
                     syaratKlaim = finalSyarat,
                     aiSourceLabel = finalAiLabel,
                     statusStok = preservedStatus,
+                    tanggalBerakhir = finalTanggalBerakhir,
+                    periodeTeks = finalPeriode,
+                    validityStatus = finalValidity,
                     sourceLinks = mergedSources,
                     tags = mergedTags,
                     likeCount = maxOf(existing.likeCount, item.likeCount),

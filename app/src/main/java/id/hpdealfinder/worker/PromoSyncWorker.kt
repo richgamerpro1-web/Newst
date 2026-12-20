@@ -1,6 +1,8 @@
 package id.hpdealfinder.worker
 
 import android.content.Context
+import android.util.Log
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -14,6 +16,7 @@ import id.hpdealfinder.data.ai.LocalTransformersEngine
 import id.hpdealfinder.data.local.AppDatabase
 import id.hpdealfinder.data.local.UserPrefsRepository
 import id.hpdealfinder.data.scraper.ThreadsScraperService
+import id.hpdealfinder.notify.PromoNotifier
 import java.util.concurrent.TimeUnit
 
 class PromoSyncWorker(
@@ -31,10 +34,27 @@ class PromoSyncWorker(
 
         repo.purgeExpiredRecords()
         val syncResult = repo.syncFromThreads(searchKeyword = null) {}
-        return if (syncResult.isSuccess) Result.success() else Result.retry()
+
+        syncResult.onSuccess { outcome ->
+            runCatching {
+                val snapshot = prefs.getSnapshot()
+                if (snapshot.notifyNewPromos) {
+                    val notifiable = PromoNotifier.selectNotifiable(outcome.newItems, snapshot.selectedCity)
+                    PromoNotifier.notifyNewPromos(applicationContext, notifiable)
+                }
+            }.onFailure { Log.w(TAG, "Gagal mengirim notifikasi promo baru", it) }
+        }
+
+        return when {
+            syncResult.isSuccess -> Result.success()
+            // Jangan ulangi tanpa batas: setelah 3 kali gagal, tunggu jadwal berikutnya.
+            runAttemptCount >= 3 -> Result.success()
+            else -> Result.retry()
+        }
     }
 
     companion object {
+        private const val TAG = "PromoSyncWorker"
         private const val WORK_NAME = "mallhunt_periodic_threads_sync"
 
         fun schedule(context: Context, enabled: Boolean, intervalHours: Int) {
@@ -50,6 +70,7 @@ class PromoSyncWorker(
 
             val request = PeriodicWorkRequestBuilder<PromoSyncWorker>(safeHours, TimeUnit.HOURS)
                 .setConstraints(constraints)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
                 .build()
 
             wm.enqueueUniquePeriodicWork(

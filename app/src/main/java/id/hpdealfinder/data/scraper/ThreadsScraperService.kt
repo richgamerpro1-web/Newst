@@ -8,6 +8,7 @@ import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.local.DEFAULT_THREADS_HANDLES_CSV
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
 import org.jsoup.Jsoup
@@ -15,11 +16,21 @@ import org.jsoup.parser.Parser
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 
 private const val TAG = "ThreadsScraper"
+
+/** Batas total satu kali sinkronisasi agar tombol Sync tidak menggantung lama. */
+private const val SYNC_DEADLINE_MS = 45_000L
+private const val PER_SOURCE_MAX_WAIT_MS = 12_000L
+private const val HTTP_MAX_ATTEMPTS = 2
+private const val THREADS_GRAPH_BASE = "https://graph.threads.net/v1.0"
+private const val DESKTOP_UA =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 data class RawThreadPost(
     val postId: String,
@@ -61,10 +72,49 @@ data class ScraperConfig(
 class ThreadsScraperService(private val context: Context? = null) {
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(10, TimeUnit.SECONDS)
+        .callTimeout(14, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
+
+    /**
+     * Jalankan request dengan 1x percobaan ulang untuk gangguan sementara
+     * (timeout, koneksi putus, HTTP 429/5xx). Menghormati header Retry-After (maks 3 detik).
+     */
+    private fun executeWithRetry(request: Request): Response {
+        var lastError: java.io.IOException? = null
+        for (attempt in 1..HTTP_MAX_ATTEMPTS) {
+            try {
+                val resp = client.newCall(request).execute()
+                val transient = resp.code == 429 || resp.code in 500..599
+                if (!transient || attempt == HTTP_MAX_ATTEMPTS) return resp
+                val retryAfterMs = resp.header("Retry-After")?.trim()?.toLongOrNull()
+                    ?.times(1000L)
+                    ?.coerceIn(300L, 3_000L)
+                    ?: (700L * attempt)
+                resp.close()
+                Thread.sleep(retryAfterMs)
+            } catch (e: java.io.IOException) {
+                lastError = e
+                if (attempt == HTTP_MAX_ATTEMPTS) throw e
+                Thread.sleep(500L * attempt)
+            }
+        }
+        throw lastError ?: java.io.IOException("Permintaan gagal")
+    }
+
+    private fun <T> Future<T>.awaitWithin(deadlineMillis: Long): T? {
+        val remaining = (deadlineMillis - System.currentTimeMillis())
+            .coerceAtMost(PER_SOURCE_MAX_WAIT_MS)
+        if (remaining <= 0L) {
+            cancel(true)
+            return null
+        }
+        return runCatching { get(remaining, TimeUnit.MILLISECONDS) }
+            .onFailure { cancel(true) }
+            .getOrNull()
+    }
 
     fun isNetworkAvailable(): Boolean {
         val ctx = context ?: return true
@@ -106,7 +156,9 @@ class ThreadsScraperService(private val context: Context? = null) {
 
         // 1. External threads-scraper bridge (optional user-hosted scraper)
         val bridgeUrl = config.externalScraperBridgeUrl.trim()
-        if (bridgeUrl.isNotEmpty()) {
+        if (bridgeUrl.isNotEmpty() && !bridgeUrl.startsWith("https://") && !bridgeUrl.startsWith("http://")) {
+            notes.add("Scraper Bridge dilewati: URL harus diawali https://")
+        } else if (bridgeUrl.isNotEmpty()) {
             fetchFromScraperBridge(bridgeUrl, searchKeyword).onSuccess { list ->
                 list.forEach { collected[it.postId] = it }
                 notes.add("Scraper Bridge: ${list.size}")
@@ -115,16 +167,32 @@ class ThreadsScraperService(private val context: Context? = null) {
             }
         }
 
-        // 2. Official Threads Graph API (optional token)
+        // 2. Threads Graph API resmi (paling stabil; dipakai jika token diisi di Pengaturan)
         val token = config.officialThreadsToken.trim()
         if (token.isNotEmpty()) {
-            val kw = searchKeyword?.takeIf { it.isNotBlank() } ?: "gratis mall"
-            fetchFromOfficialThreadsApi(token, kw).onSuccess { list ->
-                list.forEach { collected[it.postId] = it }
-                notes.add("Threads API: ${list.size}")
-            }.onFailure { err ->
-                notes.add("Threads API gagal: ${err.localizedMessage}")
+            val keywords = if (!searchKeyword.isNullOrBlank()) {
+                listOf(searchKeyword.trim())
+            } else {
+                listOf("promo mall", "gratis", "diskon")
             }
+            var apiCount = 0
+            var apiError: String? = null
+            val apiStartedAt = System.currentTimeMillis()
+            for (kw in keywords) {
+                if (System.currentTimeMillis() - apiStartedAt > 15_000L) break
+                for (searchType in listOf("RECENT", "TOP")) {
+                    fetchFromOfficialThreadsApi(token, kw, searchType).onSuccess { list ->
+                        list.forEach { collected[it.postId] = it }
+                        apiCount += list.size
+                    }.onFailure { err ->
+                        apiError = err.localizedMessage
+                    }
+                    if (apiError != null) break
+                }
+                if (apiError != null) break
+            }
+            if (apiCount > 0) notes.add("Threads API resmi: $apiCount")
+            apiError?.let { notes.add("Threads API gagal: $it") }
         }
 
         val sessionCookie = getThreadsSessionCookie(config.activeCookieHeader)
@@ -155,7 +223,8 @@ class ThreadsScraperService(private val context: Context? = null) {
             )
         }.distinct().take(8)
 
-        val pool = Executors.newFixedThreadPool(3)
+        val deadline = System.currentTimeMillis() + SYNC_DEADLINE_MS
+        val pool = Executors.newFixedThreadPool(4)
         try {
             val personalFutures = if (hasPersonalSession) {
                 buildList {
@@ -257,7 +326,7 @@ class ThreadsScraperService(private val context: Context? = null) {
 
             var personalCount = 0
             for (future in personalFutures) {
-                val (_, res) = runCatching { future.get(12, TimeUnit.SECONDS) }.getOrNull() ?: continue
+                val (_, res) = future.awaitWithin(deadline) ?: continue
                 res.onSuccess { list ->
                     if (list.isNotEmpty()) {
                         list.forEach { collected[it.postId] = it }
@@ -269,7 +338,7 @@ class ThreadsScraperService(private val context: Context? = null) {
             var activeAccounts = 0
             var profilePostCount = 0
             for (future in profileFutures) {
-                val (_, res) = runCatching { future.get(12, TimeUnit.SECONDS) }.getOrNull() ?: continue
+                val (_, res) = future.awaitWithin(deadline) ?: continue
                 res.onSuccess { list ->
                     if (list.isNotEmpty()) {
                         activeAccounts++
@@ -281,7 +350,7 @@ class ThreadsScraperService(private val context: Context? = null) {
 
             var tagPostCount = 0
             for (future in tagFutures) {
-                val (_, res) = runCatching { future.get(12, TimeUnit.SECONDS) }.getOrNull() ?: continue
+                val (_, res) = future.awaitWithin(deadline) ?: continue
                 res.onSuccess { list ->
                     if (list.isNotEmpty()) {
                         list.forEach { collected.putIfAbsent(it.postId, it) }
@@ -292,7 +361,7 @@ class ThreadsScraperService(private val context: Context? = null) {
 
             var socialBingCount = 0
             for (future in bingFutures) {
-                val (_, posts) = runCatching { future.get(8, TimeUnit.SECONDS) }.getOrNull() ?: continue
+                val (_, posts) = future.awaitWithin(deadline) ?: continue
                 if (posts.isNotEmpty()) {
                     posts.forEach { collected.putIfAbsent(it.postId, it) }
                     socialBingCount += posts.size
@@ -343,8 +412,7 @@ class ThreadsScraperService(private val context: Context? = null) {
                 IllegalStateException("Koneksi internet tidak tersedia untuk mengambil tautan Threads.")
             )
         }
-        val normalized = url.trim().replace("https://www.threads.net/", "https://www.threads.com/")
-            .replace("https://threads.net/", "https://www.threads.com/")
+        val normalized = normalizeThreadsUrl(url)
         return fetchFromPublicThreadsUrl(normalized, fallbackAuthor = extractAuthorFromThreadsUrl(normalized))
     }
 
@@ -363,10 +431,7 @@ class ThreadsScraperService(private val context: Context? = null) {
             val url = "https://www.bing.com/search?q=${URLEncoder.encode(query, "UTF-8")}&format=rss"
             val req = Request.Builder()
                 .url(url)
-                .header(
-                    "User-Agent",
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-                )
+                .header("User-Agent", DESKTOP_UA)
                 .header("Accept", "application/rss+xml, application/xml, text/xml;q=0.9")
                 .header("Accept-Language", "id-ID,id;q=0.9,en-US;q=0.8")
                 .build()
@@ -483,7 +548,7 @@ class ThreadsScraperService(private val context: Context? = null) {
                 .header("Accept", "application/json")
                 .build()
 
-            client.newCall(req).execute().use { resp ->
+            executeWithRetry(req).use { resp ->
                 if (!resp.isSuccessful) {
                     return Result.failure(IllegalStateException("HTTP ${resp.code}"))
                 }
@@ -520,18 +585,38 @@ class ThreadsScraperService(private val context: Context? = null) {
                         val id = item.optString("post_id")
                             .ifBlank { item.optString("id") }
                             .ifBlank { postUrl.ifBlank { "bridge_${text.hashCode()}" } }
-                        val published = item.optString("published_at")
+                        val publishedRaw = item.optString("published_at")
                             .ifBlank { item.optString("timestamp") }
-                            .ifBlank { MallHuntConstants.currentWibDateIso() }
+                            .ifBlank { item.optString("taken_at") }
+                        val takenAt = parseIso8601ToMillis(publishedRaw)
+                        val images = buildList {
+                            item.optJSONArray("images")?.let { arr ->
+                                for (j in 0 until arr.length()) {
+                                    arr.optString(j).trim().takeIf { it.startsWith("http") }?.let { add(it) }
+                                }
+                            }
+                            item.optString("image_url").trim().takeIf { it.startsWith("http") }?.let { add(it) }
+                        }.distinct()
 
                         add(
                             RawThreadPost(
                                 postId = id,
                                 author = author,
                                 text = text,
-                                postUrl = postUrl,
-                                publishedAtIso = published,
-                                sourceMethod = "threads-scraper"
+                                postUrl = if (postUrl.isNotBlank()) normalizeThreadsUrl(postUrl) else postUrl,
+                                publishedAtIso = if (takenAt > 0L) {
+                                    MallHuntConstants.currentWibDateIso(takenAt)
+                                } else {
+                                    MallHuntConstants.currentWibDateIso()
+                                },
+                                sourceMethod = "threads-scraper",
+                                takenAtMillis = takenAt,
+                                likeCount = item.optInt("like_count", item.optInt("likes", 0)).coerceAtLeast(0),
+                                replyCount = item.optInt("reply_count", item.optInt("replies", 0)).coerceAtLeast(0),
+                                repostCount = item.optInt("repost_count", item.optInt("reposts", 0)).coerceAtLeast(0),
+                                imageUrls = images,
+                                videoUrl = item.optString("video_url").trim().takeIf { it.startsWith("http") },
+                                sourceChannel = if (MallHuntConstants.isAiTopicText(text)) "AI_FEED" else "PUBLIC"
                             )
                         )
                     }
@@ -544,43 +629,132 @@ class ThreadsScraperService(private val context: Context? = null) {
         }
     }
 
-    private fun fetchFromOfficialThreadsApi(token: String, query: String): Result<List<RawThreadPost>> {
+    /**
+     * Threads Graph API resmi: keyword_search. Butuh token akses Threads (izin threads_keyword_search).
+     * Token dikirim lewat header Authorization, bukan di URL, agar tidak ikut tercatat di log.
+     */
+    private fun fetchFromOfficialThreadsApi(
+        token: String,
+        query: String,
+        searchType: String
+    ): Result<List<RawThreadPost>> {
         return try {
             val encodedQ = URLEncoder.encode(query, "UTF-8")
-            val encodedToken = URLEncoder.encode(token, "UTF-8")
-            val url = "https://graph.threads.net/v1.0/keyword_search?q=$encodedQ&search_type=TOP&fields=id,text,username,permalink,timestamp&access_token=$encodedToken"
+            val fields = "id,text,username,permalink,timestamp,media_type,media_url,thumbnail_url,shortcode"
+            val url = "$THREADS_GRAPH_BASE/keyword_search?q=$encodedQ&search_type=$searchType&fields=$fields&limit=25"
 
-            val req = Request.Builder().url(url).build()
-            client.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) {
-                    return Result.failure(IllegalStateException("HTTP ${resp.code}"))
-                }
+            val req = Request.Builder()
+                .url(url)
+                .header("Authorization", "Bearer $token")
+                .header("Accept", "application/json")
+                .build()
+            executeWithRetry(req).use { resp ->
                 val body = resp.body?.string().orEmpty()
-                val data = JSONObject(body).optJSONArray("data") ?: JSONArray()
-                val out = buildList {
-                    for (i in 0 until data.length()) {
-                        val d = data.optJSONObject(i) ?: continue
-                        val text = d.optString("text").trim()
-                        if (text.isEmpty()) continue
-                        val username = d.optString("username").trim()
-                        add(
-                            RawThreadPost(
-                                postId = d.optString("id"),
-                                author = if (username.isNotEmpty()) "@$username" else "@threads",
-                                text = text,
-                                postUrl = d.optString("permalink"),
-                                publishedAtIso = d.optString("timestamp").take(10),
-                                sourceMethod = "Threads Graph API"
-                            )
-                        )
-                    }
+                if (!resp.isSuccessful) {
+                    return Result.failure(IllegalStateException(describeGraphError(resp.code, body)))
                 }
-                Result.success(out)
+                Result.success(parseOfficialApiPosts(body))
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Official Threads API error", e)
+            Log.w(TAG, "Official Threads API error: ${e.message}")
             Result.failure(e)
         }
+    }
+
+    internal fun parseOfficialApiPosts(body: String): List<RawThreadPost> {
+        val data = runCatching { JSONObject(body).optJSONArray("data") }.getOrNull() ?: JSONArray()
+        return buildList {
+            for (i in 0 until data.length()) {
+                val d = data.optJSONObject(i) ?: continue
+                val text = d.optString("text").trim()
+                if (text.isEmpty()) continue
+                val username = d.optString("username").trim()
+                val shortcode = d.optString("shortcode").trim()
+                val permalink = d.optString("permalink").trim().let { link ->
+                    when {
+                        link.isNotBlank() -> normalizeThreadsUrl(link)
+                        username.isNotBlank() && shortcode.isNotBlank() -> "https://www.threads.com/@$username/post/$shortcode"
+                        else -> ""
+                    }
+                }
+                val takenAt = parseIso8601ToMillis(d.optString("timestamp"))
+                val mediaType = d.optString("media_type").uppercase(Locale.ROOT)
+                val mediaUrl = d.optString("media_url").trim().takeIf { it.startsWith("http") }
+                val thumbUrl = d.optString("thumbnail_url").trim().takeIf { it.startsWith("http") }
+                val images = when {
+                    mediaType == "IMAGE" && mediaUrl != null -> listOf(mediaUrl)
+                    thumbUrl != null -> listOf(thumbUrl)
+                    else -> emptyList()
+                }
+                add(
+                    RawThreadPost(
+                        postId = d.optString("id").ifBlank { "api_${permalink.hashCode().toUInt()}" },
+                        author = if (username.isNotEmpty()) "@$username" else "@threads",
+                        text = text,
+                        postUrl = permalink,
+                        publishedAtIso = if (takenAt > 0L) {
+                            MallHuntConstants.currentWibDateIso(takenAt)
+                        } else {
+                            d.optString("timestamp").take(10)
+                        },
+                        sourceMethod = "Threads Graph API",
+                        takenAtMillis = takenAt,
+                        imageUrls = images,
+                        videoUrl = if (mediaType == "VIDEO") mediaUrl else null,
+                        sourceChannel = if (MallHuntConstants.isAiTopicText(text)) "AI_FEED" else "PUBLIC"
+                    )
+                )
+            }
+        }
+    }
+
+    private fun describeGraphError(httpCode: Int, body: String): String {
+        val err = runCatching { JSONObject(body).optJSONObject("error") }.getOrNull()
+        val code = err?.optInt("code", 0) ?: 0
+        val message = err?.optString("message").orEmpty()
+        return when {
+            code == 190 || httpCode == 401 -> "token Threads API tidak valid atau kedaluwarsa, perbarui di Pengaturan"
+            code == 10 || code == 200 || httpCode == 403 -> "token belum punya izin threads_keyword_search"
+            code == 4 || code == 17 || code == 613 || httpCode == 429 -> "batas pemakaian Threads API tercapai, coba lagi nanti"
+            message.isNotBlank() -> message.take(120)
+            else -> "HTTP $httpCode"
+        }
+    }
+
+    internal fun normalizeThreadsUrl(url: String): String {
+        return url.trim()
+            .replace("https://www.threads.net/", "https://www.threads.com/")
+            .replace("https://threads.net/", "https://www.threads.com/")
+            .replace("https://threads.com/", "https://www.threads.com/")
+            .replace("http://", "https://")
+    }
+
+    /** Parse "2026-12-19T10:15:30+0000", "...Z", "...+07:00", atau detik/milidetik Unix. */
+    internal fun parseIso8601ToMillis(raw: String?): Long {
+        val value = raw?.trim().orEmpty()
+        if (value.isEmpty()) return 0L
+        value.toLongOrNull()?.let { num ->
+            return when {
+                num > 100_000_000_000L -> num // milidetik
+                num > 1_000_000_000L -> num * 1000L // detik
+                else -> 0L
+            }
+        }
+        val normalized = value
+            .replace(Regex("\\.\\d+"), "")
+            .replace(Regex("Z$"), "+0000")
+            .replace(Regex("([+-]\\d{2}):(\\d{2})$"), "$1$2")
+        val patterns = listOf("yyyy-MM-dd'T'HH:mm:ssZ", "yyyy-MM-dd'T'HH:mmZ", "yyyy-MM-dd HH:mm:ssZ")
+        for (pattern in patterns) {
+            val parsed = runCatching {
+                SimpleDateFormat(pattern, Locale.US).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                    isLenient = false
+                }.parse(normalized)?.time
+            }.getOrNull()
+            if (parsed != null && parsed > 0L) return parsed
+        }
+        return MallHuntConstants.parseIsoDateToWibStartMillis(value) ?: 0L
     }
 
     private fun fetchFromPublicThreadsUrl(
@@ -593,10 +767,7 @@ class ThreadsScraperService(private val context: Context? = null) {
             val sessionCookie = getThreadsSessionCookie(overrideCookie)
             val reqBuilder = Request.Builder()
                 .url(url)
-                .header(
-                    "User-Agent",
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-                )
+                .header("User-Agent", DESKTOP_UA)
                 .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
                 .header("Accept-Language", "id-ID,id;q=0.9,en-US;q=0.8")
                 .header("Cache-Control", "no-cache, no-store, must-revalidate")
@@ -609,7 +780,7 @@ class ThreadsScraperService(private val context: Context? = null) {
                 reqBuilder.header("Cookie", sessionCookie)
             }
 
-            client.newCall(reqBuilder.build()).execute().use { resp ->
+            executeWithRetry(reqBuilder.build()).use { resp ->
                 if (!resp.isSuccessful) {
                     return Result.failure(IllegalStateException("Threads HTTP ${resp.code}"))
                 }

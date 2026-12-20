@@ -5,13 +5,16 @@ Aplikasi Android (Kotlin + Jetpack Compose) untuk memantau promo mall, gratis/gi
 ## Fitur
 
 - **Radar multi-kategori**: Semua, Mall, Promo, Gratisan, AI, dan Tersimpan.
-- **Sumber Threads**: postingan publik, akun yang dipantau, serta feed pribadi/Following/My Profile setelah login lewat browser dalam aplikasi.
-- **Ringkasan AI**: ekstraksi lokal + Multi-AI keyless, dengan fallback ke AI Offline bila jaringan atau kuota bermasalah. Model lokal Transformers.js opsional.
+- **Sumber Threads**: postingan publik, akun yang dipantau, serta feed pribadi/Following/My Profile setelah login lewat browser dalam aplikasi. Token **Threads Graph API resmi** (opsional, di Pengaturan → 4b) dipakai lebih dulu karena paling stabil; scraping web punya percobaan ulang dan batas waktu total 45 detik.
+- **Ringkasan AI**: ekstraksi lokal + Multi-AI keyless (Pollinations AI-1..8) dengan cadangan nyata **AI-9 Gemini lewat Firebase**. Maksimal 3 AI dicoba per postingan; jawaban AI yang bukan hasil ekstraksi (mis. pesan error) ditolak; lalu fallback ke AI Offline.
+- **Tanggal promo**: tanggal berakhir dibaca dari teks ("s/d 31 Des", "20-27 Des", "hingga 25/12"). Promo yang lewat tanggal ditandai kedaluwarsa; filter "Sembunyikan Habis/Berakhir" ikut menyembunyikannya.
+- **Notifikasi**: promo baru setelah sinkronisasi latar belakang (mengikuti filter kota), serta pengingat H-1 dan hari terakhir untuk promo tersimpan. Bisa dimatikan di Pengaturan → 4c.
+- **Bagikan promo**: tombol bagikan di detail promo mengirim ringkasan rapi ke WhatsApp, Telegram, dll.
 - **Kartu promo**: indikator suhu promo, status stok/validitas, media, tautan sumber, dan penyimpanan sementara.
 - **Sinkronisasi**: sync manual, live auto-sync saat aplikasi terbuka, dan sync periodik lewat WorkManager.
 - **Tambah manual / share**: tempel teks atau tautan Threads, atau kirim teks dari aplikasi lain ke MallHunt AI.
 - **Tampilan**: tema terang/gelap/otomatis, efek Liquid Glass, dan Pixel Worlds sebagai bonus interaktif.
-- **Penyimpanan lokal**: Room + DataStore. Tidak ada backend milik aplikasi ini.
+- **Penyimpanan lokal**: Room + DataStore. Tidak ada backend milik aplikasi ini. Database tidak lagi dihapus saat update skema: setiap perubahan `PromoEntity` wajib disertai migrasi (lihat `AppDatabase.kt`), dan skema diekspor ke `app/schemas/`.
 
 ## Build APK
 
