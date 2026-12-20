@@ -1,0 +1,9 @@
+[package]
+name = "newst-core"
+version = "0.1.0"
+edition = "2021"
+description = "Logika inti MallHunt AI (Newst) dalam Rust: tanggal promo, deteksi stok habis, dan dedup."
+license = "MIT"
+publish = false
+
+[dependencies]

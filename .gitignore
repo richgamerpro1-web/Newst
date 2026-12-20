@@ -16,3 +16,8 @@
 local.properties
 .env
 debug.keystore
+
+# Rust: hasil build & library native hasil CI (AI Studio memakai cadangan Kotlin)
+rust/*/target/
+rust/newst-jni/Cargo.lock
+app/src/main/jniLibs/

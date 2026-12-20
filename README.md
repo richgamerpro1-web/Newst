@@ -17,6 +17,10 @@ Aplikasi Android (Kotlin + Jetpack Compose) untuk memantau promo mall, gratis/gi
 - **Gerak (UI tidak statis)**: kartu muncul berurutan dengan pegas, memantul saat ditekan, bergeser halus saat urutan/filter berubah, skeleton berkilau saat memuat, angka jumlah postingan bergulir, dan transisi tab Tersimpan. Semua efek ada di `ui/motion/MotionKit.kt` dan otomatis mati bila "Hapus animasi" aktif di Android.
 - **Penyimpanan lokal**: Room + DataStore. Tidak ada backend milik aplikasi ini. Database tidak lagi dihapus saat update skema: setiap perubahan `PromoEntity` wajib disertai migrasi (lihat `AppDatabase.kt`), dan skema diekspor ke `app/schemas/`.
 
+## Rust
+
+Logika inti (tanggal promo, deteksi stok habis, dedup) berjalan di Rust lewat `libnewst.so`, dengan cadangan Kotlin yang identik sehingga pratinjau AI Studio tetap jalan. Detail: [`rust/README.md`](rust/README.md).
+
 ## Build APK
 
 GitHub Actions membangun APK debug setiap push ke branch `main`, setiap pull request, atau saat workflow dijalankan manual:

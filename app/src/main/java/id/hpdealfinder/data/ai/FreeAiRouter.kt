@@ -8,6 +8,7 @@ import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
+import id.hpdealfinder.core.TextCore
 import id.hpdealfinder.data.EffortLevel
 import id.hpdealfinder.data.KategoriPromo
 import id.hpdealfinder.data.MallHuntConstants
@@ -851,32 +852,8 @@ class FreeAiRouter {
      * normalized caption core words (ignoring @mentions, #hashtags, links, punctuation).
      * Guarantees distinct posts from 20 different accounts never collide while identical reposts merge cleanly.
      */
-    private fun buildDedupSignature(event: String, item: String, mall: String, rawText: String): String {
-        val stopWords = setOf(
-            "yang", "dan", "atau", "untuk", "dari", "dengan", "di", "ke", "ini", "itu",
-            "yuk", "guys", "gaes", "nih", "info", "aja", "banget", "ya", "yg", "the", "and"
-        )
-        val tokens = rawText.lowercase(Locale.ROOT)
-            .replace(Regex("https?://\\S+"), " ")
-            .replace(Regex("[@#][a-z0-9._]+"), " ")
-            .replace(Regex("[^a-z0-9\\s]"), " ")
-            .split(Regex("\\s+"))
-            .filter { (it.length >= 2 || it.any(Char::isDigit)) && !stopWords.contains(it) }
-            .distinct()
-            .take(16)
-
-        if (tokens.size >= 4) {
-            val core = tokens.sorted().joinToString("_")
-            return "sig_${core.hashCode().toUInt()}_${core.take(36)}"
-        }
-
-        val fallbackNorm = "${event}_${item}_${mall}_${rawText}".lowercase(Locale.ROOT)
-            .replace(Regex("[@#][a-z0-9._]+"), "")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-            .take(140)
-        return "sig_${fallbackNorm.hashCode().toUInt()}"
-    }
+    private fun buildDedupSignature(event: String, item: String, mall: String, rawText: String): String =
+        TextCore.dedupSignature(event, item, mall, rawText)
 
     private fun computeCachedSection(
         kategori: KategoriPromo,

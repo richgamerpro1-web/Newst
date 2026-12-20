@@ -51,8 +51,40 @@ jobs:
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
           fi
 
+      # ---------- Rust core (rust/newst-core) + jembatan JNI (rust/newst-jni) ----------
+      - name: Set up Rust
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
+          cargo install cargo-ndk --locked
+
+      - name: Test Rust core
+        shell: bash
+        working-directory: rust/newst-core
+        run: |
+          set -o pipefail
+          cargo test --release 2>&1 | tee ../../build-rust.log
+
+      - name: Build Rust libraries (host + Android ABI)
+        shell: bash
+        env:
+          # Halaman memori 16 KB (wajib untuk perangkat Android 15+ tertentu)
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
+          CARGO_TARGET_X86_64_LINUX_ANDROID_RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
+        run: |
+          set -o pipefail
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          cd rust/newst-jni
+          cargo build --release 2>&1 | tee -a ../../build-rust.log
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -t x86 --output-dir ../../app/src/main/jniLibs build --release 2>&1 | tee -a ../../build-rust.log
+          ls -la ../../app/src/main/jniLibs/*/
+
       - name: Run unit tests
         shell: bash
+        env:
+          NEWST_REQUIRE_RUST: "true"
         run: |
           set -o pipefail
           gradle --no-daemon testDebugUnitTest 2>&1 | tee build-test.log
@@ -84,9 +116,12 @@ jobs:
           }
           for f in build-*.log; do
             [ -f "$f" ] || continue
-            grep -E "^e: |FAILED|AssertionError|Exception:|What went wrong|Lint found|: Error: |Error: " "$f" \
+            grep -E "^e: |^error|panicked|FAILED|AssertionError|Exception:|What went wrong|Lint found|: Error: |Error: |beda hasil|\\[(extract|normalize|days|isPast|looks|dedup)" "$f" \
               | grep -vE "^> Task " | head -40 | annotate "$f"
           done
+          if ls app/build/test-results/testDebugUnitTest/*.xml >/dev/null 2>&1; then
+            grep -h -A25 "<failure" app/build/test-results/testDebugUnitTest/*.xml | grep -v "^\s*at " | head -70 | annotate "test-failures"
+          fi
           for r in $(find app/build/reports -maxdepth 1 -name 'lint-results*.txt' 2>/dev/null); do
             grep -E -A3 ": Error: " "$r" | head -60 | annotate "lint"
           done
@@ -98,6 +133,7 @@ jobs:
           name: MallHunt-AI-reports
           path: |
             app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
             app/build/reports/lint-results-debug.html
             app/build/reports/lint-results-debug.xml
           if-no-files-found: ignore

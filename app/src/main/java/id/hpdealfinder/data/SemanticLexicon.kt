@@ -142,7 +142,13 @@ object MallHuntConstants {
      * Deteksi postingan yang menyatakan promo sudah habis / berakhir, tanpa salah menangkap
      * kalimat seperti "berlaku sampai stok habis" atau "promo berakhir 31 Des".
      */
-    fun looksSoldOutOrEnded(text: String): Boolean {
+    fun looksSoldOutOrEnded(text: String): Boolean = id.hpdealfinder.core.NewstCore.viaRust(
+        native = { id.hpdealfinder.core.NewstCore.nativeLooksSoldOut(text) },
+        kotlin = { kotlinLooksSoldOutOrEnded(text) }
+    )
+
+    /** Implementasi Kotlin (cadangan & acuan uji kesetaraan untuk versi Rust). */
+    internal fun kotlinLooksSoldOutOrEnded(text: String): Boolean {
         var lower = text.lowercase(Locale.ROOT)
         STILL_AVAILABLE_PHRASES.forEach { phrase -> lower = lower.replace(phrase, " ") }
         return SOLD_OUT_REGEX.containsMatchIn(lower)

@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.util.Log
+import id.hpdealfinder.core.TextCore
 import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.local.DEFAULT_THREADS_HANDLES_CSV
 import okhttp3.OkHttpClient
@@ -980,15 +981,7 @@ class ThreadsScraperService(private val context: Context? = null) {
             return channelBonus + p.likeCount + p.imageUrls.size * 15 + (if (p.videoUrl != null) 25 else 0) + (if (p.authorAvatarUrl != null) 5 else 0)
         }
 
-        fun normalizeTokens(text: String): Set<String> {
-            val cleaned = text.lowercase(Locale.ROOT)
-                .replace(Regex("https?://\\S+"), " ")
-                .replace(Regex("[@#][a-z0-9._]+"), " ")
-                .replace(Regex("[^a-z0-9\\s]"), " ")
-            return cleaned.split(Regex("\\s+"))
-                .filter { it.length >= 2 || it.any(Char::isDigit) }
-                .toSet()
-        }
+        fun normalizeTokens(text: String): Set<String> = TextCore.normalizeTokens(text)
 
         fun imageKey(p: RawThreadPost): String? {
             val first = p.imageUrls.firstOrNull() ?: return null

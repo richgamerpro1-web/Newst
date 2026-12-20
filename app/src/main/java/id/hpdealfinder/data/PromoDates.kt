@@ -1,5 +1,6 @@
 package id.hpdealfinder.data
 
+import id.hpdealfinder.core.NewstCore
 import java.util.Calendar
 import java.util.Locale
 
@@ -10,6 +11,10 @@ import java.util.Locale
  *  - "berlaku s/d 31 Desember 2026", "sampai 5 Jan", "hingga 25/12"
  *  - "20-27 Des", "1 - 31 Desember", "20 Des - 5 Jan"
  *  - "2026-12-31", "31/12/2026", "31-12-26"
+ *
+ * Fungsi publik memakai implementasi Rust (`rust/newst-core/src/dates.rs`) bila `libnewst.so`
+ * termuat, dan implementasi Kotlin di bawah (`kotlin*`) sebagai cadangan. Keduanya diuji setara
+ * di `RustParityTest`.
  */
 object PromoDateParser {
 
@@ -46,6 +51,14 @@ object PromoDateParser {
 
     /** Ubah tanggal bebas (ISO / dd/MM/yyyy / "25 Des 2026") menjadi "yyyy-MM-dd", atau null. */
     fun normalizeToIso(raw: String?, referenceMillis: Long = System.currentTimeMillis()): String? {
+        if (raw == null) return null
+        return NewstCore.viaRust(
+            native = { NewstCore.nativeNormalizeDate(raw, referenceMillis) },
+            kotlin = { kotlinNormalizeToIso(raw, referenceMillis) }
+        )
+    }
+
+    internal fun kotlinNormalizeToIso(raw: String?, referenceMillis: Long): String? {
         val text = raw?.trim()?.lowercase(Locale.ROOT).orEmpty()
         if (text.isEmpty()) return null
         if (text.startsWith("belum") || text.startsWith("tidak")) return null
@@ -59,6 +72,14 @@ object PromoDateParser {
      * "berakhir", ...) diutamakan; jika tidak ada, tanggal paling akhir yang disebut dipakai.
      */
     fun extractEndDateIso(text: String?, referenceMillis: Long = System.currentTimeMillis()): String? {
+        if (text == null) return null
+        return NewstCore.viaRust(
+            native = { NewstCore.nativeExtractEndDate(text, referenceMillis) },
+            kotlin = { kotlinExtractEndDateIso(text, referenceMillis) }
+        )
+    }
+
+    internal fun kotlinExtractEndDateIso(text: String?, referenceMillis: Long): String? {
         val lower = text?.lowercase(Locale.ROOT).orEmpty()
         if (lower.isBlank()) return null
         val all = findAllDates(lower, referenceMillis)
@@ -70,12 +91,28 @@ object PromoDateParser {
 
     /** true jika tanggal ISO sudah lewat (berdasarkan akhir hari WIB). */
     fun isPast(isoDate: String?, nowMillis: Long = System.currentTimeMillis()): Boolean {
+        if (isoDate == null) return false
+        return NewstCore.viaRust(
+            native = { NewstCore.nativeIsPast(isoDate, nowMillis) },
+            kotlin = { kotlinIsPast(isoDate, nowMillis) }
+        )
+    }
+
+    internal fun kotlinIsPast(isoDate: String?, nowMillis: Long): Boolean {
         val endOfDay = endOfDayMillis(isoDate) ?: return false
         return endOfDay < nowMillis
     }
 
     /** Sisa hari kalender WIB sampai tanggal ISO (0 = hari ini, 1 = besok, negatif = lewat). */
     fun daysUntil(isoDate: String?, nowMillis: Long = System.currentTimeMillis()): Int? {
+        if (isoDate == null) return null
+        return NewstCore.viaRust(
+            native = { NewstCore.nativeDaysUntil(isoDate, nowMillis).takeIf { it != NewstCore.NONE_INT } },
+            kotlin = { kotlinDaysUntil(isoDate, nowMillis) }
+        )
+    }
+
+    internal fun kotlinDaysUntil(isoDate: String?, nowMillis: Long): Int? {
         val target = MallHuntConstants.parseIsoDateToWibStartMillis(isoDate) ?: return null
         val today = MallHuntConstants.parseIsoDateToWibStartMillis(MallHuntConstants.currentWibDateIso(nowMillis))
             ?: return null

@@ -1,0 +1,22 @@
+[package]
+name = "newst-jni"
+version = "0.1.0"
+edition = "2021"
+description = "Jembatan JNI agar aplikasi Android MallHunt AI dapat memanggil newst-core."
+license = "MIT"
+publish = false
+
+[lib]
+# Menghasilkan libnewst.so yang dimuat Kotlin lewat System.loadLibrary("newst").
+name = "newst"
+crate-type = ["cdylib"]
+
+[dependencies]
+newst-core = { path = "../newst-core" }
+jni = "0.21"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

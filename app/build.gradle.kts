@@ -84,6 +84,14 @@ android {
   }
 }
 
+// Unit test JVM memuat libnewst host (dibangun CI dari rust/newst-jni) untuk uji kesetaraan Rust vs Kotlin.
+val rustHostLibDir: String = rootProject.file("rust/newst-jni/target/release").absolutePath
+val requireRustInTests: String = System.getenv("NEWST_REQUIRE_RUST") ?: "false"
+tasks.withType<Test>().configureEach {
+  systemProperty("java.library.path", rustHostLibDir)
+  systemProperty("newst.requireRust", requireRustInTests)
+}
+
 // Room mengekspor skema database tiap versi ke app/schemas/ supaya migrasi bisa diuji & dilacak.
 ksp {
   arg("room.schemaLocation", "$projectDir/schemas")
