@@ -206,6 +206,22 @@ class IntelEngineTest {
     }
 
     @Test
+    fun githubAtomReleaseGetsRepoNameAndReleaseKey() {
+        val item = FeedParser.parse(atom, "https://github.com/o/r/releases.atom").single()
+        val release = ApiParsers.githubAtomRelease(item, "o/r")
+        assertEquals("o/r v1.2.0", release.title)
+        assertTrue(release.extraKeys.contains("rel:o/r@v1.2.0"))
+        assertTrue(release.extraKeys.contains("repo:o/r"))
+    }
+
+    @Test
+    fun redditSourcesAreOffUntilClientIdExists() {
+        val reddit = BuiltInSources.ALL.filter { it.type == SourceType.REDDIT.name }
+        assertTrue(reddit.isNotEmpty())
+        assertTrue("Reddit tidak boleh aktif tanpa Client ID", reddit.none { it.enabled })
+    }
+
+    @Test
     fun builtInSourcesAreUniqueAndValid() {
         val ids = BuiltInSources.ALL.map { it.id }
         assertEquals("ID sumber harus unik", ids.size, ids.toSet().size)

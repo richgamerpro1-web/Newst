@@ -49,6 +49,9 @@ object BuiltInSources {
         type = SourceType.REDDIT.name,
         category = category.name,
         reliability = Reliability.COMMUNITY.name,
+        // Mati sampai Client ID Reddit diisi; dinyalakan otomatis oleh IntelCollector.
+        enabled = false,
+        status = SourceStatus.DISABLED.name,
         intervalMinutes = 180,
         isBuiltIn = true
     )

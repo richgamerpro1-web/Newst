@@ -252,8 +252,14 @@ class IntelViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateSettings(transform: (IntelSettings) -> IntelSettings) {
         viewModelScope.launch {
+            val before = settingsRepo.snapshot()
             settingsRepo.update(transform)
-            IntelSyncWorker.schedule(getApplication(), settingsRepo.snapshot())
+            val latest = settingsRepo.snapshot()
+            collector.syncRedditAvailability(
+                hasClientId = latest.redditClientId.isNotBlank(),
+                allowEnable = before.redditClientId.isBlank() && latest.redditClientId.isNotBlank()
+            )
+            IntelSyncWorker.schedule(getApplication(), latest)
         }
     }
 

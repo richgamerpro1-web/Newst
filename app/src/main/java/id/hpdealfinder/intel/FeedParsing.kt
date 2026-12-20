@@ -286,6 +286,21 @@ object ApiParsers {
         }
     }
 
+    /** Item feed Atom rilis GitHub → judul dengan nama repo + kunci rilis untuk dedup. */
+    fun githubAtomRelease(item: ParsedItem, repo: String): ParsedItem {
+        val r = repo.lowercase(Locale.ROOT)
+        val tag = item.link.substringAfter("/releases/tag/", "").substringBefore('?').substringBefore('#')
+            .let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
+            .lowercase(Locale.ROOT)
+        val title = if (item.title.contains(repo, ignoreCase = true)) item.title else "$repo ${item.title}"
+        val keys = buildSet {
+            addAll(item.extraKeys)
+            add("repo:$r")
+            if (tag.isNotBlank()) add("rel:$r@$tag")
+        }
+        return item.copy(title = title.take(300), extraKeys = keys)
+    }
+
     /** Hasil listing subreddit (Reddit Data API) + token halaman berikutnya. */
     fun redditListing(json: String): Pair<List<ParsedItem>, String?> {
         val data = runCatching { JSONObject(json).optJSONObject("data") }.getOrNull() ?: return emptyList<ParsedItem>() to null

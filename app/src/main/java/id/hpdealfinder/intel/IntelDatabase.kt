@@ -22,6 +22,9 @@ interface IntelDao {
     @Query("SELECT * FROM intel_sources WHERE enabled = 1")
     suspend fun enabledSources(): List<IntelSource>
 
+    @Query("SELECT * FROM intel_sources")
+    suspend fun allSources(): List<IntelSource>
+
     @Query("SELECT * FROM intel_sources WHERE id = :id LIMIT 1")
     suspend fun getSource(id: String): IntelSource?
 

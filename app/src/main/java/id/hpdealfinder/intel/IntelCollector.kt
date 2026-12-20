@@ -88,6 +88,23 @@ class IntelCollector(
 
     suspend fun ensureBuiltInSources() {
         dao.insertSourcesIgnore(BuiltInSources.ALL)
+        syncRedditAvailability(settingsRepo.snapshot().redditClientId.isNotBlank(), allowEnable = false)
+    }
+
+    /**
+     * Reddit hanya bisa lewat Data API resmi dengan Client ID. Tanpa itu, sumber Reddit bawaan
+     * dimatikan otomatis (bukan dianggap error); begitu Client ID diisi, otomatis dinyalakan lagi.
+     */
+    suspend fun syncRedditAvailability(hasClientId: Boolean, allowEnable: Boolean) {
+        dao.allSources()
+            .filter { it.isBuiltIn && it.type == SourceType.REDDIT.name }
+            .forEach { source ->
+                if (!hasClientId && (source.enabled || source.status == SourceStatus.NEEDS_CREDENTIAL.name)) {
+                    dao.updateSource(source.copy(enabled = false, status = SourceStatus.DISABLED.name, lastError = null))
+                } else if (allowEnable && hasClientId && !source.enabled && source.status == SourceStatus.DISABLED.name && source.lastSuccessMillis == 0L) {
+                    dao.updateSource(source.copy(enabled = true, status = SourceStatus.PENDING.name, nextAllowedMillis = 0L))
+                }
+            }
     }
 
     /** Sinkronkan sumber yang jatuh tempo (atau semua bila [force]). */
@@ -253,11 +270,7 @@ class IntelCollector(
     private suspend fun fetch(source: IntelSource, settings: IntelSettings): FetchResult {
         return when (SourceType.fromName(source.type)) {
             SourceType.RSS -> fetchFeed(source)
-            SourceType.GITHUB_RELEASES -> fetchGithub(
-                source,
-                settings,
-                "https://api.github.com/repos/${source.url.trim()}/releases?per_page=15"
-            ) { ApiParsers.githubReleases(it, source.url.trim()) }
+            SourceType.GITHUB_RELEASES -> fetchGithubReleases(source, settings)
             SourceType.GITHUB_NEW_REPOS -> {
                 val since = MallHuntConstants.wibDateIsoOffsetDays(-7)
                 val q = URLEncoder.encode("created:>=$since ${source.url.trim()}", "UTF-8")
@@ -298,6 +311,33 @@ class IntelCollector(
                 FetchResult.Items(items, response.header("ETag"), response.header("Last-Modified"))
             }
         }
+    }
+
+    /**
+     * Rilis GitHub lewat feed Atom publik resmi (github.com/pemilik/repo/releases.atom):
+     * tanpa token dan tidak memakai kuota API. REST API hanya dipakai sebagai cadangan.
+     */
+    private suspend fun fetchGithubReleases(source: IntelSource, settings: IntelSettings): FetchResult {
+        val repo = source.url.trim()
+        val atomUrl = "https://github.com/$repo/releases.atom"
+        if (settings.githubToken.isBlank() && isAllowedByRobots(atomUrl)) {
+            val request = Request.Builder()
+                .url(atomUrl)
+                .header("User-Agent", INTEL_USER_AGENT)
+                .header("Accept", "application/atom+xml, application/xml;q=0.9, */*;q=0.5")
+                .conditional(source)
+                .build()
+            val result = execute(request) { response, body ->
+                val items = FeedParser.parse(body, atomUrl).map { ApiParsers.githubAtomRelease(it, repo) }
+                FetchResult.Items(items, response.header("ETag"), response.header("Last-Modified"))
+            }
+            if (result !is FetchResult.Failed) return result
+        }
+        return fetchGithub(
+            source.copy(etag = null, lastModified = null),
+            settings,
+            "https://api.github.com/repos/$repo/releases?per_page=15"
+        ) { ApiParsers.githubReleases(it, repo) }
     }
 
     private suspend fun fetchGithub(

@@ -835,12 +835,18 @@ private fun SettingsTab(vm: IntelViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        SectionTitle("Kredensial opsional (hanya disimpan di HP ini)")
+        SectionTitle("Kredensial (opsional, tidak wajib)")
+        Text(
+            "Semua sumber berjalan otomatis tanpa token. Rilis GitHub diambil dari feed publik resmi " +
+                "yang tidak memakai kuota. Isi di bawah hanya jika Anda punya sendiri.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         OutlinedTextField(
             value = githubToken,
             onValueChange = { githubToken = it.trim() },
             label = { Text("Token GitHub (opsional)") },
-            supportingText = { Text("Tanpa token: 60 request/jam. Dengan token gratis: 5.000/jam.") },
+            supportingText = { Text("Tidak diperlukan. Hanya menambah kuota untuk repo baru & advisori keamanan.") },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth()
@@ -851,8 +857,8 @@ private fun SettingsTab(vm: IntelViewModel) {
             label = { Text("Client ID Reddit (installed app)") },
             supportingText = {
                 Text(
-                    "Reddit hanya bisa diakses lewat Data API resmi. Client ID harus dari aplikasi Reddit " +
-                        "yang sudah disetujui (reddit.com/prefs/apps). Tanpa ini, sumber Reddit tidak aktif."
+                    "Reddit hanya bisa diakses lewat Data API resmi dengan Client ID yang disetujui Reddit. " +
+                        "Tanpa ini sumber Reddit otomatis nonaktif; setelah diisi, otomatis menyala."
                 )
             },
             singleLine = true,
