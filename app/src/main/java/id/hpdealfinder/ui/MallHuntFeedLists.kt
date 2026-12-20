@@ -31,6 +31,13 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import id.hpdealfinder.ui.motion.AnimatedCount
+import id.hpdealfinder.ui.motion.PromoCardSkeleton
+import id.hpdealfinder.ui.motion.breathing
+import id.hpdealfinder.ui.motion.pressScale
+import id.hpdealfinder.ui.motion.spinning
+import id.hpdealfinder.ui.motion.staggeredEntrance
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -159,7 +166,9 @@ internal fun SyncProgressBanner(message: String) {
                 imageVector = Icons.Outlined.AutoAwesome,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.size(15.dp)
+                modifier = Modifier
+                    .size(15.dp)
+                    .spinning()
             )
             Text(
                 text = message,
@@ -255,6 +264,23 @@ internal fun RadarFeedList(
         AppTab.SAVED -> "Belum ada ringkasan tersimpan"
     }
 
+    if (items.isEmpty() && isSyncing && activeTab != AppTab.SAVED) {
+        // Kerangka kartu berkilau selama data pertama diambil, bukan layar kosong statis.
+        LazyColumn(
+            contentPadding = PaddingValues(top = topContentPadding, bottom = bottomContentPadding),
+            userScrollEnabled = false,
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("feed_skeleton")
+        ) {
+            items(count = 4, key = { "skeleton_$it" }) {
+                PromoCardSkeleton()
+                HorizontalDivider(color = semantic.hairline, thickness = 0.6.dp)
+            }
+        }
+        return
+    }
+
     if (items.isEmpty()) {
         EmptyStateView(
             title = emptyTitle,
@@ -269,6 +295,9 @@ internal fun RadarFeedList(
         )
         return
     }
+
+    // ID yang sudah pernah tampil, agar animasi masuk tidak diulang saat scroll.
+    val seenIds = remember { mutableSetOf<String>() }
 
     LazyColumn(
         contentPadding = PaddingValues(top = topContentPadding, bottom = bottomContentPadding),
@@ -286,9 +315,9 @@ internal fun RadarFeedList(
                 else -> semantic.likeRed
             }
             val headerLabel = if (activeTab == AppTab.AI) {
-                "AI Muncul di Waktu Ini · ${MallHuntConstants.formatClockWib(nowMillis)} WIB · ${items.size} info AI"
+                "AI Muncul di Waktu Ini · ${MallHuntConstants.formatClockWib(nowMillis)} WIB ·"
             } else {
-                "${sortMode.label} • ${items.size} postingan media sosial"
+                "${sortMode.label} •"
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -308,15 +337,22 @@ internal fun RadarFeedList(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                AnimatedCount(
+                    value = items.size,
+                    suffix = if (activeTab == AppTab.AI) " info AI" else " postingan media sosial",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             HorizontalDivider(color = semantic.hairline, thickness = 0.6.dp)
         }
 
-        items(
+        itemsIndexed(
             items = items,
-            key = { it.id },
-            contentType = { "promo_thread" }
-        ) { promo ->
+            key = { _, promo -> promo.id },
+            contentType = { _, _ -> "promo_thread" }
+        ) { index, promo ->
+            val isNew = seenIds.add(promo.id)
             PromoCard(
                 item = promo,
                 isSavedTab = false,
@@ -324,7 +360,12 @@ internal fun RadarFeedList(
                 onCardClick = { onCardClick(promo) },
                 onToggleSave = { onToggleSave(promo) },
                 onUpdateStock = { status -> onUpdateStock(promo, status) },
-                onOpenSource = onOpenSource
+                onOpenSource = onOpenSource,
+                // Kartu bergeser halus saat urutan/filter berubah, muncul berurutan, dan memantul saat ditekan.
+                modifier = Modifier
+                    .animateItem()
+                    .staggeredEntrance(index = if (index < 10) index else 0, animate = isNew)
+                    .pressScale()
             )
         }
     }
@@ -357,6 +398,8 @@ internal fun SavedSummaryList(
         return
     }
 
+    val seenIds = remember { mutableSetOf<String>() }
+
     LazyColumn(
         contentPadding = PaddingValues(top = topContentPadding, bottom = bottomContentPadding),
         modifier = modifier.fillMaxSize()
@@ -377,11 +420,12 @@ internal fun SavedSummaryList(
                 )
             }
         }
-        items(
+        itemsIndexed(
             items = items,
-            key = { "saved_${it.id}" },
-            contentType = { "promo_saved" }
-        ) { promo ->
+            key = { _, promo -> "saved_${promo.id}" },
+            contentType = { _, _ -> "promo_saved" }
+        ) { index, promo ->
+            val isNew = seenIds.add(promo.id)
             PromoCard(
                 item = promo,
                 isSavedTab = true,
@@ -390,7 +434,11 @@ internal fun SavedSummaryList(
                 onToggleSave = {},
                 onDeleteSaved = { onDeleteSaved(promo) },
                 onUpdateStock = { status -> onUpdateStock(promo, status) },
-                onOpenSource = onOpenSource
+                onOpenSource = onOpenSource,
+                modifier = Modifier
+                    .animateItem()
+                    .staggeredEntrance(index = if (index < 10) index else 0, animate = isNew)
+                    .pressScale()
             )
         }
     }
@@ -425,7 +473,9 @@ internal fun EmptyStateView(
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(62.dp)
+                modifier = Modifier
+                    .size(62.dp)
+                    .breathing()
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(

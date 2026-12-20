@@ -1,6 +1,9 @@
 package id.hpdealfinder.ui
 
 import android.content.Intent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import id.hpdealfinder.ui.motion.MotionTokens
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -298,7 +301,12 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                             .widthIn(max = 640.dp)
                             .fillMaxWidth()
                     ) {
-                        if (state.activeTab != AppTab.SAVED) {
+                        Crossfade(
+                            targetState = state.activeTab == AppTab.SAVED,
+                            animationSpec = tween(MotionTokens.DURATION_MEDIUM),
+                            label = "savedTabCrossfade"
+                        ) { showSaved ->
+                        if (!showSaved) {
                             val pullRefreshState = rememberPullToRefreshState()
                             val isManualRefreshing = syncState is OperationUiState.Loading
                             PullToRefreshBox(
@@ -355,6 +363,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                 onOpenSource = openExternalUrl,
                                 modifier = Modifier.fillMaxSize()
                             )
+                        }
                         }
                     }
                 }
