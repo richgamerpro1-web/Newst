@@ -25,6 +25,7 @@ import id.hpdealfinder.ui.EmptyStateView
 import id.hpdealfinder.ui.components.PromoCard
 import id.hpdealfinder.ui.theme.AppThemeMode
 import id.hpdealfinder.ui.theme.MallHuntTheme
+import id.hpdealfinder.ui.motion.staggeredEntrance
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -116,6 +117,34 @@ class UiScreenshotTest {
             PromoCard(item = it, isSavedTab = false, nowMillis = now, onCardClick = {}, onToggleSave = {},
                 onUpdateStock = {}, onOpenSource = {})
         }
+    }
+
+    /** Beberapa frame animasi masuk kartu + api "Hot" + denyut "Baru", untuk dirangkai jadi GIF. */
+    @Test fun feedMotionFrames() {
+        runCatching {
+            compose.mainClock.autoAdvance = false
+            compose.setContent {
+                MallHuntTheme(themeMode = AppThemeMode.LIGHT) {
+                    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+                        items.forEachIndexed { i, it ->
+                            PromoCard(item = it, isSavedTab = false, nowMillis = now, onCardClick = {}, onToggleSave = {},
+                                onUpdateStock = {}, onOpenSource = {}, modifier = Modifier.staggeredEntrance(i, true))
+                        }
+                    }
+                }
+            }
+            for (f in 0 until 12) {
+                compose.onRoot().captureRoboImage(
+                    filePath = File(outDir, "motion-%02d.png".format(f)).path,
+                    roborazziOptions = RoborazziOptions(
+                        taskType = RoborazziTaskType.Record,
+                        recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.4)
+                    )
+                )
+                compose.mainClock.advanceTimeBy(90)
+            }
+            println("UI-SHOT saved motion frames")
+        }.onFailure { println("UI-SHOT gagal motion: " + it.stackTraceToString().lines().take(12).joinToString(" | ")) }
     }
 
     @Test fun feedLight() = shoot("feed-light", dark = false) { Feed() }

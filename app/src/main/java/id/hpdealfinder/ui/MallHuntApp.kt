@@ -1,5 +1,14 @@
 package id.hpdealfinder.ui
 
+import id.hpdealfinder.ui.motion.tabSlideIn
+import kotlin.math.roundToInt
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import id.hpdealfinder.ui.icons.MhIcons
 
 import id.hpdealfinder.intel.GlobalRadarScreen
@@ -239,12 +248,26 @@ fun MallHuntApp(viewModel: RadarViewModel) {
 
     var headerHeightPx by remember { mutableIntStateOf(0) }
     val headerHeightDp: Dp = with(density) { headerHeightPx.toDp() }
+    // Header kaca menyingkir saat feed digulir ke bawah dan kembali saat digulir ke atas
+    // (seperti aplikasi Threads), jadi ruang baca jauh lebih lega.
+    var headerOffsetPx by remember { mutableFloatStateOf(0f) }
+    val collapseHeader = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val limit = headerHeightPx.toFloat()
+                if (limit > 0f) headerOffsetPx = (headerOffsetPx + available.y).coerceIn(-limit, 0f)
+                return Offset.Zero
+            }
+        }
+    }
+    LaunchedEffect(state.activeTab) { headerOffsetPx = 0f }
     val navBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .nestedScroll(collapseHeader)
     ) {
         val useRail = maxWidth >= 600.dp
         val railWidthOffset = if (useRail) 84.dp else 0.dp
@@ -272,6 +295,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                             .fillMaxHeight()
                             .widthIn(max = 640.dp)
                             .fillMaxWidth()
+                            .tabSlideIn(state.activeTab.ordinal)
                     ) {
                         Crossfade(
                             targetState = state.activeTab == AppTab.SAVED,
@@ -405,6 +429,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                             modifier = Modifier
                                 .widthIn(max = 640.dp)
                                 .fillMaxWidth()
+                                .offset { IntOffset(0, headerOffsetPx.roundToInt()) }
                                 .onSizeChanged { headerHeightPx = it.height }
                                 .glasmioGlassSurface(
                                     shape = headerShape,

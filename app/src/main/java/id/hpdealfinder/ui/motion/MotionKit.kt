@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -63,7 +64,7 @@ object MotionTokens {
     const val DURATION_SHORT = 160
     const val DURATION_MEDIUM = 280
     const val DURATION_LONG = 420
-    const val STAGGER_STEP_MS = 45L
+    const val STAGGER_STEP_MS = 70L
     const val STAGGER_MAX_ITEMS = 8
 
     /** Pegas lembut untuk umpan balik sentuhan. */
@@ -133,8 +134,8 @@ fun Modifier.staggeredEntrance(index: Int, animate: Boolean): Modifier = compose
     this.graphicsLayer {
         val p = progress.value.coerceIn(0f, 1.2f)
         alpha = p.coerceAtMost(1f)
-        translationY = (1f - p) * 36.dp.toPx()
-        val s = 0.96f + 0.04f * p.coerceAtMost(1f)
+        translationY = (1f - p) * 56.dp.toPx()
+        val s = 0.92f + 0.08f * p.coerceAtMost(1f)
         scaleX = s
         scaleY = s
     }
@@ -268,4 +269,70 @@ fun Modifier.spinning(enabled: Boolean = true): Modifier = composed {
         label = "spinAngle"
     )
     this.graphicsLayer { rotationZ = angle }
+}
+
+/**
+ * Konten bergeser masuk dari kanan/kiri saat tab berganti (arah mengikuti urutan tab),
+ * seperti transisi halaman di Motion / Swiper.
+ */
+fun Modifier.tabSlideIn(tabIndex: Int): Modifier = composed {
+    val reduceMotion = rememberReduceMotion()
+    var previous by remember { mutableIntStateOf(tabIndex) }
+    val offset = remember { Animatable(0f) }
+    LaunchedEffect(tabIndex) {
+        if (tabIndex != previous && !reduceMotion) {
+            offset.snapTo(if (tabIndex > previous) 1f else -1f)
+            previous = tabIndex
+            offset.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow))
+        } else {
+            previous = tabIndex
+        }
+    }
+    this.graphicsLayer {
+        translationX = offset.value * 72.dp.toPx()
+        alpha = 1f - kotlin.math.abs(offset.value) * 0.6f
+    }
+}
+
+/** Denyut halus berulang untuk penanda "Baru" / "Live" agar mata langsung menangkapnya. */
+fun Modifier.attentionPulse(enabled: Boolean = true): Modifier = composed {
+    val reduceMotion = rememberReduceMotion()
+    if (!enabled || reduceMotion) return@composed this
+    val transition = rememberInfiniteTransition(label = "attentionPulse")
+    val t by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "pulse"
+    )
+    this.graphicsLayer {
+        val s = 1f + 0.08f * t
+        scaleX = s
+        scaleY = s
+    }
+}
+
+/** Nyala api: ikon berkedip dan bergoyang seperti api sungguhan (untuk promo "Hot"). */
+fun Modifier.flameFlicker(enabled: Boolean = true): Modifier = composed {
+    val reduceMotion = rememberReduceMotion()
+    if (!enabled || reduceMotion) return@composed this
+    val transition = rememberInfiniteTransition(label = "flame")
+    val scale by transition.animateFloat(
+        initialValue = 0.88f,
+        targetValue = 1.14f,
+        animationSpec = infiniteRepeatable(tween(420, easing = LinearEasing), RepeatMode.Reverse),
+        label = "flameScale"
+    )
+    val tilt by transition.animateFloat(
+        initialValue = -7f,
+        targetValue = 7f,
+        animationSpec = infiniteRepeatable(tween(650, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "flameTilt"
+    )
+    this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+        rotationZ = tilt
+        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+    }
 }

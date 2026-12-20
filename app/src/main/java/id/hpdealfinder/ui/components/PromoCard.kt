@@ -3,6 +3,8 @@ package id.hpdealfinder.ui.components
 import id.hpdealfinder.ui.icons.MhIcons
 
 import id.hpdealfinder.ui.motion.popOnChange
+import id.hpdealfinder.ui.motion.attentionPulse
+import id.hpdealfinder.ui.motion.flameFlicker
 import id.hpdealfinder.ui.pixel.SaveSparkleOverlay
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.graphicsLayer
@@ -184,7 +186,8 @@ fun PromoCard(
                             PillBadge(
                                 text = "Baru",
                                 bgColor = semantic.trendingBg,
-                                textColor = semantic.trendingText
+                                textColor = semantic.trendingText,
+                                modifier = Modifier.attentionPulse()
                             )
                         }
                     }
@@ -496,7 +499,7 @@ fun DealTemperatureBadge(item: PromoItem) {
                     imageVector = MhIcons.LocalFireDepartmentFilled,
                     contentDescription = null,
                     tint = fg,
-                    modifier = Modifier.size(12.dp)
+                    modifier = Modifier.size(12.dp).flameFlicker()
                 )
             }
             Text(
@@ -622,10 +625,11 @@ fun StockBadge(status: StockStatus) {
 fun PillBadge(
     text: String,
     bgColor: Color,
-    textColor: Color
+    textColor: Color,
+    modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .clip(CircleShape)
             .background(bgColor)
             .padding(horizontal = 8.dp, vertical = 3.dp)
