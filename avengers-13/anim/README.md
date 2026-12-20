@@ -27,7 +27,7 @@ Isi folder setiap karakter:
   - `<nama>_idle.json`: ukuran frame, posisi x/y/w/h, ms, dan loop
   - `frames/idle_NN.png` (1x) dan `idle_NN_4x.png`
   - `<nama>_idle.gif`: pratinjau, warnanya dikompres
-- `out/` (khusus 5 karakter yang punya animasi walk): `<nama>_walk_sheet_1x.png`/`_4x.png`, `<nama>_walk.json`, `frames/walk_NN*.png`, dan GIF
+- `out/` (khusus 6 karakter yang punya animasi walk): `<nama>_walk_sheet_1x.png`/`_4x.png`, `<nama>_walk.json`, `frames/walk_NN*.png`, dan GIF
 
 Di folder ini sendiri:
 - `idle_index.json`: daftar semua sheet idle
@@ -59,7 +59,7 @@ Tampilkan dengan filter **nearest-neighbor / Point**, tanpa smoothing.
 
 - Ini **bukan** pose baru yang digambar ulang. Tidak ada arah lain (belakang, samping, diagonal).
 - Idle berupa napas/melayang dengan gerakan ikutan dan efek. Jumlah frame yang benar-benar berbeda ada di `idle_report.json` (`distinct_frames`).
-- Walk hanya dibuat untuk 5 karakter yang berdiri dengan kaki terpisah. Iron Man (pose mendarat), karakter yang terbang atau melayang, dan Black Widow (kaki menyilang) tidak cocok untuk metode ini.
+- Walk hanya dibuat untuk 5 karakter yang berdiri dengan kaki terpisah, ditambah Tony berdiri (`iron-man-standing`). Iron Man asli (pose mendarat), karakter yang terbang atau melayang, dan Black Widow (kaki menyilang) tidak cocok untuk metode ini.
 
 ## Membuat ulang
 
