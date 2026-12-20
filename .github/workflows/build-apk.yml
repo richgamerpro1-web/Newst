@@ -74,19 +74,21 @@ jobs:
         if: failure()
         shell: bash
         run: |
+          # GitHub hanya menampilkan 10 anotasi per langkah, jadi baris error digabung per sumber.
+          annotate() {
+            local title="$1"
+            local msg
+            msg=$(sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            [ -n "$msg" ] && echo "::error title=${title}::${msg}"
+          }
           for f in build-*.log; do
             [ -f "$f" ] || continue
-            grep -E "^e: |FAILED|AssertionError|Exception:|What went wrong|^> |Lint found|Error: " "$f" \
-              | grep -v "^> Task .* (UP-TO-DATE|NO-SOURCE|SKIPPED|FROM-CACHE)$" \
-              | head -45 | sed 's/%/%25/g' | while IFS= read -r line; do
-                echo "::error title=$f::${line}"
-              done
+            grep -E "^e: |FAILED|AssertionError|Exception:|What went wrong|Lint found|: Error: |Error: " "$f" \
+              | grep -vE "^> Task " | head -40 | annotate "$f"
           done
-          if [ -f app/build/reports/lint-results-debug.txt ]; then
-            grep -E "Error:" app/build/reports/lint-results-debug.txt | head -20 | sed 's/%/%25/g' | while IFS= read -r line; do
-              echo "::error title=lint::${line}"
-            done
-          fi
+          for r in $(find app/build/reports -maxdepth 1 -name 'lint-results*.txt' 2>/dev/null); do
+            grep -E -A3 ": Error: " "$r" | head -60 | annotate "lint"
+          done
 
       - name: Upload test and lint reports
         if: always()
