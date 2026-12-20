@@ -109,7 +109,15 @@ jobs:
         env:
           UI_SHOTS: "true"
           NEWST_REQUIRE_RUST: "false"
-        run: gradle --no-daemon testDebugUnitTest 2>&1 | tail -20 || true
+        run: |
+          # Robolectric mengunduh jar Android dari Maven; kadang gagal sesaat, jadi dicoba ulang.
+          for i in 1 2 3; do
+            if gradle --no-daemon testDebugUnitTest 2>&1 | tail -20; then
+              grep -q 'failures="0"' app/build/test-results/testDebugUnitTest/TEST-id.hpdealfinder.UiScreenshotTest.xml 2>/dev/null && break
+            fi
+            sleep 15
+          done
+          exit 0
 
       - name: Print UI screenshots
         if: always()
