@@ -31,6 +31,12 @@ Dibuka dari ikon globe di header. Semua berjalan di HP, tanpa server sendiri dan
 - **Terjemahan**: Google ML Kit di HP (gratis, offline setelah model ±30 MB/bahasa terunduh). Mode Otomatis / Saat dibuka / Mati, judul & teks asli selalu bisa dilihat.
 - **Dashboard**: angka nyata dari database + log sinkronisasi per sumber.
 
+## Tampilan
+
+- Satu set ikon garis yang seragam ([Lucide](https://lucide.dev), ISC) di `ui/icons/MhIcons.kt`, dibuat dari SVG oleh `art/icons/lucide2kt.py`.
+- Huruf Plus Jakarta Sans (SIL OFL) dengan file asli per ketebalan (Regular sampai ExtraBold), angka tabular untuk hitungan.
+- CI memotret UI (Robolectric + Roborazzi) di langkah terpisah dan mencetak PNG-nya di log, supaya perubahan tampilan bisa dicek tanpa HP.
+
 ## Pixel art (Pixelbolt)
 
 Layar kosong memakai adegan Natal pixel 2.5D (langit, kado memantul, salju) yang bergeser saat HP

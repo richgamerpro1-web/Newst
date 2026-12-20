@@ -136,7 +136,7 @@ internal fun ThreadsHeaderBar(
     val glassColors = GlasmioTheme.colors
 
     val sectionTitle = when (state.activeTab) {
-        AppTab.ALL -> "Semua Media Sosial"
+        AppTab.ALL -> "Media Sosial"
         AppTab.MALL -> "Event Mall"
         AppTab.PROMO -> "Promo & Disc"
         AppTab.GRATISAN -> "Gratisan"
