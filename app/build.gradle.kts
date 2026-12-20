@@ -93,6 +93,13 @@ tasks.withType<Test>().configureEach {
   systemProperty("roborazzi.test.record", "true")
   systemProperty("robolectric.pixelCopyRenderMode", "hardware")
   systemProperty("robolectric.screenshot.hwrdr.native", "true")
+  // Screenshot UI dijalankan di langkah CI terpisah (UI_SHOTS=true) supaya gangguan unduhan
+  // Robolectric tidak pernah menggagalkan build APK.
+  if (System.getenv("UI_SHOTS") == "true") {
+    filter.includeTestsMatching("*ScreenshotTest")
+  } else {
+    filter.excludeTestsMatching("*ScreenshotTest")
+  }
 }
 
 // Room mengekspor skema database tiap versi ke app/schemas/ supaya migrasi bisa diuji & dilacak.
