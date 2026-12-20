@@ -39,7 +39,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Memotret UI di JVM (Robolectric native graphics) supaya tampilan bisa diperiksa tanpa HP.
- * Hasil: app/build/ui-shots/*.png. Tes ini tidak pernah menggagalkan build; kegagalan hanya dicetak.
+ * Hasil: file PNG di app/build/ui-shots. Tes ini tidak pernah menggagalkan build; kegagalan hanya dicetak.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
