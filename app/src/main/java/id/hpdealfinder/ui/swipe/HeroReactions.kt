@@ -163,7 +163,7 @@ internal fun AssembleReaction(trigger: Int, enabled: Boolean, modifier: Modifier
         val areaW = constraints.maxWidth.toFloat()
         val areaH = constraints.maxHeight.toFloat()
         val heroes = HeroSwipeAssets.ASSEMBLE
-        val k = HeroReactionMath.pixelScale(areaW, 80, 0.15f)
+        val k = HeroReactionMath.pixelScale(areaW, 80, 0.24f)
         heroes.forEachIndexed { i, spec ->
             val p = HeroReactionMath.assemblePose(
                 ms, i, heroes.size, areaW, areaH,

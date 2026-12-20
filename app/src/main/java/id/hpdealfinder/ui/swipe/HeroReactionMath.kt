@@ -42,6 +42,9 @@ object HeroReactionMath {
     // ---- Batal: jaring Spider-Man
     const val WEB_TOTAL_MS = 950
     const val WEB_MIN_PULL = 0.12f
+    /** Kartu menunggu jaring menempel, lalu ditarik kembali ke tengah. */
+    const val WEB_ATTACH_MS = 180
+    const val WEB_PULL_MS = 420
 
     // ---- Lempar cepat: petir Thor
     const val BOLT_TOTAL_MS = 650
@@ -151,17 +154,30 @@ object HeroReactionMath {
     fun emergeAlpha(tMs: Float): Float = ((tMs - EMERGE_DELAY_MS) / 200f).coerceIn(0f, 1f)
 
     // ------------------------------------------------------------------ Batal (jaring)
-    fun spideyY(tMs: Float, areaH: Float, spriteH: Float): Float {
-        val hidden = -areaH / 2f - spriteH / 2f
-        val shown = -areaH / 2f + spriteH * 0.30f
-        return when {
+    /**
+     * Spider-Man masuk dari sisi yang berlawanan dengan arah tarikan ([fromLeft] = kartu ditarik ke kanan),
+     * menembakkan jaring ke kartu, lalu keluar lagi. Sprite dicerminkan bila masuk dari kanan.
+     */
+    fun spideyPos(tMs: Float, areaW: Float, areaH: Float, spriteW: Float, fromLeft: Boolean): Pos {
+        val hidden = -areaW / 2f - spriteW / 2f
+        val shown = -areaW / 2f + spriteW * 0.30f
+        val x = when {
             tMs < 200f -> lerp(hidden, shown, easeOut(tMs / 200f))
             tMs < 650f -> shown
             else -> lerp(shown, hidden, easeIn((tMs - 650f) / (WEB_TOTAL_MS - 650f)))
         }
+        return Pos(if (fromLeft) x else -x, -areaH * 0.08f)
     }
 
-    fun webVisible(tMs: Float): Boolean = tMs >= 120f && tMs < 650f
+    /** Tangan Spider-Man (pangkal jaring). */
+    fun webHand(pos: Pos, spriteW: Float, spriteH: Float, fromLeft: Boolean): Pos =
+        Pos(pos.x + spriteW * 0.22f * (if (fromLeft) 1f else -1f), pos.y - spriteH * 0.05f)
+
+    /** Titik jaring di kartu: bagian kartu yang paling dekat ke Spider-Man; jaring memendek saat kartu kembali. */
+    fun webTarget(cardX: Float, cardY: Float, areaW: Float, areaH: Float, fromLeft: Boolean): Pos =
+        Pos(cardX - areaW * 0.30f * (if (fromLeft) 1f else -1f), cardY - areaH * 0.08f)
+
+    fun webVisible(tMs: Float): Boolean = tMs >= 160f && tMs < WEB_ATTACH_MS + WEB_PULL_MS + 20f
 
     // ------------------------------------------------------------------ Lempar cepat (petir)
     fun isFastFling(vxPxPerS: Float, areaWidthPx: Float): Boolean = abs(vxPxPerS) > areaWidthPx * FAST_FLING_WIDTHS_PER_S

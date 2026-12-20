@@ -1,10 +1,28 @@
 # avengers-13/anim — animasi pixel dari sprite avengers-13
 
-File di sini **baru dan terpisah**. PNG asli di `avengers-13/` tidak diubah, dan aplikasi (`app/`) belum
-memakai file ini.
+File di sini **baru dan terpisah**. PNG asli di `avengers-13/` tidak diubah. Aplikasi memakai sebagian hasilnya
+untuk reaksi hero di Mode Swipe (lihat [Aset aplikasi](#aset-aplikasi-mode-swipe)).
 
-Semua frame dibuat dari pixel sprite asli yang diperkecil ke 1x (skala asli 4x). Animasinya satu arah, sesuai
-pose asli, dan tidak ada warna RGB baru.
+Animasi idle dan walk dibuat dari pixel sprite asli yang diperkecil ke 1x (skala asli 4x). Animasinya satu arah,
+sesuai pose asli, dan tidak ada warna RGB baru.
+
+## Pratinjau
+
+**Idle 16 frame, 14 hero** (napas bertahap, kedip, gerakan ikutan, efek):
+
+![Idle 14 hero](all_13_idle_preview.gif)
+
+**Jalan di tempat 8 frame:**
+
+| Captain America | Black Panther | Hawkeye | Hulk | Thor | Tony berdiri |
+|---|---|---|---|---|---|
+| ![](captain-america/out/captain_america_walk.gif) | ![](black-panther/out/black_panther_walk.gif) | ![](hawkeye/out/hawkeye_walk.gif) | ![](hulk/out/hulk_walk.gif) | ![](thor/out/thor_walk.gif) | ![](iron-man-standing/out/iron_man_standing_walk.gif) |
+
+**Reaksi di Mode Swipe** (simulasi; lihat [README utama](../../README.md#reaksi-hero-pixel-di-mode-swipe)):
+
+| Lewati | Simpan | Kembali | Batal | Lempar cepat | Tiap 10 simpanan | Saat dibuka |
+|---|---|---|---|---|---|---|
+| ![](preview/swipe_skip_war_machine.gif) | ![](preview/swipe_save_cap_shield.gif) | ![](preview/swipe_undo_strange_portal.gif) | ![](preview/swipe_cancel_spider_web.gif) | ![](preview/swipe_fast_thor_bolt.gif) | ![](preview/swipe_assemble.gif) | ![](preview/swipe_intro_iron_man.gif) |
 
 ## Isi
 
@@ -55,6 +73,33 @@ Tampilkan dengan filter **nearest-neighbor / Point**, tanpa smoothing.
     - Sarung tangan Black Widow berdenyut.
     - Drone Redwing melayang dengan fase sendiri.
 
+## Aset aplikasi (Mode Swipe)
+
+`build_app_assets.py` menulis strip horizontal transparan ke `app/src/main/res/drawable-nodpi/hero_*.png`.
+Spesifikasinya ada di `ui/swipe/HeroSwipeAssets.kt`:
+
+| Strip | Frame | Asal |
+|---|---|---|
+| `hero_idle_<nama>` (14 hero) | 16 | idle di folder ini |
+| `hero_cap_throw` | 1 | Captain America tanpa perisai: perisai dibuang, separuh kiri badan dicerminkan |
+| `hero_shield_spin` | 8 | perisai dipotong dari sprite Captain America, lalu diputar (dipipihkan dan dicerminkan) |
+| `hero_strange_portal` | 40 | sheet pengguna `sources/strange_portal_sheet.webp` (portal emas) |
+| `hero_ironman_land` | 41 | sheet pengguna `sources/ironman_land_dust_sheet.webp` (mendarat, berdiri, jadi debu) |
+
+**Cara sheet pengguna dirapikan:**
+- **Masalah aslinya:** keduanya pixel art yang sudah diperbesar dengan skala tidak bulat, berbentuk WEBP lossy, dan punya cahaya lembut.
+- **Strange:**
+  - diperkecil tepat 1/1,5 menjadi sel 75×60;
+  - bagian yang bocor dari sel di atasnya dibuang.
+- **Iron Man:**
+  - grid pixel 3 px dideteksi per sel, lalu diambil median 3×3 di tiap pixel;
+  - label baris dan nomor frame dilewati.
+- **Pembersihan yang sama untuk keduanya:** transparansi dibuat tegas (tanpa alpha setengah) dan semua frame memakai satu palet 48 warna supaya warnanya tidak berkedip.
+- **Hasilnya:** sedikit lebih lembut daripada sprite avengers-13 yang asli bersih.
+
+`make_swipe_previews.py` merender GIF di `preview/` dengan strip dan timeline yang sama dengan aplikasi (port Python
+dari `HeroReactionMath`). GIF ini simulasi, bukan rekaman HP.
+
 ## Batasan (terus terang)
 
 - Ini **bukan** pose baru yang digambar ulang. Tidak ada arah lain (belakang, samping, diagonal).
@@ -73,4 +118,6 @@ python3 thor/make_walk.py        # walk: thor
 python3 make_walk_manifests.py   # JSON walk
 python3 idle.py                  # idle ke-13 karakter + iron-man-standing + idle_report.json
 python3 make_idle_preview.py     # pratinjau gabungan + idle_index.json + validasi sheet
+python3 build_app_assets.py      # strip hero_* untuk Mode Swipe -> app/src/main/res/drawable-nodpi
+python3 make_swipe_previews.py   # GIF simulasi reaksi Mode Swipe -> preview/
 ```

@@ -10,7 +10,7 @@ Aplikasi Android (Kotlin + Jetpack Compose) untuk memantau promo mall, gratis/gi
 - **Auto Free Cloud Recovery**: status kuota tiap penyedia disimpan di HP, jeda coba-ulang naik eksponensial, dan setiap request lewat Free Tier Validator (harga tidak diketahui = ditolak). Penyedia aktif kembali otomatis setelah jawaban gratis pertama yang berhasil.
 - **Offline Degraded Mode**: bila semua AI cloud gratis habis, aplikasi tetap berguna — spanduk jujur, berita tersimpan, terjemahan ML Kit, AI Offline, jawaban tersimpan (cache) atau ringkasan dari data di HP berlabel "bukan AI generatif", dan pertanyaan masuk antrean aman yang dijawab otomatis saat AI gratis pulih.
 - **Chatbot ringkas APK**: memakai AI cloud gratis yang sama; jeda singkat tampil hitung mundur *Menunggu AI gratis*. Tombol **📰 Ringkasan 30 Hari** (gaya skill last30days) meringkas 30 hari terakhir, tetap jalan saat offline.
-- **Mode Swipe 3D** (menu ⋯): kartu promo bertumpuk yang miring 3D mengikuti jari; geser kanan simpan, kiri lewati, tombol kembali; filter Makanan & Minuman / Gratisan / Event; promo makanan yang disimpan memicu semburan emoji ☕🍔🍕.
+- **Mode Swipe 3D** (menu ⋯): kartu promo bertumpuk yang miring 3D mengikuti jari; geser kanan simpan, kiri lewati, tombol kembali; filter Makanan & Minuman / Gratisan / Event; promo makanan yang disimpan memicu semburan emoji ☕🍔🍕. Hero pixel ikut bereaksi (lihat [Reaksi hero pixel](#reaksi-hero-pixel-di-mode-swipe)).
 - **Intro pembuka**: logo berputar 3D, titik-titik mengorbit, nama aplikasi jatuh per huruf, lalu lingkaran menyingkap aplikasi (±1,9 detik, ketuk untuk lewati, otomatis singkat bila animasi dimatikan).
 - **Tanggal promo**: tanggal berakhir dibaca dari teks ("s/d 31 Des", "20-27 Des", "hingga 25/12"). Promo yang lewat tanggal ditandai kedaluwarsa; filter "Sembunyikan Habis/Berakhir" ikut menyembunyikannya.
 - **Notifikasi**: promo baru setelah sinkronisasi latar belakang (mengikuti filter kota), serta pengingat H-1 dan hari terakhir untuk promo tersimpan. Bisa dimatikan di Pengaturan → 4c.
@@ -48,6 +48,29 @@ Layar kosong memakai adegan Natal pixel 2.5D (langit, kado memantul, salju) yang
 dimiringkan. Menyimpan promo memunculkan percikan pixel, dan Radar Global punya ikon pixel per kategori.
 Semua dibuat dari resep [Pixelbolt](https://github.com/skulitom/Pixelbolt) di `art/pixelbolt/`
 (cara membuat ulang ada di README folder itu). Animasi berhenti bila "Hapus animasi" aktif.
+
+## Reaksi hero pixel di Mode Swipe
+
+Setiap aksi di Mode Swipe memicu satu reaksi hero pixel art. Reaksi tidak menangkap sentuhan dan mati
+otomatis bila "Hapus animasi" aktif. Dalam kondisi itu, tombol Lewati/Simpan kembali langsung berpindah kartu
+seperti sebelumnya.
+
+| Lewati | Simpan | Kembali |
+|---|---|---|
+| ![War Machine mendorong kartu](avengers-13/anim/preview/swipe_skip_war_machine.gif) | ![Captain America melempar perisai](avengers-13/anim/preview/swipe_save_cap_shield.gif) | ![Doctor Strange membuka portal](avengers-13/anim/preview/swipe_undo_strange_portal.gif) |
+| War Machine masuk dari kanan, menempel di kartu, lalu mendorongnya keluar | Captain America melempar perisai (8 frame putar) lalu menangkapnya kembali | Doctor Strange membuka portal (40 frame), kartu keluar dari portal |
+
+| Swipe dibatalkan | Lempar cepat | Tiap 10 simpanan | Saat dibuka |
+|---|---|---|---|
+| ![Spider-Man menarik kartu](avengers-13/anim/preview/swipe_cancel_spider_web.gif) | ![Petir Thor](avengers-13/anim/preview/swipe_fast_thor_bolt.gif) | ![Avengers Assemble](avengers-13/anim/preview/swipe_assemble.gif) | ![Iron Man mendarat](avengers-13/anim/preview/swipe_intro_iron_man.gif) |
+| Spider-Man menarik kartu kembali dengan jaring | Thor menyambar kartu dengan petir | 14 hero melompat bergelombang | Iron Man mendarat, berdiri, lalu jadi debu (41 frame) |
+
+Keterangan:
+- GIF di atas adalah **simulasi**, bukan rekaman HP. GIF dirender di Python dengan strip PNG dan timeline yang sama
+  dengan aplikasi ([`avengers-13/anim/make_swipe_previews.py`](avengers-13/anim/make_swipe_previews.py)).
+- Kode reaksi ada di `ui/swipe/HeroReactions.kt` dan `ui/swipe/HeroReactionMath.kt` (diuji di `HeroReactionMathTest`).
+- Animasi idle 14 hero, jalan di tempat, dan asal setiap frame dijelaskan di
+  [`avengers-13/anim/README.md`](avengers-13/anim/README.md).
 
 ## Rust
 

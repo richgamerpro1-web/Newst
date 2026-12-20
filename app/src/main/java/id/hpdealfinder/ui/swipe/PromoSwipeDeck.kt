@@ -3,6 +3,7 @@ package id.hpdealfinder.ui.swipe
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -72,6 +73,7 @@ import id.hpdealfinder.data.local.PromoItem
 import id.hpdealfinder.ui.icons.MhIcons
 import id.hpdealfinder.ui.motion.pressScale
 import id.hpdealfinder.ui.motion.rememberReduceMotion
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -272,6 +274,7 @@ private fun SwipeStack(
             }
         }
         val webMs = remember(index) { Animatable(HeroReactionMath.WEB_TOTAL_MS.toFloat()) }
+        var webFromLeft by remember(index) { mutableStateOf(true) }
         val boltMs = remember { Animatable(HeroReactionMath.BOLT_TOTAL_MS.toFloat()) }
         var boltFromRight by remember { mutableStateOf(false) }
         var boltTargetX by remember { mutableFloatStateOf(0f) }
@@ -379,6 +382,7 @@ private fun SwipeStack(
                                 if (decision == SwipeDecision.RETURN) {
                                     // Batal: bila kartu sudah ditarik cukup jauh, Spider-Man menariknya kembali.
                                     if (heroes && abs(offsetX.value) > widthPx * HeroReactionMath.WEB_MIN_PULL) {
+                                        webFromLeft = offsetX.value > 0f
                                         scope.launch {
                                             webMs.snapTo(0f)
                                             webMs.animateTo(
@@ -386,10 +390,18 @@ private fun SwipeStack(
                                                 tween(HeroReactionMath.WEB_TOTAL_MS, easing = LinearEasing)
                                             )
                                         }
-                                    }
-                                    scope.launch {
-                                        launch { offsetX.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)) }
-                                        offsetY.animateTo(0f, spring(dampingRatio = 0.6f))
+                                        // Kartu menunggu jaring menempel, lalu ditarik kembali ke tengah.
+                                        scope.launch {
+                                            delay(HeroReactionMath.WEB_ATTACH_MS.toLong())
+                                            val pull = tween<Float>(HeroReactionMath.WEB_PULL_MS, easing = FastOutSlowInEasing)
+                                            launch { offsetX.animateTo(0f, pull) }
+                                            offsetY.animateTo(0f, pull)
+                                        }
+                                    } else {
+                                        scope.launch {
+                                            launch { offsetX.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)) }
+                                            offsetY.animateTo(0f, spring(dampingRatio = 0.6f))
+                                        }
                                     }
                                 } else {
                                     fling(decision, vx)
@@ -427,28 +439,33 @@ private fun SwipeStack(
             )
         }
 
-        // Batal: Spider-Man turun dari atas, jaringnya menempel di tepi atas kartu yang kembali ke tengah.
+        // Batal: Spider-Man masuk dari sisi berlawanan, jaringnya menarik kartu kembali ke tengah.
         val webT = webMs.value
         if (webT < HeroReactionMath.WEB_TOTAL_MS) {
             val spec = HeroSwipeAssets.IDLE_SPIDER_MAN
             val k = HeroReactionMath.pixelScale(widthPx, spec.frameWidth, 0.30f)
             val sw = (spec.frameWidth * k).toFloat()
             val sh = (spec.frameHeight * k).toFloat()
-            val sy = HeroReactionMath.spideyY(webT, heightPx, sh)
+            val fromLeft = webFromLeft
+            val pos = HeroReactionMath.spideyPos(webT, widthPx, heightPx, sw, fromLeft)
             val clockMs = rememberLoopClockMs()
             if (HeroReactionMath.webVisible(webT)) {
-                val cardX = offsetX.value
-                val cardTopY = offsetY.value - heightPx * 0.44f
+                val hand = HeroReactionMath.webHand(pos, sw, sh, fromLeft)
+                val target = HeroReactionMath.webTarget(offsetX.value, offsetY.value, widthPx, heightPx, fromLeft)
                 Canvas(Modifier.matchParentSize()) {
                     val c = Offset(size.width / 2f, size.height / 2f)
-                    drawPixelWeb(c + Offset(sw * 0.22f, sy + sh * 0.12f), c + Offset(cardX, cardTopY), k.toFloat())
+                    drawPixelWeb(c + Offset(hand.x, hand.y), c + Offset(target.x, target.y), k.toFloat())
                 }
             }
             HeroFrame(
                 spec = spec,
                 frame = HeroReactionMath.loopFrame(clockMs, 110, spec.frameCount),
                 pixel = k,
-                modifier = Modifier.graphicsLayer { translationY = sy }
+                modifier = Modifier.graphicsLayer {
+                    translationX = pos.x
+                    translationY = pos.y
+                    scaleX = if (fromLeft) 1f else -1f
+                }
             )
         }
 

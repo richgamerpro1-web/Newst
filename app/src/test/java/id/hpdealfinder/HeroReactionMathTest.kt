@@ -75,11 +75,21 @@ class HeroReactionMathTest {
     }
 
     @Test
-    fun spiderManDropsInPullsAndLeaves() {
+    fun spiderManEntersFromTheOppositeSideAndReelsTheCardIn() {
+        val w = 53f * 5
         val h = 53f * 5
-        assertTrue(HeroReactionMath.spideyY(0f, areaH, h) + h / 2f <= -areaH / 2f)
-        assertTrue(HeroReactionMath.spideyY(400f, areaH, h) + h / 2f > -areaH / 2f)
-        assertTrue(HeroReactionMath.spideyY(HeroReactionMath.WEB_TOTAL_MS.toFloat(), areaH, h) + h / 2f <= -areaH / 2f + 0.5f)
+        // Kartu ditarik ke kanan -> Spider-Man dari kiri.
+        assertTrue(HeroReactionMath.spideyPos(0f, areaW, areaH, w, true).x + w / 2f <= -areaW / 2f)
+        val shown = HeroReactionMath.spideyPos(400f, areaW, areaH, w, true)
+        assertTrue(shown.x + w / 2f > -areaW / 2f)
+        assertTrue(HeroReactionMath.spideyPos(HeroReactionMath.WEB_TOTAL_MS.toFloat(), areaW, areaH, w, true).x + w / 2f <= -areaW / 2f + 0.5f)
+        // Kartu ditarik ke kiri -> cermin di kanan.
+        assertEquals(-shown.x, HeroReactionMath.spideyPos(400f, areaW, areaH, w, false).x, 0.001f)
+        // Jaring memendek saat kartu kembali ke tengah.
+        val hand = HeroReactionMath.webHand(shown, w, h, true)
+        val far = HeroReactionMath.webTarget(areaW * 0.25f, 0f, areaW, areaH, true)
+        val home = HeroReactionMath.webTarget(0f, 0f, areaW, areaH, true)
+        assertTrue(hypot(far.x - hand.x, far.y - hand.y) > hypot(home.x - hand.x, home.y - hand.y))
         assertFalse(HeroReactionMath.webVisible(0f))
         assertTrue(HeroReactionMath.webVisible(300f))
         assertFalse(HeroReactionMath.webVisible(700f))
