@@ -456,7 +456,8 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                     val customQuery = state.searchQuery.takeIf { it.isNotBlank() }
                                     viewModel.triggerSync(customKeyword = customQuery)
                                 },
-                                onOpenGlobalRadar = { showGlobalRadar = true }
+                                onOpenGlobalRadar = { showGlobalRadar = true },
+                                onOpenPixelWorlds = { showPixelWorlds = true }
                             )
 
                             GlasmioSearchBar(

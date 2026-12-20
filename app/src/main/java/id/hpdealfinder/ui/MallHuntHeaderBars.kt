@@ -127,11 +127,13 @@ internal fun ThreadsHeaderBar(
     onOpenSettings: () -> Unit,
     onOpenCodeExport: () -> Unit,
     onSyncClick: () -> Unit,
-    onOpenGlobalRadar: () -> Unit = {}
+    onOpenGlobalRadar: () -> Unit = {},
+    onOpenPixelWorlds: () -> Unit = {}
 ) {
     var cityMenuExpanded by remember { mutableStateOf(false) }
     var aiMenuExpanded by remember { mutableStateOf(false) }
     var accountMenuExpanded by remember { mutableStateOf(false) }
+    var moreMenuExpanded by remember { mutableStateOf(false) }
     val semantic = LocalMallHuntColors.current
     val glassColors = GlasmioTheme.colors
 
@@ -221,32 +223,6 @@ internal fun ThreadsHeaderBar(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(
-                    onClick = onOpenGlobalRadar,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("btn_open_global_radar")
-                ) {
-                    Icon(
-                        imageVector = MhIcons.Public,
-                        contentDescription = "Radar Global: berita AI, Linux, GitHub & teknologi",
-                        tint = glassColors.content
-                    )
-                }
-
-                IconButton(
-                    onClick = onOpenSettings,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("btn_open_settings")
-                ) {
-                    Icon(
-                        imageVector = MhIcons.Settings,
-                        contentDescription = "Pengaturan AI & Sumber Threads",
-                        tint = glassColors.content
-                    )
-                }
-
                 if (state.activeTab != AppTab.SAVED) {
                     GlasmioPillSurface(
                         onClick = onSyncClick,
@@ -269,6 +245,50 @@ internal fun ThreadsHeaderBar(
                             )
                             Text("Sync", style = MaterialTheme.typography.labelLarge)
                         }
+                    }
+                }
+
+                // Fitur yang jarang dipakai dikumpulkan di satu menu supaya header tidak penuh ikon.
+                Box {
+                    IconButton(
+                        onClick = { moreMenuExpanded = true },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("btn_header_more")
+                    ) {
+                        Icon(
+                            imageVector = MhIcons.MoreHoriz,
+                            contentDescription = "Menu lainnya",
+                            tint = glassColors.content
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = moreMenuExpanded,
+                        onDismissRequest = { moreMenuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Radar Global") },
+                            leadingIcon = { Icon(MhIcons.Public, contentDescription = null) },
+                            onClick = { moreMenuExpanded = false; onOpenGlobalRadar() },
+                            modifier = Modifier.testTag("btn_open_global_radar")
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Pengaturan") },
+                            leadingIcon = { Icon(MhIcons.Settings, contentDescription = null) },
+                            onClick = { moreMenuExpanded = false; onOpenSettings() },
+                            modifier = Modifier.testTag("btn_open_settings")
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Pixel Worlds") },
+                            leadingIcon = { Icon(MhIcons.AutoAwesome, contentDescription = null) },
+                            onClick = { moreMenuExpanded = false; onOpenPixelWorlds() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Salin kode") },
+                            leadingIcon = { Icon(MhIcons.Code, contentDescription = null) },
+                            onClick = { moreMenuExpanded = false; onOpenCodeExport() },
+                            modifier = Modifier.testTag("chip_open_code_export")
+                        )
                     }
                 }
             }

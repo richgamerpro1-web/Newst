@@ -157,78 +157,6 @@ internal fun FilterChipsStrip(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
-            AssistChip(
-                onClick = onOpenPixelWorlds,
-                shape = CircleShape,
-                leadingIcon = {
-                    Icon(
-                        imageVector = MhIcons.AutoAwesome,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                },
-                label = { Text("Pixel Worlds") },
-                modifier = Modifier.testTag("chip_open_pixel_worlds")
-            )
-        }
-
-        item {
-            AssistChip(
-                onClick = onOpenCodeExport,
-                shape = CircleShape,
-                leadingIcon = {
-                    Icon(
-                        imageVector = MhIcons.Code,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                },
-                label = { Text("Salin Kode") },
-                modifier = Modifier.testTag("chip_open_code_export")
-            )
-        }
-
-        item {
-            Box {
-                FilterChip(
-                    selected = true,
-                    shape = CircleShape,
-                    colors = chipColors,
-                    onClick = { sortMenuExpanded = true },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = MhIcons.SwapVert,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    label = { Text("$activeTabShort: ${sortMode.shortLabel}") },
-                    modifier = Modifier.testTag("chip_sort_mode")
-                )
-                DropdownMenu(
-                    expanded = sortMenuExpanded,
-                    onDismissRequest = { sortMenuExpanded = false }
-                ) {
-                    SortMode.entries.forEach { mode ->
-                        val isSelected = mode == sortMode
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = if (isSelected) "✓ ${mode.label}" else mode.label,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                )
-                            },
-                            onClick = {
-                                onSortSelected(mode)
-                                sortMenuExpanded = false
-                            }
-                        )
-                    }
-                }
-            }
-        }
-
-        item {
             FilterChip(
                 selected = onlyJustUploaded,
                 shape = CircleShape,
@@ -282,63 +210,46 @@ internal fun FilterChipsStrip(
             )
         }
 
+        // Tautan pencarian luar dikumpulkan dalam satu chip supaya baris filter tidak ramai.
         item {
-            AssistChip(
-                onClick = onOpenThreadsInApp,
-                shape = CircleShape,
-                leadingIcon = {
-                    Icon(
-                        imageVector = MhIcons.AccountCircle,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+            Box {
+                AssistChip(
+                    onClick = { sortMenuExpanded = true },
+                    shape = CircleShape,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = MhIcons.Search,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = { Text("Cari di luar") },
+                    modifier = Modifier.testTag("chip_search_outside")
+                )
+                DropdownMenu(
+                    expanded = sortMenuExpanded,
+                    onDismissRequest = { sortMenuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Trend Threads (di aplikasi)") },
+                        leadingIcon = { Icon(MhIcons.AccountCircle, contentDescription = null) },
+                        onClick = { sortMenuExpanded = false; onOpenThreadsInApp() },
+                        modifier = Modifier.testTag("chip_open_threads_inapp")
                     )
-                },
-                label = {
-                    Text(
-                        when (activeTab) {
-                            AppTab.ALL -> "Trend Sosmed (APK)"
-                            AppTab.MALL -> "Trend Mall (APK)"
-                            AppTab.PROMO -> "Trend Promo (APK)"
-                            AppTab.GRATISAN -> "Trend Gratis (APK)"
-                            AppTab.AI -> "Trend AI (APK)"
-                            AppTab.SAVED -> "Threads (APK)"
-                        }
+                    DropdownMenuItem(
+                        text = { Text("Buka di Threads") },
+                        leadingIcon = { Icon(MhIcons.OpenInNew, contentDescription = null) },
+                        onClick = { sortMenuExpanded = false; onOpenThreadsExternal() },
+                        modifier = Modifier.testTag("chip_open_threads")
                     )
-                },
-                modifier = Modifier.testTag("chip_open_threads_inapp")
-            )
-        }
-
-        item {
-            AssistChip(
-                onClick = onOpenThreadsExternal,
-                shape = CircleShape,
-                leadingIcon = {
-                    Icon(
-                        imageVector = MhIcons.OpenInNew,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                    DropdownMenuItem(
+                        text = { Text("Cari di Google") },
+                        leadingIcon = { Icon(MhIcons.Search, contentDescription = null) },
+                        onClick = { sortMenuExpanded = false; onOpenGoogleSearch() },
+                        modifier = Modifier.testTag("chip_open_google")
                     )
-                },
-                label = { Text("Threads ↗") },
-                modifier = Modifier.testTag("chip_open_threads")
-            )
-        }
-
-        item {
-            AssistChip(
-                onClick = onOpenGoogleSearch,
-                shape = CircleShape,
-                leadingIcon = {
-                    Icon(
-                        imageVector = MhIcons.Search,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                },
-                label = { Text("Google ↗") },
-                modifier = Modifier.testTag("chip_open_google")
-            )
+                }
+            }
         }
 
         item {

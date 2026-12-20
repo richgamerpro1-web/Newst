@@ -14,7 +14,7 @@ MAP = {
  "Repeat":"repeat-2","Schedule":"clock","Search":"search","Send":"send-horizontal","Settings":"settings",
  "SettingsEthernet":"network","Share":"share-2","Storefront":"store","SwapHoriz":"arrow-left-right",
  "SwapVert":"arrow-up-down","Translate":"languages","Verified":"badge-check","Videocam":"video",
- "VisibilityOff":"eye-off","VpnKey":"key-round",
+ "VisibilityOff":"eye-off","VpnKey":"key-round","MoreHoriz":"ellipsis",
 }
 TRUE_FILL = {"Bookmark","Favorite","LocalFireDepartment","PlayArrow","AutoAwesome"}
 f = lambda v: float(v)
