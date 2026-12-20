@@ -1,0 +1,286 @@
+{
+ "image": "hero_asli_atlas.png",
+ "catatan": "Potongan statis, piksel persis dari PNG asli. Bukan animasi.",
+ "bagian": [
+  {
+   "hero": "spider-man",
+   "bagian": "jaring",
+   "atlas_x": 0,
+   "atlas_y": 0,
+   "w": 199,
+   "h": 150,
+   "kanvas_x": 163,
+   "kanvas_y": 0
+  },
+  {
+   "hero": "doctor-strange",
+   "bagian": "badan",
+   "atlas_x": 201,
+   "atlas_y": 0,
+   "w": 65,
+   "h": 63,
+   "kanvas_x": 157,
+   "kanvas_y": 129
+  },
+  {
+   "hero": "scarlet-witch",
+   "bagian": "badan",
+   "atlas_x": 268,
+   "atlas_y": 0,
+   "w": 54,
+   "h": 58,
+   "kanvas_x": 47,
+   "kanvas_y": 187
+  },
+  {
+   "hero": "falcon",
+   "bagian": "badan",
+   "atlas_x": 324,
+   "atlas_y": 0,
+   "w": 69,
+   "h": 58,
+   "kanvas_x": 81,
+   "kanvas_y": 117
+  },
+  {
+   "hero": "thor",
+   "bagian": "badan",
+   "atlas_x": 395,
+   "atlas_y": 0,
+   "w": 58,
+   "h": 57,
+   "kanvas_x": 138,
+   "kanvas_y": 188
+  },
+  {
+   "hero": "hulk",
+   "bagian": "badan",
+   "atlas_x": 455,
+   "atlas_y": 0,
+   "w": 41,
+   "h": 56,
+   "kanvas_x": 191,
+   "kanvas_y": 184
+  },
+  {
+   "hero": "black-panther",
+   "bagian": "badan",
+   "atlas_x": 0,
+   "atlas_y": 152,
+   "w": 29,
+   "h": 53,
+   "kanvas_x": 317,
+   "kanvas_y": 187
+  },
+  {
+   "hero": "vision",
+   "bagian": "badan",
+   "atlas_x": 31,
+   "atlas_y": 152,
+   "w": 41,
+   "h": 47,
+   "kanvas_x": 300,
+   "kanvas_y": 130
+  },
+  {
+   "hero": "captain-america",
+   "bagian": "badan",
+   "atlas_x": 74,
+   "atlas_y": 152,
+   "w": 33,
+   "h": 46,
+   "kanvas_x": 104,
+   "kanvas_y": 194
+  },
+  {
+   "hero": "black-widow",
+   "bagian": "badan",
+   "atlas_x": 109,
+   "atlas_y": 152,
+   "w": 31,
+   "h": 45,
+   "kanvas_x": 280,
+   "kanvas_y": 195
+  },
+  {
+   "hero": "hawkeye",
+   "bagian": "badan",
+   "atlas_x": 142,
+   "atlas_y": 152,
+   "w": 33,
+   "h": 41,
+   "kanvas_x": 13,
+   "kanvas_y": 199
+  },
+  {
+   "hero": "spider-man",
+   "bagian": "badan",
+   "atlas_x": 177,
+   "atlas_y": 152,
+   "w": 46,
+   "h": 39,
+   "kanvas_x": 237,
+   "kanvas_y": 150
+  },
+  {
+   "hero": "war-machine",
+   "bagian": "badan",
+   "atlas_x": 225,
+   "atlas_y": 152,
+   "w": 53,
+   "h": 39,
+   "kanvas_x": 26,
+   "kanvas_y": 144
+  },
+  {
+   "hero": "iron-man",
+   "bagian": "badan",
+   "atlas_x": 280,
+   "atlas_y": 152,
+   "w": 30,
+   "h": 33,
+   "kanvas_x": 246,
+   "kanvas_y": 207
+  },
+  {
+   "hero": "spider-man",
+   "bagian": "bayangan_jaring",
+   "atlas_x": 312,
+   "atlas_y": 152,
+   "w": 130,
+   "h": 29,
+   "kanvas_x": 210,
+   "kanvas_y": 265
+  },
+  {
+   "hero": "hulk",
+   "bagian": "bayangan",
+   "atlas_x": 444,
+   "atlas_y": 152,
+   "w": 41,
+   "h": 22,
+   "kanvas_x": 191,
+   "kanvas_y": 239
+  },
+  {
+   "hero": "falcon",
+   "bagian": "bayangan",
+   "atlas_x": 0,
+   "atlas_y": 207,
+   "w": 69,
+   "h": 21,
+   "kanvas_x": 81,
+   "kanvas_y": 264
+  },
+  {
+   "hero": "doctor-strange",
+   "bagian": "bayangan",
+   "atlas_x": 71,
+   "atlas_y": 207,
+   "w": 65,
+   "h": 19,
+   "kanvas_x": 157,
+   "kanvas_y": 259
+  },
+  {
+   "hero": "captain-america",
+   "bagian": "bayangan",
+   "atlas_x": 138,
+   "atlas_y": 207,
+   "w": 33,
+   "h": 18,
+   "kanvas_x": 104,
+   "kanvas_y": 239
+  },
+  {
+   "hero": "thor",
+   "bagian": "bayangan",
+   "atlas_x": 173,
+   "atlas_y": 207,
+   "w": 38,
+   "h": 18,
+   "kanvas_x": 154,
+   "kanvas_y": 239
+  },
+  {
+   "hero": "vision",
+   "bagian": "bayangan",
+   "atlas_x": 213,
+   "atlas_y": 207,
+   "w": 41,
+   "h": 17,
+   "kanvas_x": 300,
+   "kanvas_y": 263
+  },
+  {
+   "hero": "black-widow",
+   "bagian": "bayangan",
+   "atlas_x": 256,
+   "atlas_y": 207,
+   "w": 31,
+   "h": 17,
+   "kanvas_x": 280,
+   "kanvas_y": 240
+  },
+  {
+   "hero": "hawkeye",
+   "bagian": "bayangan",
+   "atlas_x": 289,
+   "atlas_y": 207,
+   "w": 32,
+   "h": 16,
+   "kanvas_x": 14,
+   "kanvas_y": 239
+  },
+  {
+   "hero": "black-panther",
+   "bagian": "bayangan",
+   "atlas_x": 323,
+   "atlas_y": 207,
+   "w": 29,
+   "h": 16,
+   "kanvas_x": 317,
+   "kanvas_y": 239
+  },
+  {
+   "hero": "scarlet-witch",
+   "bagian": "bayangan",
+   "atlas_x": 354,
+   "atlas_y": 207,
+   "w": 35,
+   "h": 15,
+   "kanvas_x": 56,
+   "kanvas_y": 241
+  },
+  {
+   "hero": "spider-man",
+   "bagian": "bayangan",
+   "atlas_x": 391,
+   "atlas_y": 207,
+   "w": 35,
+   "h": 15,
+   "kanvas_x": 238,
+   "kanvas_y": 258
+  },
+  {
+   "hero": "iron-man",
+   "bagian": "bayangan",
+   "atlas_x": 428,
+   "atlas_y": 207,
+   "w": 30,
+   "h": 13,
+   "kanvas_x": 246,
+   "kanvas_y": 239
+  },
+  {
+   "hero": "war-machine",
+   "bagian": "bayangan",
+   "atlas_x": 460,
+   "atlas_y": 207,
+   "w": 37,
+   "h": 12,
+   "kanvas_x": 29,
+   "kanvas_y": 263
+  }
+ ]
+}

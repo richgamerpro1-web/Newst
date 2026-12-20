@@ -21,3 +21,9 @@ debug.keystore
 rust/*/target/
 rust/newst-jni/Cargo.lock
 app/src/main/jniLibs/
+
+# Pratinjau video/GIF besar dari paket animasi (bisa dibuat ulang dari frame; lihat README di foldernya)
+gerbang-emas/renders/preview/*.mp4
+gerbang-emas/renders/preview/*.gif
+intro-portal/*.mp4
+intro-portal/*.gif

@@ -1,0 +1,309 @@
+{
+ "sumber": "dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png",
+ "md5_sumber": "69772dd96704e70a1c7fddef6fc74646",
+ "hero": {
+  "hawkeye": {
+   "no": 1,
+   "nama": "Hawkeye",
+   "bagian": {
+    "badan": {
+     "file": "potongan/hawkeye/badan.png",
+     "x": 13,
+     "y": 199,
+     "w": 33,
+     "h": 41,
+     "px": 696
+    },
+    "bayangan": {
+     "file": "potongan/hawkeye/bayangan.png",
+     "x": 14,
+     "y": 239,
+     "w": 32,
+     "h": 16,
+     "px": 276
+    }
+   }
+  },
+  "iron-man": {
+   "no": 2,
+   "nama": "Iron Man",
+   "bagian": {
+    "badan": {
+     "file": "potongan/iron-man/badan.png",
+     "x": 246,
+     "y": 207,
+     "w": 30,
+     "h": 33,
+     "px": 541
+    },
+    "bayangan": {
+     "file": "potongan/iron-man/bayangan.png",
+     "x": 246,
+     "y": 239,
+     "w": 30,
+     "h": 13,
+     "px": 224
+    }
+   }
+  },
+  "captain-america": {
+   "no": 3,
+   "nama": "Captain America",
+   "bagian": {
+    "badan": {
+     "file": "potongan/captain-america/badan.png",
+     "x": 104,
+     "y": 194,
+     "w": 33,
+     "h": 46,
+     "px": 819
+    },
+    "bayangan": {
+     "file": "potongan/captain-america/bayangan.png",
+     "x": 104,
+     "y": 239,
+     "w": 33,
+     "h": 18,
+     "px": 317
+    }
+   }
+  },
+  "vision": {
+   "no": 4,
+   "nama": "Vision",
+   "bagian": {
+    "badan": {
+     "file": "potongan/vision/badan.png",
+     "x": 300,
+     "y": 130,
+     "w": 41,
+     "h": 47,
+     "px": 1092
+    },
+    "bayangan": {
+     "file": "potongan/vision/bayangan.png",
+     "x": 300,
+     "y": 263,
+     "w": 41,
+     "h": 17,
+     "px": 412
+    }
+   }
+  },
+  "thor": {
+   "no": 5,
+   "nama": "Thor",
+   "bagian": {
+    "badan": {
+     "file": "potongan/thor/badan.png",
+     "x": 138,
+     "y": 188,
+     "w": 58,
+     "h": 57,
+     "px": 2027
+    },
+    "bayangan": {
+     "file": "potongan/thor/bayangan.png",
+     "x": 154,
+     "y": 239,
+     "w": 38,
+     "h": 18,
+     "px": 300
+    }
+   }
+  },
+  "scarlet-witch": {
+   "no": 6,
+   "nama": "Scarlet Witch",
+   "bagian": {
+    "badan": {
+     "file": "potongan/scarlet-witch/badan.png",
+     "x": 47,
+     "y": 187,
+     "w": 54,
+     "h": 58,
+     "px": 2650
+    },
+    "bayangan": {
+     "file": "potongan/scarlet-witch/bayangan.png",
+     "x": 56,
+     "y": 241,
+     "w": 35,
+     "h": 15,
+     "px": 255
+    }
+   }
+  },
+  "black-widow": {
+   "no": 7,
+   "nama": "Black Widow",
+   "bagian": {
+    "badan": {
+     "file": "potongan/black-widow/badan.png",
+     "x": 280,
+     "y": 195,
+     "w": 31,
+     "h": 45,
+     "px": 655
+    },
+    "bayangan": {
+     "file": "potongan/black-widow/bayangan.png",
+     "x": 280,
+     "y": 240,
+     "w": 31,
+     "h": 17,
+     "px": 262
+    }
+   }
+  },
+  "hulk": {
+   "no": 8,
+   "nama": "Hulk",
+   "bagian": {
+    "badan": {
+     "file": "potongan/hulk/badan.png",
+     "x": 191,
+     "y": 184,
+     "w": 41,
+     "h": 56,
+     "px": 1194
+    },
+    "bayangan": {
+     "file": "potongan/hulk/bayangan.png",
+     "x": 191,
+     "y": 239,
+     "w": 41,
+     "h": 22,
+     "px": 468
+    }
+   }
+  },
+  "spider-man": {
+   "no": 9,
+   "nama": "Spider-Man",
+   "bagian": {
+    "jaring": {
+     "file": "potongan/spider-man/jaring.png",
+     "x": 163,
+     "y": 0,
+     "w": 199,
+     "h": 150,
+     "px": 229
+    },
+    "bayangan_jaring": {
+     "file": "potongan/spider-man/bayangan_jaring.png",
+     "x": 210,
+     "y": 265,
+     "w": 130,
+     "h": 29,
+     "px": 87
+    },
+    "badan": {
+     "file": "potongan/spider-man/badan.png",
+     "x": 237,
+     "y": 150,
+     "w": 46,
+     "h": 39,
+     "px": 617
+    },
+    "bayangan": {
+     "file": "potongan/spider-man/bayangan.png",
+     "x": 238,
+     "y": 258,
+     "w": 35,
+     "h": 15,
+     "px": 246
+    }
+   }
+  },
+  "war-machine": {
+   "no": 10,
+   "nama": "War Machine",
+   "bagian": {
+    "badan": {
+     "file": "potongan/war-machine/badan.png",
+     "x": 26,
+     "y": 144,
+     "w": 53,
+     "h": 39,
+     "px": 1086
+    },
+    "bayangan": {
+     "file": "potongan/war-machine/bayangan.png",
+     "x": 29,
+     "y": 263,
+     "w": 37,
+     "h": 12,
+     "px": 253
+    }
+   }
+  },
+  "falcon": {
+   "no": 11,
+   "nama": "Falcon",
+   "bagian": {
+    "badan": {
+     "file": "potongan/falcon/badan.png",
+     "x": 81,
+     "y": 117,
+     "w": 69,
+     "h": 58,
+     "px": 1201
+    },
+    "bayangan": {
+     "file": "potongan/falcon/bayangan.png",
+     "x": 81,
+     "y": 264,
+     "w": 69,
+     "h": 21,
+     "px": 477
+    }
+   }
+  },
+  "black-panther": {
+   "no": 12,
+   "nama": "Black Panther",
+   "bagian": {
+    "badan": {
+     "file": "potongan/black-panther/badan.png",
+     "x": 317,
+     "y": 187,
+     "w": 29,
+     "h": 53,
+     "px": 571
+    },
+    "bayangan": {
+     "file": "potongan/black-panther/bayangan.png",
+     "x": 317,
+     "y": 239,
+     "w": 29,
+     "h": 16,
+     "px": 232
+    }
+   }
+  },
+  "doctor-strange": {
+   "no": 13,
+   "nama": "Doctor Strange",
+   "bagian": {
+    "badan": {
+     "file": "potongan/doctor-strange/badan.png",
+     "x": 157,
+     "y": 129,
+     "w": 65,
+     "h": 63,
+     "px": 2996
+    },
+    "bayangan": {
+     "file": "potongan/doctor-strange/bayangan.png",
+     "x": 157,
+     "y": 259,
+     "w": 65,
+     "h": 19,
+     "px": 501
+    }
+   }
+  }
+ },
+ "catatan": "Tempel tiap bagian di (x, y) miliknya pada kanvas 362x294 -> identik dengan PNG asli (tanpa logo A)."
+}

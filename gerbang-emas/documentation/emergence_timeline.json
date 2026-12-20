@@ -1,0 +1,933 @@
+{
+ "fps": 30,
+ "frame_total": 1080,
+ "kanvas": [
+  362,
+  294
+ ],
+ "portal": {
+  "nama": "Gerbang Surya",
+  "pusat": [
+   181.0,
+   232.0
+  ],
+  "rx": 132.0,
+  "ry": 22.0,
+  "di_tanah": true
+ },
+ "fase_portal": [
+  {
+   "mulai": 1,
+   "akhir": 60,
+   "nama": "partikel",
+   "isi": "Partikel emas kecil muncul di tanah; garis energi tipis mulai menggambar lingkaran"
+  },
+  {
+   "mulai": 61,
+   "akhir": 120,
+   "nama": "mengembang",
+   "isi": "Lingkaran emas mengembang; cincin-cincin terbentuk dan mulai berputar"
+  },
+  {
+   "mulai": 121,
+   "akhir": 180,
+   "nama": "menyala",
+   "isi": "Bukaan makin terang; percikan dan aliran energi keluar"
+  },
+  {
+   "mulai": 181,
+   "akhir": 240,
+   "nama": "penuh",
+   "isi": "Ukuran penuh; bagian dalam menjadi pusaran emas; tiang cahaya naik"
+  },
+  {
+   "mulai": 241,
+   "akhir": 270,
+   "nama": "stabil",
+   "isi": "Portal stabil dan bersiap untuk hero pertama"
+  }
+ ],
+ "hero": [
+  {
+   "no": 1,
+   "nama": "Hawkeye",
+   "slug": "hawkeye",
+   "arketipe_brief": "The First Arrival",
+   "gaya_gerak": "langkah",
+   "frame": {
+    "jendela": [
+     271,
+     330
+    ],
+    "naik": [
+     271,
+     294
+    ],
+    "tempuh": [
+     295,
+     322
+    ],
+    "tiba": 322,
+    "denyut_akhir": null
+   },
+   "titik_keluar": [
+    105.2,
+    211.5
+   ],
+   "pusat_rumah": [
+    29.5,
+    219.5
+   ],
+   "ukuran_badan": [
+    33,
+    41
+   ],
+   "lintasan": {
+    "tipe": "langkah",
+    "hop": 0
+   },
+   "potongan": {
+    "badan": {
+     "file": "potongan/hawkeye/badan.png",
+     "x": 13,
+     "y": 199,
+     "w": 33,
+     "h": 41,
+     "px": 696
+    },
+    "bayangan": {
+     "file": "potongan/hawkeye/bayangan.png",
+     "x": 14,
+     "y": 239,
+     "w": 32,
+     "h": 16,
+     "px": 276
+    }
+   }
+  },
+  {
+   "no": 2,
+   "nama": "Iron Man",
+   "slug": "iron-man",
+   "arketipe_brief": "The Armored Arrival",
+   "gaya_gerak": "zirah",
+   "frame": {
+    "jendela": [
+     331,
+     390
+    ],
+    "naik": [
+     331,
+     354
+    ],
+    "tempuh": [
+     355,
+     382
+    ],
+    "tiba": 382,
+    "denyut_akhir": null
+   },
+   "titik_keluar": [
+    221.0,
+    215.5
+   ],
+   "pusat_rumah": [
+    261.0,
+    223.5
+   ],
+   "ukuran_badan": [
+    30,
+    33
+   ],
+   "lintasan": {
+    "tipe": "bezier_kubik",
+    "titik_kontrol": [
+     [
+      221.0,
+      215.5
+     ],
+     [
+      231.0,
+      199.5
+     ],
+     [
+      257.0,
+      209.5
+     ],
+     [
+      261.0,
+      223.5
+     ]
+    ]
+   },
+   "potongan": {
+    "badan": {
+     "file": "potongan/iron-man/badan.png",
+     "x": 246,
+     "y": 207,
+     "w": 30,
+     "h": 33,
+     "px": 541
+    },
+    "bayangan": {
+     "file": "potongan/iron-man/bayangan.png",
+     "x": 246,
+     "y": 239,
+     "w": 30,
+     "h": 13,
+     "px": 224
+    }
+   }
+  },
+  {
+   "no": 3,
+   "nama": "Captain America",
+   "slug": "captain-america",
+   "arketipe_brief": "Shield/Weapon Specialist",
+   "gaya_gerak": "perisai",
+   "frame": {
+    "jendela": [
+     391,
+     450
+    ],
+    "naik": [
+     391,
+     414
+    ],
+    "tempuh": [
+     415,
+     442
+    ],
+    "tiba": 442,
+    "denyut_akhir": null
+   },
+   "titik_keluar": [
+    150.8,
+    209.0
+   ],
+   "pusat_rumah": [
+    120.5,
+    217.0
+   ],
+   "ukuran_badan": [
+    33,
+    46
+   ],
+   "lintasan": {
+    "tipe": "parabola",
+    "hop": 16
+   },
+   "potongan": {
+    "badan": {
+     "file": "potongan/captain-america/badan.png",
+     "x": 104,
+     "y": 194,
+     "w": 33,
+     "h": 46,
+     "px": 819
+    },
+    "bayangan": {
+     "file": "potongan/captain-america/bayangan.png",
+     "x": 104,
+     "y": 239,
+     "w": 33,
+     "h": 18,
+     "px": 317
+    }
+   }
+  },
+  {
+   "no": 4,
+   "nama": "Vision",
+   "slug": "vision",
+   "arketipe_brief": "Cosmic Power Hero",
+   "gaya_gerak": "kosmik",
+   "frame": {
+    "jendela": [
+     451,
+     510
+    ],
+    "naik": [
+     451,
+     474
+    ],
+    "tempuh": [
+     475,
+     502
+    ],
+    "tiba": 502,
+    "denyut_akhir": null
+   },
+   "titik_keluar": [
+    250.8,
+    208.5
+   ],
+   "pusat_rumah": [
+    320.5,
+    153.5
+   ],
+   "ukuran_badan": [
+    41,
+    47
+   ],
+   "lintasan": {
+    "tipe": "bezier_kubik",
+    "titik_kontrol": [
+     [
+      250.8,
+      208.5
+     ],
+     [
+      261.2,
+      178.5
+     ],
+     [
+      299.6,
+      159.5
+     ],
+     [
+      320.5,
+      153.5
+     ]
+    ]
+   },
+   "potongan": {
+    "badan": {
+     "file": "potongan/vision/badan.png",
+     "x": 300,
+     "y": 130,
+     "w": 41,
+     "h": 47,
+     "px": 1092
+    },
+    "bayangan": {
+     "file": "potongan/vision/bayangan.png",
+     "x": 300,
+     "y": 263,
+     "w": 41,
+     "h": 17,
+     "px": 412
+    }
+   }
+  },
+  {
+   "no": 5,
+   "nama": "Thor",
+   "slug": "thor",
+   "arketipe_brief": "Thunder/Energy Hero",
+   "gaya_gerak": "petir",
+   "frame": {
+    "jendela": [
+     511,
+     570
+    ],
+    "naik": [
+     511,
+     534
+    ],
+    "tempuh": [
+     535,
+     562
+    ],
+    "tiba": 562,
+    "denyut_akhir": null
+   },
+   "titik_keluar": [
+    174.0,
+    203.5
+   ],
+   "pusat_rumah": [
+    167.0,
+    216.5
+   ],
+   "ukuran_badan": [
+    58,
+    57
+   ],
+   "lintasan": {
+    "tipe": "parabola",
+    "hop": 24
+   },
+   "potongan": {
+    "badan": {
+     "file": "potongan/thor/badan.png",
+     "x": 138,
+     "y": 188,
+     "w": 58,
+     "h": 57,
+     "px": 2027
+    },
+    "bayangan": {
+     "file": "potongan/thor/bayangan.png",
+     "x": 154,
+     "y": 239,
+     "w": 38,
+     "h": 18,
+     "px": 300
+    }
+   }
+  },
+  {
+   "no": 6,
+   "nama": "Scarlet Witch",
+   "slug": "scarlet-witch",
+   "arketipe_brief": "Mystic Hero",
+   "gaya_gerak": "mistik",
+   "frame": {
+    "jendela": [
+     571,
+     630
+    ],
+    "naik": [
+     571,
+     594
+    ],
+    "tempuh": [
+     595,
+     622
+    ],
+    "tiba": 622,
+    "denyut_akhir": null
+   },
+   "titik_keluar": [
+    127.5,
+    203.0
+   ],
+   "pusat_rumah": [
+    74.0,
+    216.0
+   ],
+   "ukuran_badan": [
+    54,
+    58
+   ],
+   "lintasan": {
+    "tipe": "bezier_kubik",
+    "titik_kontrol": [
+     [
+      127.5,
+      203.0
+     ],
+     [
+      111.5,
+      181.0
+     ],
+     [
+      80.0,
+      190.0
+     ],
+     [
+      74.0,
+      216.0
+     ]
+    ]
+   },
+   "potongan": {
+    "badan": {
+     "file": "potongan/scarlet-witch/badan.png",
+     "x": 47,
+     "y": 187,
+     "w": 54,
+     "h": 58,
+     "px": 2650
+    },
+    "bayangan": {
+     "file": "potongan/scarlet-witch/bayangan.png",
+     "x": 56,
+     "y": 241,
+     "w": 35,
+     "h": 15,
+     "px": 255
+    }
+   }
+  },
+  {
+   "no": 7,
+   "nama": "Black Widow",
+   "slug": "black-widow",
+   "arketipe_brief": "Fast Moving Hero",
+   "gaya_gerak": "cepat",
+   "frame": {
+    "jendela": [
+     631,
+     690
+    ],
+    "naik": [
+     631,
+     654
+    ],
+    "tempuh": [
+     655,
+     682
+    ],
+    "tiba": 682,
+    "denyut_akhir": null
+   },
+   "titik_keluar": [
+    238.2,
+    209.5
+   ],
+   "pusat_rumah": [
+    295.5,
+    217.5
+   ],
+   "ukuran_badan": [
+    31,
+    45
+   ],
+   "lintasan": {
+    "tipe": "parabola",
+    "hop": 4
+   },
+   "potongan": {
+    "badan": {
+     "file": "potongan/black-widow/badan.png",
+     "x": 280,
+     "y": 195,
+     "w": 31,
+     "h": 45,
+     "px": 655
+    },
+    "bayangan": {
+     "file": "potongan/black-widow/bayangan.png",
+     "x": 280,
+     "y": 240,
+     "w": 31,
+     "h": 17,
+     "px": 262
+    }
+   }
+  },
+  {
+   "no": 8,
+   "nama": "Hulk",
+   "slug": "hulk",
+   "arketipe_brief": "Heavy Power Hero",
+   "gaya_gerak": "berat",
+   "frame": {
+    "jendela": [
+     691,
+     750
+    ],
+    "naik": [
+     691,
+     714
+    ],
+    "tempuh": [
+     715,
+     742
+    ],
+    "tiba": 742,
+    "denyut_akhir": null
+   },
+   "titik_keluar": [
+    196.2,
+    204.0
+   ],
+   "pusat_rumah": [
+    211.5,
+    212.0
+   ],
+   "ukuran_badan": [
+    41,
+    56
+   ],
+   "lintasan": {
+    "tipe": "parabola",
+    "hop": 34
+   },
+   "potongan": {
+    "badan": {
+     "file": "potongan/hulk/badan.png",
+     "x": 191,
+     "y": 184,
+     "w": 41,
+     "h": 56,
+     "px": 1194
+    },
+    "bayangan": {
+     "file": "potongan/hulk/bayangan.png",
+     "x": 191,
+     "y": 239,
+     "w": 41,
+     "h": 22,
+     "px": 468
+    }
+   }
+  },
+  {
+   "no": 9,
+   "nama": "Spider-Man",
+   "slug": "spider-man",
+   "arketipe_brief": "Agile Hero",
+   "gaya_gerak": "lincah",
+   "frame": {
+    "jendela": [
+     751,
+     810
+    ],
+    "naik": [
+     751,
+     774
+    ],
+    "tempuh": [
+     775,
+     802
+    ],
+    "tiba": 802,
+    "denyut_akhir": null
+   },
+   "titik_keluar": [
+    220.5,
+    212.5
+   ],
+   "pusat_rumah": [
+    260.0,
+    169.5
+   ],
+   "ukuran_badan": [
+    46,
+    39
+   ],
+   "lintasan": {
+    "tipe": "bezier_kubik",
+    "titik_kontrol": [
+     [
+      220.5,
+      212.5
+     ],
+     [
+      224.4,
+      166.5
+     ],
+     [
+      242.0,
+      143.5
+     ],
+     [
+      260.0,
+      169.5
+     ]
+    ]
+   },
+   "potongan": {
+    "jaring": {
+     "file": "potongan/spider-man/jaring.png",
+     "x": 163,
+     "y": 0,
+     "w": 199,
+     "h": 150,
+     "px": 229
+    },
+    "bayangan_jaring": {
+     "file": "potongan/spider-man/bayangan_jaring.png",
+     "x": 210,
+     "y": 265,
+     "w": 130,
+     "h": 29,
+     "px": 87
+    },
+    "badan": {
+     "file": "potongan/spider-man/badan.png",
+     "x": 237,
+     "y": 150,
+     "w": 46,
+     "h": 39,
+     "px": 617
+    },
+    "bayangan": {
+     "file": "potongan/spider-man/bayangan.png",
+     "x": 238,
+     "y": 258,
+     "w": 35,
+     "h": 15,
+     "px": 246
+    }
+   }
+  },
+  {
+   "no": 10,
+   "nama": "War Machine",
+   "slug": "war-machine",
+   "arketipe_brief": "Fire/Energy Specialist",
+   "gaya_gerak": "api",
+   "frame": {
+    "jendela": [
+     811,
+     870
+    ],
+    "naik": [
+     811,
+     834
+    ],
+    "tempuh": [
+     835,
+     862
+    ],
+    "tiba": 862,
+    "denyut_akhir": null
+   },
+   "titik_keluar": [
+    116.8,
+    212.5
+   ],
+   "pusat_rumah": [
+    52.5,
+    163.5
+   ],
+   "ukuran_badan": [
+    53,
+    39
+   ],
+   "lintasan": {
+    "tipe": "bezier_kubik",
+    "titik_kontrol": [
+     [
+      116.8,
+      212.5
+     ],
+     [
+      103.9,
+      172.5
+     ],
+     [
+      78.5,
+      157.5
+     ],
+     [
+      52.5,
+      163.5
+     ]
+    ]
+   },
+   "potongan": {
+    "badan": {
+     "file": "potongan/war-machine/badan.png",
+     "x": 26,
+     "y": 144,
+     "w": 53,
+     "h": 39,
+     "px": 1086
+    },
+    "bayangan": {
+     "file": "potongan/war-machine/bayangan.png",
+     "x": 29,
+     "y": 263,
+     "w": 37,
+     "h": 12,
+     "px": 253
+    }
+   }
+  },
+  {
+   "no": 11,
+   "nama": "Falcon",
+   "slug": "falcon",
+   "arketipe_brief": "Flying Hero",
+   "gaya_gerak": "terbang",
+   "frame": {
+    "jendela": [
+     871,
+     930
+    ],
+    "naik": [
+     871,
+     894
+    ],
+    "tempuh": [
+     895,
+     922
+    ],
+    "tiba": 922,
+    "denyut_akhir": null
+   },
+   "titik_keluar": [
+    148.2,
+    203.0
+   ],
+   "pusat_rumah": [
+    115.5,
+    146.0
+   ],
+   "ukuran_badan": [
+    69,
+    58
+   ],
+   "lintasan": {
+    "tipe": "bezier_kubik",
+    "titik_kontrol": [
+     [
+      148.2,
+      203.0
+     ],
+     [
+      138.2,
+      153.0
+     ],
+     [
+      145.5,
+      122.0
+     ],
+     [
+      115.5,
+      146.0
+     ]
+    ]
+   },
+   "potongan": {
+    "badan": {
+     "file": "potongan/falcon/badan.png",
+     "x": 81,
+     "y": 117,
+     "w": 69,
+     "h": 58,
+     "px": 1201
+    },
+    "bayangan": {
+     "file": "potongan/falcon/bayangan.png",
+     "x": 81,
+     "y": 264,
+     "w": 69,
+     "h": 21,
+     "px": 477
+    }
+   }
+  },
+  {
+   "no": 12,
+   "nama": "Black Panther",
+   "slug": "black-panther",
+   "arketipe_brief": "Powerful Formation Hero",
+   "gaya_gerak": "kuat",
+   "frame": {
+    "jendela": [
+     931,
+     990
+    ],
+    "naik": [
+     931,
+     954
+    ],
+    "tempuh": [
+     955,
+     982
+    ],
+    "tiba": 982,
+    "denyut_akhir": null
+   },
+   "titik_keluar": [
+    256.2,
+    205.5
+   ],
+   "pusat_rumah": [
+    331.5,
+    213.5
+   ],
+   "ukuran_badan": [
+    29,
+    53
+   ],
+   "lintasan": {
+    "tipe": "parabola",
+    "hop": 26
+   },
+   "potongan": {
+    "badan": {
+     "file": "potongan/black-panther/badan.png",
+     "x": 317,
+     "y": 187,
+     "w": 29,
+     "h": 53,
+     "px": 571
+    },
+    "bayangan": {
+     "file": "potongan/black-panther/bayangan.png",
+     "x": 317,
+     "y": 239,
+     "w": 29,
+     "h": 16,
+     "px": 232
+    }
+   }
+  },
+  {
+   "no": 13,
+   "nama": "Doctor Strange",
+   "slug": "doctor-strange",
+   "arketipe_brief": "The Final Hero",
+   "gaya_gerak": "final",
+   "frame": {
+    "jendela": [
+     991,
+     1080
+    ],
+    "naik": [
+     991,
+     1035
+    ],
+    "tempuh": [
+     1036,
+     1060
+    ],
+    "tiba": 1060,
+    "denyut_akhir": 1058
+   },
+   "titik_keluar": [
+    189.0,
+    200.5
+   ],
+   "pusat_rumah": [
+    189.5,
+    160.5
+   ],
+   "ukuran_badan": [
+    65,
+    63
+   ],
+   "lintasan": {
+    "tipe": "bezier_kubik",
+    "titik_kontrol": [
+     [
+      189.0,
+      200.5
+     ],
+     [
+      189.0,
+      180.5
+     ],
+     [
+      189.5,
+      170.5
+     ],
+     [
+      189.5,
+      160.5
+     ]
+    ]
+   },
+   "potongan": {
+    "badan": {
+     "file": "potongan/doctor-strange/badan.png",
+     "x": 157,
+     "y": 129,
+     "w": 65,
+     "h": 63,
+     "px": 2996
+    },
+    "bayangan": {
+     "file": "potongan/doctor-strange/bayangan.png",
+     "x": 157,
+     "y": 259,
+     "w": 65,
+     "h": 19,
+     "px": 501
+    }
+   }
+  }
+ ],
+ "aturan": [
+  "Saat naik, hero hanya terlihat di atas tepi depan portal (mask_muncul.png).",
+  "Selama naik, hero berada di belakang hero yang sudah berdiri; setelah keluar, di depannya.",
+  "Di posisi rumah, setiap potongan ditempel di (x, y)-nya dan pikselnya identik dengan PNG asli."
+ ]
+}

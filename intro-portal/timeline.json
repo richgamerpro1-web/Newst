@@ -1,0 +1,821 @@
+{
+ "fps": 30,
+ "total_frame": 480,
+ "kanvas": [
+  362,
+  294
+ ],
+ "garis_tanah_y": 239,
+ "portal": {
+  "nama": "Celah Lembayung",
+  "pusat": [
+   190.0,
+   118.0
+  ],
+  "tinggi_maks": 128.0,
+  "lebar_maks": 54.0
+ },
+ "fase": {
+  "kosong": [
+   0,
+   44
+  ],
+  "gangguan": [
+   45,
+   65
+  ],
+  "retakan": [
+   66,
+   89
+  ],
+  "membuka": [
+   90,
+   116
+  ],
+  "tutup_lebar": [
+   384,
+   398
+  ],
+  "tutup_tinggi": [
+   398,
+   410
+  ],
+  "kilat": 410,
+  "tahan_akhir": [
+   411,
+   479
+  ]
+ },
+ "karakter": [
+  {
+   "nama": "doctor-strange",
+   "urutan": 1,
+   "jenis_gerak": "turun",
+   "file": {
+    "badan": {
+     "file": "potongan/doctor-strange/badan.png",
+     "x": 157,
+     "y": 129,
+     "w": 65,
+     "h": 63,
+     "px": 2996
+    },
+    "bayangan": {
+     "file": "potongan/doctor-strange/bayangan.png",
+     "x": 157,
+     "y": 259,
+     "w": 65,
+     "h": 19,
+     "px": 501
+    }
+   },
+   "pusat_rumah": [
+    189.5,
+    160.5
+   ],
+   "titik_keluar": [
+    190,
+    104
+   ],
+   "frame": {
+    "siluet_mulai": 117,
+    "menembus": [
+     132,
+     146
+    ],
+    "tempuh": [
+     147,
+     172
+    ],
+    "tiba": 172
+   },
+   "lintasan": {
+    "tipe": "bezier_kubik",
+    "titik_kontrol": [
+     [
+      190,
+      104
+     ],
+     [
+      190,
+      98
+     ],
+     [
+      189.5,
+      150.5
+     ],
+     [
+      189.5,
+      160.5
+     ]
+    ]
+   },
+   "bayangan": "tetap di tanah, x ikut badan, opasitas naik dari 0 ke 1 pada 40% akhir perjalanan"
+  },
+  {
+   "nama": "falcon",
+   "urutan": 2,
+   "jenis_gerak": "terbang",
+   "file": {
+    "badan": {
+     "file": "potongan/falcon/badan.png",
+     "x": 81,
+     "y": 117,
+     "w": 69,
+     "h": 58,
+     "px": 1201
+    },
+    "bayangan": {
+     "file": "potongan/falcon/bayangan.png",
+     "x": 81,
+     "y": 264,
+     "w": 69,
+     "h": 21,
+     "px": 477
+    }
+   },
+   "pusat_rumah": [
+    115.5,
+    146.0
+   ],
+   "titik_keluar": [
+    182,
+    86
+   ],
+   "frame": {
+    "siluet_mulai": 150,
+    "menembus": [
+     162,
+     173
+    ],
+    "tempuh": [
+     174,
+     203
+    ],
+    "tiba": 203
+   },
+   "lintasan": {
+    "tipe": "bezier_kubik",
+    "titik_kontrol": [
+     [
+      182,
+      86
+     ],
+     [
+      158.7,
+      64
+     ],
+     [
+      125.5,
+      120.0
+     ],
+     [
+      115.5,
+      146.0
+     ]
+    ]
+   },
+   "bayangan": "tetap di tanah, x ikut badan, opasitas naik dari 0 ke 1 pada 40% akhir perjalanan"
+  },
+  {
+   "nama": "vision",
+   "urutan": 3,
+   "jenis_gerak": "terbang",
+   "file": {
+    "badan": {
+     "file": "potongan/vision/badan.png",
+     "x": 300,
+     "y": 130,
+     "w": 41,
+     "h": 47,
+     "px": 1092
+    },
+    "bayangan": {
+     "file": "potongan/vision/bayangan.png",
+     "x": 300,
+     "y": 263,
+     "w": 41,
+     "h": 17,
+     "px": 412
+    }
+   },
+   "pusat_rumah": [
+    320.5,
+    153.5
+   ],
+   "titik_keluar": [
+    198,
+    90
+   ],
+   "frame": {
+    "siluet_mulai": 163,
+    "menembus": [
+     175,
+     186
+    ],
+    "tempuh": [
+     187,
+     216
+    ],
+    "tiba": 216
+   },
+   "lintasan": {
+    "tipe": "bezier_kubik",
+    "titik_kontrol": [
+     [
+      198,
+      90
+     ],
+     [
+      240.9,
+      68
+     ],
+     [
+      302.1,
+      127.5
+     ],
+     [
+      320.5,
+      153.5
+     ]
+    ]
+   },
+   "bayangan": "tetap di tanah, x ikut badan, opasitas naik dari 0 ke 1 pada 40% akhir perjalanan"
+  },
+  {
+   "nama": "war-machine",
+   "urutan": 4,
+   "jenis_gerak": "terbang",
+   "file": {
+    "badan": {
+     "file": "potongan/war-machine/badan.png",
+     "x": 26,
+     "y": 144,
+     "w": 53,
+     "h": 39,
+     "px": 1086
+    },
+    "bayangan": {
+     "file": "potongan/war-machine/bayangan.png",
+     "x": 29,
+     "y": 263,
+     "w": 37,
+     "h": 12,
+     "px": 253
+    }
+   },
+   "pusat_rumah": [
+    52.5,
+    163.5
+   ],
+   "titik_keluar": [
+    182,
+    100
+   ],
+   "frame": {
+    "siluet_mulai": 176,
+    "menembus": [
+     188,
+     199
+    ],
+    "tempuh": [
+     200,
+     229
+    ],
+    "tiba": 229
+   },
+   "lintasan": {
+    "tipe": "bezier_kubik",
+    "titik_kontrol": [
+     [
+      182,
+      100
+     ],
+     [
+      136.7,
+      78
+     ],
+     [
+      71.9,
+      137.5
+     ],
+     [
+      52.5,
+      163.5
+     ]
+    ]
+   },
+   "bayangan": "tetap di tanah, x ikut badan, opasitas naik dari 0 ke 1 pada 40% akhir perjalanan"
+  },
+  {
+   "nama": "spider-man",
+   "urutan": 5,
+   "jenis_gerak": "ayun",
+   "file": {
+    "jaring": {
+     "file": "potongan/spider-man/jaring.png",
+     "x": 163,
+     "y": 0,
+     "w": 199,
+     "h": 150,
+     "px": 229
+    },
+    "bayangan_jaring": {
+     "file": "potongan/spider-man/bayangan_jaring.png",
+     "x": 210,
+     "y": 265,
+     "w": 130,
+     "h": 29,
+     "px": 87
+    },
+    "badan": {
+     "file": "potongan/spider-man/badan.png",
+     "x": 237,
+     "y": 150,
+     "w": 46,
+     "h": 39,
+     "px": 617
+    },
+    "bayangan": {
+     "file": "potongan/spider-man/bayangan.png",
+     "x": 238,
+     "y": 258,
+     "w": 35,
+     "h": 15,
+     "px": 246
+    }
+   },
+   "pusat_rumah": [
+    260.0,
+    169.5
+   ],
+   "titik_keluar": [
+    198,
+    78
+   ],
+   "frame": {
+    "siluet_mulai": 189,
+    "menembus": [
+     201,
+     212
+    ],
+    "tempuh": [
+     213,
+     242
+    ],
+    "tiba": 242
+   },
+   "lintasan": {
+    "tipe": "bezier_kubik",
+    "titik_kontrol": [
+     [
+      198,
+      78
+     ],
+     [
+      208,
+      44
+     ],
+     [
+      226.0,
+      159.5
+     ],
+     [
+      260.0,
+      169.5
+     ]
+    ]
+   },
+   "bayangan": "tetap di tanah, x ikut badan, opasitas naik dari 0 ke 1 pada 40% akhir perjalanan"
+  },
+  {
+   "nama": "thor",
+   "urutan": 6,
+   "jenis_gerak": "lompat",
+   "file": {
+    "badan": {
+     "file": "potongan/thor/badan.png",
+     "x": 138,
+     "y": 188,
+     "w": 58,
+     "h": 57,
+     "px": 2027
+    },
+    "bayangan": {
+     "file": "potongan/thor/bayangan.png",
+     "x": 154,
+     "y": 239,
+     "w": 38,
+     "h": 18,
+     "px": 300
+    }
+   },
+   "pusat_rumah": [
+    167.0,
+    216.5
+   ],
+   "titik_keluar": [
+    184,
+    96
+   ],
+   "frame": {
+    "siluet_mulai": 202,
+    "menembus": [
+     214,
+     225
+    ],
+    "tempuh": [
+     226,
+     251
+    ],
+    "tiba": 251
+   },
+   "lintasan": {
+    "tipe": "parabola",
+    "rumus": "x = lerp(keluar.x, rumah.x, easeInOutSine(t)); y = lerp(keluar.y, rumah.y, t^1.8) - hop*4t(1-t)",
+    "hop": 26
+   },
+   "bayangan": "tetap di tanah, x ikut badan, opasitas naik dari 0 ke 1 pada 40% akhir perjalanan"
+  },
+  {
+   "nama": "hulk",
+   "urutan": 7,
+   "jenis_gerak": "lompat_berat",
+   "file": {
+    "badan": {
+     "file": "potongan/hulk/badan.png",
+     "x": 191,
+     "y": 184,
+     "w": 41,
+     "h": 56,
+     "px": 1194
+    },
+    "bayangan": {
+     "file": "potongan/hulk/bayangan.png",
+     "x": 191,
+     "y": 239,
+     "w": 41,
+     "h": 22,
+     "px": 468
+    }
+   },
+   "pusat_rumah": [
+    211.5,
+    212.0
+   ],
+   "titik_keluar": [
+    196,
+    92
+   ],
+   "frame": {
+    "siluet_mulai": 215,
+    "menembus": [
+     227,
+     238
+    ],
+    "tempuh": [
+     239,
+     266
+    ],
+    "tiba": 266
+   },
+   "lintasan": {
+    "tipe": "parabola",
+    "rumus": "x = lerp(keluar.x, rumah.x, easeInOutSine(t)); y = lerp(keluar.y, rumah.y, t^1.8) - hop*4t(1-t)",
+    "hop": 36
+   },
+   "bayangan": "tetap di tanah, x ikut badan, opasitas naik dari 0 ke 1 pada 40% akhir perjalanan"
+  },
+  {
+   "nama": "captain-america",
+   "urutan": 8,
+   "jenis_gerak": "lompat",
+   "file": {
+    "badan": {
+     "file": "potongan/captain-america/badan.png",
+     "x": 104,
+     "y": 194,
+     "w": 33,
+     "h": 46,
+     "px": 819
+    },
+    "bayangan": {
+     "file": "potongan/captain-america/bayangan.png",
+     "x": 104,
+     "y": 239,
+     "w": 33,
+     "h": 18,
+     "px": 317
+    }
+   },
+   "pusat_rumah": [
+    120.5,
+    217.0
+   ],
+   "titik_keluar": [
+    182,
+    104
+   ],
+   "frame": {
+    "siluet_mulai": 228,
+    "menembus": [
+     240,
+     251
+    ],
+    "tempuh": [
+     252,
+     278
+    ],
+    "tiba": 278
+   },
+   "lintasan": {
+    "tipe": "parabola",
+    "rumus": "x = lerp(keluar.x, rumah.x, easeInOutSine(t)); y = lerp(keluar.y, rumah.y, t^1.8) - hop*4t(1-t)",
+    "hop": 28
+   },
+   "bayangan": "tetap di tanah, x ikut badan, opasitas naik dari 0 ke 1 pada 40% akhir perjalanan"
+  },
+  {
+   "nama": "iron-man",
+   "urutan": 9,
+   "jenis_gerak": "melayang_turun",
+   "file": {
+    "badan": {
+     "file": "potongan/iron-man/badan.png",
+     "x": 246,
+     "y": 207,
+     "w": 30,
+     "h": 33,
+     "px": 541
+    },
+    "bayangan": {
+     "file": "potongan/iron-man/bayangan.png",
+     "x": 246,
+     "y": 239,
+     "w": 30,
+     "h": 13,
+     "px": 224
+    }
+   },
+   "pusat_rumah": [
+    261.0,
+    223.5
+   ],
+   "titik_keluar": [
+    198,
+    100
+   ],
+   "frame": {
+    "siluet_mulai": 241,
+    "menembus": [
+     253,
+     264
+    ],
+    "tempuh": [
+     265,
+     291
+    ],
+    "tiba": 291
+   },
+   "lintasan": {
+    "tipe": "bezier_kubik",
+    "titik_kontrol": [
+     [
+      198,
+      100
+     ],
+     [
+      229.5,
+      90
+     ],
+     [
+      261.0,
+      193.5
+     ],
+     [
+      261.0,
+      223.5
+     ]
+    ]
+   },
+   "bayangan": "tetap di tanah, x ikut badan, opasitas naik dari 0 ke 1 pada 40% akhir perjalanan"
+  },
+  {
+   "nama": "scarlet-witch",
+   "urutan": 10,
+   "jenis_gerak": "mengapung",
+   "file": {
+    "badan": {
+     "file": "potongan/scarlet-witch/badan.png",
+     "x": 47,
+     "y": 187,
+     "w": 54,
+     "h": 58,
+     "px": 2650
+    },
+    "bayangan": {
+     "file": "potongan/scarlet-witch/bayangan.png",
+     "x": 56,
+     "y": 241,
+     "w": 35,
+     "h": 15,
+     "px": 255
+    }
+   },
+   "pusat_rumah": [
+    74.0,
+    216.0
+   ],
+   "titik_keluar": [
+    182,
+    92
+   ],
+   "frame": {
+    "siluet_mulai": 254,
+    "menembus": [
+     266,
+     277
+    ],
+    "tempuh": [
+     278,
+     306
+    ],
+    "tiba": 306
+   },
+   "lintasan": {
+    "tipe": "bezier_kubik",
+    "titik_kontrol": [
+     [
+      182,
+      92
+     ],
+     [
+      149.6,
+      74
+     ],
+     [
+      84.0,
+      176.0
+     ],
+     [
+      74.0,
+      216.0
+     ]
+    ]
+   },
+   "bayangan": "tetap di tanah, x ikut badan, opasitas naik dari 0 ke 1 pada 40% akhir perjalanan"
+  },
+  {
+   "nama": "black-widow",
+   "urutan": 11,
+   "jenis_gerak": "lompat",
+   "file": {
+    "badan": {
+     "file": "potongan/black-widow/badan.png",
+     "x": 280,
+     "y": 195,
+     "w": 31,
+     "h": 45,
+     "px": 655
+    },
+    "bayangan": {
+     "file": "potongan/black-widow/bayangan.png",
+     "x": 280,
+     "y": 240,
+     "w": 31,
+     "h": 17,
+     "px": 262
+    }
+   },
+   "pusat_rumah": [
+    295.5,
+    217.5
+   ],
+   "titik_keluar": [
+    198,
+    98
+   ],
+   "frame": {
+    "siluet_mulai": 267,
+    "menembus": [
+     279,
+     290
+    ],
+    "tempuh": [
+     291,
+     317
+    ],
+    "tiba": 317
+   },
+   "lintasan": {
+    "tipe": "parabola",
+    "rumus": "x = lerp(keluar.x, rumah.x, easeInOutSine(t)); y = lerp(keluar.y, rumah.y, t^1.8) - hop*4t(1-t)",
+    "hop": 26
+   },
+   "bayangan": "tetap di tanah, x ikut badan, opasitas naik dari 0 ke 1 pada 40% akhir perjalanan"
+  },
+  {
+   "nama": "hawkeye",
+   "urutan": 12,
+   "jenis_gerak": "lompat",
+   "file": {
+    "badan": {
+     "file": "potongan/hawkeye/badan.png",
+     "x": 13,
+     "y": 199,
+     "w": 33,
+     "h": 41,
+     "px": 696
+    },
+    "bayangan": {
+     "file": "potongan/hawkeye/bayangan.png",
+     "x": 14,
+     "y": 239,
+     "w": 32,
+     "h": 16,
+     "px": 276
+    }
+   },
+   "pusat_rumah": [
+    29.5,
+    219.5
+   ],
+   "titik_keluar": [
+    182,
+    108
+   ],
+   "frame": {
+    "siluet_mulai": 280,
+    "menembus": [
+     292,
+     303
+    ],
+    "tempuh": [
+     304,
+     332
+    ],
+    "tiba": 332
+   },
+   "lintasan": {
+    "tipe": "parabola",
+    "rumus": "x = lerp(keluar.x, rumah.x, easeInOutSine(t)); y = lerp(keluar.y, rumah.y, t^1.8) - hop*4t(1-t)",
+    "hop": 30
+   },
+   "bayangan": "tetap di tanah, x ikut badan, opasitas naik dari 0 ke 1 pada 40% akhir perjalanan"
+  },
+  {
+   "nama": "black-panther",
+   "urutan": 13,
+   "jenis_gerak": "lompat",
+   "file": {
+    "badan": {
+     "file": "potongan/black-panther/badan.png",
+     "x": 317,
+     "y": 187,
+     "w": 29,
+     "h": 53,
+     "px": 571
+    },
+    "bayangan": {
+     "file": "potongan/black-panther/bayangan.png",
+     "x": 317,
+     "y": 239,
+     "w": 29,
+     "h": 16,
+     "px": 232
+    }
+   },
+   "pusat_rumah": [
+    331.5,
+    213.5
+   ],
+   "titik_keluar": [
+    198,
+    106
+   ],
+   "frame": {
+    "siluet_mulai": 293,
+    "menembus": [
+     305,
+     316
+    ],
+    "tempuh": [
+     317,
+     344
+    ],
+    "tiba": 344
+   },
+   "lintasan": {
+    "tipe": "parabola",
+    "rumus": "x = lerp(keluar.x, rumah.x, easeInOutSine(t)); y = lerp(keluar.y, rumah.y, t^1.8) - hop*4t(1-t)",
+    "hop": 32
+   },
+   "bayangan": "tetap di tanah, x ikut badan, opasitas naik dari 0 ke 1 pada 40% akhir perjalanan"
+  }
+ ],
+ "catatan": [
+  "Semua posisi dalam piksel kanvas asli 362x294 (sebelum diperbesar).",
+  "Pada posisi rumah, setiap potongan ditempel di (x, y) miliknya dan hasilnya identik dengan PNG asli.",
+  "Frame 411-479: tampilkan PNG asli apa adanya."
+ ]
+}

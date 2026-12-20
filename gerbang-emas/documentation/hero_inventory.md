@@ -1,0 +1,27 @@
+# Inventaris 13 hero
+
+Sumber utama: `dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png` (362×294 RGBA, md5 `69772dd96704e70a1c7fddef6fc74646`). File ini tidak diubah.
+
+| # | Nama | File asli | Tampilan di aset | Gaya gerak | Frame | Posisi formasi (pusat badan; kotak) |
+|---|---|---|---|---|---|---|
+| 01 | Hawkeye | `dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png` (wilayah x13–45, y199–239); `avengers-13/hawkeye.png`; `heroes/hawkeye.png`; `assets/original_heroes/hawkeye/` | Pakaian ungu-hitam, rambut cokelat, busur ungu di tangan, tempat anak panah di punggung. | The First Arrival: langkah | 271–330 | (29.5, 219.5); x13–45, y199–239 |
+| 02 | Iron Man | `dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png` (wilayah x246–275, y207–239); `avengers-13/iron-man.png`; `heroes/iron-man.png`; `assets/original_heroes/iron-man/` | Zirah merah-emas, pose mendarat setengah berjongkok, satu tangan ke bawah. | The Armored Arrival: zirah | 331–390 | (261.0, 223.5); x246–275, y207–239 |
+| 03 | Captain America | `dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png` (wilayah x104–136, y194–239); `avengers-13/captain-america.png`; `heroes/captain-america.png`; `assets/original_heroes/captain-america/` | Baju biru bintang putih, garis merah-putih, helm biru, perisai bundar merah-putih-biru di lengan kiri. | Shield/Weapon Specialist: perisai | 391–450 | (120.5, 217.0); x104–136, y194–239 |
+| 04 | Vision | `dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png` (wilayah x300–340, y130–176); `avengers-13/vision.png`; `heroes/vision.png`; `assets/original_heroes/vision/` | Tubuh hijau-merah, jubah kuning, melayang dengan kedua tangan terbuka. | Cosmic Power Hero: kosmik | 451–510 | (320.5, 153.5); x300–340, y130–176 |
+| 05 | Thor | `dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png` (wilayah x138–195, y188–244); `avengers-13/thor.png`; `heroes/thor.png`; `assets/original_heroes/thor/` | Zirah gelap, jubah merah, rambut pirang, kilatan petir biru muda di sekelilingnya. | Thunder/Energy Hero: petir | 511–570 | (167.0, 216.5); x138–195, y188–244 |
+| 06 | Scarlet Witch | `dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png` (wilayah x47–100, y187–244); `avengers-13/scarlet-witch.png`; `heroes/scarlet-witch.png`; `assets/original_heroes/scarlet-witch/` | Mantel merah, rambut merah kecokelatan, pusaran energi merah muda di sekeliling tubuh. | Mystic Hero: mistik | 571–630 | (74.0, 216.0); x47–100, y187–244 |
+| 07 | Black Widow | `dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png` (wilayah x280–310, y195–239); `avengers-13/black-widow.png`; `heroes/black-widow.png`; `assets/original_heroes/black-widow/` | Setelan hitam, rambut merah, tongkat di kedua tangan. | Fast Moving Hero: cepat | 631–690 | (295.5, 217.5); x280–310, y195–239 |
+| 08 | Hulk | `dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png` (wilayah x191–231, y184–239); `avengers-13/hulk.png`; `heroes/hulk.png`; `assets/original_heroes/hulk/` | Kulit hijau, celana ungu gelap, tubuh paling besar, kepalan siap. | Heavy Power Hero: berat | 691–750 | (211.5, 212.0); x191–231, y184–239 |
+| 09 | Spider-Man | `dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png` (wilayah x237–282, y150–188); `avengers-13/spider-man.png`; `heroes/spider-man.png`; `assets/original_heroes/spider-man/` | Setelan merah-biru, tergantung pada dua tali jaring (ke tepi atas dan ke kanan atas). | Agile Hero: lincah | 751–810 | (260.0, 169.5); x237–282, y150–188 |
+| 10 | War Machine | `dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png` (wilayah x26–78, y144–182); `avengers-13/war-machine.png`; `heroes/war-machine.png`; `assets/original_heroes/war-machine/` | Zirah abu-abu perak, terbang mendatar dengan semburan api oranye dari pendorong. | Fire/Energy Specialist: api | 811–870 | (52.5, 163.5); x26–78, y144–182 |
+| 11 | Falcon | `dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png` (wilayah x81–149, y117–174); `avengers-13/falcon.png`; `heroes/falcon.png`; `assets/original_heroes/falcon/` | Sayap abu-abu-merah terbentang, setelan gelap, drone kecil di atasnya. | Flying Hero: terbang | 871–930 | (115.5, 146.0); x81–149, y117–174 |
+| 12 | Black Panther | `dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png` (wilayah x317–345, y187–239); `avengers-13/black-panther.png`; `heroes/black-panther.png`; `assets/original_heroes/black-panther/` | Setelan hitam penuh, pose siaga. | Powerful Formation Hero: kuat | 931–990 | (331.5, 213.5); x317–345, y187–239 |
+| 13 | Doctor Strange | `dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png` (wilayah x157–221, y129–191); `avengers-13/doctor-strange.png`; `heroes/doctor-strange.png`; `assets/original_heroes/doctor-strange/` | Jubah merah, tunik biru, lingkaran sihir emas di sekeliling tubuh. | The Final Hero: final | 991–1080 | (189.5, 160.5); x157–221, y129–191 |
+
+## Bagian per hero (piksel persis dari PNG asli)
+Setiap hero punya `badan.png` dan `bayangan.png` di `assets/original_heroes/<hero>/`. Spider-Man juga punya `jaring.png` dan `bayangan_jaring.png`.
+Posisi (x, y) setiap bagian ada di `assets/original_heroes/manifest.json`. Semua bagian sudah disusun ulang dan hasilnya identik piksel demi piksel dengan PNG asli. Logo A di latar tidak dipakai.
+
+## Catatan tentang folder lain di repo
+- `avengers-13/*.png`: potongan 4× yang **warnanya sudah berbeda** dari PNG asli (Doctor Strange berbeda di semua piksel, Iron Man 6,6%, Spider-Man 2%, Vision 1,1%, War Machine 1,5%, Falcon 1%). Jangan dipakai bila hasilnya harus persis.
+- `heroes/*.png`: versi 1024×1024 per hero dengan nama yang sama.
