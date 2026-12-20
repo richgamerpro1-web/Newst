@@ -90,6 +90,9 @@ val requireRustInTests: String = System.getenv("NEWST_REQUIRE_RUST") ?: "false"
 tasks.withType<Test>().configureEach {
   systemProperty("java.library.path", rustHostLibDir)
   systemProperty("newst.requireRust", requireRustInTests)
+  systemProperty("roborazzi.test.record", "true")
+  systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+  systemProperty("robolectric.screenshot.hwrdr.native", "true")
 }
 
 // Room mengekspor skema database tiap versi ke app/schemas/ supaya migrasi bisa diuji & dilacak.
@@ -169,6 +172,9 @@ dependencies {
   testImplementation(libs.json)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.robolectric)
+  // Screenshot UI di JVM (Roborazzi, MIT) — hasilnya dicetak di log CI.
+  testImplementation("io.github.takahirom.roborazzi:roborazzi:1.43.0")
+  testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.43.0")
   androidTestImplementation(platform(libs.androidx.compose.bom))
   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
   androidTestImplementation(libs.androidx.espresso.core)

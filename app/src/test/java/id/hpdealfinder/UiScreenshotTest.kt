@@ -1,6 +1,5 @@
 package id.hpdealfinder
 
-import android.graphics.Bitmap
 import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -10,8 +9,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -50,10 +50,6 @@ class UiScreenshotTest {
     private val outDir = File("build/ui-shots").apply { mkdirs() }
     private val now = 1_797_700_000_000L
 
-    private fun save(name: String, bitmap: Bitmap) {
-        File(outDir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        println("UI-SHOT saved $name ${bitmap.width}x${bitmap.height}")
-    }
 
     private fun shoot(name: String, dark: Boolean, content: @Composable () -> Unit) {
         runCatching {
@@ -65,7 +61,11 @@ class UiScreenshotTest {
                 }
             }
             compose.mainClock.advanceTimeBy(1_500)
-            save(name, compose.onRoot().captureToImage().asAndroidBitmap())
+            compose.onRoot().captureRoboImage(
+                filePath = File(outDir, "$name.png").path,
+                roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
+            )
+            println("UI-SHOT saved $name")
         }.onFailure { println("UI-SHOT gagal $name: " + it.stackTraceToString().lines().take(40).joinToString(" | ")) }
     }
 
@@ -151,9 +151,11 @@ class UiFullAppScreenshotTest {
                 app.mainClock.advanceTimeBy(200)
                 shadowOf(Looper.getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS)
             }
-            val bmp = app.onRoot().captureToImage().asAndroidBitmap()
             val out = File("build/ui-shots").apply { mkdirs() }
-            File(out, "app-full.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            app.onRoot().captureRoboImage(
+                filePath = File(out, "app-full.png").path,
+                roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
+            )
             println("UI-SHOT saved app-full")
         }.onFailure { println("UI-SHOT gagal app-full: " + it.stackTraceToString().lines().take(40).joinToString(" | ")) }
     }
