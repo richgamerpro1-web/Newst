@@ -1,0 +1,128 @@
+{
+ "character": "iron_man",
+ "animation": "idle",
+ "direction": "front (original pose)",
+ "image": "iron_man_idle_sheet_1x.png",
+ "image_4x": "iron_man_idle_sheet_4x.png",
+ "frame_width": 42,
+ "frame_height": 49,
+ "frame_count": 16,
+ "frame_ms": 110,
+ "fps": 9.09,
+ "loop": true,
+ "filter": "nearest",
+ "frames": [
+  {
+   "index": 0,
+   "x": 0,
+   "y": 0,
+   "w": 42,
+   "h": 49
+  },
+  {
+   "index": 1,
+   "x": 42,
+   "y": 0,
+   "w": 42,
+   "h": 49
+  },
+  {
+   "index": 2,
+   "x": 84,
+   "y": 0,
+   "w": 42,
+   "h": 49
+  },
+  {
+   "index": 3,
+   "x": 126,
+   "y": 0,
+   "w": 42,
+   "h": 49
+  },
+  {
+   "index": 4,
+   "x": 168,
+   "y": 0,
+   "w": 42,
+   "h": 49
+  },
+  {
+   "index": 5,
+   "x": 210,
+   "y": 0,
+   "w": 42,
+   "h": 49
+  },
+  {
+   "index": 6,
+   "x": 252,
+   "y": 0,
+   "w": 42,
+   "h": 49
+  },
+  {
+   "index": 7,
+   "x": 294,
+   "y": 0,
+   "w": 42,
+   "h": 49
+  },
+  {
+   "index": 8,
+   "x": 336,
+   "y": 0,
+   "w": 42,
+   "h": 49
+  },
+  {
+   "index": 9,
+   "x": 378,
+   "y": 0,
+   "w": 42,
+   "h": 49
+  },
+  {
+   "index": 10,
+   "x": 420,
+   "y": 0,
+   "w": 42,
+   "h": 49
+  },
+  {
+   "index": 11,
+   "x": 462,
+   "y": 0,
+   "w": 42,
+   "h": 49
+  },
+  {
+   "index": 12,
+   "x": 504,
+   "y": 0,
+   "w": 42,
+   "h": 49
+  },
+  {
+   "index": 13,
+   "x": 546,
+   "y": 0,
+   "w": 42,
+   "h": 49
+  },
+  {
+   "index": 14,
+   "x": 588,
+   "y": 0,
+   "w": 42,
+   "h": 49
+  },
+  {
+   "index": 15,
+   "x": 630,
+   "y": 0,
+   "w": 42,
+   "h": 49
+  }
+ ]
+}

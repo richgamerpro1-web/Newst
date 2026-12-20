@@ -1,0 +1,249 @@
+[
+ {
+  "character": "captain-america",
+  "mode": "stand",
+  "frames": 16,
+  "distinct_frames": 8,
+  "new_rgb": 0,
+  "touches_new_edge": false,
+  "min_opaque_delta": -22,
+  "max_opaque_delta": 30,
+  "sink_row": 48,
+  "sink_row_cost": 0,
+  "mid_row": 35,
+  "mid_row_cost": 25,
+  "crackle_pieces": 0,
+  "size": [
+   45,
+   60
+  ]
+ },
+ {
+  "character": "black-panther",
+  "mode": "stand",
+  "frames": 16,
+  "distinct_frames": 6,
+  "new_rgb": 0,
+  "touches_new_edge": false,
+  "min_opaque_delta": -4,
+  "max_opaque_delta": 13,
+  "sink_row": 38,
+  "sink_row_cost": 1,
+  "mid_row": 29,
+  "mid_row_cost": 22,
+  "crackle_pieces": 0,
+  "size": [
+   41,
+   54
+  ]
+ },
+ {
+  "character": "hawkeye",
+  "mode": "stand",
+  "frames": 16,
+  "distinct_frames": 8,
+  "new_rgb": 0,
+  "touches_new_edge": false,
+  "min_opaque_delta": -11,
+  "max_opaque_delta": 19,
+  "sink_row": 44,
+  "sink_row_cost": 2,
+  "mid_row": 26,
+  "mid_row_cost": 20,
+  "crackle_pieces": 0,
+  "size": [
+   45,
+   55
+  ]
+ },
+ {
+  "character": "hulk",
+  "mode": "stand",
+  "frames": 16,
+  "distinct_frames": 6,
+  "new_rgb": 0,
+  "touches_new_edge": false,
+  "min_opaque_delta": -12,
+  "max_opaque_delta": 24,
+  "sink_row": 54,
+  "sink_row_cost": 5,
+  "mid_row": 27,
+  "mid_row_cost": 16,
+  "crackle_pieces": 0,
+  "size": [
+   54,
+   71
+  ]
+ },
+ {
+  "character": "thor",
+  "mode": "stand",
+  "frames": 16,
+  "distinct_frames": 10,
+  "new_rgb": 0,
+  "touches_new_edge": false,
+  "min_opaque_delta": 0,
+  "max_opaque_delta": 106,
+  "sink_row": 55,
+  "sink_row_cost": 5,
+  "mid_row": 35,
+  "mid_row_cost": 34,
+  "crackle_pieces": 2,
+  "size": [
+   64,
+   63
+  ]
+ },
+ {
+  "character": "black-widow",
+  "mode": "stand",
+  "frames": 16,
+  "distinct_frames": 8,
+  "new_rgb": 0,
+  "touches_new_edge": false,
+  "min_opaque_delta": -8,
+  "max_opaque_delta": 13,
+  "sink_row": 47,
+  "sink_row_cost": 0,
+  "mid_row": 27,
+  "mid_row_cost": 14,
+  "crackle_pieces": 0,
+  "size": [
+   43,
+   59
+  ]
+ },
+ {
+  "character": "scarlet-witch",
+  "mode": "stand",
+  "frames": 16,
+  "distinct_frames": 11,
+  "new_rgb": 0,
+  "touches_new_edge": false,
+  "min_opaque_delta": -10,
+  "max_opaque_delta": 7,
+  "sink_row": 50,
+  "sink_row_cost": 9,
+  "mid_row": 41,
+  "mid_row_cost": 13,
+  "crackle_pieces": 3,
+  "size": [
+   59,
+   65
+  ]
+ },
+ {
+  "character": "iron-man",
+  "mode": "stand",
+  "frames": 16,
+  "distinct_frames": 8,
+  "new_rgb": 0,
+  "touches_new_edge": false,
+  "min_opaque_delta": -10,
+  "max_opaque_delta": 31,
+  "sink_row": 31,
+  "sink_row_cost": 10,
+  "mid_row": 22,
+  "mid_row_cost": 25,
+  "crackle_pieces": 0,
+  "size": [
+   42,
+   49
+  ]
+ },
+ {
+  "character": "vision",
+  "mode": "float",
+  "frames": 16,
+  "distinct_frames": 10,
+  "new_rgb": 0,
+  "touches_new_edge": false,
+  "min_opaque_delta": -36,
+  "max_opaque_delta": 36,
+  "sink_row": null,
+  "sink_row_cost": null,
+  "mid_row": null,
+  "mid_row_cost": null,
+  "crackle_pieces": 0,
+  "size": [
+   53,
+   58
+  ]
+ },
+ {
+  "character": "falcon",
+  "mode": "float",
+  "frames": 16,
+  "distinct_frames": 14,
+  "new_rgb": 0,
+  "touches_new_edge": false,
+  "min_opaque_delta": -2,
+  "max_opaque_delta": 6,
+  "sink_row": null,
+  "sink_row_cost": null,
+  "mid_row": null,
+  "mid_row_cost": null,
+  "crackle_pieces": 0,
+  "size": [
+   80,
+   69
+  ]
+ },
+ {
+  "character": "war-machine",
+  "mode": "float",
+  "frames": 16,
+  "distinct_frames": 9,
+  "new_rgb": 0,
+  "touches_new_edge": false,
+  "min_opaque_delta": 0,
+  "max_opaque_delta": 0,
+  "sink_row": null,
+  "sink_row_cost": null,
+  "mid_row": null,
+  "mid_row_cost": null,
+  "crackle_pieces": 0,
+  "size": [
+   57,
+   48
+  ]
+ },
+ {
+  "character": "spider-man",
+  "mode": "float",
+  "frames": 16,
+  "distinct_frames": 10,
+  "new_rgb": 0,
+  "touches_new_edge": false,
+  "min_opaque_delta": -13,
+  "max_opaque_delta": 11,
+  "sink_row": null,
+  "sink_row_cost": null,
+  "mid_row": null,
+  "mid_row_cost": null,
+  "crackle_pieces": 0,
+  "size": [
+   53,
+   53
+  ]
+ },
+ {
+  "character": "doctor-strange",
+  "mode": "float",
+  "frames": 16,
+  "distinct_frames": 16,
+  "new_rgb": 0,
+  "touches_new_edge": false,
+  "min_opaque_delta": -2,
+  "max_opaque_delta": 2,
+  "sink_row": null,
+  "sink_row_cost": null,
+  "mid_row": null,
+  "mid_row_cost": null,
+  "crackle_pieces": 0,
+  "size": [
+   78,
+   68
+  ]
+ }
+]

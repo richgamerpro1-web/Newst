@@ -1,0 +1,113 @@
+{
+ "animation": "idle",
+ "frame_count": 16,
+ "frame_ms": 110,
+ "loop": true,
+ "direction": "original pose only",
+ "characters": {
+  "iron_man": {
+   "sheet": "iron-man/out/idle/iron_man_idle_sheet_1x.png",
+   "manifest": "iron-man/out/idle/iron_man_idle.json",
+   "frame_width": 42,
+   "frame_height": 49,
+   "mode": "stand",
+   "distinct_frames": 8
+  },
+  "war_machine": {
+   "sheet": "war-machine/out/idle/war_machine_idle_sheet_1x.png",
+   "manifest": "war-machine/out/idle/war_machine_idle.json",
+   "frame_width": 57,
+   "frame_height": 48,
+   "mode": "float",
+   "distinct_frames": 9
+  },
+  "falcon": {
+   "sheet": "falcon/out/idle/falcon_idle_sheet_1x.png",
+   "manifest": "falcon/out/idle/falcon_idle.json",
+   "frame_width": 80,
+   "frame_height": 69,
+   "mode": "float",
+   "distinct_frames": 14
+  },
+  "doctor_strange": {
+   "sheet": "doctor-strange/out/idle/doctor_strange_idle_sheet_1x.png",
+   "manifest": "doctor-strange/out/idle/doctor_strange_idle.json",
+   "frame_width": 78,
+   "frame_height": 68,
+   "mode": "float",
+   "distinct_frames": 16
+  },
+  "spider_man": {
+   "sheet": "spider-man/out/idle/spider_man_idle_sheet_1x.png",
+   "manifest": "spider-man/out/idle/spider_man_idle.json",
+   "frame_width": 53,
+   "frame_height": 53,
+   "mode": "float",
+   "distinct_frames": 10
+  },
+  "vision": {
+   "sheet": "vision/out/idle/vision_idle_sheet_1x.png",
+   "manifest": "vision/out/idle/vision_idle.json",
+   "frame_width": 53,
+   "frame_height": 58,
+   "mode": "float",
+   "distinct_frames": 10
+  },
+  "hawkeye": {
+   "sheet": "hawkeye/out/idle/hawkeye_idle_sheet_1x.png",
+   "manifest": "hawkeye/out/idle/hawkeye_idle.json",
+   "frame_width": 45,
+   "frame_height": 55,
+   "mode": "stand",
+   "distinct_frames": 8
+  },
+  "scarlet_witch": {
+   "sheet": "scarlet-witch/out/idle/scarlet_witch_idle_sheet_1x.png",
+   "manifest": "scarlet-witch/out/idle/scarlet_witch_idle.json",
+   "frame_width": 59,
+   "frame_height": 65,
+   "mode": "stand",
+   "distinct_frames": 11
+  },
+  "captain_america": {
+   "sheet": "captain-america/out/idle/captain_america_idle_sheet_1x.png",
+   "manifest": "captain-america/out/idle/captain_america_idle.json",
+   "frame_width": 45,
+   "frame_height": 60,
+   "mode": "stand",
+   "distinct_frames": 8
+  },
+  "thor": {
+   "sheet": "thor/out/idle/thor_idle_sheet_1x.png",
+   "manifest": "thor/out/idle/thor_idle.json",
+   "frame_width": 64,
+   "frame_height": 63,
+   "mode": "stand",
+   "distinct_frames": 10
+  },
+  "hulk": {
+   "sheet": "hulk/out/idle/hulk_idle_sheet_1x.png",
+   "manifest": "hulk/out/idle/hulk_idle.json",
+   "frame_width": 54,
+   "frame_height": 71,
+   "mode": "stand",
+   "distinct_frames": 6
+  },
+  "black_widow": {
+   "sheet": "black-widow/out/idle/black_widow_idle_sheet_1x.png",
+   "manifest": "black-widow/out/idle/black_widow_idle.json",
+   "frame_width": 43,
+   "frame_height": 59,
+   "mode": "stand",
+   "distinct_frames": 8
+  },
+  "black_panther": {
+   "sheet": "black-panther/out/idle/black_panther_idle_sheet_1x.png",
+   "manifest": "black-panther/out/idle/black_panther_idle.json",
+   "frame_width": 41,
+   "frame_height": 54,
+   "mode": "stand",
+   "distinct_frames": 6
+  }
+ }
+}

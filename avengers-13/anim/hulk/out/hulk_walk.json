@@ -1,0 +1,72 @@
+{
+ "character": "hulk",
+ "animation": "walk_in_place",
+ "direction": "front (original pose)",
+ "image": "hulk_walk_sheet_1x.png",
+ "image_4x": "hulk_walk_sheet_4x.png",
+ "frame_width": 54,
+ "frame_height": 71,
+ "frame_count": 8,
+ "frame_ms": 120,
+ "fps": 8.33,
+ "loop": true,
+ "filter": "nearest",
+ "frames": [
+  {
+   "index": 0,
+   "x": 0,
+   "y": 0,
+   "w": 54,
+   "h": 71
+  },
+  {
+   "index": 1,
+   "x": 54,
+   "y": 0,
+   "w": 54,
+   "h": 71
+  },
+  {
+   "index": 2,
+   "x": 108,
+   "y": 0,
+   "w": 54,
+   "h": 71
+  },
+  {
+   "index": 3,
+   "x": 162,
+   "y": 0,
+   "w": 54,
+   "h": 71
+  },
+  {
+   "index": 4,
+   "x": 216,
+   "y": 0,
+   "w": 54,
+   "h": 71
+  },
+  {
+   "index": 5,
+   "x": 270,
+   "y": 0,
+   "w": 54,
+   "h": 71
+  },
+  {
+   "index": 6,
+   "x": 324,
+   "y": 0,
+   "w": 54,
+   "h": 71
+  },
+  {
+   "index": 7,
+   "x": 378,
+   "y": 0,
+   "w": 54,
+   "h": 71
+  }
+ ]
+}

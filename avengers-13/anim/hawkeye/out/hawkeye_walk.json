@@ -1,0 +1,72 @@
+{
+ "character": "hawkeye",
+ "animation": "walk_in_place",
+ "direction": "front (original pose)",
+ "image": "hawkeye_walk_sheet_1x.png",
+ "image_4x": "hawkeye_walk_sheet_4x.png",
+ "frame_width": 45,
+ "frame_height": 55,
+ "frame_count": 8,
+ "frame_ms": 120,
+ "fps": 8.33,
+ "loop": true,
+ "filter": "nearest",
+ "frames": [
+  {
+   "index": 0,
+   "x": 0,
+   "y": 0,
+   "w": 45,
+   "h": 55
+  },
+  {
+   "index": 1,
+   "x": 45,
+   "y": 0,
+   "w": 45,
+   "h": 55
+  },
+  {
+   "index": 2,
+   "x": 90,
+   "y": 0,
+   "w": 45,
+   "h": 55
+  },
+  {
+   "index": 3,
+   "x": 135,
+   "y": 0,
+   "w": 45,
+   "h": 55
+  },
+  {
+   "index": 4,
+   "x": 180,
+   "y": 0,
+   "w": 45,
+   "h": 55
+  },
+  {
+   "index": 5,
+   "x": 225,
+   "y": 0,
+   "w": 45,
+   "h": 55
+  },
+  {
+   "index": 6,
+   "x": 270,
+   "y": 0,
+   "w": 45,
+   "h": 55
+  },
+  {
+   "index": 7,
+   "x": 315,
+   "y": 0,
+   "w": 45,
+   "h": 55
+  }
+ ]
+}
