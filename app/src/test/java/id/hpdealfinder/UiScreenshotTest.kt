@@ -66,7 +66,7 @@ class UiScreenshotTest {
             }
             compose.mainClock.advanceTimeBy(1_500)
             save(name, compose.onRoot().captureToImage().asAndroidBitmap())
-        }.onFailure { println("UI-SHOT gagal $name: $it") }
+        }.onFailure { println("UI-SHOT gagal $name: " + it.stackTraceToString().lines().take(40).joinToString(" | ")) }
     }
 
     private fun sample(id: String, title: String, mall: String, kategori: KategoriPromo, effort: EffortLevel,
@@ -155,6 +155,6 @@ class UiFullAppScreenshotTest {
             val out = File("build/ui-shots").apply { mkdirs() }
             File(out, "app-full.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
             println("UI-SHOT saved app-full")
-        }.onFailure { println("UI-SHOT gagal app-full: $it") }
+        }.onFailure { println("UI-SHOT gagal app-full: " + it.stackTraceToString().lines().take(40).joinToString(" | ")) }
     }
 }
