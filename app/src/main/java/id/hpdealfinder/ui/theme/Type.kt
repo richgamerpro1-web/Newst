@@ -8,17 +8,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import id.hpdealfinder.R
 
-val DisplayFontFamily = FontFamily(
-    Font(R.font.plus_jakarta_sans, FontWeight.Normal),
-    Font(R.font.plus_jakarta_sans, FontWeight.SemiBold),
-    Font(R.font.plus_jakarta_sans, FontWeight.Bold)
+/**
+ * Satu keluarga huruf untuk seluruh aplikasi: Plus Jakarta Sans (Tokotype, Jakarta; SIL OFL).
+ * Tiap ketebalan punya file sendiri — sebelumnya semua "Bold" memakai file Regular sehingga judul tampak datar.
+ */
+val JakartaFontFamily = FontFamily(
+    Font(R.font.plus_jakarta_sans_regular, FontWeight.Normal),
+    Font(R.font.plus_jakarta_sans_medium, FontWeight.Medium),
+    Font(R.font.plus_jakarta_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.plus_jakarta_sans_bold, FontWeight.Bold),
+    Font(R.font.plus_jakarta_sans_extrabold, FontWeight.ExtraBold)
 )
 
-val BodyFontFamily = FontFamily(
-    Font(R.font.inter, FontWeight.Normal),
-    Font(R.font.inter, FontWeight.Medium),
-    Font(R.font.inter, FontWeight.SemiBold)
-)
+val DisplayFontFamily = JakartaFontFamily
+
+val BodyFontFamily = JakartaFontFamily
 
 val MonoFontFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Normal),
@@ -87,15 +91,17 @@ val MallHuntTypography = Typography(
         lineHeight = 18.sp
     ),
     labelMedium = TextStyle(
-        fontFamily = MonoFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.5.sp,
-        lineHeight = 15.sp
+        fontFamily = BodyFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        fontFeatureSettings = "tnum"
     ),
     labelSmall = TextStyle(
-        fontFamily = MonoFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 10.5.sp,
-        lineHeight = 14.sp
+        fontFamily = BodyFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        lineHeight = 15.sp,
+        fontFeatureSettings = "tnum"
     )
 )

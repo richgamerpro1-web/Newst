@@ -428,13 +428,11 @@ internal fun EmptyStateView(
     bottomPadding: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-    ) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        // Scroll di dalam BoxWithConstraints supaya maxHeight = tinggi layar yang benar-benar terlihat.
         Column(
             modifier = Modifier
+                .verticalScroll(rememberScrollState())
                 .fillMaxWidth()
                 .heightIn(min = maxHeight)
                 .padding(top = topPadding, bottom = bottomPadding)
@@ -442,11 +440,17 @@ internal fun EmptyStateView(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            ChristmasParallaxScene(
-                modifier = Modifier
-                    .size(width = 192.dp, height = 128.dp)
-                    .semantics { contentDescription = "Ilustrasi kado Natal dengan salju turun" }
-            )
+            // Ruang di antara header dan panggung bawah bisa sempit (mis. saat banner error muncul):
+            // ilustrasi mengecil atau disembunyikan supaya tombol aksi tidak tertutup.
+            val freeHeight = maxHeight - topPadding - bottomPadding
+            if (freeHeight >= 300.dp) {
+                val sceneHeight = if (freeHeight >= 440.dp) 128.dp else 84.dp
+                ChristmasParallaxScene(
+                    modifier = Modifier
+                        .size(width = sceneHeight * 1.5f, height = sceneHeight)
+                        .semantics { contentDescription = "Ilustrasi kado Natal dengan salju turun" }
+                )
+            }
             Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = title,

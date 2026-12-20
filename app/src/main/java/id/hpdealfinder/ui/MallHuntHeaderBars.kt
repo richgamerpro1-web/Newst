@@ -221,64 +221,6 @@ internal fun ThreadsHeaderBar(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box {
-                    GlasmioPillSurface(
-                        onClick = { aiMenuExpanded = true },
-                        modifier = Modifier
-                            .height(36.dp)
-                            .testTag("btn_ai_switch")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = MhIcons.AutoAwesome,
-                                contentDescription = "Pilih Model AI Gratis",
-                                modifier = Modifier.size(15.dp),
-                                tint = glassColors.content
-                            )
-                            Text(
-                                text = aiShortLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = glassColors.content,
-                                maxLines = 1
-                            )
-                            Icon(
-                                imageVector = MhIcons.ArrowDropDown,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = glassColors.secondaryContent
-                            )
-                        }
-                    }
-
-                    DropdownMenu(
-                        expanded = aiMenuExpanded,
-                        onDismissRequest = { aiMenuExpanded = false }
-                    ) {
-                        AiProviderId.entries.forEach { provider ->
-                            val isSelected = state.prefs.preferredAiProvider == provider
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = if (isSelected) "✓ ${provider.label}" else provider.label,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                },
-                                onClick = {
-                                    onAiProviderSelected(provider)
-                                    aiMenuExpanded = false
-                                }
-                            )
-                            if (provider == AiProviderId.AUTO || provider == AiProviderId.AI_8) {
-                                HorizontalDivider()
-                            }
-                        }
-                    }
-                }
-
                 IconButton(
                     onClick = onOpenGlobalRadar,
                     modifier = Modifier
@@ -340,6 +282,64 @@ internal fun ThreadsHeaderBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Box {
+                GlasmioPillSurface(
+                    onClick = { aiMenuExpanded = true },
+                    modifier = Modifier
+                        .height(32.dp)
+                        .testTag("btn_ai_switch")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = MhIcons.AutoAwesome,
+                            contentDescription = "Pilih Model AI Gratis",
+                            modifier = Modifier.size(15.dp),
+                            tint = glassColors.content
+                        )
+                        Text(
+                            text = aiShortLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = glassColors.content,
+                            maxLines = 1
+                        )
+                        Icon(
+                            imageVector = MhIcons.ArrowDropDown,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = glassColors.secondaryContent
+                        )
+                    }
+                }
+
+                DropdownMenu(
+                    expanded = aiMenuExpanded,
+                    onDismissRequest = { aiMenuExpanded = false }
+                ) {
+                    AiProviderId.entries.forEach { provider ->
+                        val isSelected = state.prefs.preferredAiProvider == provider
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = if (isSelected) "✓ ${provider.label}" else provider.label,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                )
+                            },
+                            onClick = {
+                                onAiProviderSelected(provider)
+                                aiMenuExpanded = false
+                            }
+                        )
+                        if (provider == AiProviderId.AUTO || provider == AiProviderId.AI_8) {
+                            HorizontalDivider()
+                        }
+                    }
+                }
+            }
+
             Box {
                 Surface(
                     onClick = {
@@ -481,35 +481,6 @@ internal fun ThreadsHeaderBar(
                             }
                         )
                     }
-                }
-            }
-
-            Surface(
-                onClick = onOpenCodeExport,
-                shape = CircleShape,
-                border = BorderStroke(0.8.dp, glassColors.accent.copy(alpha = 0.4f)),
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                modifier = Modifier
-                    .height(32.dp)
-                    .testTag("btn_header_copy_code")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = MhIcons.Code,
-                        contentDescription = "Salin Semua Kode",
-                        modifier = Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                    Text(
-                        text = "Salin Kode",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        maxLines = 1
-                    )
                 }
             }
 

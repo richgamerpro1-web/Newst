@@ -253,7 +253,7 @@ fun PromoCard(
                 // 2. Post Title & Caption
                 Text(
                     text = item.namaEvent,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -414,35 +414,16 @@ fun PromoCard(
                             item.namaMall != "Lokasi tidak disebutkan" &&
                             item.namaMall !in SOCIAL_MALL_NAMES
                         ) {
-                            Surface(
+                            CardActionChip(
+                                label = "Maps",
+                                icon = MhIcons.LocationOn,
+                                iconDescription = "Rute Maps",
                                 onClick = {
                                     val mapsUrl = "https://www.google.com/maps/search/?api=1&query=${Uri.encode("${item.namaMall} ${item.kotaLokasi}")}"
                                     onOpenSource(mapsUrl)
                                 },
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier
-                                    .height(32.dp)
-                                    .testTag("btn_maps_${item.id}")
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                    modifier = Modifier.padding(horizontal = 10.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = MhIcons.LocationOn,
-                                        contentDescription = "Rute Maps",
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = "Maps",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
+                                testTag = "btn_maps_${item.id}"
+                            )
                         }
                         val primaryUrl = item.sourceLinks.firstOrNull()?.url
                         if (!primaryUrl.isNullOrBlank()) {
@@ -453,33 +434,12 @@ fun PromoCard(
                                 primaryUrl.contains("threads.") -> "Threads"
                                 else -> "Sumber"
                             }
-                            Surface(
+                            CardActionChip(
+                                label = platformText,
+                                icon = MhIcons.OpenInNew,
                                 onClick = { onOpenSource(primaryUrl) },
-                                shape = CircleShape,
-                                border = BorderStroke(0.8.dp, semantic.hairline),
-                                color = MaterialTheme.colorScheme.surface,
-                                modifier = Modifier
-                                    .height(32.dp)
-                                    .testTag("btn_open_source_${item.id}")
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.padding(horizontal = 10.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = MhIcons.OpenInNew,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Text(
-                                        text = platformText,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
+                                testTag = "btn_open_source_${item.id}"
+                            )
                         }
                     }
                 }
@@ -689,23 +649,59 @@ private fun MiniTogglePill(
     onClick: () -> Unit,
     testTag: String
 ) {
+    CardActionChip(
+        label = label,
+        icon = if (active) MhIcons.Check else null,
+        onClick = onClick,
+        testTag = testTag,
+        activeBg = if (active) activeBg else null,
+        activeText = activeText
+    )
+}
+
+/**
+ * Satu bentuk tombol untuk semua aksi di kartu (Ada, Habis, Maps, sumber): tinggi sama, garis tipis,
+ * terisi warna saat aktif. Sebelumnya tiap tombol punya ukuran & gaya sendiri sehingga barisnya berantakan.
+ */
+@Composable
+private fun CardActionChip(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector?,
+    onClick: () -> Unit,
+    testTag: String,
+    iconDescription: String? = null,
+    activeBg: Color? = null,
+    activeText: Color = MaterialTheme.colorScheme.onSurface
+) {
+    val semantic = LocalMallHuntColors.current
+    val fg = if (activeBg != null) activeText else MaterialTheme.colorScheme.onSurface
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = if (active) activeBg else MaterialTheme.colorScheme.surfaceVariant,
+        color = activeBg ?: MaterialTheme.colorScheme.surface,
+        border = if (activeBg != null) null else BorderStroke(1.dp, semantic.hairline),
         modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .height(30.dp)
+            .height(34.dp)
             .testTag(testTag)
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 10.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.padding(horizontal = 12.dp)
         ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = iconDescription,
+                    tint = fg,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = if (active) activeText else MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.labelMedium,
+                color = fg,
+                maxLines = 1
             )
         }
     }
