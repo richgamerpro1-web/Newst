@@ -17,6 +17,18 @@ Aplikasi Android (Kotlin + Jetpack Compose) untuk memantau promo mall, gratis/gi
 - **Gerak (UI tidak statis)**: kartu muncul berurutan dengan pegas, memantul saat ditekan, bergeser halus saat urutan/filter berubah, skeleton berkilau saat memuat, angka jumlah postingan bergulir, dan transisi tab Tersimpan. Semua efek ada di `ui/motion/MotionKit.kt` dan otomatis mati bila "Hapus animasi" aktif di Android. Detail sentuhan: getar halus saat simpan/bagikan/ubah status, ikon bookmark memantul saat disimpan, angka berlebar tetap (tidak bergeser saat berubah), dan label TalkBack pada kartu.
 - **Penyimpanan lokal**: Room + DataStore. Tidak ada backend milik aplikasi ini. Database tidak lagi dihapus saat update skema: setiap perubahan `PromoEntity` wajib disertai migrasi (lihat `AppDatabase.kt`), dan skema diekspor ke `app/schemas/`.
 
+## Radar Global (berita AI, Linux, GitHub, keamanan & teknologi)
+
+Dibuka dari ikon globe di header. Semua berjalan di HP, tanpa server sendiri dan tanpa API berbayar.
+
+- **Sumber**: 60+ sumber bawaan (RSS/Atom resmi, GitHub REST API untuk rilis, repo baru & advisori keamanan, arXiv, kernel.org, distro Linux, CISA, media teknologi, Hacker News). Bisa tambah/nonaktifkan/tes sumber sendiri. Setiap sumber divalidasi saat sinkron pertama (Terverifikasi / Gagal / Butuh kredensial).
+- **Reddit**: hanya lewat Reddit Data API resmi (OAuth). Isi Client ID aplikasi Reddit yang sudah disetujui di Pengaturan → Kredensial. Tanpa itu sumber Reddit tidak aktif.
+- **Tanpa batas 10 berita**: semua item dari setiap sumber disimpan; daftar memuat 60 per halaman dan otomatis menambah saat digulir.
+- **Hemat**: request kondisional ETag/Last-Modified (304 tidak diunduh ulang), robots.txt dihormati, maks 3 sumber bersamaan & 1 detik antar request per host, backoff eksponensial, WorkManager (Doze, baterai tidak lemah, opsi Wi-Fi saja), mode hemat data, batas cache & pembersihan otomatis (bookmark tidak pernah dihapus).
+- **Dedup & event**: URL kanonik (tanpa utm/fbclid), kemiripan judul (ambang bisa diatur), entitas (CVE, GHSA, repo@versi, nama diri). Satu peristiwa = satu kartu dengan jumlah sumber; semua sumber tetap tersimpan; sumber resmi diutamakan dari komunitas.
+- **Terjemahan**: Google ML Kit di HP (gratis, offline setelah model ±30 MB/bahasa terunduh). Mode Otomatis / Saat dibuka / Mati, judul & teks asli selalu bisa dilihat.
+- **Dashboard**: angka nyata dari database + log sinkronisasi per sumber.
+
 ## Rust
 
 Logika inti (tanggal promo, deteksi stok habis, dedup) berjalan di Rust lewat `libnewst.so`, dengan cadangan Kotlin yang identik sehingga pratinjau AI Studio tetap jalan. Detail: [`rust/README.md`](rust/README.md).

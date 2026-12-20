@@ -1,5 +1,6 @@
 package id.hpdealfinder.ui
 
+import androidx.compose.material.icons.outlined.Public
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -156,7 +157,8 @@ internal fun ThreadsHeaderBar(
     onRemoveAccount: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenCodeExport: () -> Unit,
-    onSyncClick: () -> Unit
+    onSyncClick: () -> Unit,
+    onOpenGlobalRadar: () -> Unit = {}
 ) {
     var cityMenuExpanded by remember { mutableStateOf(false) }
     var aiMenuExpanded by remember { mutableStateOf(false) }
@@ -306,6 +308,19 @@ internal fun ThreadsHeaderBar(
                             }
                         }
                     }
+                }
+
+                IconButton(
+                    onClick = onOpenGlobalRadar,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("btn_open_global_radar")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Public,
+                        contentDescription = "Radar Global: berita AI, Linux, GitHub & teknologi",
+                        tint = glassColors.content
+                    )
                 }
 
                 IconButton(

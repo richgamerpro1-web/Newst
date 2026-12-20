@@ -26,6 +26,7 @@ import id.hpdealfinder.data.local.UserPrefs
 import id.hpdealfinder.data.local.UserPrefsRepository
 import id.hpdealfinder.data.scraper.ThreadsScraperService
 import id.hpdealfinder.data.PromoDateParser
+import id.hpdealfinder.intel.startIntelOnAppOpen
 import id.hpdealfinder.worker.ExpiryReminderWorker
 import id.hpdealfinder.worker.PromoSyncWorker
 import kotlinx.coroutines.CancellationException
@@ -304,6 +305,8 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             runCatching { ExpiryReminderWorker.schedule(getApplication()) }
+            // Radar Global: jadwal latar belakang + sinkron sumber yang jatuh tempo saat app dibuka.
+            runCatching { startIntelOnAppOpen(getApplication()) }
             // Restore active saved account cookie to WebView CookieManager seamlessly
             currentPrefs.activeAccount?.cookieHeader?.takeIf { it.isNotBlank() }?.let { cookieStr ->
                 applyCookieHeaderToWebView(cookieStr)

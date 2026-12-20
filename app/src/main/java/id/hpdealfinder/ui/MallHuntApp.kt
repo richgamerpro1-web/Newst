@@ -1,5 +1,6 @@
 package id.hpdealfinder.ui
 
+import id.hpdealfinder.intel.GlobalRadarScreen
 import android.content.Intent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -156,6 +157,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
     val showAddSheet by viewModel.showAddSheet.collectAsStateWithLifecycle()
     val showSettingsSheet by viewModel.showSettingsSheet.collectAsStateWithLifecycle()
     val showCodeExportDialog by viewModel.showCodeExportDialog.collectAsStateWithLifecycle()
+    var showGlobalRadar by rememberSaveable { mutableStateOf(false) }
     val showChatbotSheet by viewModel.showChatbotSheet.collectAsStateWithLifecycle()
     val chatMessages by viewModel.chatMessages.collectAsStateWithLifecycle()
     val chatbotState by viewModel.chatbotState.collectAsStateWithLifecycle()
@@ -458,7 +460,8 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                 onSyncClick = {
                                     val customQuery = state.searchQuery.takeIf { it.isNotBlank() }
                                     viewModel.triggerSync(customKeyword = customQuery)
-                                }
+                                },
+                                onOpenGlobalRadar = { showGlobalRadar = true }
                             )
 
                             GlasmioSearchBar(
@@ -699,6 +702,10 @@ fun MallHuntApp(viewModel: RadarViewModel) {
             },
             onSaveSettings = viewModel::saveAiAndScraperSettings
         )
+    }
+
+    if (showGlobalRadar) {
+        GlobalRadarScreen(onClose = { showGlobalRadar = false })
     }
 
     if (showCodeExportDialog) {
