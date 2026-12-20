@@ -1,9 +1,7 @@
 package id.hpdealfinder
 
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.os.Looper
-import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,10 +12,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
-import androidx.test.core.app.ActivityScenario
 import id.hpdealfinder.data.EffortLevel
 import id.hpdealfinder.data.KategoriPromo
 import id.hpdealfinder.data.SourceLink
@@ -64,8 +62,9 @@ class UiScreenshotTest {
                     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) { content() }
                 }
             }
+            // Animasi tak berujung (shimmer, salju) membuat Compose tidak pernah "idle": jam dimajukan manual.
+            compose.mainClock.autoAdvance = false
             compose.mainClock.advanceTimeBy(1_500)
-            compose.waitForIdle()
             save(name, compose.onRoot().captureToImage().asAndroidBitmap())
         }.onFailure { println("UI-SHOT gagal $name: $it") }
     }
@@ -135,19 +134,27 @@ class UiScreenshotTest {
             )
         }
     }
+}
 
-    /** Layar penuh aplikasi asli (MainActivity). Bisa gagal di JVM bila layanan Google tidak tersedia. */
+/** Layar penuh aplikasi asli (MainActivity). Bisa gagal di JVM bila layanan Google tidak tersedia. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w400dp-h860dp-xxhdpi")
+class UiFullAppScreenshotTest {
+    @get:Rule
+    val app = createAndroidComposeRule<MainActivity>()
+
     @Test fun fullApp() {
         runCatching {
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                repeat(30) { shadowOf(Looper.getMainLooper()).idleFor(100, TimeUnit.MILLISECONDS) }
-                scenario.onActivity { activity ->
-                    val root: View = activity.window.decorView
-                    val bmp = Bitmap.createBitmap(root.width.coerceAtLeast(1), root.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-                    root.draw(Canvas(bmp))
-                    save("app-full", bmp)
-                }
+            app.mainClock.autoAdvance = false
+            repeat(20) {
+                app.mainClock.advanceTimeBy(200)
+                shadowOf(Looper.getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS)
             }
+            val bmp = app.onRoot().captureToImage().asAndroidBitmap()
+            val out = File("build/ui-shots").apply { mkdirs() }
+            File(out, "app-full.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            println("UI-SHOT saved app-full")
         }.onFailure { println("UI-SHOT gagal app-full: $it") }
     }
 }

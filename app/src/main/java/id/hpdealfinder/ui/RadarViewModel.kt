@@ -685,7 +685,8 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
 
     fun handleIncomingShareText(sharedText: String) {
         if (sharedText.isBlank()) return
-        openAddSheet(prefillText = sharedText.trim())
+        // Teks dari aplikasi lain dibatasi supaya tempelan raksasa tidak membekukan form.
+        openAddSheet(prefillText = sharedText.trim().take(MAX_SHARED_TEXT_CHARS))
     }
 
     fun showMessage(message: String) {
@@ -919,6 +920,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     companion object {
+        private const val MAX_SHARED_TEXT_CHARS = 20_000
         fun engagementScore(item: PromoItem): Int {
             return item.likeCount.coerceAtLeast(0) +
                 (item.replyCount.coerceAtLeast(0) * 3) +

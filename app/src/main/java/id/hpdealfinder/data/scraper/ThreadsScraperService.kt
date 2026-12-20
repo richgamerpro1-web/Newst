@@ -29,6 +29,7 @@ private const val TAG = "ThreadsScraper"
 private const val SYNC_DEADLINE_MS = 45_000L
 private const val PER_SOURCE_MAX_WAIT_MS = 12_000L
 private const val HTTP_MAX_ATTEMPTS = 2
+private const val MAX_BRIDGE_BYTES = 2L * 1024 * 1024
 private const val THREADS_GRAPH_BASE = "https://graph.threads.net/v1.0"
 private const val DESKTOP_UA =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -157,7 +158,7 @@ class ThreadsScraperService(private val context: Context? = null) {
 
         // 1. External threads-scraper bridge (optional user-hosted scraper)
         val bridgeUrl = config.externalScraperBridgeUrl.trim()
-        if (bridgeUrl.isNotEmpty() && !bridgeUrl.startsWith("https://") && !bridgeUrl.startsWith("http://")) {
+        if (bridgeUrl.isNotEmpty() && !bridgeUrl.startsWith("https://") && !isLocalBridge(bridgeUrl)) {
             notes.add("Scraper Bridge dilewati: URL harus diawali https://")
         } else if (bridgeUrl.isNotEmpty()) {
             fetchFromScraperBridge(bridgeUrl, searchKeyword).onSuccess { list ->
@@ -535,6 +536,9 @@ class ThreadsScraperService(private val context: Context? = null) {
         return 0L
     }
 
+    private fun isLocalBridge(url: String): Boolean =
+        Regex("^http://(localhost|127\\.0\\.0\\.1|10\\.0\\.2\\.2)(:\\d+)?(/.*)?$").matches(url)
+
     private fun fetchFromScraperBridge(bridgeUrl: String, query: String?): Result<List<RawThreadPost>> {
         return try {
             val targetUrl = if (!query.isNullOrBlank() && !bridgeUrl.contains("q=")) {
@@ -553,7 +557,8 @@ class ThreadsScraperService(private val context: Context? = null) {
                 if (!resp.isSuccessful) {
                     return Result.failure(IllegalStateException("HTTP ${resp.code}"))
                 }
-                val raw = resp.body?.string().orEmpty().trim()
+                // Batasi 2 MB: bridge milik orang lain tidak boleh membuat aplikasi kehabisan memori.
+                val raw = resp.peekBody(MAX_BRIDGE_BYTES).string().trim()
                 if (raw.isEmpty()) return Result.success(emptyList())
 
                 val jsonArray = when {
