@@ -79,7 +79,8 @@ jobs:
             local title="$1"
             local msg
             msg=$(sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
-            [ -n "$msg" ] && echo "::error title=${title}::${msg}"
+            if [ -n "$msg" ]; then echo "::error title=${title}::${msg}"; fi
+            return 0
           }
           for f in build-*.log; do
             [ -f "$f" ] || continue
