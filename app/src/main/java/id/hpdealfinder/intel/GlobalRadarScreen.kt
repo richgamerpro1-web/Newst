@@ -1,5 +1,7 @@
 package id.hpdealfinder.intel
 
+import id.hpdealfinder.ui.icons.MhIcons
+
 import androidx.activity.compose.BackHandler
 import id.hpdealfinder.ui.pixel.PixelSprite
 import id.hpdealfinder.ui.pixel.intelCategorySprite
@@ -28,15 +30,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -123,7 +116,7 @@ private fun GlobalRadarContent(onClose: () -> Unit, vm: IntelViewModel = viewMod
                     .padding(horizontal = 4.dp, vertical = 4.dp)
             ) {
                 IconButton(onClick = onClose, modifier = Modifier.testTag("intel_close")) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
+                    Icon(MhIcons.ArrowBack, contentDescription = "Kembali")
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Radar Global", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -134,7 +127,7 @@ private fun GlobalRadarContent(onClose: () -> Unit, vm: IntelViewModel = viewMod
                     )
                 }
                 IconButton(onClick = vm::refreshNow, enabled = !isSyncing, modifier = Modifier.testTag("intel_refresh")) {
-                    Icon(Icons.Outlined.Refresh, contentDescription = "Sinkronkan sekarang")
+                    Icon(MhIcons.Refresh, contentDescription = "Sinkronkan sekarang")
                 }
             }
             if (isSyncing) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -227,7 +220,7 @@ private fun NewsTab(vm: IntelViewModel) {
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = vm::toggleTranslated) {
-                        Icon(Icons.Outlined.Translate, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(MhIcons.Translate, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(if (showTranslated) "Indonesia" else "Bahasa asli")
                     }
@@ -337,7 +330,7 @@ private fun EventCard(
                     )
                 }
                 if (row.isBookmarked) {
-                    Icon(Icons.Filled.Bookmark, contentDescription = "Tersimpan", modifier = Modifier.size(14.dp))
+                    Icon(MhIcons.BookmarkFilled, contentDescription = "Tersimpan", modifier = Modifier.size(14.dp))
                 }
             }
             Text(
@@ -415,7 +408,7 @@ private fun EventDetailSheet(vm: IntelViewModel, showTranslated: Boolean, onDism
                     )
                     if (translating) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     OutlinedButton(onClick = { eventId?.let(vm::retranslate) }, enabled = !translating) {
-                        Icon(Icons.Outlined.Translate, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(MhIcons.Translate, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Terjemahkan ulang")
                     }
@@ -444,12 +437,12 @@ private fun EventDetailSheet(vm: IntelViewModel, showTranslated: Boolean, onDism
                             }
                             IconButton(onClick = { vm.toggleBookmark(article.id, article.isBookmarked) }) {
                                 Icon(
-                                    if (article.isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                                    if (article.isBookmarked) MhIcons.BookmarkFilled else MhIcons.Bookmark,
                                     contentDescription = if (article.isBookmarked) "Hapus dari tersimpan" else "Simpan"
                                 )
                             }
                             IconButton(onClick = { runCatching { uriHandler.openUri(article.url) } }) {
-                                Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Buka sumber asli")
+                                Icon(MhIcons.OpenInNew, contentDescription = "Buka sumber asli")
                             }
                         }
                         Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -583,7 +576,7 @@ private fun SourcesTab(vm: IntelViewModel) {
                     modifier = Modifier.weight(1f)
                 )
                 Button(onClick = { showAdd = true }, modifier = Modifier.testTag("intel_add_source")) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(MhIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Tambah")
                 }
@@ -665,7 +658,7 @@ private fun SourceRow(
             TextButton(onClick = onCycleInterval) { Text("Tiap ${formatInterval(source.intervalMinutes)}") }
             if (!source.isBuiltIn) {
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus sumber")
+                    Icon(MhIcons.DeleteOutline, contentDescription = "Hapus sumber")
                 }
             }
         }

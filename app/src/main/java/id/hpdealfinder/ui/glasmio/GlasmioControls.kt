@@ -1,5 +1,7 @@
 package id.hpdealfinder.ui.glasmio
 
+import id.hpdealfinder.ui.icons.MhIcons
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -35,9 +37,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -373,7 +372,7 @@ fun GlasmioSearchBar(
             .padding(horizontal = 14.dp)
     ) {
         Icon(
-            imageVector = Icons.Outlined.Search,
+            imageVector = MhIcons.Search,
             contentDescription = null,
             tint = colors.secondaryContent,
             modifier = Modifier.size(18.dp)
@@ -417,7 +416,7 @@ fun GlasmioSearchBar(
                     .testTag("btn_clear_search")
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Close,
+                    imageVector = MhIcons.Close,
                     contentDescription = "Bersihkan pencarian",
                     tint = colors.secondaryContent,
                     modifier = Modifier.size(17.dp)

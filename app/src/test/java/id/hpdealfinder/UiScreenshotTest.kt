@@ -1,0 +1,153 @@
+package id.hpdealfinder
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import android.view.View
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ActivityScenario
+import id.hpdealfinder.data.EffortLevel
+import id.hpdealfinder.data.KategoriPromo
+import id.hpdealfinder.data.SourceLink
+import id.hpdealfinder.data.StockStatus
+import id.hpdealfinder.data.local.PromoItem
+import id.hpdealfinder.ui.EmptyStateView
+import id.hpdealfinder.ui.components.PromoCard
+import id.hpdealfinder.ui.theme.AppThemeMode
+import id.hpdealfinder.ui.theme.MallHuntTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+/**
+ * Memotret UI di JVM (Robolectric native graphics) supaya tampilan bisa diperiksa tanpa HP.
+ * Hasil: app/build/ui-shots/*.png. Tes ini tidak pernah menggagalkan build; kegagalan hanya dicetak.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w400dp-h860dp-xxhdpi")
+class UiScreenshotTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val outDir = File("build/ui-shots").apply { mkdirs() }
+    private val now = 1_797_700_000_000L
+
+    private fun save(name: String, bitmap: Bitmap) {
+        File(outDir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        println("UI-SHOT saved $name ${bitmap.width}x${bitmap.height}")
+    }
+
+    private fun shoot(name: String, dark: Boolean, content: @Composable () -> Unit) {
+        runCatching {
+            compose.setContent {
+                MallHuntTheme(themeMode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT) {
+                    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) { content() }
+                }
+            }
+            compose.mainClock.advanceTimeBy(1_500)
+            compose.waitForIdle()
+            save(name, compose.onRoot().captureToImage().asAndroidBitmap())
+        }.onFailure { println("UI-SHOT gagal $name: $it") }
+    }
+
+    private fun sample(id: String, title: String, mall: String, kategori: KategoriPromo, effort: EffortLevel,
+                       stock: StockStatus, ageMin: Long, saved: Boolean, likes: Int) = PromoItem(
+        id = id,
+        namaEvent = title,
+        freeItem = "Tumbler eksklusif",
+        ringkasan = "Gratis tumbler untuk 100 pengunjung pertama yang menunjukkan aplikasi di kasir lantai dasar.",
+        syaratKlaim = listOf("Follow akun resmi", "Tunjukkan aplikasi di kasir"),
+        namaMall = mall,
+        kotaLokasi = "Jakarta",
+        kategori = kategori,
+        effortLevel = effort,
+        tanggalMulai = "2026-12-20",
+        tanggalBerakhir = "2026-12-27",
+        periodeTeks = "20–27 Des 2026",
+        kuotaInfo = "100 orang pertama",
+        statusStok = stock,
+        relevanceScore = 80,
+        sourceLinks = listOf(SourceLink("Threads", "https://www.threads.net/@contoh/post/1")),
+        tags = listOf("gratis", "natal"),
+        likeCount = likes,
+        replyCount = 12,
+        repostCount = 4,
+        authorHandle = "@promojakarta",
+        isAuthorVerified = true,
+        eventTimestampMillis = now - ageMin * 60_000L,
+        isInFeed = true,
+        isSaved = saved,
+        savedAtMillis = null,
+        expiresAtMillis = now + 6L * 86_400_000L,
+        updatedAtMillis = now
+    )
+
+    private val items = listOf(
+        sample("a", "Natal Ceria: Tumbler Gratis", "Grand Indonesia", KategoriPromo.FREEBIES, EffortLevel.GRATIS_MURNI,
+            StockStatus.TERSEDIA, 12, false, 248),
+        sample("b", "Buy 1 Get 1 Kopi Susu", "Pakuwon Mall", KategoriPromo.PROMO, EffortLevel.SYARAT_BELANJA,
+            StockStatus.BELUM_TERVERIFIKASI, 190, true, 57),
+        sample("c", "Giveaway Voucher 100rb", "Senayan City", KategoriPromo.GIVEAWAY, EffortLevel.MODAL_REVIEW,
+            StockStatus.HABIS, 2_000, false, 9)
+    )
+
+    @Composable
+    private fun Feed() {
+        items.forEach {
+            PromoCard(item = it, isSavedTab = false, nowMillis = now, onCardClick = {}, onToggleSave = {},
+                onUpdateStock = {}, onOpenSource = {})
+        }
+    }
+
+    @Test fun feedLight() = shoot("feed-light", dark = false) { Feed() }
+    @Test fun feedDark() = shoot("feed-dark", dark = true) { Feed() }
+
+    @Test fun emptyLight() = shoot("empty-light", dark = false) {
+        Column(Modifier.height(560.dp)) {
+            EmptyStateView(
+                title = "Belum ada promo di kota ini",
+                subtitle = "Tarik untuk memuat ulang atau ganti kota di atas.",
+                actionLabel = "Cari promo sekarang",
+                secondaryActionLabel = "Ganti kota",
+                onActionClick = {},
+                onSecondaryActionClick = {},
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+
+    /** Layar penuh aplikasi asli (MainActivity). Bisa gagal di JVM bila layanan Google tidak tersedia. */
+    @Test fun fullApp() {
+        runCatching {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                repeat(30) { shadowOf(Looper.getMainLooper()).idleFor(100, TimeUnit.MILLISECONDS) }
+                scenario.onActivity { activity ->
+                    val root: View = activity.window.decorView
+                    val bmp = Bitmap.createBitmap(root.width.coerceAtLeast(1), root.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+                    root.draw(Canvas(bmp))
+                    save("app-full", bmp)
+                }
+            }
+        }.onFailure { println("UI-SHOT gagal app-full: $it") }
+    }
+}

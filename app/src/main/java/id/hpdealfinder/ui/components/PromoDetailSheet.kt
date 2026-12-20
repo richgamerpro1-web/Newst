@@ -1,5 +1,7 @@
 package id.hpdealfinder.ui.components
 
+import id.hpdealfinder.ui.icons.MhIcons
+
 import id.hpdealfinder.ui.motion.popOnChange
 import id.hpdealfinder.ui.motion.rememberTapHaptic
 import android.net.Uri
@@ -19,16 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.CardGiftcard
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -109,7 +101,7 @@ fun PromoDetailSheet(
                         )
                         if (item.isAuthorVerified) {
                             Icon(
-                                imageVector = Icons.Filled.Verified,
+                                imageVector = MhIcons.VerifiedFilled,
                                 contentDescription = "Terverifikasi",
                                 tint = semantic.verifiedBlue,
                                 modifier = Modifier.size(15.dp)
@@ -165,7 +157,7 @@ fun PromoDetailSheet(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.CardGiftcard,
+                        imageVector = MhIcons.CardGiftcard,
                         contentDescription = "Barang Gratis",
                         tint = semantic.freeText
                     )
@@ -237,7 +229,7 @@ fun PromoDetailSheet(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.CheckCircle,
+                                imageVector = MhIcons.CheckCircle,
                                 contentDescription = null,
                                 tint = glassColors.accent,
                                 modifier = Modifier
@@ -319,7 +311,7 @@ fun PromoDetailSheet(
                         .testTag("detail_open_maps")
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.LocationOn,
+                        imageVector = MhIcons.LocationOn,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -391,7 +383,7 @@ fun PromoDetailSheet(
                                     .testTag("detail_source_$idx")
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                    imageVector = MhIcons.OpenInNew,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -421,7 +413,7 @@ fun PromoDetailSheet(
                         .testTag("detail_toggle_save")
                 ) {
                     Icon(
-                        imageVector = if (item.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                        imageVector = if (item.isSaved) MhIcons.BookmarkFilled else MhIcons.Bookmark,
                         contentDescription = null,
                         modifier = Modifier
                             .size(18.dp)
@@ -442,7 +434,7 @@ fun PromoDetailSheet(
                         .testTag("detail_share")
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Share,
+                        imageVector = MhIcons.Share,
                         contentDescription = "Bagikan promo"
                     )
                 }
@@ -456,7 +448,7 @@ fun PromoDetailSheet(
                             .testTag("detail_delete_saved")
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.DeleteOutline,
+                            imageVector = MhIcons.DeleteOutline,
                             contentDescription = "Hapus Ringkasan"
                         )
                     }

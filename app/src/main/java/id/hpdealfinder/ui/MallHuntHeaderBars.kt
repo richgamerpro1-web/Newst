@@ -1,6 +1,7 @@
 package id.hpdealfinder.ui
 
-import androidx.compose.material.icons.outlined.Public
+import id.hpdealfinder.ui.icons.MhIcons
+
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -36,37 +37,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.CardGiftcard
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.LocalOffer
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.CardGiftcard
-import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.LocalOffer
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Storefront
-import androidx.compose.material.icons.outlined.SwapVert
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -122,7 +92,6 @@ import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.ai.AiProviderId
 import id.hpdealfinder.data.ai.LocalModelStatus
 import id.hpdealfinder.data.local.PromoItem
-import androidx.compose.material.icons.filled.AutoAwesome
 import id.hpdealfinder.R
 import id.hpdealfinder.pixelworlds.PixelWorldsHost
 import id.hpdealfinder.ui.components.AddManualSheet
@@ -265,7 +234,7 @@ internal fun ThreadsHeaderBar(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.AutoAwesome,
+                                imageVector = MhIcons.AutoAwesome,
                                 contentDescription = "Pilih Model AI Gratis",
                                 modifier = Modifier.size(15.dp),
                                 tint = glassColors.content
@@ -277,7 +246,7 @@ internal fun ThreadsHeaderBar(
                                 maxLines = 1
                             )
                             Icon(
-                                imageVector = Icons.Outlined.ArrowDropDown,
+                                imageVector = MhIcons.ArrowDropDown,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
                                 tint = glassColors.secondaryContent
@@ -317,7 +286,7 @@ internal fun ThreadsHeaderBar(
                         .testTag("btn_open_global_radar")
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Public,
+                        imageVector = MhIcons.Public,
                         contentDescription = "Radar Global: berita AI, Linux, GitHub & teknologi",
                         tint = glassColors.content
                     )
@@ -330,7 +299,7 @@ internal fun ThreadsHeaderBar(
                         .testTag("btn_open_settings")
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Settings,
+                        imageVector = MhIcons.Settings,
                         contentDescription = "Pengaturan AI & Sumber Threads",
                         tint = glassColors.content
                     )
@@ -352,7 +321,7 @@ internal fun ThreadsHeaderBar(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Refresh,
+                                imageVector = MhIcons.Refresh,
                                 contentDescription = "Sync Promo Threads",
                                 modifier = Modifier.size(15.dp)
                             )
@@ -392,7 +361,7 @@ internal fun ThreadsHeaderBar(
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
-                            imageVector = if (state.isThreadsLoggedIn) Icons.Filled.CheckCircle else Icons.Outlined.AccountCircle,
+                            imageVector = if (state.isThreadsLoggedIn) MhIcons.CheckCircleFilled else MhIcons.AccountCircle,
                             contentDescription = "Akun Threads-ku",
                             modifier = Modifier.size(15.dp),
                             tint = if (state.isThreadsLoggedIn) semantic.freeText else glassColors.content
@@ -406,7 +375,7 @@ internal fun ThreadsHeaderBar(
                         )
                         if (state.prefs.threadsAccounts.isNotEmpty()) {
                             Icon(
-                                imageVector = Icons.Outlined.ArrowDropDown,
+                                imageVector = MhIcons.ArrowDropDown,
                                 contentDescription = null,
                                 modifier = Modifier.size(15.dp),
                                 tint = if (state.isThreadsLoggedIn) semantic.freeText else glassColors.secondaryContent
@@ -437,7 +406,7 @@ internal fun ThreadsHeaderBar(
                                         }
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Outlined.DeleteOutline,
+                                            imageVector = MhIcons.DeleteOutline,
                                             contentDescription = "Hapus ${acc.handle}",
                                             modifier = Modifier.size(16.dp)
                                         )
@@ -453,7 +422,7 @@ internal fun ThreadsHeaderBar(
                     HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text("+ Tambah Akun Threads Ke-2") },
-                        leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                        leadingIcon = { Icon(MhIcons.Add, contentDescription = null) },
                         onClick = {
                             accountMenuExpanded = false
                             onAddSecondAccount()
@@ -461,7 +430,7 @@ internal fun ThreadsHeaderBar(
                     )
                     DropdownMenuItem(
                         text = { Text("Buka Browser Threads-ku") },
-                        leadingIcon = { Icon(Icons.Outlined.AccountCircle, contentDescription = null) },
+                        leadingIcon = { Icon(MhIcons.AccountCircle, contentDescription = null) },
                         onClick = {
                             accountMenuExpanded = false
                             onOpenThreadsLogin()
@@ -485,7 +454,7 @@ internal fun ThreadsHeaderBar(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.LocationOn,
+                            imageVector = MhIcons.LocationOn,
                             contentDescription = "Pilih Kota",
                             modifier = Modifier.size(14.dp),
                             tint = glassColors.content
@@ -530,7 +499,7 @@ internal fun ThreadsHeaderBar(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Code,
+                        imageVector = MhIcons.Code,
                         contentDescription = "Salin Semua Kode",
                         modifier = Modifier.size(14.dp),
                         tint = MaterialTheme.colorScheme.onSecondaryContainer
@@ -593,7 +562,7 @@ internal fun TransformersModelStatusBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.CloudDownload,
+                    imageVector = MhIcons.CloudDownload,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.size(14.dp)
@@ -629,7 +598,7 @@ internal fun TransformersModelStatusBar(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Memory,
+                        imageVector = MhIcons.Memory,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(14.dp)

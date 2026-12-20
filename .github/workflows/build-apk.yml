@@ -103,6 +103,18 @@ jobs:
           done
           [ "$found" = 1 ] || echo "::warning title=UnitTests::hasil test tidak ditemukan"
 
+      - name: Print UI screenshots
+        if: always()
+        shell: bash
+        run: |
+          # Screenshot dari UiScreenshotTest dicetak sebagai base64 supaya bisa diperiksa dari log publik.
+          for f in app/build/ui-shots/*.png; do
+            [ -f "$f" ] || continue
+            echo "UISHOT-BEGIN $(basename "$f")"
+            base64 -w 0 "$f"; echo
+            echo "UISHOT-END $(basename "$f")"
+          done
+
       - name: Run Android lint
         shell: bash
         run: |

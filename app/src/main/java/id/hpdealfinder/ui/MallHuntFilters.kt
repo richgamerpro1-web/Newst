@@ -1,5 +1,7 @@
 package id.hpdealfinder.ui
 
+import id.hpdealfinder.ui.icons.MhIcons
+
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -35,37 +37,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.CardGiftcard
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.LocalOffer
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.CardGiftcard
-import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.LocalOffer
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Storefront
-import androidx.compose.material.icons.outlined.SwapVert
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -121,7 +92,6 @@ import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.ai.AiProviderId
 import id.hpdealfinder.data.ai.LocalModelStatus
 import id.hpdealfinder.data.local.PromoItem
-import androidx.compose.material.icons.filled.AutoAwesome
 import id.hpdealfinder.R
 import id.hpdealfinder.pixelworlds.PixelWorldsHost
 import id.hpdealfinder.ui.components.AddManualSheet
@@ -192,7 +162,7 @@ internal fun FilterChipsStrip(
                 shape = CircleShape,
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Outlined.AutoAwesome,
+                        imageVector = MhIcons.AutoAwesome,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -208,7 +178,7 @@ internal fun FilterChipsStrip(
                 shape = CircleShape,
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Outlined.Code,
+                        imageVector = MhIcons.Code,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -227,7 +197,7 @@ internal fun FilterChipsStrip(
                     onClick = { sortMenuExpanded = true },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Outlined.SwapVert,
+                            imageVector = MhIcons.SwapVert,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
@@ -266,7 +236,7 @@ internal fun FilterChipsStrip(
                 onClick = onToggleJustUploaded,
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Outlined.Bolt,
+                        imageVector = MhIcons.Bolt,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -284,7 +254,7 @@ internal fun FilterChipsStrip(
                 onClick = onToggleMyThreads,
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Outlined.Person,
+                        imageVector = MhIcons.Person,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -302,7 +272,7 @@ internal fun FilterChipsStrip(
                 onClick = onToggleAllFree,
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Outlined.CardGiftcard,
+                        imageVector = MhIcons.CardGiftcard,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -318,7 +288,7 @@ internal fun FilterChipsStrip(
                 shape = CircleShape,
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Outlined.AccountCircle,
+                        imageVector = MhIcons.AccountCircle,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -345,7 +315,7 @@ internal fun FilterChipsStrip(
                 shape = CircleShape,
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                        imageVector = MhIcons.OpenInNew,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -361,7 +331,7 @@ internal fun FilterChipsStrip(
                 shape = CircleShape,
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Outlined.Search,
+                        imageVector = MhIcons.Search,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -399,7 +369,7 @@ internal fun FilterChipsStrip(
                 onClick = onToggleHideSoldOut,
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Outlined.VisibilityOff,
+                        imageVector = MhIcons.VisibilityOff,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )

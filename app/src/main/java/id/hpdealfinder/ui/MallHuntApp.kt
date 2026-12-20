@@ -1,5 +1,7 @@
 package id.hpdealfinder.ui
 
+import id.hpdealfinder.ui.icons.MhIcons
+
 import id.hpdealfinder.intel.GlobalRadarScreen
 import android.content.Intent
 import androidx.compose.animation.Crossfade
@@ -39,37 +41,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.CardGiftcard
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.LocalOffer
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.CardGiftcard
-import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.LocalOffer
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Storefront
-import androidx.compose.material.icons.outlined.SwapVert
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -125,7 +96,6 @@ import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.ai.AiProviderId
 import id.hpdealfinder.data.ai.LocalModelStatus
 import id.hpdealfinder.data.local.PromoItem
-import androidx.compose.material.icons.filled.AutoAwesome
 import id.hpdealfinder.R
 import id.hpdealfinder.pixelworlds.PixelWorldsHost
 import id.hpdealfinder.ui.components.AddManualSheet
@@ -219,48 +189,48 @@ fun MallHuntApp(viewModel: RadarViewModel) {
             GlasmioNavItem(
                 tab = AppTab.ALL,
                 label = "Semua",
-                selectedIcon = Icons.Filled.Public,
-                unselectedIcon = Icons.Outlined.Public,
+                selectedIcon = MhIcons.PublicFilled,
+                unselectedIcon = MhIcons.Public,
                 count = state.totalFeedCount,
                 testTag = "nav_tab_all"
             ),
             GlasmioNavItem(
                 tab = AppTab.MALL,
                 label = "Mall",
-                selectedIcon = Icons.Filled.Storefront,
-                unselectedIcon = Icons.Outlined.Storefront,
+                selectedIcon = MhIcons.StorefrontFilled,
+                unselectedIcon = MhIcons.Storefront,
                 count = state.mallCount,
                 testTag = "nav_tab_mall"
             ),
             GlasmioNavItem(
                 tab = AppTab.PROMO,
                 label = "Promo",
-                selectedIcon = Icons.Filled.LocalOffer,
-                unselectedIcon = Icons.Outlined.LocalOffer,
+                selectedIcon = MhIcons.LocalOfferFilled,
+                unselectedIcon = MhIcons.LocalOffer,
                 count = state.promoCount,
                 testTag = "nav_tab_promo"
             ),
             GlasmioNavItem(
                 tab = AppTab.GRATISAN,
                 label = "Gratis",
-                selectedIcon = Icons.Filled.CardGiftcard,
-                unselectedIcon = Icons.Outlined.CardGiftcard,
+                selectedIcon = MhIcons.CardGiftcardFilled,
+                unselectedIcon = MhIcons.CardGiftcard,
                 count = state.gratisanCount,
                 testTag = "nav_tab_gratisan"
             ),
             GlasmioNavItem(
                 tab = AppTab.AI,
                 label = "AI",
-                selectedIcon = Icons.Filled.AutoAwesome,
-                unselectedIcon = Icons.Outlined.AutoAwesome,
+                selectedIcon = MhIcons.AutoAwesomeFilled,
+                unselectedIcon = MhIcons.AutoAwesome,
                 count = state.aiCount,
                 testTag = "nav_tab_ai"
             ),
             GlasmioNavItem(
                 tab = AppTab.SAVED,
                 label = "Simpan",
-                selectedIcon = Icons.Filled.Bookmark,
-                unselectedIcon = Icons.Outlined.BookmarkBorder,
+                selectedIcon = MhIcons.BookmarkFilled,
+                unselectedIcon = MhIcons.Bookmark,
                 count = state.totalSavedCount,
                 testTag = "nav_tab_saved"
             )
@@ -628,7 +598,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                 .testTag("fab_ai_chatbot")
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Forum,
+                                imageVector = MhIcons.Forum,
                                 contentDescription = "Chat Bot Ringkas Hasil APK",
                                 modifier = Modifier.size(22.dp)
                             )
@@ -643,7 +613,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                 .testTag("fab_add_manual")
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Add,
+                                imageVector = MhIcons.Add,
                                 contentDescription = "Posting atau Ringkas Link Threads",
                                 modifier = Modifier.size(24.dp)
                             )

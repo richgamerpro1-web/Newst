@@ -1,5 +1,7 @@
 package id.hpdealfinder.ui.components
 
+import id.hpdealfinder.ui.icons.MhIcons
+
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
@@ -21,11 +23,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Collections
-import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -145,7 +142,7 @@ fun PromoMediaPreview(
                             .padding(8.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Close,
+                            imageVector = MhIcons.Close,
                             contentDescription = "Tutup Video",
                             tint = Color.White,
                             modifier = Modifier
@@ -189,7 +186,7 @@ fun PromoMediaPreview(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Filled.PlayArrow,
+                                imageVector = MhIcons.PlayArrowFilled,
                                 contentDescription = "Putar Video Threads",
                                 tint = Color.White,
                                 modifier = Modifier.size(28.dp)
@@ -209,7 +206,7 @@ fun PromoMediaPreview(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Videocam,
+                                imageVector = MhIcons.Videocam,
                                 contentDescription = null,
                                 tint = Color.White,
                                 modifier = Modifier.size(13.dp)
@@ -286,7 +283,7 @@ fun PromoMediaPreview(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Collections,
+                                        imageVector = MhIcons.Collections,
                                         contentDescription = null,
                                         tint = Color.White,
                                         modifier = Modifier.size(12.dp)

@@ -1,5 +1,7 @@
 package id.hpdealfinder.ui.components
 
+import id.hpdealfinder.ui.icons.MhIcons
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ContentValues
@@ -40,19 +42,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.PictureAsPdf
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -390,7 +379,7 @@ fun SourceCodeExportDialog(
                                         .testTag("btn_close_code_export")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Close,
+                                        imageVector = MhIcons.Close,
                                         contentDescription = "Tutup Ekspor Kode"
                                     )
                                 }
@@ -437,7 +426,7 @@ fun SourceCodeExportDialog(
                                     .testTag("btn_copy_all_code")
                             ) {
                                 Icon(
-                                    imageVector = if (copiedLabel == "ALL") Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+                                    imageVector = if (copiedLabel == "ALL") MhIcons.Check else MhIcons.ContentCopy,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -458,7 +447,7 @@ fun SourceCodeExportDialog(
                                     .testTag("btn_export_pdf")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.PictureAsPdf,
+                                    imageVector = MhIcons.PictureAsPdf,
                                     contentDescription = "Unduh PDF langsung ke Downloads",
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -476,7 +465,7 @@ fun SourceCodeExportDialog(
                                     .testTag("btn_save_txt_file")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Download,
+                                    imageVector = MhIcons.Download,
                                     contentDescription = "Unduh .TXT langsung ke Downloads",
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -501,7 +490,7 @@ fun SourceCodeExportDialog(
                                     .testTag("btn_email_gmail_pdf")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Email,
+                                    imageVector = MhIcons.Email,
                                     contentDescription = "Kirim kode.pdf ke Gmail",
                                     modifier = Modifier.size(15.dp)
                                 )
@@ -519,7 +508,7 @@ fun SourceCodeExportDialog(
                                     .testTag("btn_share_pdf")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Share,
+                                    imageVector = MhIcons.Share,
                                     contentDescription = "Bagikan kode.pdf",
                                     modifier = Modifier.size(15.dp)
                                 )
@@ -546,7 +535,7 @@ fun SourceCodeExportDialog(
                                     .testTag("btn_copy_html_preview")
                             ) {
                                 Icon(
-                                    imageVector = if (copiedLabel == "HTML_PREVIEW") Icons.Outlined.Check else Icons.Outlined.Code,
+                                    imageVector = if (copiedLabel == "HTML_PREVIEW") MhIcons.Check else MhIcons.Code,
                                     contentDescription = null,
                                     modifier = Modifier.size(15.dp)
                                 )
@@ -575,7 +564,7 @@ fun SourceCodeExportDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Info,
+                                    imageVector = MhIcons.Info,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -612,7 +601,7 @@ fun SourceCodeExportDialog(
                                             },
                                             leadingIcon = {
                                                 Icon(
-                                                    imageVector = if (copiedLabel == key) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+                                                    imageVector = if (copiedLabel == key) MhIcons.Check else MhIcons.ContentCopy,
                                                     contentDescription = null,
                                                     modifier = Modifier.size(14.dp)
                                                 )
@@ -645,12 +634,12 @@ fun SourceCodeExportDialog(
                             onValueChange = { filterQuery = it },
                             placeholder = { Text("Cari file (misal: MallHuntApp.kt, PromoCard)...") },
                             leadingIcon = {
-                                Icon(Icons.Outlined.Search, contentDescription = null)
+                                Icon(MhIcons.Search, contentDescription = null)
                             },
                             trailingIcon = {
                                 if (filterQuery.isNotEmpty()) {
                                     IconButton(onClick = { filterQuery = "" }) {
-                                        Icon(Icons.Outlined.Close, contentDescription = "Hapus filter")
+                                        Icon(MhIcons.Close, contentDescription = "Hapus filter")
                                     }
                                 }
                             },
@@ -735,7 +724,7 @@ fun SourceCodeExportDialog(
                                                 modifier = Modifier.weight(1f)
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Outlined.Code,
+                                                    imageVector = MhIcons.Code,
                                                     contentDescription = null,
                                                     tint = MaterialTheme.colorScheme.primary,
                                                     modifier = Modifier.size(18.dp)
@@ -774,7 +763,7 @@ fun SourceCodeExportDialog(
                                                     Text(if (copiedLabel == fileKey) "Tersalin" else "Salin")
                                                 }
                                                 Icon(
-                                                    imageVector = if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                                    imageVector = if (isExpanded) MhIcons.ExpandLess else MhIcons.ExpandMore,
                                                     contentDescription = if (isExpanded) "Tutup kode" else "Lihat kode",
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )

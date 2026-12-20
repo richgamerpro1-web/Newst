@@ -1,5 +1,7 @@
 package id.hpdealfinder.ui.components
 
+import id.hpdealfinder.ui.icons.MhIcons
+
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.view.ViewGroup
@@ -26,13 +28,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -175,7 +170,7 @@ fun ThreadsInAppBrowserDialog(
                                         .testTag("btn_close_threads_browser")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Close,
+                                        imageVector = MhIcons.Close,
                                         contentDescription = "Tutup Browser Threads"
                                     )
                                 }
@@ -207,7 +202,7 @@ fun ThreadsInAppBrowserDialog(
                                         .testTag("btn_open_external_threads")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                        imageVector = MhIcons.OpenInNew,
                                         contentDescription = "Buka di Aplikasi Threads"
                                     )
                                 }
@@ -219,7 +214,7 @@ fun ThreadsInAppBrowserDialog(
                                         modifier = Modifier.height(38.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Outlined.CheckCircle,
+                                            imageVector = MhIcons.CheckCircle,
                                             contentDescription = null,
                                             modifier = Modifier.size(16.dp)
                                         )
@@ -249,7 +244,7 @@ fun ThreadsInAppBrowserDialog(
                                                 modifier = Modifier.size(18.dp)
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Outlined.DeleteOutline,
+                                                    imageVector = MhIcons.DeleteOutline,
                                                     contentDescription = "Hapus akun ${acc.handle}",
                                                     modifier = Modifier.size(14.dp)
                                                 )
@@ -265,7 +260,7 @@ fun ThreadsInAppBrowserDialog(
                                     onClick = onAddAnotherAccount,
                                     leadingIcon = {
                                         Icon(
-                                            imageVector = Icons.Outlined.Add,
+                                            imageVector = MhIcons.Add,
                                             contentDescription = null,
                                             modifier = Modifier.size(16.dp)
                                         )
@@ -289,7 +284,7 @@ fun ThreadsInAppBrowserDialog(
                                         modifier = Modifier.height(32.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Outlined.Logout,
+                                            imageVector = MhIcons.Logout,
                                             contentDescription = null,
                                             modifier = Modifier.size(14.dp)
                                         )

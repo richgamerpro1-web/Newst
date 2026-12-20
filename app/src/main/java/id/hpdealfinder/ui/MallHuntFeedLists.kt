@@ -1,5 +1,7 @@
 package id.hpdealfinder.ui
 
+import id.hpdealfinder.ui.icons.MhIcons
+
 import id.hpdealfinder.ui.pixel.ChristmasParallaxScene
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -44,37 +46,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.CardGiftcard
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.LocalOffer
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.CardGiftcard
-import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.LocalOffer
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Storefront
-import androidx.compose.material.icons.outlined.SwapVert
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -130,7 +101,6 @@ import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.ai.AiProviderId
 import id.hpdealfinder.data.ai.LocalModelStatus
 import id.hpdealfinder.data.local.PromoItem
-import androidx.compose.material.icons.filled.AutoAwesome
 import id.hpdealfinder.R
 import id.hpdealfinder.pixelworlds.PixelWorldsHost
 import id.hpdealfinder.ui.components.AddManualSheet
@@ -165,7 +135,7 @@ internal fun SyncProgressBanner(message: String) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Icon(
-                imageVector = Icons.Outlined.AutoAwesome,
+                imageVector = MhIcons.AutoAwesome,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier
@@ -307,9 +277,9 @@ internal fun RadarFeedList(
     ) {
         item(key = "sort_summary_header", contentType = "header") {
             val headerIcon = when {
-                activeTab == AppTab.AI -> Icons.Outlined.AutoAwesome
-                sortMode == SortMode.NEWEST -> Icons.Outlined.Bolt
-                else -> Icons.Filled.Favorite
+                activeTab == AppTab.AI -> MhIcons.AutoAwesome
+                sortMode == SortMode.NEWEST -> MhIcons.Bolt
+                else -> MhIcons.FavoriteFilled
             }
             val headerTint = when {
                 activeTab == AppTab.AI -> GlasmioTheme.colors.accent

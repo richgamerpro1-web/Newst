@@ -1,5 +1,7 @@
 package id.hpdealfinder.ui.components
 
+import id.hpdealfinder.ui.icons.MhIcons
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -18,17 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.BlurOn
-import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.VpnKey
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.SettingsEthernet
-import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -131,7 +122,7 @@ fun AiSettingsSheet(
 
             // 0. Glasmio Liquid Glass & Theme Appearance
             SectionHeader(
-                icon = Icons.Outlined.BlurOn,
+                icon = MhIcons.BlurOn,
                 title = "Tampilan Liquid Glass (Glasmio)"
             )
             GlasmioGroupedSection(
@@ -199,7 +190,7 @@ fun AiSettingsSheet(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.AutoAwesome,
+                                imageVector = MhIcons.AutoAwesome,
                                 contentDescription = null,
                                 tint = glassColors.accent,
                                 modifier = Modifier.size(16.dp)
@@ -218,7 +209,7 @@ fun AiSettingsSheet(
 
             // 1. Per-Category Ranking Setting (#1 Paling Baru vs Like & Komen Terbanyak)
             SectionHeader(
-                icon = Icons.Outlined.SwapHoriz,
+                icon = MhIcons.SwapHoriz,
                 title = "1. Pengaturan Nomor 1 Tiap Kategori"
             )
             GlasmioGroupedSection(
@@ -260,7 +251,7 @@ fun AiSettingsSheet(
 
             // 2. Keyless Multi-AI Priority Queue (ZERO API Keys!)
             SectionHeader(
-                icon = Icons.Outlined.SwapHoriz,
+                icon = MhIcons.SwapHoriz,
                 title = "2. Multi-AI Gratis (Tanpa API Key)"
             )
             GlasmioGroupedSection(
@@ -285,7 +276,7 @@ fun AiSettingsSheet(
 
             // 3. Per-30s / Per-Minute / Per-Hour Live Auto-Refresh
             SectionHeader(
-                icon = Icons.Outlined.Schedule,
+                icon = MhIcons.Schedule,
                 title = "3. Live Update Per 30 Detik & Per Menit"
             )
             GlasmioGroupedSection {
@@ -339,7 +330,7 @@ fun AiSettingsSheet(
 
             // 4. Public Threads Accounts
             SectionHeader(
-                icon = Icons.Outlined.SettingsEthernet,
+                icon = MhIcons.SettingsEthernet,
                 title = "4. Daftar Akun Threads (Tanpa Batas)"
             )
             GlasmioGroupedSection {
@@ -359,7 +350,7 @@ fun AiSettingsSheet(
 
             // 4b. Sumber Threads resmi (opsional)
             SectionHeader(
-                icon = Icons.Outlined.VpnKey,
+                icon = MhIcons.VpnKey,
                 title = "4b. Threads API Resmi & Scraper Bridge (Opsional)"
             )
             GlasmioGroupedSection(
@@ -399,7 +390,7 @@ fun AiSettingsSheet(
 
             // 4c. Notifikasi
             SectionHeader(
-                icon = Icons.Outlined.Notifications,
+                icon = MhIcons.Notifications,
                 title = "4c. Notifikasi"
             )
             GlasmioGroupedSection(
@@ -425,7 +416,7 @@ fun AiSettingsSheet(
 
             // 5. Local Transformers.js Browser Engine
             SectionHeader(
-                icon = Icons.Outlined.Memory,
+                icon = MhIcons.Memory,
                 title = "5. Model Klasifikasi Lokal (Transformers.js)"
             )
             GlasmioGroupedSection {
@@ -517,7 +508,7 @@ fun AiSettingsSheet(
                             .testTag("btn_preload_model")
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.CloudDownload,
+                            imageVector = MhIcons.CloudDownload,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
@@ -529,7 +520,7 @@ fun AiSettingsSheet(
 
             // 6. Export / Copy Full Project Source Code
             SectionHeader(
-                icon = Icons.Outlined.Code,
+                icon = MhIcons.Code,
                 title = "6. Salin / Simpan PDF Semua Kode"
             )
             GlasmioGroupedSection(
@@ -545,7 +536,7 @@ fun AiSettingsSheet(
                         .testTag("btn_settings_open_code_export")
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Code,
+                        imageVector = MhIcons.Code,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )

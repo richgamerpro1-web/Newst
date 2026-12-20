@@ -1,5 +1,7 @@
 package id.hpdealfinder.ui.components
 
+import id.hpdealfinder.ui.icons.MhIcons
+
 import id.hpdealfinder.ui.motion.popOnChange
 import id.hpdealfinder.ui.pixel.SaveSparkleOverlay
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -23,20 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.CardGiftcard
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -172,7 +160,7 @@ fun PromoCard(
                         )
                         if (item.isAuthorVerified) {
                             Icon(
-                                imageVector = Icons.Filled.Verified,
+                                imageVector = MhIcons.VerifiedFilled,
                                 contentDescription = "Terverifikasi",
                                 tint = semantic.verifiedBlue,
                                 modifier = Modifier.size(14.dp)
@@ -221,7 +209,7 @@ fun PromoCard(
                                     .testTag("btn_delete_saved_${item.id}")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.DeleteOutline,
+                                    imageVector = MhIcons.DeleteOutline,
                                     contentDescription = "Hapus Ringkasan",
                                     tint = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.size(19.dp)
@@ -239,7 +227,7 @@ fun PromoCard(
                                         .testTag("btn_save_${item.id}")
                                 ) {
                                     Icon(
-                                        imageVector = if (item.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                                        imageVector = if (item.isSaved) MhIcons.BookmarkFilled else MhIcons.Bookmark,
                                         contentDescription = if (item.isSaved) "Tersimpan" else "Simpan",
                                         tint = if (item.isSaved) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier
@@ -293,9 +281,9 @@ fun PromoCard(
                     else -> semantic.freeText
                 }
                 val calloutIcon = when {
-                    isAiCard -> Icons.Outlined.AutoAwesome
-                    isGeneralSocialCard -> Icons.Outlined.Public
-                    else -> Icons.Outlined.CardGiftcard
+                    isAiCard -> MhIcons.AutoAwesome
+                    isGeneralSocialCard -> MhIcons.Public
+                    else -> MhIcons.CardGiftcard
                 }
                 Surface(
                     shape = RoundedCornerShape(14.dp),
@@ -375,19 +363,19 @@ fun PromoCard(
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         EngagementMetric(
-                            icon = Icons.Filled.Favorite,
+                            icon = MhIcons.FavoriteFilled,
                             count = item.likeCount,
                             tint = if (item.likeCount > 0) semantic.likeRed else MaterialTheme.colorScheme.onSurfaceVariant,
                             contentDescription = "Like"
                         )
                         EngagementMetric(
-                            icon = Icons.Outlined.ChatBubbleOutline,
+                            icon = MhIcons.ChatBubbleOutline,
                             count = item.replyCount,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             contentDescription = "Balasan"
                         )
                         EngagementMetric(
-                            icon = Icons.Outlined.Repeat,
+                            icon = MhIcons.Repeat,
                             count = item.repostCount,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             contentDescription = "Repost"
@@ -443,7 +431,7 @@ fun PromoCard(
                                     modifier = Modifier.padding(horizontal = 10.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.LocationOn,
+                                        imageVector = MhIcons.LocationOn,
                                         contentDescription = "Rute Maps",
                                         tint = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.size(14.dp)
@@ -480,7 +468,7 @@ fun PromoCard(
                                     modifier = Modifier.padding(horizontal = 10.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                        imageVector = MhIcons.OpenInNew,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.size(13.dp)
@@ -545,7 +533,7 @@ fun DealTemperatureBadge(item: PromoItem) {
         ) {
             if (isHot) {
                 Icon(
-                    imageVector = Icons.Filled.LocalFireDepartment,
+                    imageVector = MhIcons.LocalFireDepartmentFilled,
                     contentDescription = null,
                     tint = fg,
                     modifier = Modifier.size(12.dp)
@@ -622,7 +610,7 @@ fun LikesBadge(likeCount: Int) {
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Icon(
-                imageVector = Icons.Filled.Favorite,
+                imageVector = MhIcons.FavoriteFilled,
                 contentDescription = "Jumlah Like",
                 tint = if (likeCount > 0) semantic.likeRed else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(12.dp)

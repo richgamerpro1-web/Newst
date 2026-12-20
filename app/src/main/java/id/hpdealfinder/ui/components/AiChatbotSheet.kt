@@ -1,5 +1,7 @@
 package id.hpdealfinder.ui.components
 
+import id.hpdealfinder.ui.icons.MhIcons
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -26,11 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -129,7 +126,7 @@ fun AiChatbotSheet(
                             .background(glassColors.accent)
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.AutoAwesome,
+                            imageVector = MhIcons.AutoAwesome,
                             contentDescription = "AI Chatbot",
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(20.dp)
@@ -158,7 +155,7 @@ fun AiChatbotSheet(
                             .testTag("btn_chat_reset")
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Refresh,
+                            imageVector = MhIcons.Refresh,
                             contentDescription = "Ringkas Ulang Hasil APK",
                             tint = glassColors.content
                         )
@@ -170,7 +167,7 @@ fun AiChatbotSheet(
                             .testTag("btn_chat_close")
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Close,
+                            imageVector = MhIcons.Close,
                             contentDescription = "Tutup Chatbot",
                             tint = glassColors.content
                         )
@@ -376,7 +373,7 @@ fun AiChatbotSheet(
                         .testTag("btn_send_ai_chat")
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Send,
+                        imageVector = MhIcons.SendFilled,
                         contentDescription = "Kirim Pesan Chatbot",
                         modifier = Modifier.size(20.dp)
                     )
