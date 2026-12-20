@@ -132,7 +132,7 @@ fun rememberDeviceTilt(enabled: Boolean = true): State<Offset> {
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
         if (enabled && sensor != null) {
-            manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+            manager?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
         }
         onDispose { manager?.unregisterListener(listener) }
     }
