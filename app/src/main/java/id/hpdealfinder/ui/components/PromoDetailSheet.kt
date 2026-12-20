@@ -1,5 +1,7 @@
 package id.hpdealfinder.ui.components
 
+import id.hpdealfinder.ui.motion.popOnChange
+import id.hpdealfinder.ui.motion.rememberTapHaptic
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -67,6 +69,7 @@ fun PromoDetailSheet(
     val semantic = LocalMallHuntColors.current
     val glassColors = GlasmioTheme.colors
     val context = LocalContext.current
+    val tapHaptic = rememberTapHaptic()
 
     BackHandler(onBack = onDismiss)
 
@@ -407,7 +410,10 @@ fun PromoDetailSheet(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Button(
-                    onClick = onToggleSave,
+                    onClick = {
+                        tapHaptic()
+                        onToggleSave()
+                    },
                     shape = CircleShape,
                     modifier = Modifier
                         .weight(1f)
@@ -417,14 +423,19 @@ fun PromoDetailSheet(
                     Icon(
                         imageVector = if (item.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier
+                            .size(18.dp)
+                            .popOnChange(item.isSaved)
                     )
                     Spacer(modifier = Modifier.size(8.dp))
                     Text(if (item.isSaved) "Tersimpan (14 hr)" else "Simpan Ringkasan")
                 }
 
                 OutlinedButton(
-                    onClick = { sharePromo(context, item) },
+                    onClick = {
+                        tapHaptic()
+                        sharePromo(context, item)
+                    },
                     shape = CircleShape,
                     modifier = Modifier
                         .height(50.dp)

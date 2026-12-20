@@ -228,7 +228,7 @@ fun AnimatedCount(
         modifier = modifier,
         label = "animatedCount"
     ) { target ->
-        Text(text = "$target$suffix", style = style, color = color)
+        Text(text = "$target$suffix", style = style.tabularNumbers(), color = color)
     }
 }
 

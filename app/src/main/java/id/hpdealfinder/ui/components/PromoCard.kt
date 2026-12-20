@@ -1,5 +1,8 @@
 package id.hpdealfinder.ui.components
 
+import id.hpdealfinder.ui.motion.popOnChange
+import id.hpdealfinder.ui.motion.rememberTapHaptic
+import id.hpdealfinder.ui.motion.tabularNumbers
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -94,12 +97,13 @@ fun PromoCard(
     val isPersonalChannel = item.sourceChannel in PERSONAL_CHANNELS
     val isAiCard = item.kategori == KategoriPromo.AI || item.cachedSection == "AI"
     val isGeneralSocialCard = item.kategori == KategoriPromo.SOSIAL || item.cachedSection == "SOSIAL"
+    val tapHaptic = rememberTapHaptic()
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
-            .clickable(onClick = onCardClick)
+            .clickable(onClickLabel = "Buka detail promo", onClick = onCardClick)
             .alpha(if (isSoldOut) 0.72f else 1f)
             .testTag("promo_card_${item.id}")
     ) {
@@ -200,12 +204,15 @@ fun PromoCard(
                     ) {
                         Text(
                             text = shortRelTime,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.tabularNumbers(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         if (isSavedTab && onDeleteSaved != null) {
                             IconButton(
-                                onClick = onDeleteSaved,
+                                onClick = {
+                                    tapHaptic()
+                                    onDeleteSaved()
+                                },
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .testTag("btn_delete_saved_${item.id}")
@@ -219,7 +226,10 @@ fun PromoCard(
                             }
                         } else {
                             IconButton(
-                                onClick = onToggleSave,
+                                onClick = {
+                                    tapHaptic()
+                                    onToggleSave()
+                                },
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .testTag("btn_save_${item.id}")
@@ -228,7 +238,9 @@ fun PromoCard(
                                     imageVector = if (item.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                                     contentDescription = if (item.isSaved) "Tersimpan" else "Simpan",
                                     tint = if (item.isSaved) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(19.dp)
+                                    modifier = Modifier
+                                        .size(19.dp)
+                                        .popOnChange(item.isSaved)
                                 )
                             }
                         }
@@ -377,7 +389,10 @@ fun PromoCard(
                                 active = item.statusStok == StockStatus.TERSEDIA,
                                 activeBg = semantic.freeBg,
                                 activeText = semantic.freeText,
-                                onClick = { onUpdateStock(StockStatus.TERSEDIA) },
+                                onClick = {
+                                    tapHaptic()
+                                    onUpdateStock(StockStatus.TERSEDIA)
+                                },
                                 testTag = "btn_stock_ada_${item.id}"
                             )
                             MiniTogglePill(
@@ -385,7 +400,10 @@ fun PromoCard(
                                 active = item.statusStok == StockStatus.HABIS,
                                 activeBg = semantic.soldOutBg,
                                 activeText = semantic.soldOutText,
-                                onClick = { onUpdateStock(StockStatus.HABIS) },
+                                onClick = {
+                                    tapHaptic()
+                                    onUpdateStock(StockStatus.HABIS)
+                                },
                                 testTag = "btn_stock_habis_${item.id}"
                             )
                         }
@@ -549,7 +567,7 @@ private fun EngagementMetric(
         )
         Text(
             text = formatCompactMetric(count),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.tabularNumbers(),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -596,7 +614,7 @@ fun LikesBadge(likeCount: Int) {
             )
             Text(
                 text = formatCompactMetric(likeCount),
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabularNumbers(),
                 color = if (likeCount > 0) semantic.soldOutText else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
