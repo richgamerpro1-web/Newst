@@ -1,0 +1,115 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="petir-emas-thor.canvas.tres" id="1_sheet"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_petir_emas_thor_0"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 0, 96, 240)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_petir_emas_thor_1"]
+atlas = ExtResource("1_sheet")
+region = Rect2(96, 0, 96, 240)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_petir_emas_thor_2"]
+atlas = ExtResource("1_sheet")
+region = Rect2(192, 0, 96, 240)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_petir_emas_thor_3"]
+atlas = ExtResource("1_sheet")
+region = Rect2(288, 0, 96, 240)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_petir_emas_thor_4"]
+atlas = ExtResource("1_sheet")
+region = Rect2(384, 0, 96, 240)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_petir_emas_thor_5"]
+atlas = ExtResource("1_sheet")
+region = Rect2(480, 0, 96, 240)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_petir_emas_thor_6"]
+atlas = ExtResource("1_sheet")
+region = Rect2(576, 0, 96, 240)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_petir_emas_thor_7"]
+atlas = ExtResource("1_sheet")
+region = Rect2(672, 0, 96, 240)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_petir_emas_thor_8"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 240, 96, 240)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_petir_emas_thor_9"]
+atlas = ExtResource("1_sheet")
+region = Rect2(96, 240, 96, 240)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_petir_emas_thor_10"]
+atlas = ExtResource("1_sheet")
+region = Rect2(192, 240, 96, 240)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_petir_emas_thor_11"]
+atlas = ExtResource("1_sheet")
+region = Rect2(288, 240, 96, 240)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_petir_emas_thor_12"]
+atlas = ExtResource("1_sheet")
+region = Rect2(384, 240, 96, 240)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_petir_emas_thor_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_petir_emas_thor_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_petir_emas_thor_2")
+}, {
+"duration": 1.025,
+"texture": SubResource("AtlasTexture_petir_emas_thor_3")
+}, {
+"duration": 1.05,
+"texture": SubResource("AtlasTexture_petir_emas_thor_4")
+}, {
+"duration": 1.1,
+"texture": SubResource("AtlasTexture_petir_emas_thor_5")
+}, {
+"duration": 1.15,
+"texture": SubResource("AtlasTexture_petir_emas_thor_6")
+}, {
+"duration": 1.25,
+"texture": SubResource("AtlasTexture_petir_emas_thor_7")
+}, {
+"duration": 1.375,
+"texture": SubResource("AtlasTexture_petir_emas_thor_8")
+}, {
+"duration": 1.525,
+"texture": SubResource("AtlasTexture_petir_emas_thor_9")
+}, {
+"duration": 1.725,
+"texture": SubResource("AtlasTexture_petir_emas_thor_10")
+}, {
+"duration": 1.975,
+"texture": SubResource("AtlasTexture_petir_emas_thor_11")
+}, {
+"duration": 2.25,
+"texture": SubResource("AtlasTexture_petir_emas_thor_12")
+}],
+"loop": false,
+"name": &"petir-emas-thor",
+"speed": 25.0
+}]

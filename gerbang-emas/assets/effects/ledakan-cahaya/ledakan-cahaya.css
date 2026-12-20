@@ -1,0 +1,28 @@
+/* Pixelbolt: atlas coordinates are pixels at the exported scale. */
+.pf-ledakan-cahaya {
+  display: inline-block;
+  width: 64px; height: 64px;
+  background-image: url("ledakan-cahaya.png");
+  background-repeat: no-repeat; image-rendering: pixelated;
+}
+.pf-ledakan-cahaya-impact { background-position: -0px -0px; animation: pf-ledakan-cahaya-impact 749ms steps(1, end) 1 forwards; }
+@keyframes pf-ledakan-cahaya-impact {
+  0% { background-position: -0px -0px; }
+  5.34045394% { background-position: -64px -0px; }
+  10.68090788% { background-position: -128px -0px; }
+  16.02136182% { background-position: -192px -0px; }
+  21.4953271% { background-position: -256px -0px; }
+  26.96929239% { background-position: -320px -0px; }
+  32.71028037% { background-position: -384px -0px; }
+  38.71829105% { background-position: -448px -0px; }
+  45.12683578% { background-position: -0px -64px; }
+  52.0694259% { background-position: -64px -64px; }
+  59.67957276% { background-position: -128px -64px; }
+  68.09078772% { background-position: -192px -64px; }
+  77.43658211% { background-position: -256px -64px; }
+  87.98397864% { background-position: -320px -64px; }
+  100% { background-position: -320px -64px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf-ledakan-cahaya-impact { animation: none; }
+}

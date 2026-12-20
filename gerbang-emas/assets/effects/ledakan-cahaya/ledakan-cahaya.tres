@@ -1,0 +1,123 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="ledakan-cahaya.png" id="1_sheet"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_impact_0"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_impact_1"]
+atlas = ExtResource("1_sheet")
+region = Rect2(64, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_impact_2"]
+atlas = ExtResource("1_sheet")
+region = Rect2(128, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_impact_3"]
+atlas = ExtResource("1_sheet")
+region = Rect2(192, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_impact_4"]
+atlas = ExtResource("1_sheet")
+region = Rect2(256, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_impact_5"]
+atlas = ExtResource("1_sheet")
+region = Rect2(320, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_impact_6"]
+atlas = ExtResource("1_sheet")
+region = Rect2(384, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_impact_7"]
+atlas = ExtResource("1_sheet")
+region = Rect2(448, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_impact_8"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 64, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_impact_9"]
+atlas = ExtResource("1_sheet")
+region = Rect2(64, 64, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_impact_10"]
+atlas = ExtResource("1_sheet")
+region = Rect2(128, 64, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_impact_11"]
+atlas = ExtResource("1_sheet")
+region = Rect2(192, 64, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_impact_12"]
+atlas = ExtResource("1_sheet")
+region = Rect2(256, 64, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_impact_13"]
+atlas = ExtResource("1_sheet")
+region = Rect2(320, 64, 64, 64)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_impact_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_impact_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_impact_2")
+}, {
+"duration": 1.025,
+"texture": SubResource("AtlasTexture_impact_3")
+}, {
+"duration": 1.025,
+"texture": SubResource("AtlasTexture_impact_4")
+}, {
+"duration": 1.075,
+"texture": SubResource("AtlasTexture_impact_5")
+}, {
+"duration": 1.125,
+"texture": SubResource("AtlasTexture_impact_6")
+}, {
+"duration": 1.2,
+"texture": SubResource("AtlasTexture_impact_7")
+}, {
+"duration": 1.3,
+"texture": SubResource("AtlasTexture_impact_8")
+}, {
+"duration": 1.425,
+"texture": SubResource("AtlasTexture_impact_9")
+}, {
+"duration": 1.575,
+"texture": SubResource("AtlasTexture_impact_10")
+}, {
+"duration": 1.75,
+"texture": SubResource("AtlasTexture_impact_11")
+}, {
+"duration": 1.975,
+"texture": SubResource("AtlasTexture_impact_12")
+}, {
+"duration": 2.25,
+"texture": SubResource("AtlasTexture_impact_13")
+}],
+"loop": false,
+"name": &"impact",
+"speed": 25.0
+}]

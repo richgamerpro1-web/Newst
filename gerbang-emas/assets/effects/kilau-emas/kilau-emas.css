@@ -1,0 +1,28 @@
+/* Pixelbolt: atlas coordinates are pixels at the exported scale. */
+.pf-kilau-emas {
+  display: inline-block;
+  width: 64px; height: 64px;
+  background-image: url("kilau-emas.png");
+  background-repeat: no-repeat; image-rendering: pixelated;
+}
+.pf-kilau-emas-kilau-emas { background-position: -0px -0px; animation: pf-kilau-emas-kilau-emas 691ms steps(1, end) 1 forwards; }
+@keyframes pf-kilau-emas-kilau-emas {
+  0% { background-position: -0px -0px; }
+  5.78871201% { background-position: -64px -0px; }
+  11.57742402% { background-position: -128px -0px; }
+  17.36613603% { background-position: -192px -0px; }
+  23.15484805% { background-position: -256px -0px; }
+  29.08827786% { background-position: -320px -0px; }
+  35.16642547% { background-position: -384px -0px; }
+  41.38929088% { background-position: -448px -0px; }
+  47.9015919% { background-position: -0px -64px; }
+  54.84804631% { background-position: -64px -64px; }
+  62.37337192% { background-position: -128px -64px; }
+  70.47756874% { background-position: -192px -64px; }
+  79.30535456% { background-position: -256px -64px; }
+  89.14616498% { background-position: -320px -64px; }
+  100% { background-position: -320px -64px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf-kilau-emas-kilau-emas { animation: none; }
+}

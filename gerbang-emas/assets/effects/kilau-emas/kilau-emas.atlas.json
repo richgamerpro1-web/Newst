@@ -1,0 +1,514 @@
+{
+  "frames": {
+    "kilau-emas-0": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      },
+      "duration": 40,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchorPx": {
+        "x": 32,
+        "y": 34
+      },
+      "points": {
+        "grab": {
+          "x": 32,
+          "y": 34
+        }
+      }
+    },
+    "kilau-emas-1": {
+      "frame": {
+        "x": 64,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      },
+      "duration": 40,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchorPx": {
+        "x": 32,
+        "y": 34
+      }
+    },
+    "kilau-emas-2": {
+      "frame": {
+        "x": 128,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      },
+      "duration": 40,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchorPx": {
+        "x": 32,
+        "y": 34
+      }
+    },
+    "kilau-emas-3": {
+      "frame": {
+        "x": 192,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      },
+      "duration": 40,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchorPx": {
+        "x": 32,
+        "y": 34
+      }
+    },
+    "kilau-emas-4": {
+      "frame": {
+        "x": 256,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      },
+      "duration": 41,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchorPx": {
+        "x": 32,
+        "y": 34
+      }
+    },
+    "kilau-emas-5": {
+      "frame": {
+        "x": 320,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      },
+      "duration": 42,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchorPx": {
+        "x": 32,
+        "y": 34
+      }
+    },
+    "kilau-emas-6": {
+      "frame": {
+        "x": 384,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      },
+      "duration": 43,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchorPx": {
+        "x": 32,
+        "y": 34
+      }
+    },
+    "kilau-emas-7": {
+      "frame": {
+        "x": 448,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      },
+      "duration": 45,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchorPx": {
+        "x": 32,
+        "y": 34
+      }
+    },
+    "kilau-emas-8": {
+      "frame": {
+        "x": 0,
+        "y": 64,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      },
+      "duration": 48,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchorPx": {
+        "x": 32,
+        "y": 34
+      }
+    },
+    "kilau-emas-9": {
+      "frame": {
+        "x": 64,
+        "y": 64,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      },
+      "duration": 52,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchorPx": {
+        "x": 32,
+        "y": 34
+      }
+    },
+    "kilau-emas-10": {
+      "frame": {
+        "x": 128,
+        "y": 64,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      },
+      "duration": 56,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchorPx": {
+        "x": 32,
+        "y": 34
+      }
+    },
+    "kilau-emas-11": {
+      "frame": {
+        "x": 192,
+        "y": 64,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      },
+      "duration": 61,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchorPx": {
+        "x": 32,
+        "y": 34
+      }
+    },
+    "kilau-emas-12": {
+      "frame": {
+        "x": 256,
+        "y": 64,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      },
+      "duration": 68,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchorPx": {
+        "x": 32,
+        "y": 34
+      }
+    },
+    "kilau-emas-13": {
+      "frame": {
+        "x": 320,
+        "y": 64,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      },
+      "duration": 75,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.53125
+      },
+      "anchorPx": {
+        "x": 32,
+        "y": 34
+      }
+    }
+  },
+  "animations": {
+    "kilau-emas": {
+      "frames": [
+        "kilau-emas-0",
+        "kilau-emas-1",
+        "kilau-emas-2",
+        "kilau-emas-3",
+        "kilau-emas-4",
+        "kilau-emas-5",
+        "kilau-emas-6",
+        "kilau-emas-7",
+        "kilau-emas-8",
+        "kilau-emas-9",
+        "kilau-emas-10",
+        "kilau-emas-11",
+        "kilau-emas-12",
+        "kilau-emas-13"
+      ],
+      "loop": false,
+      "duration": 691
+    }
+  },
+  "meta": {
+    "app": "Pixelbolt",
+    "version": "1",
+    "image": "kilau-emas.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 512,
+      "h": 128
+    },
+    "scale": "1",
+    "frameTags": [
+      {
+        "name": "kilau-emas",
+        "from": 0,
+        "to": 13,
+        "direction": "forward",
+        "loop": false
+      }
+    ]
+  }
+}

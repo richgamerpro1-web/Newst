@@ -1,0 +1,27 @@
+/* Pixelbolt: atlas coordinates are pixels at the exported scale. */
+.pf-petir-emas-thor {
+  display: inline-block;
+  width: 96px; height: 240px;
+  background-image: url("petir-emas-thor.png");
+  background-repeat: no-repeat; image-rendering: pixelated;
+}
+.pf-petir-emas-thor-petir-emas-thor { background-position: -0px -0px; animation: pf-petir-emas-thor-petir-emas-thor 697ms steps(1, end) 1 forwards; }
+@keyframes pf-petir-emas-thor-petir-emas-thor {
+  0% { background-position: -0px -0px; }
+  5.73888092% { background-position: -96px -0px; }
+  11.47776184% { background-position: -192px -0px; }
+  17.21664275% { background-position: -288px -0px; }
+  23.0989957% { background-position: -384px -0px; }
+  29.12482066% { background-position: -480px -0px; }
+  35.43758967% { background-position: -576px -0px; }
+  42.03730273% { background-position: -672px -0px; }
+  49.21090387% { background-position: -0px -240px; }
+  57.10186514% { background-position: -96px -240px; }
+  65.85365854% { background-position: -192px -240px; }
+  75.75322812% { background-position: -288px -240px; }
+  87.08751793% { background-position: -384px -240px; }
+  100% { background-position: -384px -240px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf-petir-emas-thor-petir-emas-thor { animation: none; }
+}

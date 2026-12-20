@@ -1,0 +1,35 @@
+/* Pixelbolt: atlas coordinates are pixels at the exported scale. */
+.pf-lingkar-sihir-emas {
+  display: inline-block;
+  width: 96px; height: 72px;
+  background-image: url("lingkar-sihir-emas.png");
+  background-repeat: no-repeat; image-rendering: pixelated;
+}
+.pf-lingkar-sihir-emas-lingkar-sihir-emas { background-position: -0px -0px; animation: pf-lingkar-sihir-emas-lingkar-sihir-emas 1470ms steps(1, end) 1 forwards; }
+@keyframes pf-lingkar-sihir-emas-lingkar-sihir-emas {
+  0% { background-position: -0px -0px; }
+  4.76190476% { background-position: -96px -0px; }
+  9.52380952% { background-position: -192px -0px; }
+  14.28571429% { background-position: -288px -0px; }
+  19.04761905% { background-position: -384px -0px; }
+  23.80952381% { background-position: -480px -0px; }
+  28.57142857% { background-position: -576px -0px; }
+  33.33333333% { background-position: -672px -0px; }
+  38.0952381% { background-position: -0px -72px; }
+  42.85714286% { background-position: -96px -72px; }
+  47.61904762% { background-position: -192px -72px; }
+  52.38095238% { background-position: -288px -72px; }
+  57.14285714% { background-position: -384px -72px; }
+  61.9047619% { background-position: -480px -72px; }
+  66.66666667% { background-position: -576px -72px; }
+  71.42857143% { background-position: -672px -72px; }
+  76.19047619% { background-position: -0px -144px; }
+  80.95238095% { background-position: -96px -144px; }
+  85.71428571% { background-position: -192px -144px; }
+  90.47619048% { background-position: -288px -144px; }
+  95.23809524% { background-position: -384px -144px; }
+  100% { background-position: -384px -144px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf-lingkar-sihir-emas-lingkar-sihir-emas { animation: none; }
+}

@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>lingkar-sihir-emas · Pixelbolt</title><link rel="stylesheet" href="lingkar-sihir-emas.css"><style>body{font:16px system-ui;background:#17191d;color:#e6e7eb;margin:48px}main{display:flex;gap:32px;flex-wrap:wrap}figure{margin:0;padding:24px;background:#252930;border-radius:12px;max-width:100%;box-sizing:border-box;overflow:auto}img{width:192px;image-rendering:pixelated}figcaption{margin-top:20px}a{color:#c4b9f3}</style><h1>lingkar-sihir-emas</h1><p>Animated PNGs. Original frame timing and transparency are preserved.</p><main><figure><img src="animations/lingkar-sihir-emas.png" alt="lingkar-sihir-emas animation"><figcaption>lingkar-sihir-emas</figcaption></figure></main><p><a href="lingkar-sihir-emas.png">Sprite sheet</a> · <a href="lingkar-sihir-emas.atlas.json">Atlas metadata</a> · <a href="lingkar-sihir-emas.pixel.json">Editable source</a></p><script>
+function pixelWidth(native, zoom, available, ratio) {
+  const pitch = Math.min(Math.round(zoom * ratio), Math.floor(available * ratio / native));
+  return native * Math.max(1, pitch) / ratio;
+}
+function fit() {
+  for (const img of document.images) {
+    const native = 96 || img.naturalWidth;
+    if (!native) continue;
+    const room = document.body.clientWidth - 48;
+    img.style.width = pixelWidth(native, 2, room, window.devicePixelRatio || 1) + 'px';
+  }
+}
+window.addEventListener('resize', fit);
+window.addEventListener('load', fit);
+fit();
+</script></html>

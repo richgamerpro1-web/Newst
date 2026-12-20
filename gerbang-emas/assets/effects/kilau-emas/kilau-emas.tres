@@ -1,0 +1,123 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="kilau-emas.png" id="1_sheet"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kilau_emas_0"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kilau_emas_1"]
+atlas = ExtResource("1_sheet")
+region = Rect2(64, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kilau_emas_2"]
+atlas = ExtResource("1_sheet")
+region = Rect2(128, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kilau_emas_3"]
+atlas = ExtResource("1_sheet")
+region = Rect2(192, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kilau_emas_4"]
+atlas = ExtResource("1_sheet")
+region = Rect2(256, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kilau_emas_5"]
+atlas = ExtResource("1_sheet")
+region = Rect2(320, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kilau_emas_6"]
+atlas = ExtResource("1_sheet")
+region = Rect2(384, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kilau_emas_7"]
+atlas = ExtResource("1_sheet")
+region = Rect2(448, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kilau_emas_8"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 64, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kilau_emas_9"]
+atlas = ExtResource("1_sheet")
+region = Rect2(64, 64, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kilau_emas_10"]
+atlas = ExtResource("1_sheet")
+region = Rect2(128, 64, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kilau_emas_11"]
+atlas = ExtResource("1_sheet")
+region = Rect2(192, 64, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kilau_emas_12"]
+atlas = ExtResource("1_sheet")
+region = Rect2(256, 64, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kilau_emas_13"]
+atlas = ExtResource("1_sheet")
+region = Rect2(320, 64, 64, 64)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_kilau_emas_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_kilau_emas_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_kilau_emas_2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_kilau_emas_3")
+}, {
+"duration": 1.025,
+"texture": SubResource("AtlasTexture_kilau_emas_4")
+}, {
+"duration": 1.05,
+"texture": SubResource("AtlasTexture_kilau_emas_5")
+}, {
+"duration": 1.075,
+"texture": SubResource("AtlasTexture_kilau_emas_6")
+}, {
+"duration": 1.125,
+"texture": SubResource("AtlasTexture_kilau_emas_7")
+}, {
+"duration": 1.2,
+"texture": SubResource("AtlasTexture_kilau_emas_8")
+}, {
+"duration": 1.3,
+"texture": SubResource("AtlasTexture_kilau_emas_9")
+}, {
+"duration": 1.4,
+"texture": SubResource("AtlasTexture_kilau_emas_10")
+}, {
+"duration": 1.525,
+"texture": SubResource("AtlasTexture_kilau_emas_11")
+}, {
+"duration": 1.7,
+"texture": SubResource("AtlasTexture_kilau_emas_12")
+}, {
+"duration": 1.875,
+"texture": SubResource("AtlasTexture_kilau_emas_13")
+}],
+"loop": false,
+"name": &"kilau-emas",
+"speed": 25.0
+}]
