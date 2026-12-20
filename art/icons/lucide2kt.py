@@ -15,6 +15,7 @@ MAP = {
  "SettingsEthernet":"network","Share":"share-2","Storefront":"store","SwapHoriz":"arrow-left-right",
  "SwapVert":"arrow-up-down","Translate":"languages","Verified":"badge-check","Videocam":"video",
  "VisibilityOff":"eye-off","VpnKey":"key-round","MoreHoriz":"ellipsis","Pause":"pause","SkipNext":"skip-forward","SkipPrevious":"skip-back","Shuffle":"shuffle","RepeatAll":"repeat","RepeatOne":"repeat-1","MusicNote":"headphones",
+ "ShieldCheck":"shield-check","ShieldAlert":"shield-alert","Hourglass":"hourglass",
 }
 TRUE_FILL = {"Bookmark","Favorite","LocalFireDepartment","PlayArrow","AutoAwesome","Pause","SkipNext","SkipPrevious"}
 f = lambda v: float(v)

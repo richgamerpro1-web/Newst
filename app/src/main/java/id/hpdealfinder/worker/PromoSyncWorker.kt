@@ -28,7 +28,8 @@ class PromoSyncWorker(
         val db = AppDatabase.getInstance(applicationContext)
         val prefs = UserPrefsRepository(applicationContext)
         val localEngine = LocalTransformersEngine.getInstance(applicationContext)
-        val router = FreeAiRouter()
+        // Pengunci "AI cloud gratis saja" yang sama dengan aplikasi (disimpan di DataStore).
+        val router = FreeAiRouter(guardStore = prefs)
         val scraper = ThreadsScraperService(applicationContext)
         val repo = PromoRepository(db.promoDao(), prefs, localEngine, router, scraper)
 

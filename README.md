@@ -6,7 +6,12 @@ Aplikasi Android (Kotlin + Jetpack Compose) untuk memantau promo mall, gratis/gi
 
 - **Radar multi-kategori**: Semua, Mall, Promo, Gratisan, AI, dan Tersimpan.
 - **Sumber Threads**: postingan publik, akun yang dipantau, serta feed pribadi/Following/My Profile setelah login lewat browser dalam aplikasi. Token **Threads Graph API resmi** (opsional, di Pengaturan → 4b) dipakai lebih dulu karena paling stabil; scraping web punya percobaan ulang dan batas waktu total 45 detik.
-- **Ringkasan AI**: ekstraksi lokal + Multi-AI keyless (Pollinations AI-1..8) dengan cadangan nyata **AI-9 Gemini lewat Firebase**. Maksimal 3 AI dicoba per postingan; jawaban AI yang bukan hasil ekstraksi (mis. pesan error) ditolak; lalu fallback ke AI Offline.
+- **Ringkasan AI — AI cloud GRATIS saja**: ekstraksi lokal + AI tanpa akun/API key (Pollinations AI-1..8). Tidak ada pembayaran otomatis, upgrade otomatis, request berbayar, atau fallback berbayar: penyedia yang terdeteksi berubah jadi berbayar (HTTP 402, butuh akun/tier, error billing, katalog berubah) dinonaktifkan otomatis, model yang hilang dari katalog gratis juga dinonaktifkan, request tanpa akun dijatah 1 per 45 detik (batas gratis Pollinations; "Free limit reached" = menunggu, bukan tagihan), dan bila tidak ada AI gratis yang siap, AI menunggu (postingan memakai AI Offline lalu diperkaya ulang nanti). Cek langsung 20 Des 2026: hanya satu model gratis tanpa akun yang tersisa dan sedang error di server, jadi saat ini ekstraksi praktis memakai AI Offline. **AI-9 Gemini lewat Firebase terkunci** sampai pengguna memastikan proyek Firebase di paket Spark (tanpa billing), dengan batas 100 panggilan/hari. Detail & status audit: [`docs/AUDIT_BIAYA.md`](docs/AUDIT_BIAYA.md).
+- **Auto Free Cloud Recovery**: status kuota tiap penyedia disimpan di HP, jeda coba-ulang naik eksponensial, dan setiap request lewat Free Tier Validator (harga tidak diketahui = ditolak). Penyedia aktif kembali otomatis setelah jawaban gratis pertama yang berhasil.
+- **Offline Degraded Mode**: bila semua AI cloud gratis habis, aplikasi tetap berguna — spanduk jujur, berita tersimpan, terjemahan ML Kit, AI Offline, jawaban tersimpan (cache) atau ringkasan dari data di HP berlabel "bukan AI generatif", dan pertanyaan masuk antrean aman yang dijawab otomatis saat AI gratis pulih.
+- **Chatbot ringkas APK**: memakai AI cloud gratis yang sama; jeda singkat tampil hitung mundur *Menunggu AI gratis*. Tombol **📰 Ringkasan 30 Hari** (gaya skill last30days) meringkas 30 hari terakhir, tetap jalan saat offline.
+- **Mode Swipe 3D** (menu ⋯): kartu promo bertumpuk yang miring 3D mengikuti jari; geser kanan simpan, kiri lewati, tombol kembali; filter Makanan & Minuman / Gratisan / Event; promo makanan yang disimpan memicu semburan emoji ☕🍔🍕.
+- **Intro pembuka**: logo berputar 3D, titik-titik mengorbit, nama aplikasi jatuh per huruf, lalu lingkaran menyingkap aplikasi (±1,9 detik, ketuk untuk lewati, otomatis singkat bila animasi dimatikan).
 - **Tanggal promo**: tanggal berakhir dibaca dari teks ("s/d 31 Des", "20-27 Des", "hingga 25/12"). Promo yang lewat tanggal ditandai kedaluwarsa; filter "Sembunyikan Habis/Berakhir" ikut menyembunyikannya.
 - **Notifikasi**: promo baru setelah sinkronisasi latar belakang (mengikuti filter kota), serta pengingat H-1 dan hari terakhir untuk promo tersimpan. Bisa dimatikan di Pengaturan → 4c.
 - **Bagikan promo**: tombol bagikan di detail promo mengirim ringkasan rapi ke WhatsApp, Telegram, dll.
@@ -15,12 +20,12 @@ Aplikasi Android (Kotlin + Jetpack Compose) untuk memantau promo mall, gratis/gi
 - **Tambah manual / share**: tempel teks atau tautan Threads, atau kirim teks dari aplikasi lain ke MallHunt AI.
 - **Ikon APK**: ilustrasi hadiah Natal pixel (adaptive icon; sumber gambar di `docs/app-icon-source.png`).
 - **Tampilan**: tema terang/gelap/otomatis, efek Liquid Glass, dan Pixel Worlds sebagai bonus interaktif.
-- **Gerak (UI tidak statis)**: kartu muncul berurutan dengan pegas, memantul saat ditekan, bergeser halus saat urutan/filter berubah, skeleton berkilau saat memuat, angka jumlah postingan bergulir, dan transisi tab Tersimpan. Semua efek ada di `ui/motion/MotionKit.kt` dan otomatis mati bila "Hapus animasi" aktif di Android. Detail sentuhan: getar halus saat simpan/bagikan/ubah status, ikon bookmark memantul saat disimpan, angka berlebar tetap (tidak bergeser saat berubah), dan label TalkBack pada kartu.
+- **Gerak (UI tidak statis)**: cincin aurora berputar di avatar chatbot saat AI berpikir, titik "mengetik" bergelombang, jawaban muncul seperti mesin ketik, hitung mundur melingkar saat menunggu AI gratis, perisai "gratis saja" yang bergoyang saat penyedia dinonaktifkan, gelembung chat memantul dari ekornya, dan kartu miring 3D mengikuti jari (`ui/motion/AiFx.kt`, matematika geraknya diuji di `AiFxMathTest`). Kartu muncul berurutan dengan pegas, memantul saat ditekan, bergeser halus saat urutan/filter berubah, skeleton berkilau saat memuat, angka jumlah postingan bergulir, dan transisi tab Tersimpan. Semua efek ada di `ui/motion/MotionKit.kt` dan otomatis mati bila "Hapus animasi" aktif di Android. Detail sentuhan: getar halus saat simpan/bagikan/ubah status, ikon bookmark memantul saat disimpan, angka berlebar tetap (tidak bergeser saat berubah), dan label TalkBack pada kartu.
 - **Penyimpanan lokal**: Room + DataStore. Tidak ada backend milik aplikasi ini. Database tidak lagi dihapus saat update skema: setiap perubahan `PromoEntity` wajib disertai migrasi (lihat `AppDatabase.kt`), dan skema diekspor ke `app/schemas/`.
 
 ## Radar Global (berita AI, Linux, GitHub, keamanan & teknologi)
 
-Dibuka dari ikon globe di header. Semua berjalan di HP, tanpa server sendiri dan tanpa API berbayar.
+Dibuka dari ikon globe di header. Semua berjalan di HP, tanpa server sendiri; sumbernya feed/API publik tanpa biaya (lihat [`docs/AUDIT_BIAYA.md`](docs/AUDIT_BIAYA.md)).
 
 - **Sumber**: 60+ sumber bawaan (RSS/Atom resmi, GitHub REST API untuk rilis, repo baru & advisori keamanan, arXiv, kernel.org, distro Linux, CISA, media teknologi, Hacker News). Bisa tambah/nonaktifkan/tes sumber sendiri. Setiap sumber divalidasi saat sinkron pertama (Terverifikasi / Gagal / Butuh kredensial).
 - **Tanpa token**: semua sumber berjalan otomatis tanpa API key. Rilis GitHub diambil dari feed Atom publik resmi (tidak memakai kuota API); token GitHub hanya opsional.
@@ -67,7 +72,7 @@ Prasyarat: JDK 21 dan Android SDK 36.
 ```
 
 Opsional:
-- `GOOGLE_SERVICES_JSON` / `app/google-services.json` untuk Firebase AI & App Check.
+- `GOOGLE_SERVICES_JSON` / `app/google-services.json` untuk Firebase AI & App Check. Pakai proyek Firebase paket **Spark** (tanpa billing); di paket Blaze Gemini bisa ditagih, karena itu AI-9 terkunci di aplikasi sampai dikonfirmasi.
 - `debug.keystore` untuk signing debug (workflow membuatnya otomatis).
 - `.env` mengikuti `.env.example`; tidak ada API key client-side yang wajib.
 
@@ -83,13 +88,16 @@ RUN_LIVE_SCRAPER_TESTS=true ./gradlew testDebugUnitTest --tests "id.hpdealfinder
 
 - Scraping Threads publik bukan API resmi dan bisa berubah atau diblokir kapan saja. Login dilakukan sendiri oleh pengguna di browser dalam aplikasi; kata sandi tidak pernah diminta oleh MallHunt AI.
 - Cookie sesi Threads disimpan di perangkat agar fitur feed pribadi bisa dipakai. Jangan bagikan backup perangkat yang berisi sesi login.
-- AI keyless dapat terkena rate limit; aplikasi otomatis beralih ke AI Offline.
+- AI tanpa akun dapat terkena rate limit; penyedia diistirahatkan sebentar dan aplikasi memakai AI Offline sambil menunggu — tidak pernah beralih ke layanan berbayar.
+- Klaim "bebas biaya" belum dibuat: paket billing proyek Firebase tidak bisa diperiksa dari repo/aplikasi. Lihat daftar yang perlu dipastikan di [`docs/AUDIT_BIAYA.md`](docs/AUDIT_BIAYA.md).
 - Feed aktif disimpan 7 hari dan item Tersimpan otomatis dihapus setelah 14 hari.
 - APK debug cocok untuk uji coba pribadi; belum ditandatangani untuk rilis Play Store.
 - Proyek ini tidak berafiliasi dengan Meta/Threads, Firebase, atau merek yang muncul di konten promo.
 
 ## Dokumentasi
 
+- [`docs/REKOMENDASI_REPO.md`](docs/REKOMENDASI_REPO.md): repo GitHub open source yang cocok untuk memperbagus aplikasi.
+- Skill Claude Code `last30days` ada di `.claude/skills/last30days` (lihat `NEWST.md` di folder itu).
 - `DESIGN.md` — sistem desain dan token visual.
 - `docs/AVENGERS_RESEARCH.md` — catatan riset animasi pixel.
 - `THIRD_PARTY_NOTICES.md` — atribusi pihak ketiga.

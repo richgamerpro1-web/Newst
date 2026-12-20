@@ -1,0 +1,278 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 4,
+    "identityHash": "38cbfcf75592ffc19610fc4a1fc82a8a",
+    "entities": [
+      {
+        "tableName": "promos",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `namaEvent` TEXT NOT NULL, `freeItem` TEXT NOT NULL, `ringkasan` TEXT NOT NULL, `syaratKlaimJson` TEXT NOT NULL, `namaMall` TEXT NOT NULL, `kotaLokasi` TEXT NOT NULL, `kategori` TEXT NOT NULL, `effortLevel` TEXT NOT NULL, `tanggalMulai` TEXT NOT NULL, `tanggalBerakhir` TEXT NOT NULL, `periodeTeks` TEXT NOT NULL, `kuotaInfo` TEXT NOT NULL, `statusStok` TEXT NOT NULL, `validityStatus` TEXT NOT NULL, `relevanceScore` INTEGER NOT NULL, `detectedCapabilitiesJson` TEXT NOT NULL, `aiSourceLabel` TEXT NOT NULL, `sourceLinksJson` TEXT NOT NULL, `tagsJson` TEXT NOT NULL, `likeCount` INTEGER NOT NULL, `replyCount` INTEGER NOT NULL, `repostCount` INTEGER NOT NULL, `imageUrlsJson` TEXT NOT NULL, `videoUrl` TEXT, `authorHandle` TEXT NOT NULL, `authorAvatarUrl` TEXT, `isAuthorVerified` INTEGER NOT NULL, `sourceChannel` TEXT NOT NULL, `dedupSignature` TEXT NOT NULL, `cachedSection` TEXT NOT NULL, `authorReplyNote` TEXT, `eventTimestampMillis` INTEGER NOT NULL, `isInFeed` INTEGER NOT NULL, `isSaved` INTEGER NOT NULL, `savedAtMillis` INTEGER, `expiresAtMillis` INTEGER, `updatedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "namaEvent",
+            "columnName": "namaEvent",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "freeItem",
+            "columnName": "freeItem",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ringkasan",
+            "columnName": "ringkasan",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syaratKlaimJson",
+            "columnName": "syaratKlaimJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "namaMall",
+            "columnName": "namaMall",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kotaLokasi",
+            "columnName": "kotaLokasi",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kategori",
+            "columnName": "kategori",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "effortLevel",
+            "columnName": "effortLevel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tanggalMulai",
+            "columnName": "tanggalMulai",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tanggalBerakhir",
+            "columnName": "tanggalBerakhir",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "periodeTeks",
+            "columnName": "periodeTeks",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kuotaInfo",
+            "columnName": "kuotaInfo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "statusStok",
+            "columnName": "statusStok",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "validityStatus",
+            "columnName": "validityStatus",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "relevanceScore",
+            "columnName": "relevanceScore",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "detectedCapabilitiesJson",
+            "columnName": "detectedCapabilitiesJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "aiSourceLabel",
+            "columnName": "aiSourceLabel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceLinksJson",
+            "columnName": "sourceLinksJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tagsJson",
+            "columnName": "tagsJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "likeCount",
+            "columnName": "likeCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "replyCount",
+            "columnName": "replyCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repostCount",
+            "columnName": "repostCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "imageUrlsJson",
+            "columnName": "imageUrlsJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "videoUrl",
+            "columnName": "videoUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "authorHandle",
+            "columnName": "authorHandle",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "authorAvatarUrl",
+            "columnName": "authorAvatarUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isAuthorVerified",
+            "columnName": "isAuthorVerified",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceChannel",
+            "columnName": "sourceChannel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dedupSignature",
+            "columnName": "dedupSignature",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cachedSection",
+            "columnName": "cachedSection",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "authorReplyNote",
+            "columnName": "authorReplyNote",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "eventTimestampMillis",
+            "columnName": "eventTimestampMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isInFeed",
+            "columnName": "isInFeed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isSaved",
+            "columnName": "isSaved",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "savedAtMillis",
+            "columnName": "savedAtMillis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "expiresAtMillis",
+            "columnName": "expiresAtMillis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "updatedAtMillis",
+            "columnName": "updatedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_promos_isInFeed_eventTimestampMillis",
+            "unique": false,
+            "columnNames": [
+              "isInFeed",
+              "eventTimestampMillis"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_promos_isInFeed_eventTimestampMillis` ON `${TABLE_NAME}` (`isInFeed`, `eventTimestampMillis`)"
+          },
+          {
+            "name": "index_promos_dedupSignature",
+            "unique": false,
+            "columnNames": [
+              "dedupSignature"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_promos_dedupSignature` ON `${TABLE_NAME}` (`dedupSignature`)"
+          },
+          {
+            "name": "index_promos_isSaved",
+            "unique": false,
+            "columnNames": [
+              "isSaved"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_promos_isSaved` ON `${TABLE_NAME}` (`isSaved`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '38cbfcf75592ffc19610fc4a1fc82a8a')"
+    ]
+  }
+}

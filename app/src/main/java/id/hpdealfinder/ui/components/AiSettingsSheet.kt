@@ -49,6 +49,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import id.hpdealfinder.data.SortMode
 import id.hpdealfinder.data.ai.AiProviderId
+import id.hpdealfinder.data.ai.FreeAiGuardState
 import id.hpdealfinder.data.ai.LocalModelOption
 import id.hpdealfinder.data.ai.LocalModelStatus
 import id.hpdealfinder.data.local.UserPrefs
@@ -70,34 +71,41 @@ fun AiSettingsSheet(
     onDismiss: () -> Unit,
     onPreloadModel: (String) -> Unit,
     onOpenCodeExport: () -> Unit,
-    onSaveSettings: (UserPrefs) -> Unit
+    onSaveSettings: (UserPrefs) -> Unit,
+    onConfirmFirebaseNoBilling: (Boolean) -> Unit = {},
+    onReenableProvider: (AiProviderId) -> Unit = {},
+    onCheckFreeAiNow: () -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val semantic = LocalMallHuntColors.current
     val glassColors = GlasmioTheme.colors
 
-    var localModelId by remember(currentPrefs) { mutableStateOf(currentPrefs.localModelId) }
-    var preferredProvider by remember(currentPrefs) { mutableStateOf(currentPrefs.preferredAiProvider) }
-    var monitoredHandlesCsv by remember(currentPrefs) { mutableStateOf(currentPrefs.monitoredHandlesCsv) }
-    var liveRefreshSeconds by remember(currentPrefs) { mutableIntStateOf(currentPrefs.liveRefreshSeconds) }
-    var periodicSyncEnabled by remember(currentPrefs) { mutableStateOf(currentPrefs.periodicSyncEnabled) }
-    var periodicIntervalHours by remember(currentPrefs) { mutableIntStateOf(currentPrefs.periodicIntervalHours) }
-    var mallSortMode by remember(currentPrefs) { mutableStateOf(currentPrefs.mallSortMode) }
-    var promoSortMode by remember(currentPrefs) { mutableStateOf(currentPrefs.promoSortMode) }
-    var gratisanSortMode by remember(currentPrefs) { mutableStateOf(currentPrefs.gratisanSortMode) }
-    var aiSortMode by remember(currentPrefs) { mutableStateOf(currentPrefs.aiSortMode) }
+    // Status pengunci AI gratis berubah di latar (sinkronisasi, cek katalog). Jangan sampai perubahan itu
+    // mereset isian pengaturan yang sedang diedit: kunci remember memakai prefs TANPA status pengunci.
+    val editablePrefs = currentPrefs.copy(freeAiGuard = FreeAiGuardState())
+
+    var localModelId by remember(editablePrefs) { mutableStateOf(currentPrefs.localModelId) }
+    var preferredProvider by remember(editablePrefs) { mutableStateOf(currentPrefs.preferredAiProvider) }
+    var monitoredHandlesCsv by remember(editablePrefs) { mutableStateOf(currentPrefs.monitoredHandlesCsv) }
+    var liveRefreshSeconds by remember(editablePrefs) { mutableIntStateOf(currentPrefs.liveRefreshSeconds) }
+    var periodicSyncEnabled by remember(editablePrefs) { mutableStateOf(currentPrefs.periodicSyncEnabled) }
+    var periodicIntervalHours by remember(editablePrefs) { mutableIntStateOf(currentPrefs.periodicIntervalHours) }
+    var mallSortMode by remember(editablePrefs) { mutableStateOf(currentPrefs.mallSortMode) }
+    var promoSortMode by remember(editablePrefs) { mutableStateOf(currentPrefs.promoSortMode) }
+    var gratisanSortMode by remember(editablePrefs) { mutableStateOf(currentPrefs.gratisanSortMode) }
+    var aiSortMode by remember(editablePrefs) { mutableStateOf(currentPrefs.aiSortMode) }
 
     // Glasmio Liquid Glass & DESIGN.md appearance controls
-    var liquidGlassEnabled by remember(currentPrefs) { mutableStateOf(currentPrefs.liquidGlassEnabled) }
-    var reduceTransparency by remember(currentPrefs) { mutableStateOf(currentPrefs.reduceTransparency) }
-    var glassDiffusion by remember(currentPrefs) { mutableFloatStateOf(currentPrefs.glassDiffusion) }
-    var themeMode by remember(currentPrefs) { mutableStateOf(currentPrefs.themeMode) }
+    var liquidGlassEnabled by remember(editablePrefs) { mutableStateOf(currentPrefs.liquidGlassEnabled) }
+    var reduceTransparency by remember(editablePrefs) { mutableStateOf(currentPrefs.reduceTransparency) }
+    var glassDiffusion by remember(editablePrefs) { mutableFloatStateOf(currentPrefs.glassDiffusion) }
+    var themeMode by remember(editablePrefs) { mutableStateOf(currentPrefs.themeMode) }
 
     // Sumber Threads resmi & notifikasi
-    var threadsApiToken by remember(currentPrefs) { mutableStateOf(currentPrefs.threadsApiToken) }
-    var scraperBridgeUrl by remember(currentPrefs) { mutableStateOf(currentPrefs.scraperBridgeUrl) }
-    var notifyNewPromos by remember(currentPrefs) { mutableStateOf(currentPrefs.notifyNewPromos) }
-    var notifyExpiringSaved by remember(currentPrefs) { mutableStateOf(currentPrefs.notifyExpiringSaved) }
+    var threadsApiToken by remember(editablePrefs) { mutableStateOf(currentPrefs.threadsApiToken) }
+    var scraperBridgeUrl by remember(editablePrefs) { mutableStateOf(currentPrefs.scraperBridgeUrl) }
+    var notifyNewPromos by remember(editablePrefs) { mutableStateOf(currentPrefs.notifyNewPromos) }
+    var notifyExpiringSaved by remember(editablePrefs) { mutableStateOf(currentPrefs.notifyExpiringSaved) }
 
     BackHandler(onBack = onDismiss)
 
@@ -249,30 +257,19 @@ fun AiSettingsSheet(
                 }
             }
 
-            // 2. Keyless Multi-AI Priority Queue (ZERO API Keys!)
+            // 2. AI cloud GRATIS saja (pengunci biaya)
             SectionHeader(
-                icon = MhIcons.SwapHoriz,
-                title = "2. Multi-AI Gratis (Tanpa API Key)"
+                icon = MhIcons.ShieldCheck,
+                title = "2. AI Cloud Gratis Saja"
             )
-            GlasmioGroupedSection(
-                footer = "Maksimal 3 AI dicoba per postingan (batas 20 detik per AI). AI yang sibuk/429 diistirahatkan sementara. " +
-                    "AI-9 memakai Gemini lewat Firebase sebagai cadangan di luar Pollinations. Jika semua gagal, AI Offline dipakai."
-            ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(14.dp)
-                ) {
-                    AiProviderId.entries.forEach { provider ->
-                        FilterChip(
-                            selected = preferredProvider == provider,
-                            onClick = { preferredProvider = provider },
-                            label = { Text(provider.label) },
-                            modifier = Modifier.testTag("chip_ai_${provider.name}")
-                        )
-                    }
-                }
-            }
+            FreeOnlyAiPanel(
+                guard = currentPrefs.freeAiGuard,
+                preferredProvider = preferredProvider,
+                onSelectProvider = { preferredProvider = it },
+                onConfirmFirebaseNoBilling = onConfirmFirebaseNoBilling,
+                onReenableProvider = onReenableProvider,
+                onCheckNow = onCheckFreeAiNow
+            )
 
             // 3. Per-30s / Per-Minute / Per-Hour Live Auto-Refresh
             SectionHeader(

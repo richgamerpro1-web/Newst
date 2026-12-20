@@ -31,3 +31,10 @@ Pixel Worlds & VFX subsystems in this Android application incorporate structural
 ## 5. PixelForge sample sheet (`assets/avengers/hero/testhero_sheet`)
 - **License:** MIT (Agent Skill PixelForge sample, `docs/avengers-research/samples/character/`)
 - **Scope in app:** Reference hero sheet (64x64, 4x4 grid) used to validate the manifest-driven `AvengersSheetLoader.loadCharacter` format (cell/pivot/footBaseline/actions). It is a test/sample asset, not a shipped character.
+
+## 6. last30days skill (`mvanhorn/last30days-skill`)
+
+- Lokasi: `.claude/skills/last30days/` (skill Claude Code, tidak ikut masuk APK).
+- Lisensi: MIT, Copyright (c) 2026 Matt Van Horn — teks lengkap di `.claude/skills/last30days/LICENSE`.
+- Sumber: commit `827d1080b3dfde26158dc8705176d3dfbef8061c`; `assets/` dan skrip pengembangan tidak disalin.
+- Di dalamnya ada `scripts/lib/vendor/bird-search` (MIT, lisensi di folder tersebut).

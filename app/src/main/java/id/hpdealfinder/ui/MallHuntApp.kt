@@ -113,6 +113,8 @@ import id.hpdealfinder.R
 import id.hpdealfinder.pixelworlds.PixelWorldsHost
 import id.hpdealfinder.ui.components.AddManualSheet
 import id.hpdealfinder.ui.components.AiChatbotSheet
+import id.hpdealfinder.ui.components.CloudDegradedBanner
+import id.hpdealfinder.ui.swipe.PromoSwipeDeckScreen
 import id.hpdealfinder.ui.components.AiSettingsSheet
 import id.hpdealfinder.ui.components.AssemblePixelStageOverlay
 import id.hpdealfinder.ui.components.PromoCard
@@ -144,6 +146,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
     val showChatbotSheet by viewModel.showChatbotSheet.collectAsStateWithLifecycle()
     val chatMessages by viewModel.chatMessages.collectAsStateWithLifecycle()
     val chatbotState by viewModel.chatbotState.collectAsStateWithLifecycle()
+    val cloudStatus by viewModel.cloudStatus.collectAsStateWithLifecycle()
     val threadsBrowserRequest by viewModel.threadsBrowserRequest.collectAsStateWithLifecycle()
     val sharedDraftText by viewModel.sharedDraftText.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
@@ -163,6 +166,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
 
     var showPixelWorlds by rememberSaveable { mutableStateOf(false) }
     var showMusic by rememberSaveable { mutableStateOf(false) }
+    var showSwipeDeck by rememberSaveable { mutableStateOf(false) }
     val musicState by MusicPlayer.state.collectAsStateWithLifecycle()
     val musicContext = LocalContext.current
     // Sambungkan lagi ke sesi musik bila pengguna pernah memutar lagu, supaya mini player langsung muncul.
@@ -474,7 +478,8 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                 },
                                 onOpenGlobalRadar = { showGlobalRadar = true },
                                 onOpenPixelWorlds = { showPixelWorlds = true },
-                                onOpenMusic = { showMusic = true }
+                                onOpenMusic = { showMusic = true },
+                                onOpenSwipeDeck = { showSwipeDeck = true }
                             )
 
                             GlasmioSearchBar(
@@ -488,6 +493,8 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                 status = modelStatus,
                                 onPreloadClick = { viewModel.preloadLocalModel() }
                             )
+
+                            CloudDegradedBanner(status = cloudStatus)
 
                             if (syncState is OperationUiState.Loading) {
                                 SyncProgressBanner(
@@ -733,12 +740,25 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                 viewModel.closeSettingsSheet()
                 viewModel.openCodeExportDialog()
             },
-            onSaveSettings = viewModel::saveAiAndScraperSettings
+            onSaveSettings = viewModel::saveAiAndScraperSettings,
+            onConfirmFirebaseNoBilling = viewModel::setFirebaseNoBillingConfirmed,
+            onReenableProvider = viewModel::reenableAiProvider,
+            onCheckFreeAiNow = viewModel::checkFreeAiCatalogNow
         )
     }
 
     if (showMusic) {
         MusicScreen(onClose = { showMusic = false })
+    }
+
+    if (showSwipeDeck) {
+        PromoSwipeDeckScreen(
+            items = state.filteredFeed,
+            onClose = { showSwipeDeck = false },
+            // Geser kanan hanya MENYIMPAN (tidak membatalkan simpanan yang sudah ada).
+            onSave = { item -> if (!item.isSaved) viewModel.toggleSave(item) },
+            onOpen = { item -> showSwipeDeck = false; viewModel.openDetail(item) }
+        )
     }
 
     if (showGlobalRadar) {
@@ -762,7 +782,9 @@ fun MallHuntApp(viewModel: RadarViewModel) {
             aiItemsCount = state.aiCount,
             onDismiss = viewModel::closeChatbotSheet,
             onSendMessage = viewModel::sendChatMessage,
-            onResetChat = viewModel::resetChatbot
+            onResetChat = viewModel::resetChatbot,
+            onCancelWait = viewModel::cancelChatWait,
+            cloudStatus = cloudStatus
         )
     }
 

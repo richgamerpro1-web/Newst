@@ -16,7 +16,19 @@ import id.hpdealfinder.data.ai.AiChatbotRepository
 import id.hpdealfinder.data.ai.AiProviderId
 import id.hpdealfinder.data.ai.ApkChatMessage
 import id.hpdealfinder.data.ai.ChatbotUiState
+import id.hpdealfinder.data.ai.AiAnswerCache
+import id.hpdealfinder.data.ai.CloudMode
+import id.hpdealfinder.data.ai.CloudStatus
+import id.hpdealfinder.data.ai.EnqueueResult
+import id.hpdealfinder.data.ai.FreeAiPolicy
+import id.hpdealfinder.data.ai.FreeAiRecovery
+import id.hpdealfinder.data.ai.KeylessRateGate
+import id.hpdealfinder.data.ai.OfflineDigest
+import id.hpdealfinder.data.ai.SafeAiQueue
+import id.hpdealfinder.data.ai.SafeAiQueueProcessor
+import id.hpdealfinder.worker.FreeAiRecoveryWorker
 import id.hpdealfinder.data.ai.FreeAiRouter
+import id.hpdealfinder.data.ai.NoFreeAiAvailableException
 import id.hpdealfinder.data.ai.LocalModelStatus
 import id.hpdealfinder.data.ai.LocalTransformersEngine
 import id.hpdealfinder.data.local.AppDatabase
@@ -97,16 +109,22 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository: PromoRepository
 
+    /** Juga menyimpan pengunci "AI cloud gratis saja" (dibagi router, chatbot, dan worker). */
+    private val prefsStore = UserPrefsRepository(application)
+
+    /** Router dipakai bersama agar jeda (cooldown) penyedia gratis konsisten. */
+    private val freeAiRouter = FreeAiRouter(guardStore = prefsStore)
+
     init {
         val db = AppDatabase.getInstance(application)
-        val prefs = UserPrefsRepository(application)
         val localEngine = LocalTransformersEngine.getInstance(application)
-        val freeAiRouter = FreeAiRouter()
         val scraper = ThreadsScraperService(application)
-        repository = PromoRepository(db.promoDao(), prefs, localEngine, freeAiRouter, scraper)
+        repository = PromoRepository(db.promoDao(), prefsStore, localEngine, freeAiRouter, scraper)
     }
 
-    private val aiChatbotRepository by lazy { AiChatbotRepository() }
+    private val aiChatbotRepository by lazy { AiChatbotRepository(guardStore = prefsStore) }
+    private val safeAiQueueProcessor by lazy { SafeAiQueueProcessor(prefsStore, aiChatbotRepository) }
+    private var queueJob: Job? = null
 
     val modelStatus: StateFlow<LocalModelStatus> = repository.modelStatusFlow
 
@@ -290,6 +308,59 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = RadarScreenState()
         )
 
+    /**
+     * Status AI cloud gratis untuk UI (siap / jeda / Offline Degraded Mode). Dihitung dari cache status
+     * penyedia di HP — tanpa jaringan — dan hanya diperbarui saat ada UI yang mengamati.
+     */
+    val cloudStatus: StateFlow<CloudStatus> = combine(prefsFlow, _clockMillis) { prefs, _ ->
+        FreeAiRecovery.cloudStatus(
+            prefs.freeAiGuard,
+            prefs.preferredAiProvider,
+            System.currentTimeMillis(),
+            KeylessRateGate.nextAllowedAtMillis()
+        )
+    }.distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = CloudStatus(CloudMode.READY, emptyList(), null, "")
+        )
+
+    init {
+        // Jawaban antrean (dijawab worker/foreground saat AI gratis pulih) masuk ke chat, lalu dihapus dari antrean.
+        viewModelScope.launch {
+            prefsFlow.collect { prefs ->
+                val done = prefs.freeAiGuard.aiQueue.filter { !it.isPending }
+                if (done.isEmpty()) return@collect
+                val messages = done.map { req ->
+                    val text = if (req.isAnswered) {
+                        "📬 Jawaban antrean untuk “${req.prompt.take(80)}”:\n\n${req.answer}"
+                    } else {
+                        "📭 Pertanyaan antrean “${req.prompt.take(80)}” belum bisa dijawab AI cloud gratis " +
+                            "setelah ${SafeAiQueue.MAX_ATTEMPTS} percobaan (${req.failedReason}). Tidak ada biaya yang terpakai."
+                    }
+                    ApkChatMessage(
+                        id = "q_${req.id}",
+                        isUser = false,
+                        text = text,
+                        timestampMillis = req.answeredAtMillis.takeIf { it > 0 } ?: System.currentTimeMillis(),
+                        modelUsed = req.answeredBy.ifBlank { null }
+                    )
+                }
+                val known = _chatMessages.value.map { it.id }.toSet()
+                _chatMessages.value = _chatMessages.value + messages.filter { it.id !in known }
+                prefsStore.updateGuard { SafeAiQueue.remove(it, done.map { req -> req.id }.toSet()) }
+                val answeredCount = done.count { it.isAnswered }
+                if (answeredCount > 0) {
+                    _snackbarMessage.value = "$answeredCount jawaban antrean AI gratis siap di chatbot."
+                }
+                if (SafeAiQueue.pending(prefsStore.readGuard()).isEmpty()) {
+                    runCatching { FreeAiRecoveryWorker.cancel(getApplication()) }
+                }
+            }
+        }
+    }
+
     init {
         viewModelScope.launch {
             val purgedCount = repository.purgeExpiredRecords()
@@ -323,6 +394,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
                 delay(15_000L)
                 val now = System.currentTimeMillis()
                 _clockMillis.value = now
+                maybeProcessAiQueueInForeground()
                 val currentPrefs = prefsFlow.first()
                 val intervalMs = currentPrefs.liveRefreshSeconds.coerceAtLeast(15) * 1_000L
                 val elapsed = now - currentPrefs.lastSyncMillis
@@ -402,7 +474,49 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     fun selectAiProvider(provider: AiProviderId) {
         viewModelScope.launch {
             repository.setPreferredAiProvider(provider)
-            _snackbarMessage.value = "Mode AI aktif: ${provider.label}"
+            val guard = prefsStore.readGuard()
+            _snackbarMessage.value = when {
+                provider.isRemote && guard.isBlocked(provider) ->
+                    "${provider.label} sedang dinonaktifkan (terdeteksi berbayar). AI gratis lain dipakai dulu."
+                provider == AiProviderId.AI_9 && !guard.firebaseNoBillingConfirmed ->
+                    "AI-9 terkunci sampai paket Spark (tanpa billing) dikonfirmasi di Pengaturan. AI gratis lain dipakai dulu."
+                else -> "Mode AI aktif: ${provider.label}"
+            }
+        }
+    }
+
+    /** Pengguna menyatakan proyek Firebase di paket Spark (tanpa akun billing). */
+    fun setFirebaseNoBillingConfirmed(confirmed: Boolean) {
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            prefsStore.updateGuard { FreeAiPolicy.setFirebaseNoBillingConfirmed(it, confirmed, now) }
+            _snackbarMessage.value = if (confirmed) {
+                "AI-9 dibuka: maks ${FreeAiPolicy.FIREBASE_DAILY_CAP} panggilan/hari, berhenti otomatis bila ada tanda billing."
+            } else {
+                "AI-9 dikunci lagi. Hanya AI tanpa akun yang dipakai."
+            }
+        }
+    }
+
+    /** Aktifkan lagi penyedia yang dinonaktifkan otomatis (keputusan pengguna sendiri). */
+    fun reenableAiProvider(provider: AiProviderId) {
+        viewModelScope.launch {
+            prefsStore.updateGuard { FreeAiPolicy.reenable(it, provider) }
+            _snackbarMessage.value = "${provider.label} diaktifkan lagi. Dinonaktifkan otomatis bila tanda berbayar muncul lagi."
+        }
+    }
+
+    /** Cek katalog AI gratis sekarang (deteksi model yang berubah jadi berbayar). */
+    fun checkFreeAiCatalogNow() {
+        viewModelScope.launch {
+            val ok = runCatching { freeAiRouter.refreshCatalogIfDue(force = true) }.getOrDefault(false)
+            val guard = prefsStore.readGuard()
+            _snackbarMessage.value = if (ok) {
+                val blocked = guard.blocks.size
+                if (blocked == 0) "Katalog dicek: semua AI tanpa akun masih gratis." else "Katalog dicek: $blocked penyedia dinonaktifkan."
+            } else {
+                guard.lastCatalogResult.ifBlank { "Katalog belum bisa dicek. Status penyedia tidak diubah." }
+            }
         }
     }
 
@@ -462,6 +576,131 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         _showChatbotSheet.value = false
     }
 
+    /**
+     * Minta jawaban chatbot dari AI cloud GRATIS. Jika belum ada yang siap, MENUNGGU sampai penyedia
+     * gratis berikutnya siap (maks [FreeAiPolicy.MAX_CHAT_WAIT_MS]) lalu mencoba lagi; tidak pernah
+     * pindah ke jalur berbayar. Melempar [NoFreeAiAvailableException] bila menunggu tidak membantu.
+     */
+    private suspend fun requestChatReplyWaitingForFree(
+        prompt: String,
+        history: List<ApkChatMessage>,
+        feed: List<PromoItem>,
+        saved: List<PromoItem>,
+        assistantMsgId: String,
+        onChunk: (accumulatedText: String, modelName: String) -> Unit
+    ): Pair<String, String> {
+        val waitStartedAt = System.currentTimeMillis()
+        // Pastikan daftar model gratis tanpa akun masih segar sebelum memilih penyedia.
+        runCatching { freeAiRouter.refreshCatalogIfDue() }
+        while (true) {
+            try {
+                return aiChatbotRepository.streamApkSummaryReply(
+                    userPrompt = prompt,
+                    history = history,
+                    allFeedItems = feed,
+                    savedItems = saved,
+                    preferredProvider = screenState.value.prefs.preferredAiProvider,
+                    onChunk = onChunk
+                )
+            } catch (e: NoFreeAiAvailableException) {
+                val retryAt = e.retryAtMillis
+                if (retryAt == null || retryAt - waitStartedAt > FreeAiPolicy.MAX_CHAT_WAIT_MS) throw e
+                _chatMessages.value = _chatMessages.value.filterNot { it.id == assistantMsgId }
+                val waitFrom = System.currentTimeMillis()
+                _chatbotState.value = ChatbotUiState.WaitingForFreeAi(
+                    startedAtMillis = waitFrom,
+                    untilMillis = retryAt.coerceAtLeast(waitFrom + 1_000L),
+                    reason = e.reason,
+                    lastUserPrompt = prompt
+                )
+                delay((retryAt - waitFrom).coerceAtLeast(1_000L))
+                _chatbotState.value = ChatbotUiState.Loading
+            }
+        }
+    }
+
+    /**
+     * Aplikasi terbuka dan ada AI cloud gratis yang siap: jawab SATU permintaan antrean (jatah 1/45 detik
+     * dibagi dengan chat & sinkronisasi). Tidak jalan saat chat sedang dipakai.
+     */
+    private fun maybeProcessAiQueueInForeground() {
+        if (queueJob?.isActive == true || activeChatJob?.isActive == true) return
+        val status = cloudStatus.value
+        if (status.mode != CloudMode.READY) return
+        queueJob = viewModelScope.launch {
+            if (SafeAiQueue.pending(prefsStore.readGuard()).isEmpty()) return@launch
+            val now = System.currentTimeMillis()
+            runCatching {
+                safeAiQueueProcessor.process(
+                    feed = sortFeedItems(feedFlow.first(), SortMode.NEWEST, now),
+                    saved = savedFlow.first(),
+                    maxItems = 1,
+                    maxWaitMs = 0L
+                )
+            }
+        }
+    }
+
+    /**
+     * OFFLINE DEGRADED MODE untuk chat: tidak ada AI cloud gratis. Jangan berpura-pura AI generatif bekerja:
+     * tampilkan jawaban tersimpan (cache) atau ringkasan/pencarian dari data di HP dengan label jelas,
+     * lalu simpan pertanyaan di antrean aman agar dijawab saat AI gratis pulih.
+     */
+    private suspend fun deliverDegradedChatAnswer(prompt: String, assistantMsgId: String, cause: NoFreeAiAvailableException) {
+        val now = System.currentTimeMillis()
+        val prefs = prefsFlow.first()
+        val offlineByChoice = prefs.preferredAiProvider == AiProviderId.AI_OFFLINE
+        val cached = AiAnswerCache.lookup(prefs.freeAiGuard, prompt, now)
+        val (body, label) = if (cached != null) {
+            cached.answer to "Jawaban tersimpan · ${cached.provider} · ${MallHuntConstants.formatClockWib(cached.atMillis)} WIB (bukan jawaban baru)"
+        } else {
+            OfflineDigest.answer(prompt, sortFeedItems(feedFlow.first(), SortMode.NEWEST, now), savedFlow.first(), now) to
+                OfflineDigest.BADGE
+        }
+        val note = if (offlineByChoice) {
+            "Mode AI Offline dipilih, jadi AI cloud tidak dipakai."
+        } else {
+            var outcome: EnqueueResult? = null
+            prefsStore.updateGuard { state ->
+                val result = SafeAiQueue.enqueue(state, prompt, now, id = "${now}_${prompt.hashCode()}")
+                outcome = result
+                if (result is EnqueueResult.Queued) result.state else state
+            }
+            val reason = cause.reason.take(140)
+            when (val r = outcome) {
+                is EnqueueResult.Queued, is EnqueueResult.AlreadyQueued -> {
+                    runCatching { FreeAiRecoveryWorker.schedule(getApplication(), cause.retryAtMillis) }
+                    "☁️ AI cloud gratis sedang tidak tersedia ($reason). Pertanyaan disimpan di antrean dan dijawab " +
+                        "otomatis saat pulih — tanpa biaya."
+                }
+                is EnqueueResult.Rejected -> "☁️ AI cloud gratis sedang tidak tersedia ($reason). Tidak dimasukkan antrean: ${r.reason}."
+                null -> "☁️ AI cloud gratis sedang tidak tersedia ($reason)."
+            }
+        }
+        val message = ApkChatMessage(
+            id = assistantMsgId,
+            isUser = false,
+            text = "$body\n\n$note",
+            timestampMillis = now,
+            modelUsed = label
+        )
+        _chatMessages.value = _chatMessages.value.filterNot { it.id == assistantMsgId } + message
+        _chatbotState.value = ChatbotUiState.Idle
+    }
+
+    /** Ringkasan 30 hari terakhir (gaya skill last30days). */
+    fun summarizeLast30Days() = sendChatMessage(OfflineDigest.LAST30_PROMPT)
+
+    /** Batalkan menunggu AI gratis; pertanyaan bisa dikirim ulang kapan saja. */
+    fun cancelChatWait() {
+        val waiting = _chatbotState.value as? ChatbotUiState.WaitingForFreeAi ?: return
+        activeChatJob?.cancel()
+        _chatbotState.value = ChatbotUiState.Error(
+            message = "Menunggu AI gratis dibatalkan. Tidak ada biaya yang terpakai.",
+            lastUserPrompt = waiting.lastUserPrompt
+        )
+    }
+
     fun resetChatbot() {
         activeChatJob?.cancel()
         _chatMessages.value = emptyList()
@@ -472,7 +711,10 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     fun sendChatMessage(rawPrompt: String) {
         val prompt = rawPrompt.trim()
         if (prompt.isEmpty()) return
-        if (_chatbotState.value is ChatbotUiState.Loading || _chatbotState.value is ChatbotUiState.Streaming) {
+        if (_chatbotState.value is ChatbotUiState.Loading ||
+            _chatbotState.value is ChatbotUiState.Streaming ||
+            _chatbotState.value is ChatbotUiState.WaitingForFreeAi
+        ) {
             return
         }
 
@@ -493,11 +735,12 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
                 val allFeedSnapshot = sortFeedItems(feedFlow.first(), SortMode.NEWEST, now)
                 val savedSnapshot = savedFlow.first()
 
-                val (finalText, modelUsed) = aiChatbotRepository.streamApkSummaryReply(
-                    userPrompt = prompt,
+                val (finalText, modelUsed) = requestChatReplyWaitingForFree(
+                    prompt = prompt,
                     history = priorHistory,
-                    allFeedItems = allFeedSnapshot,
-                    savedItems = savedSnapshot
+                    feed = allFeedSnapshot,
+                    saved = savedSnapshot,
+                    assistantMsgId = assistantMsgId
                 ) { accumulated, activeModel ->
                     if (accumulated.isNotEmpty()) {
                         _chatbotState.value = ChatbotUiState.Streaming
@@ -544,11 +787,13 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
                 )
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: NoFreeAiAvailableException) {
+                deliverDegradedChatAnswer(prompt, assistantMsgId, e)
             } catch (e: Exception) {
-                Log.e("RadarViewModel", "Chatbot Firebase AI failure", e)
+                Log.e("RadarViewModel", "Chatbot AI failure", e)
                 _chatMessages.value = _chatMessages.value.filterNot { it.id == assistantMsgId }
                 _chatbotState.value = ChatbotUiState.Error(
-                    message = e.localizedMessage ?: "Gagal menghubungi chatbot Gemini AI.",
+                    message = e.localizedMessage ?: "Gagal menghubungi chatbot AI gratis.",
                     lastUserPrompt = prompt
                 )
             }
@@ -794,7 +1039,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     fun analyzeManualInput(rawTextOrUrl: String, autoSave: Boolean) {
         if (_manualState.value is OperationUiState.Loading) return
         viewModelScope.launch {
-            _manualState.value = OperationUiState.Loading("Menganalisis dengan Multi-AI gratis...")
+            _manualState.value = OperationUiState.Loading("Menganalisis dengan AI gratis (atau AI Offline)...")
             try {
                 val result = repository.analyzeManualOrUrlInput(
                     rawInput = rawTextOrUrl,
