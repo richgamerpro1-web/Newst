@@ -1,0 +1,1100 @@
+{
+ "hero": "doctor-strange",
+ "name": "Doctor Strange",
+ "source": "gerbang-emas/assets/original_heroes/doctor-strange/badan.png",
+ "source_sha256": "2c216bc4fe64d132270d7044aba6e5ece0a0a6915e408b42d5369da012c4502a",
+ "pixelbolt_recipe": "doctor-strange.pixel.json",
+ "pixelbolt_version": "0.26.0",
+ "pixelbolt_sheet": "pixelbolt/doctor-strange.png",
+ "pixelbolt_atlas": "pixelbolt/doctor-strange.atlas.json",
+ "playground_link": null,
+ "playground_link_chars": null,
+ "playground_link_parts": [
+  {
+   "part": "gerak",
+   "animations": [
+    "idle",
+    "walk",
+    "run",
+    "jump",
+    "land",
+    "move"
+   ],
+   "recipe": "playground/doctor-strange-gerak.pixel.json",
+   "link": null,
+   "error": "This recipe makes a 26,034-character link, over the 16,384-character limit. Download the recipe or a PNG and share the file instead."
+  },
+  {
+   "part": "aksi",
+   "animations": [
+    "attack",
+    "special",
+    "ultimate"
+   ],
+   "recipe": "playground/doctor-strange-aksi.pixel.json",
+   "link": null,
+   "error": "This recipe makes a 28,872-character link, over the 16,384-character limit. Download the recipe or a PNG and share the file instead."
+  }
+ ],
+ "open_locally": "npx -y pixelbolt@0.26.0 preview output/animations/doctor-strange/doctor-strange.pixel.json",
+ "facing": "right",
+ "flip_for_other_direction": true,
+ "cell": {
+  "w": 117,
+  "h": 107
+ },
+ "pivot": {
+  "x": 58,
+  "y": 97
+ },
+ "rest_sprite_rect": [
+  26,
+  34,
+  65,
+  63
+ ],
+ "sheet_rows": "sheet_rows.png",
+ "columns": 14,
+ "rows": 9,
+ "actions": {
+  "idle": {
+   "frames": 8,
+   "fps": 8,
+   "loop": true,
+   "technique": "stamp badan asli: bob 1px + condong 1px + napas 1 baris (squash nearest)",
+   "limitation": null,
+   "row": 0,
+   "unique_frames": 4
+  },
+  "walk": {
+   "frames": 8,
+   "fps": 10,
+   "loop": true,
+   "technique": "stamp badan asli: bob 1px + condong + squash kontak",
+   "limitation": "Tanpa siklus kaki: kaki di gambar asli tidak terpisah / tertutup efek / hero melayang. Siklus kaki sungguhan butuh gambar pose baru.",
+   "pixelbolt": null,
+   "row": 1,
+   "unique_frames": 5
+  },
+  "run": {
+   "frames": 6,
+   "fps": 14,
+   "loop": true,
+   "technique": "stamp badan asli: condong 3px + bob 2px + bayangan sisa + garis laju",
+   "limitation": "Tanpa siklus kaki lari (butuh gambar pose baru).",
+   "row": 2,
+   "unique_frames": 6
+  },
+  "jump": {
+   "frames": 8,
+   "fps": 12,
+   "loop": false,
+   "technique": "stamp badan asli: antisipasi squash -> stretch -> puncak -> turun",
+   "limitation": "Kaki tidak ditekuk (butuh pose baru).",
+   "row": 3,
+   "unique_frames": 8
+  },
+  "land": {
+   "frames": 6,
+   "fps": 12,
+   "loop": false,
+   "technique": "stamp badan asli: squash tumbukan + pantul + debu",
+   "limitation": null,
+   "row": 4,
+   "unique_frames": 6
+  },
+  "move": {
+   "frames": 8,
+   "fps": 10,
+   "loop": true,
+   "technique": "stamp badan asli, fly: melayang + jejak partikel",
+   "variant": "fly",
+   "limitation": null,
+   "row": 5,
+   "unique_frames": 8
+  },
+  "attack": {
+   "frames": 8,
+   "fps": 14,
+   "loop": false,
+   "technique": "stamp badan asli: ancang -> terjang + kilat putih; benturan \"orbit\"",
+   "limitation": "Lengan/senjata tidak bergerak terpisah (butuh pose serang baru).",
+   "events": {
+    "hit_frame": 3
+   },
+   "row": 6,
+   "unique_frames": 7
+  },
+  "special": {
+   "frames": 10,
+   "fps": 12,
+   "loop": true,
+   "technique": "aura berdenyut (siluet asli digeser 1-2px) + rona warna + motif \"orbit\"",
+   "limitation": null,
+   "row": 7,
+   "unique_frames": 10
+  },
+  "ultimate": {
+   "frames": 14,
+   "fps": 14,
+   "loop": false,
+   "technique": "isi tenaga (aura melebar + partikel memusat) -> kilat -> gelombang kejut + motif",
+   "limitation": null,
+   "events": {
+    "flash_frame": 6
+   },
+   "row": 8,
+   "unique_frames": 14
+  }
+ },
+ "frames": [
+  {
+   "filename": "idle-0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 125
+  },
+  {
+   "filename": "idle-1.png",
+   "frame": {
+    "x": 117,
+    "y": 0,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 125
+  },
+  {
+   "filename": "idle-2.png",
+   "frame": {
+    "x": 234,
+    "y": 0,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 125
+  },
+  {
+   "filename": "idle-3.png",
+   "frame": {
+    "x": 351,
+    "y": 0,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 125
+  },
+  {
+   "filename": "idle-4.png",
+   "frame": {
+    "x": 468,
+    "y": 0,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 125
+  },
+  {
+   "filename": "idle-5.png",
+   "frame": {
+    "x": 585,
+    "y": 0,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 125
+  },
+  {
+   "filename": "idle-6.png",
+   "frame": {
+    "x": 702,
+    "y": 0,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 125
+  },
+  {
+   "filename": "idle-7.png",
+   "frame": {
+    "x": 819,
+    "y": 0,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 125
+  },
+  {
+   "filename": "walk-0.png",
+   "frame": {
+    "x": 0,
+    "y": 107,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk-1.png",
+   "frame": {
+    "x": 117,
+    "y": 107,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk-2.png",
+   "frame": {
+    "x": 234,
+    "y": 107,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk-3.png",
+   "frame": {
+    "x": 351,
+    "y": 107,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk-4.png",
+   "frame": {
+    "x": 468,
+    "y": 107,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk-5.png",
+   "frame": {
+    "x": 585,
+    "y": 107,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk-6.png",
+   "frame": {
+    "x": 702,
+    "y": 107,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk-7.png",
+   "frame": {
+    "x": 819,
+    "y": 107,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 100
+  },
+  {
+   "filename": "run-0.png",
+   "frame": {
+    "x": 0,
+    "y": 214,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "run-1.png",
+   "frame": {
+    "x": 117,
+    "y": 214,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "run-2.png",
+   "frame": {
+    "x": 234,
+    "y": 214,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "run-3.png",
+   "frame": {
+    "x": 351,
+    "y": 214,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "run-4.png",
+   "frame": {
+    "x": 468,
+    "y": 214,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "run-5.png",
+   "frame": {
+    "x": 585,
+    "y": 214,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "jump-0.png",
+   "frame": {
+    "x": 0,
+    "y": 321,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "jump-1.png",
+   "frame": {
+    "x": 117,
+    "y": 321,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "jump-2.png",
+   "frame": {
+    "x": 234,
+    "y": 321,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "jump-3.png",
+   "frame": {
+    "x": 351,
+    "y": 321,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "jump-4.png",
+   "frame": {
+    "x": 468,
+    "y": 321,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "jump-5.png",
+   "frame": {
+    "x": 585,
+    "y": 321,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "jump-6.png",
+   "frame": {
+    "x": 702,
+    "y": 321,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "jump-7.png",
+   "frame": {
+    "x": 819,
+    "y": 321,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "land-0.png",
+   "frame": {
+    "x": 0,
+    "y": 428,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "land-1.png",
+   "frame": {
+    "x": 117,
+    "y": 428,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "land-2.png",
+   "frame": {
+    "x": 234,
+    "y": 428,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "land-3.png",
+   "frame": {
+    "x": 351,
+    "y": 428,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "land-4.png",
+   "frame": {
+    "x": 468,
+    "y": 428,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "land-5.png",
+   "frame": {
+    "x": 585,
+    "y": 428,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "move-0.png",
+   "frame": {
+    "x": 0,
+    "y": 535,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 100
+  },
+  {
+   "filename": "move-1.png",
+   "frame": {
+    "x": 117,
+    "y": 535,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 100
+  },
+  {
+   "filename": "move-2.png",
+   "frame": {
+    "x": 234,
+    "y": 535,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 100
+  },
+  {
+   "filename": "move-3.png",
+   "frame": {
+    "x": 351,
+    "y": 535,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 100
+  },
+  {
+   "filename": "move-4.png",
+   "frame": {
+    "x": 468,
+    "y": 535,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 100
+  },
+  {
+   "filename": "move-5.png",
+   "frame": {
+    "x": 585,
+    "y": 535,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 100
+  },
+  {
+   "filename": "move-6.png",
+   "frame": {
+    "x": 702,
+    "y": 535,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 100
+  },
+  {
+   "filename": "move-7.png",
+   "frame": {
+    "x": 819,
+    "y": 535,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 100
+  },
+  {
+   "filename": "attack-0.png",
+   "frame": {
+    "x": 0,
+    "y": 642,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "attack-1.png",
+   "frame": {
+    "x": 117,
+    "y": 642,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "attack-2.png",
+   "frame": {
+    "x": 234,
+    "y": 642,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "attack-3.png",
+   "frame": {
+    "x": 351,
+    "y": 642,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "attack-4.png",
+   "frame": {
+    "x": 468,
+    "y": 642,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "attack-5.png",
+   "frame": {
+    "x": 585,
+    "y": 642,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "attack-6.png",
+   "frame": {
+    "x": 702,
+    "y": 642,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "attack-7.png",
+   "frame": {
+    "x": 819,
+    "y": 642,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "special-0.png",
+   "frame": {
+    "x": 0,
+    "y": 749,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "special-1.png",
+   "frame": {
+    "x": 117,
+    "y": 749,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "special-2.png",
+   "frame": {
+    "x": 234,
+    "y": 749,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "special-3.png",
+   "frame": {
+    "x": 351,
+    "y": 749,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "special-4.png",
+   "frame": {
+    "x": 468,
+    "y": 749,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "special-5.png",
+   "frame": {
+    "x": 585,
+    "y": 749,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "special-6.png",
+   "frame": {
+    "x": 702,
+    "y": 749,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "special-7.png",
+   "frame": {
+    "x": 819,
+    "y": 749,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "special-8.png",
+   "frame": {
+    "x": 936,
+    "y": 749,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "special-9.png",
+   "frame": {
+    "x": 1053,
+    "y": 749,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ultimate-0.png",
+   "frame": {
+    "x": 0,
+    "y": 856,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-1.png",
+   "frame": {
+    "x": 117,
+    "y": 856,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-2.png",
+   "frame": {
+    "x": 234,
+    "y": 856,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-3.png",
+   "frame": {
+    "x": 351,
+    "y": 856,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-4.png",
+   "frame": {
+    "x": 468,
+    "y": 856,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-5.png",
+   "frame": {
+    "x": 585,
+    "y": 856,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-6.png",
+   "frame": {
+    "x": 702,
+    "y": 856,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-7.png",
+   "frame": {
+    "x": 819,
+    "y": 856,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-8.png",
+   "frame": {
+    "x": 936,
+    "y": 856,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-9.png",
+   "frame": {
+    "x": 1053,
+    "y": 856,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-10.png",
+   "frame": {
+    "x": 1170,
+    "y": 856,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-11.png",
+   "frame": {
+    "x": 1287,
+    "y": 856,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-12.png",
+   "frame": {
+    "x": 1404,
+    "y": 856,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-13.png",
+   "frame": {
+    "x": 1521,
+    "y": 856,
+    "w": 117,
+    "h": 107
+   },
+   "duration": 71
+  }
+ ],
+ "meta": {
+  "frameTags": [
+   {
+    "name": "idle",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   },
+   {
+    "name": "walk",
+    "from": 8,
+    "to": 15,
+    "direction": "forward"
+   },
+   {
+    "name": "run",
+    "from": 16,
+    "to": 21,
+    "direction": "forward"
+   },
+   {
+    "name": "jump",
+    "from": 22,
+    "to": 29,
+    "direction": "forward"
+   },
+   {
+    "name": "land",
+    "from": 30,
+    "to": 35,
+    "direction": "forward"
+   },
+   {
+    "name": "move",
+    "from": 36,
+    "to": 43,
+    "direction": "forward"
+   },
+   {
+    "name": "attack",
+    "from": 44,
+    "to": 51,
+    "direction": "forward"
+   },
+   {
+    "name": "special",
+    "from": 52,
+    "to": 61,
+    "direction": "forward"
+   },
+   {
+    "name": "ultimate",
+    "from": 62,
+    "to": 75,
+    "direction": "forward"
+   }
+  ],
+  "size": {
+   "w": 1638,
+   "h": 963
+  }
+ },
+ "pixelbolt_check": {
+  "ok": true,
+  "delivered": {
+   "size": [
+    117,
+    107
+   ],
+   "animations": {
+    "idle": {
+     "frames": 8,
+     "loop": true
+    },
+    "walk": {
+     "frames": 8,
+     "loop": true
+    },
+    "run": {
+     "frames": 6,
+     "loop": true
+    },
+    "jump": {
+     "frames": 8,
+     "loop": false
+    },
+    "land": {
+     "frames": 6,
+     "loop": false
+    },
+    "move": {
+     "frames": 8,
+     "loop": true
+    },
+    "attack": {
+     "frames": 8,
+     "loop": false
+    },
+    "special": {
+     "frames": 10,
+     "loop": true
+    },
+    "ultimate": {
+     "frames": 14,
+     "loop": false
+    }
+   },
+   "colors": 13125,
+   "transparent": true,
+   "partlyTransparent": true,
+   "sheet": {
+    "size": [
+     936,
+     1070
+    ],
+    "columns": 8,
+    "rows": 10
+   }
+  },
+  "motion": {
+   "idle": {
+    "box": [
+     [
+      26,
+      34,
+      65,
+      66
+     ],
+     [
+      27,
+      34,
+      65,
+      66
+     ],
+     [
+      27,
+      34,
+      65,
+      66
+     ],
+     [
+      26,
+      35,
+      65,
+      65
+     ],
+     [
+      26,
+      35,
+      65,
+      65
+     ],
+     [
+      25,
+      34,
+      65,
+      66
+     ],
+     [
+      25,
+      34,
+      65,
+      66
+     ],
+     [
+      26,
+      34,
+      65,
+      66
+     ]
+    ],
+    "lowest": [
+     99,
+     99,
+     99,
+     99,
+     99,
+     99,
+     99,
+     99
+    ]
+   }
+  },
+  "notes": [
+   "\"idle\" has identical neighbouring frames: \"idle-1\" = \"idle-2\", \"idle-3\" = \"idle-4\", \"idle-5\" = \"idle-6\" and \"idle-7\" = \"idle-0\"; keep one of each (with their durations added up) or change the others. From the export folder, pixelbolt inspect doctor-strange.pixel.json --animation idle shows its frames in play order."
+  ]
+ },
+ "gif_made_by": "pillow (pratinjau dikuantisasi 255 warna di atas latar #0b0f1a; GIF Pixelbolt menolak >256 warna)"
+}

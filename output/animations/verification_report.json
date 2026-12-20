@@ -1,0 +1,408 @@
+{
+ "checks": [
+  {
+   "check": "SHA-256 berkas asli sama dengan saat inventory",
+   "ok": true,
+   "detail": "57 berkas; berubah: []"
+  },
+  {
+   "check": "git: berkas asli tidak dimodifikasi",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "13 potongan hero identik dengan PNG sumber",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "hawkeye: resep Pixelbolt valid, 9 animasi",
+   "ok": true,
+   "detail": "76 frame"
+  },
+  {
+   "check": "hawkeye: cek --expect Pixelbolt (ukuran, frame per animasi, transparan)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "check": "hawkeye: tidak ada frame/GIF/APNG hilang (76 frame animasi di atlas)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "hawkeye: frame cocok dgn sheet Pixelbolt, sheet_rows & @4x; transparan; durasi GIF/APNG; >=3 frame unik; aturan loader",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "hawkeye: idle-0 berisi piksel badan asli tanpa diubah",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "hawkeye: link playground <= 16384 karakter",
+   "ok": true,
+   "detail": "14434"
+  },
+  {
+   "check": "iron-man: resep Pixelbolt valid, 9 animasi",
+   "ok": true,
+   "detail": "76 frame"
+  },
+  {
+   "check": "iron-man: cek --expect Pixelbolt (ukuran, frame per animasi, transparan)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "check": "iron-man: tidak ada frame/GIF/APNG hilang (76 frame animasi di atlas)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "iron-man: frame cocok dgn sheet Pixelbolt, sheet_rows & @4x; transparan; durasi GIF/APNG; >=3 frame unik; aturan loader",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "iron-man: idle-0 berisi piksel badan asli tanpa diubah",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "iron-man: link playground <= 16384 karakter",
+   "ok": true,
+   "detail": "13986"
+  },
+  {
+   "check": "captain-america: resep Pixelbolt valid, 9 animasi",
+   "ok": true,
+   "detail": "76 frame"
+  },
+  {
+   "check": "captain-america: cek --expect Pixelbolt (ukuran, frame per animasi, transparan)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "check": "captain-america: tidak ada frame/GIF/APNG hilang (76 frame animasi di atlas)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "captain-america: frame cocok dgn sheet Pixelbolt, sheet_rows & @4x; transparan; durasi GIF/APNG; >=3 frame unik; aturan loader",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "captain-america: idle-0 berisi piksel badan asli tanpa diubah",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "captain-america: link playground <= 16384 karakter",
+   "ok": true,
+   "detail": "15235"
+  },
+  {
+   "check": "vision: resep Pixelbolt valid, 9 animasi",
+   "ok": true,
+   "detail": "76 frame"
+  },
+  {
+   "check": "vision: cek --expect Pixelbolt (ukuran, frame per animasi, transparan)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "check": "vision: tidak ada frame/GIF/APNG hilang (76 frame animasi di atlas)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "vision: frame cocok dgn sheet Pixelbolt, sheet_rows & @4x; transparan; durasi GIF/APNG; >=3 frame unik; aturan loader",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "vision: idle-0 berisi piksel badan asli tanpa diubah",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "vision: link playground <= 16384 karakter",
+   "ok": true,
+   "detail": "11240"
+  },
+  {
+   "check": "thor: resep Pixelbolt valid, 9 animasi",
+   "ok": true,
+   "detail": "77 frame"
+  },
+  {
+   "check": "thor: cek --expect Pixelbolt (ukuran, frame per animasi, transparan)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "check": "thor: tidak ada frame/GIF/APNG hilang (76 frame animasi di atlas, + 1 frame sumber tersembunyi)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "thor: frame cocok dgn sheet Pixelbolt, sheet_rows & @4x; transparan; durasi GIF/APNG; >=3 frame unik; aturan loader",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "thor: idle-0 berisi piksel badan asli tanpa diubah",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "scarlet-witch: resep Pixelbolt valid, 9 animasi",
+   "ok": true,
+   "detail": "77 frame"
+  },
+  {
+   "check": "scarlet-witch: cek --expect Pixelbolt (ukuran, frame per animasi, transparan)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "check": "scarlet-witch: tidak ada frame/GIF/APNG hilang (76 frame animasi di atlas, + 1 frame sumber tersembunyi)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "scarlet-witch: frame cocok dgn sheet Pixelbolt, sheet_rows & @4x; transparan; durasi GIF/APNG; >=3 frame unik; aturan loader",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "scarlet-witch: idle-0 berisi piksel badan asli tanpa diubah",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "black-widow: resep Pixelbolt valid, 9 animasi",
+   "ok": true,
+   "detail": "76 frame"
+  },
+  {
+   "check": "black-widow: cek --expect Pixelbolt (ukuran, frame per animasi, transparan)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "check": "black-widow: tidak ada frame/GIF/APNG hilang (76 frame animasi di atlas)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "black-widow: frame cocok dgn sheet Pixelbolt, sheet_rows & @4x; transparan; durasi GIF/APNG; >=3 frame unik; aturan loader",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "black-widow: idle-0 berisi piksel badan asli tanpa diubah",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "black-widow: link playground <= 16384 karakter",
+   "ok": true,
+   "detail": "12028"
+  },
+  {
+   "check": "hulk: resep Pixelbolt valid, 9 animasi",
+   "ok": true,
+   "detail": "76 frame"
+  },
+  {
+   "check": "hulk: cek --expect Pixelbolt (ukuran, frame per animasi, transparan)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "check": "hulk: tidak ada frame/GIF/APNG hilang (76 frame animasi di atlas)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "hulk: frame cocok dgn sheet Pixelbolt, sheet_rows & @4x; transparan; durasi GIF/APNG; >=3 frame unik; aturan loader",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "hulk: idle-0 berisi piksel badan asli tanpa diubah",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "hulk: link playground <= 16384 karakter",
+   "ok": true,
+   "detail": "16084"
+  },
+  {
+   "check": "spider-man: resep Pixelbolt valid, 9 animasi",
+   "ok": true,
+   "detail": "76 frame"
+  },
+  {
+   "check": "spider-man: cek --expect Pixelbolt (ukuran, frame per animasi, transparan)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "check": "spider-man: tidak ada frame/GIF/APNG hilang (76 frame animasi di atlas)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "spider-man: frame cocok dgn sheet Pixelbolt, sheet_rows & @4x; transparan; durasi GIF/APNG; >=3 frame unik; aturan loader",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "spider-man: idle-0 berisi piksel badan asli tanpa diubah",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "spider-man: link playground <= 16384 karakter",
+   "ok": true,
+   "detail": "11090"
+  },
+  {
+   "check": "war-machine: resep Pixelbolt valid, 9 animasi",
+   "ok": true,
+   "detail": "77 frame"
+  },
+  {
+   "check": "war-machine: cek --expect Pixelbolt (ukuran, frame per animasi, transparan)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "check": "war-machine: tidak ada frame/GIF/APNG hilang (76 frame animasi di atlas, + 1 frame sumber tersembunyi)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "war-machine: frame cocok dgn sheet Pixelbolt, sheet_rows & @4x; transparan; durasi GIF/APNG; >=3 frame unik; aturan loader",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "war-machine: idle-0 berisi piksel badan asli tanpa diubah",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "war-machine: link playground bagian gerak <= 16384 karakter",
+   "ok": true,
+   "detail": "13014"
+  },
+  {
+   "check": "war-machine: link playground bagian aksi <= 16384 karakter",
+   "ok": true,
+   "detail": "14619"
+  },
+  {
+   "check": "falcon: resep Pixelbolt valid, 9 animasi",
+   "ok": true,
+   "detail": "76 frame"
+  },
+  {
+   "check": "falcon: cek --expect Pixelbolt (ukuran, frame per animasi, transparan)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "check": "falcon: tidak ada frame/GIF/APNG hilang (76 frame animasi di atlas)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "falcon: frame cocok dgn sheet Pixelbolt, sheet_rows & @4x; transparan; durasi GIF/APNG; >=3 frame unik; aturan loader",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "falcon: idle-0 berisi piksel badan asli tanpa diubah",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "falcon: link playground <= 16384 karakter",
+   "ok": true,
+   "detail": "12880"
+  },
+  {
+   "check": "black-panther: resep Pixelbolt valid, 9 animasi",
+   "ok": true,
+   "detail": "76 frame"
+  },
+  {
+   "check": "black-panther: cek --expect Pixelbolt (ukuran, frame per animasi, transparan)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "check": "black-panther: tidak ada frame/GIF/APNG hilang (76 frame animasi di atlas)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "black-panther: frame cocok dgn sheet Pixelbolt, sheet_rows & @4x; transparan; durasi GIF/APNG; >=3 frame unik; aturan loader",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "black-panther: idle-0 berisi piksel badan asli tanpa diubah",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "black-panther: link playground <= 16384 karakter",
+   "ok": true,
+   "detail": "14678"
+  },
+  {
+   "check": "doctor-strange: resep Pixelbolt valid, 9 animasi",
+   "ok": true,
+   "detail": "77 frame"
+  },
+  {
+   "check": "doctor-strange: cek --expect Pixelbolt (ukuran, frame per animasi, transparan)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "check": "doctor-strange: tidak ada frame/GIF/APNG hilang (76 frame animasi di atlas, + 1 frame sumber tersembunyi)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "doctor-strange: frame cocok dgn sheet Pixelbolt, sheet_rows & @4x; transparan; durasi GIF/APNG; >=3 frame unik; aturan loader",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "doctor-strange: idle-0 berisi piksel badan asli tanpa diubah",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "failures": [],
+ "totals": {
+  "frames": 988,
+  "frames_4x": 988,
+  "sheets": 26,
+  "gifs": 117,
+  "apng": 117,
+  "links": 11
+ }
+}

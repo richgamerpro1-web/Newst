@@ -44,3 +44,10 @@ These files are tooling for coding agents (Claude Code). They are **not** compil
 - Lisensi: MIT, Copyright (c) 2026 Matt Van Horn — teks lengkap di `.claude/skills/last30days/LICENSE`.
 - Sumber: commit `827d1080b3dfde26158dc8705176d3dfbef8061c`; `assets/` dan skrip pengembangan tidak disalin.
 - Di dalamnya ada `scripts/lib/vendor/bird-search` (MIT, lisensi di folder tersebut).
+
+## 8. Pixelbolt CLI untuk sprite sheet 13 hero (`animation-pipeline/`, `output/animations/`)
+
+- Alat: Pixelbolt 0.26.0 (`skulitom/Pixelbolt`), MIT. Dipanggil lewat `npx -y pixelbolt@0.26.0` untuk `import --cutout`, `validate`, `render`, dan `share`; tidak ada kodenya yang disalin ke repo.
+- `output/animations/<hero>/pixelbolt/` (sheet, atlas, frame, APNG, GIF, `player.js`, `preview.html`, `.tres`) adalah keluaran render Pixelbolt dari resep `<hero>.pixel.json`.
+- Piksel karakter berasal dari `dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png`, lewat `gerbang-emas/assets/original_heroes/`. Status lisensi gambar itu tidak tercatat di repo; hasil turunannya mewarisi status tersebut.
+- Pillow (MIT-CMU/HPND) dan numpy (BSD-3-Clause) dipakai oleh skrip; keduanya tidak disertakan di repo.

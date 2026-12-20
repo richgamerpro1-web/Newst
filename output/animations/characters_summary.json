@@ -1,0 +1,93 @@
+[
+ {
+  "hero": "hawkeye",
+  "frames": 76,
+  "walk_pixelbolt": "ok",
+  "recipe_bytes": 137314,
+  "playground_link_chars": 14434
+ },
+ {
+  "hero": "iron-man",
+  "frames": 76,
+  "walk_pixelbolt": "ok",
+  "recipe_bytes": 120248,
+  "playground_link_chars": 13986
+ },
+ {
+  "hero": "captain-america",
+  "frames": 76,
+  "walk_pixelbolt": "ok",
+  "recipe_bytes": 144768,
+  "playground_link_chars": 15235
+ },
+ {
+  "hero": "vision",
+  "frames": 76,
+  "walk_pixelbolt": null,
+  "recipe_bytes": 87557,
+  "playground_link_chars": 11240
+ },
+ {
+  "hero": "thor",
+  "frames": 76,
+  "walk_pixelbolt": null,
+  "recipe_bytes": 169448,
+  "playground_link_chars": null
+ },
+ {
+  "hero": "scarlet-witch",
+  "frames": 76,
+  "walk_pixelbolt": null,
+  "recipe_bytes": 190620,
+  "playground_link_chars": null
+ },
+ {
+  "hero": "black-widow",
+  "frames": 76,
+  "walk_pixelbolt": null,
+  "recipe_bytes": 96476,
+  "playground_link_chars": 12028
+ },
+ {
+  "hero": "hulk",
+  "frames": 76,
+  "walk_pixelbolt": "ok",
+  "recipe_bytes": 163192,
+  "playground_link_chars": 16084
+ },
+ {
+  "hero": "spider-man",
+  "frames": 76,
+  "walk_pixelbolt": null,
+  "recipe_bytes": 84421,
+  "playground_link_chars": 11090
+ },
+ {
+  "hero": "war-machine",
+  "frames": 76,
+  "walk_pixelbolt": null,
+  "recipe_bytes": 121010,
+  "playground_link_chars": null
+ },
+ {
+  "hero": "falcon",
+  "frames": 76,
+  "walk_pixelbolt": null,
+  "recipe_bytes": 97854,
+  "playground_link_chars": 12880
+ },
+ {
+  "hero": "black-panther",
+  "frames": 76,
+  "walk_pixelbolt": "ok",
+  "recipe_bytes": 141429,
+  "playground_link_chars": 14678
+ },
+ {
+  "hero": "doctor-strange",
+  "frames": 76,
+  "walk_pixelbolt": null,
+  "recipe_bytes": 204139,
+  "playground_link_chars": null
+ }
+]
