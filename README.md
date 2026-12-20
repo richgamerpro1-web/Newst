@@ -72,6 +72,29 @@ Keterangan:
 - Animasi idle 14 hero, jalan di tempat, dan asal setiap frame dijelaskan di
   [`avengers-13/anim/README.md`](avengers-13/anim/README.md).
 
+## Panggung hero interaktif di feed
+
+Panggung 13 hero di atas navigasi bawah sekarang bisa disentuh dan ikut bereaksi pada apa yang terjadi di feed:
+
+![Panggung hero interaktif di feed](avengers-13/anim/preview/feed_stage_interaksi.gif)
+
+| Kejadian | Reaksi |
+|---|---|
+| Tap hero | Tap pertama menyerang, tap berikutnya jurus spesial, dan 5 tap cepat memicu ultimate. 5 tap ke Hulk membuat semua hero ikut menyerang. |
+| Feed digulir cepat | 5 hero yang melayang ikut terbang |
+| Promo disimpan | Captain America beraksi |
+| Item baru masuk setelah sinkronisasi | Vision menyorot; kalau ada 5 item atau lebih, Spider-Man ikut |
+| Pindah tab | Penjaga tab beraksi: Semua → Iron Man, Mall → Black Panther, Promo → Black Widow, Gratisan → Hulk, AI → Vision, Tersimpan → Captain America |
+| Sinkronisasi dimulai | Thor menyambar |
+| Setiap hari | Ultimate otomatis dimainkan oleh **hero hari ini**, dengan label "Hero hari ini: …". Ke-13 hero mendapat giliran dalam 13 hari. |
+
+Keterangan:
+- **Feed tetap berfungsi.** Panggung berbagi sentuhan dengan feed di bawahnya (`sharePointerInputWithSiblings`), jadi scroll dan tap kartu tetap jalan. Hanya tap yang mengenai hero yang tidak diteruskan ke kartu.
+- **Reaksi otomatis** mati bila "Hapus animasi" aktif.
+- **Kode:** `ui/components/HeroStageInteraction.kt` dan `HeroStageMath.kt` (diuji di `HeroStageMathTest`).
+- **GIF di atas simulasi**, dirender dari atlas yang sama dengan aplikasi
+  ([`make_feed_stage_preview.py`](avengers-13/anim/make_feed_stage_preview.py)). Percikan VFX tidak digambar di GIF.
+
 ## Rust
 
 Logika inti (tanggal promo, deteksi stok habis, dedup) berjalan di Rust lewat `libnewst.so`, dengan cadangan Kotlin yang identik sehingga pratinjau AI Studio tetap jalan. Detail: [`rust/README.md`](rust/README.md).

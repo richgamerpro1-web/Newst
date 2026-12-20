@@ -21,6 +21,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import id.hpdealfinder.ui.motion.MotionTokens
 import android.net.Uri
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -117,6 +118,8 @@ import id.hpdealfinder.ui.components.CloudDegradedBanner
 import id.hpdealfinder.ui.swipe.PromoSwipeDeckScreen
 import id.hpdealfinder.ui.components.AiSettingsSheet
 import id.hpdealfinder.ui.components.AssemblePixelStageOverlay
+import id.hpdealfinder.ui.components.HeroStageController
+import id.hpdealfinder.ui.components.HeroStageEvent
 import id.hpdealfinder.ui.components.PromoCard
 import id.hpdealfinder.ui.components.PromoDetailSheet
 import id.hpdealfinder.ui.components.SourceCodeExportDialog
@@ -276,11 +279,42 @@ fun MallHuntApp(viewModel: RadarViewModel) {
     LaunchedEffect(state.activeTab) { headerOffsetPx = 0f }
     val navBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
+    // Panggung hero di feed ikut bereaksi pada kejadian feed (lihat HeroStageController).
+    // 3 detik pertama diabaikan: angka awal masih 0 lalu terisi dari database, bukan aksi pengguna.
+    val heroStage = remember { HeroStageController() }
+    val heroStageReadyAt = remember { SystemClock.uptimeMillis() + 3_000L }
+    var lastSavedCount by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(state.totalSavedCount) {
+        if (lastSavedCount >= 0 && state.totalSavedCount > lastSavedCount && SystemClock.uptimeMillis() > heroStageReadyAt) {
+            heroStage.emit(HeroStageEvent.PromoSaved)
+        }
+        lastSavedCount = state.totalSavedCount
+    }
+    var lastFeedCount by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(state.totalFeedCount) {
+        val added = state.totalFeedCount - lastFeedCount
+        if (lastFeedCount >= 0 && added > 0 && SystemClock.uptimeMillis() > heroStageReadyAt) {
+            heroStage.emit(HeroStageEvent.NewItems(added))
+        }
+        lastFeedCount = state.totalFeedCount
+    }
+    var lastHeroTab by remember { mutableStateOf<AppTab?>(null) }
+    LaunchedEffect(state.activeTab) {
+        val previous = lastHeroTab
+        if (previous != null && previous != state.activeTab) heroStage.emit(HeroStageEvent.TabChanged(state.activeTab.name))
+        lastHeroTab = state.activeTab
+    }
+    val isSyncing = syncState is OperationUiState.Loading
+    LaunchedEffect(isSyncing) {
+        if (isSyncing) heroStage.emit(HeroStageEvent.SyncStarted)
+    }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .nestedScroll(collapseHeader)
+            .nestedScroll(heroStage.scrollConnection)
     ) {
         val useRail = maxWidth >= 600.dp
         val railWidthOffset = if (useRail) 84.dp else 0.dp
@@ -595,6 +629,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
 
                     // Fixed bottom-center animated pixel heroes overlay stage directly above bottom navigation,
                     // scaled 2.5x via viewport crop to the lower formation with pass-through touches.
+                    // Interaktif: tap hero, dan reaksi pada kejadian feed lewat heroStage (sentuhan tetap sampai ke feed).
                     var showUltDebugLabel by remember { mutableStateOf(true) }
                     AssemblePixelStageOverlay(
                         showUltimateDebug = showUltDebugLabel,
@@ -607,7 +642,8 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                             .padding(bottom = if (useRail) 8.dp else 72.dp)
                             .widthIn(max = 430.dp)
                             .fillMaxWidth()
-                            .height(heroStageHeight)
+                            .height(heroStageHeight),
+                        controller = heroStage
                     )
 
                     // Snackbar positioned cleanly above the Avengers stage & floating bottom bar

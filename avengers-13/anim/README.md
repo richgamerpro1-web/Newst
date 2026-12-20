@@ -18,6 +18,10 @@ sesuai pose asli, dan tidak ada warna RGB baru.
 |---|---|---|---|---|---|
 | ![](captain-america/out/captain_america_walk.gif) | ![](black-panther/out/black_panther_walk.gif) | ![](hawkeye/out/hawkeye_walk.gif) | ![](hulk/out/hulk_walk.gif) | ![](thor/out/thor_walk.gif) | ![](iron-man-standing/out/iron_man_standing_walk.gif) |
 
+**Panggung hero interaktif di feed** (simulasi dari atlas aplikasi; lihat [README utama](../../README.md#panggung-hero-interaktif-di-feed)):
+
+![Panggung hero di feed](preview/feed_stage_interaksi.gif)
+
 **Reaksi di Mode Swipe** (simulasi; lihat [README utama](../../README.md#reaksi-hero-pixel-di-mode-swipe)):
 
 | Lewati | Simpan | Kembali | Batal | Lempar cepat | Tiap 10 simpanan | Saat dibuka |
@@ -120,4 +124,5 @@ python3 idle.py                  # idle ke-13 karakter + iron-man-standing + idl
 python3 make_idle_preview.py     # pratinjau gabungan + idle_index.json + validasi sheet
 python3 build_app_assets.py      # strip hero_* untuk Mode Swipe -> app/src/main/res/drawable-nodpi
 python3 make_swipe_previews.py   # GIF simulasi reaksi Mode Swipe -> preview/
+python3 make_feed_stage_preview.py   # GIF simulasi panggung hero di feed -> preview/
 ```
