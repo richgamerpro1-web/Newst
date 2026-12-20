@@ -57,13 +57,13 @@ class UiScreenshotTest {
 
     private fun shoot(name: String, dark: Boolean, content: @Composable () -> Unit) {
         runCatching {
+            // Animasi tak berujung (shimmer, salju) membuat Compose tidak pernah "idle": jam dimajukan manual.
+            compose.mainClock.autoAdvance = false
             compose.setContent {
                 MallHuntTheme(themeMode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT) {
                     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) { content() }
                 }
             }
-            // Animasi tak berujung (shimmer, salju) membuat Compose tidak pernah "idle": jam dimajukan manual.
-            compose.mainClock.autoAdvance = false
             compose.mainClock.advanceTimeBy(1_500)
             save(name, compose.onRoot().captureToImage().asAndroidBitmap())
         }.onFailure { println("UI-SHOT gagal $name: $it") }
