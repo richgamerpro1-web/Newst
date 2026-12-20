@@ -108,6 +108,9 @@ jobs:
         shell: bash
         run: |
           # Screenshot dari UiScreenshotTest dicetak sebagai base64 supaya bisa diperiksa dari log publik.
+          x=app/build/test-results/testDebugUnitTest/TEST-id.hpdealfinder.UiScreenshotTest.xml
+          [ -f "$x" ] && grep -E "UI-SHOT|Exception|Error" "$x" | head -40
+          ls -la app/build/ui-shots 2>&1 | head
           for f in app/build/ui-shots/*.png; do
             [ -f "$f" ] || continue
             echo "UISHOT-BEGIN $(basename "$f")"
