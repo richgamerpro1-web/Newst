@@ -89,6 +89,17 @@ jobs:
           set -o pipefail
           gradle --no-daemon testDebugUnitTest 2>&1 | tee build-test.log
 
+      - name: Summarize Rust parity tests
+        if: always()
+        shell: bash
+        run: |
+          f=app/build/test-results/testDebugUnitTest/TEST-id.hpdealfinder.RustParityTest.xml
+          if [ -f "$f" ]; then
+            echo "::notice title=RustParityTest::$(grep -o '<testsuite[^>]*>' "$f" | head -1 | sed 's/%/%25/g')"
+          else
+            echo "::warning title=RustParityTest::hasil test tidak ditemukan"
+          fi
+
       - name: Run Android lint
         shell: bash
         run: |
