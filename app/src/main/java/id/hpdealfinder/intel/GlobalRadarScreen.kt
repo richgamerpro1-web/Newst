@@ -1,6 +1,8 @@
 package id.hpdealfinder.intel
 
 import androidx.activity.compose.BackHandler
+import id.hpdealfinder.ui.pixel.PixelSprite
+import id.hpdealfinder.ui.pixel.intelCategorySprite
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -314,6 +316,11 @@ private fun EventCard(
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                PixelSprite(
+                    spec = intelCategorySprite(IntelCategory.fromName(row.category).name),
+                    playing = false,
+                    modifier = Modifier.size(14.dp)
+                )
                 Text(
                     text = IntelCategory.fromName(row.category).label,
                     style = MaterialTheme.typography.labelSmall,

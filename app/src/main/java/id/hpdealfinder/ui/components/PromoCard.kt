@@ -1,6 +1,9 @@
 package id.hpdealfinder.ui.components
 
 import id.hpdealfinder.ui.motion.popOnChange
+import id.hpdealfinder.ui.pixel.SaveSparkleOverlay
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.graphicsLayer
 import id.hpdealfinder.ui.motion.rememberTapHaptic
 import id.hpdealfinder.ui.motion.tabularNumbers
 import android.net.Uri
@@ -225,22 +228,34 @@ fun PromoCard(
                                 )
                             }
                         } else {
-                            IconButton(
-                                onClick = {
-                                    tapHaptic()
-                                    onToggleSave()
-                                },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("btn_save_${item.id}")
-                            ) {
-                                Icon(
-                                    imageVector = if (item.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                                    contentDescription = if (item.isSaved) "Tersimpan" else "Simpan",
-                                    tint = if (item.isSaved) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            Box(contentAlignment = Alignment.Center) {
+                                IconButton(
+                                    onClick = {
+                                        tapHaptic()
+                                        onToggleSave()
+                                    },
                                     modifier = Modifier
-                                        .size(19.dp)
-                                        .popOnChange(item.isSaved)
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("btn_save_${item.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = if (item.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                                        contentDescription = if (item.isSaved) "Tersimpan" else "Simpan",
+                                        tint = if (item.isSaved) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier
+                                            .size(19.dp)
+                                            .popOnChange(item.isSaved)
+                                    )
+                                }
+                                SaveSparkleOverlay(
+                                    saved = item.isSaved,
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .graphicsLayer {
+                                            scaleX = 1.6f
+                                            scaleY = 1.6f
+                                        }
+                                        .clearAndSetSemantics { }
                                 )
                             }
                         }

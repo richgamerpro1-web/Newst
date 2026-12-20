@@ -1,0 +1,330 @@
+{
+ "version": 1,
+ "name": "christmas-gift",
+ "width": 32,
+ "height": 32,
+ "palette": {
+  "k": "#3a0d12",
+  "r": "#d8263a",
+  "R": "#a5172a",
+  "w": "#f6f3ff",
+  "y": "#f5b81c",
+  "Y": "#ffe26b",
+  "o": "#c57a00",
+  "s": "#0a153c80"
+ },
+ "frames": [
+  {
+   "name": "bounce-0",
+   "duration": 200,
+   "layers": [
+    {
+     "name": "shadow",
+     "ops": [
+      {
+       "op": "ellipse",
+       "x": 8,
+       "y": 27,
+       "w": 16,
+       "h": 3,
+       "color": "s"
+      }
+     ]
+    },
+    {
+     "name": "gift",
+     "y": 0,
+     "ops": [
+      {
+       "op": "grid",
+       "x": 6,
+       "y": 8,
+       "rows": [
+        "......yy....yy......",
+        ".....yYYy..yYYy.....",
+        ".....yYoYyyYoYy.....",
+        "......yYYYYYYy......",
+        ".......yyYYyy.......",
+        ".kkkkkkkkYYkkkkkkkk.",
+        "kwwwwwwwkYYkwwwwwwwk",
+        "krrRrrrrkYYkrrrrRrrk",
+        "kkkkkkkkkYYkkkkkkkkk",
+        ".krrrrrrkYYkrrrrrrk.",
+        ".krwrrrrkYYkrrrrwrk.",
+        ".krrrrrrkYYkrrrrrrk.",
+        ".kyyyyyykYYkyyyyyyk.",
+        ".kYYYYYYYYYYYYYYYYk.",
+        ".kyyyyyykYYkyyyyyyk.",
+        ".krrrrwrkYYkrrwrrrk.",
+        ".krrrrrrkYYkrrrrrrk.",
+        ".krwrrrrkYYkrrrrwrk.",
+        ".kRrrrrrkYYkrrrrrRk.",
+        ".kkkkkkkkkkkkkkkkkk."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "bounce-1",
+   "duration": 110,
+   "layers": [
+    {
+     "name": "shadow",
+     "ops": [
+      {
+       "op": "ellipse",
+       "x": 9,
+       "y": 27,
+       "w": 14,
+       "h": 3,
+       "color": "s"
+      }
+     ]
+    },
+    {
+     "name": "gift",
+     "y": -1,
+     "ops": [
+      {
+       "op": "grid",
+       "x": 6,
+       "y": 8,
+       "rows": [
+        "......yy....yy......",
+        ".....yYYy..yYYy.....",
+        ".....yYoYyyYoYy.....",
+        "......yYYYYYYy......",
+        ".......yyYYyy.......",
+        ".kkkkkkkkYYkkkkkkkk.",
+        "kwwwwwwwkYYkwwwwwwwk",
+        "krrRrrrrkYYkrrrrRrrk",
+        "kkkkkkkkkYYkkkkkkkkk",
+        ".krrrrrrkYYkrrrrrrk.",
+        ".krwrrrrkYYkrrrrwrk.",
+        ".krrrrrrkYYkrrrrrrk.",
+        ".kyyyyyykYYkyyyyyyk.",
+        ".kYYYYYYYYYYYYYYYYk.",
+        ".kyyyyyykYYkyyyyyyk.",
+        ".krrrrwrkYYkrrwrrrk.",
+        ".krrrrrrkYYkrrrrrrk.",
+        ".krwrrrrkYYkrrrrwrk.",
+        ".kRrrrrrkYYkrrrrrRk.",
+        ".kkkkkkkkkkkkkkkkkk."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "bounce-2",
+   "duration": 110,
+   "layers": [
+    {
+     "name": "shadow",
+     "ops": [
+      {
+       "op": "ellipse",
+       "x": 11,
+       "y": 27,
+       "w": 10,
+       "h": 3,
+       "color": "s"
+      }
+     ]
+    },
+    {
+     "name": "gift",
+     "y": -3,
+     "ops": [
+      {
+       "op": "grid",
+       "x": 6,
+       "y": 8,
+       "rows": [
+        "......yy....yy......",
+        ".....yYYy..yYYy.....",
+        ".....yYoYyyYoYy.....",
+        "......yYYYYYYy......",
+        ".......yyYYyy.......",
+        ".kkkkkkkkYYkkkkkkkk.",
+        "kwwwwwwwkYYkwwwwwwwk",
+        "krrRrrrrkYYkrrrrRrrk",
+        "kkkkkkkkkYYkkkkkkkkk",
+        ".krrrrrrkYYkrrrrrrk.",
+        ".krwrrrrkYYkrrrrwrk.",
+        ".krrrrrrkYYkrrrrrrk.",
+        ".kyyyyyykYYkyyyyyyk.",
+        ".kYYYYYYYYYYYYYYYYk.",
+        ".kyyyyyykYYkyyyyyyk.",
+        ".krrrrwrkYYkrrwrrrk.",
+        ".krrrrrrkYYkrrrrrrk.",
+        ".krwrrrrkYYkrrrrwrk.",
+        ".kRrrrrrkYYkrrrrrRk.",
+        ".kkkkkkkkkkkkkkkkkk."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "bounce-3",
+   "duration": 200,
+   "layers": [
+    {
+     "name": "shadow",
+     "ops": [
+      {
+       "op": "ellipse",
+       "x": 12,
+       "y": 27,
+       "w": 8,
+       "h": 3,
+       "color": "s"
+      }
+     ]
+    },
+    {
+     "name": "gift",
+     "y": -4,
+     "ops": [
+      {
+       "op": "grid",
+       "x": 6,
+       "y": 8,
+       "rows": [
+        "......yy....yy......",
+        ".....yYYy..yYYy.....",
+        ".....yYoYyyYoYy.....",
+        "......yYYYYYYy......",
+        ".......yyYYyy.......",
+        ".kkkkkkkkYYkkkkkkkk.",
+        "kwwwwwwwkYYkwwwwwwwk",
+        "krrRrrrrkYYkrrrrRrrk",
+        "kkkkkkkkkYYkkkkkkkkk",
+        ".krrrrrrkYYkrrrrrrk.",
+        ".krwrrrrkYYkrrrrwrk.",
+        ".krrrrrrkYYkrrrrrrk.",
+        ".kyyyyyykYYkyyyyyyk.",
+        ".kYYYYYYYYYYYYYYYYk.",
+        ".kyyyyyykYYkyyyyyyk.",
+        ".krrrrwrkYYkrrwrrrk.",
+        ".krrrrrrkYYkrrrrrrk.",
+        ".krwrrrrkYYkrrrrwrk.",
+        ".kRrrrrrkYYkrrrrrRk.",
+        ".kkkkkkkkkkkkkkkkkk."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "bounce-4",
+   "duration": 110,
+   "layers": [
+    {
+     "name": "shadow",
+     "ops": [
+      {
+       "op": "ellipse",
+       "x": 11,
+       "y": 27,
+       "w": 10,
+       "h": 3,
+       "color": "s"
+      }
+     ]
+    },
+    {
+     "name": "gift",
+     "y": -3,
+     "ops": [
+      {
+       "op": "grid",
+       "x": 6,
+       "y": 8,
+       "rows": [
+        "......yy....yy......",
+        ".....yYYy..yYYy.....",
+        ".....yYoYyyYoYy.....",
+        "......yYYYYYYy......",
+        ".......yyYYyy.......",
+        ".kkkkkkkkYYkkkkkkkk.",
+        "kwwwwwwwkYYkwwwwwwwk",
+        "krrRrrrrkYYkrrrrRrrk",
+        "kkkkkkkkkYYkkkkkkkkk",
+        ".krrrrrrkYYkrrrrrrk.",
+        ".krwrrrrkYYkrrrrwrk.",
+        ".krrrrrrkYYkrrrrrrk.",
+        ".kyyyyyykYYkyyyyyyk.",
+        ".kYYYYYYYYYYYYYYYYk.",
+        ".kyyyyyykYYkyyyyyyk.",
+        ".krrrrwrkYYkrrwrrrk.",
+        ".krrrrrrkYYkrrrrrrk.",
+        ".krwrrrrkYYkrrrrwrk.",
+        ".kRrrrrrkYYkrrrrrRk.",
+        ".kkkkkkkkkkkkkkkkkk."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "bounce-5",
+   "duration": 110,
+   "layers": [
+    {
+     "name": "shadow",
+     "ops": [
+      {
+       "op": "ellipse",
+       "x": 9,
+       "y": 27,
+       "w": 14,
+       "h": 3,
+       "color": "s"
+      }
+     ]
+    },
+    {
+     "name": "gift",
+     "y": -1,
+     "ops": [
+      {
+       "op": "grid",
+       "x": 6,
+       "y": 8,
+       "rows": [
+        "......yy....yy......",
+        ".....yYYy..yYYy.....",
+        ".....yYoYyyYoYy.....",
+        "......yYYYYYYy......",
+        ".......yyYYyy.......",
+        ".kkkkkkkkYYkkkkkkkk.",
+        "kwwwwwwwkYYkwwwwwwwk",
+        "krrRrrrrkYYkrrrrRrrk",
+        "kkkkkkkkkYYkkkkkkkkk",
+        ".krrrrrrkYYkrrrrrrk.",
+        ".krwrrrrkYYkrrrrwrk.",
+        ".krrrrrrkYYkrrrrrrk.",
+        ".kyyyyyykYYkyyyyyyk.",
+        ".kYYYYYYYYYYYYYYYYk.",
+        ".kyyyyyykYYkyyyyyyk.",
+        ".krrrrwrkYYkrrwrrrk.",
+        ".krrrrrrkYYkrrrrrrk.",
+        ".krwrrrrkYYkrrrrwrk.",
+        ".kRrrrrrkYYkrrrrrRk.",
+        ".kkkkkkkkkkkkkkkkkk."
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

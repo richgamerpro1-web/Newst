@@ -1,5 +1,8 @@
 package id.hpdealfinder.ui
 
+import id.hpdealfinder.ui.pixel.ChristmasParallaxScene
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -34,7 +37,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import id.hpdealfinder.ui.motion.AnimatedCount
 import id.hpdealfinder.ui.motion.PromoCardSkeleton
-import id.hpdealfinder.ui.motion.breathing
 import id.hpdealfinder.ui.motion.pressScale
 import id.hpdealfinder.ui.motion.spinning
 import id.hpdealfinder.ui.motion.staggeredEntrance
@@ -470,21 +472,11 @@ internal fun EmptyStateView(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.onSurface,
+            ChristmasParallaxScene(
                 modifier = Modifier
-                    .size(62.dp)
-                    .breathing()
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = "@",
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                        color = MaterialTheme.colorScheme.background
-                    )
-                }
-            }
+                    .size(width = 192.dp, height = 128.dp)
+                    .semantics { contentDescription = "Ilustrasi kado Natal dengan salju turun" }
+            )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = title,

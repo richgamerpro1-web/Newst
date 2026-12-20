@@ -1,0 +1,50 @@
+{
+ "version": 1,
+ "name": "icon-ai",
+ "width": 12,
+ "height": 12,
+ "palette": {
+  "k": "#1b1f2e",
+  "W": "#ffffff",
+  "a": "#7c5cff",
+  "g": "#2e8b57",
+  "b": "#2f6fdc",
+  "s": "#3b4256",
+  "c": "#4a5568",
+  "p": "#22b3a6",
+  "r": "#e0475a",
+  "Y": "#ffd23f"
+ },
+ "frames": [
+  {
+   "name": "icon",
+   "duration": 100,
+   "layers": [
+    {
+     "name": "icon",
+     "ops": [
+      {
+       "op": "grid",
+       "x": 0,
+       "y": 0,
+       "rows": [
+        "............",
+        "..k.k..k.k..",
+        ".kkkkkkkkkk.",
+        "kkaaaaaaaakk",
+        ".kaWaaaaWak.",
+        "kkaaaaaaaakk",
+        ".kaaWWWWaak.",
+        "kkaaaaaaaakk",
+        ".kaaaaaaaak.",
+        "kkaaaaaaaakk",
+        ".kkkkkkkkkk.",
+        "..k.k..k.k.."
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

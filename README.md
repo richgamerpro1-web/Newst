@@ -31,6 +31,13 @@ Dibuka dari ikon globe di header. Semua berjalan di HP, tanpa server sendiri dan
 - **Terjemahan**: Google ML Kit di HP (gratis, offline setelah model ±30 MB/bahasa terunduh). Mode Otomatis / Saat dibuka / Mati, judul & teks asli selalu bisa dilihat.
 - **Dashboard**: angka nyata dari database + log sinkronisasi per sumber.
 
+## Pixel art (Pixelbolt)
+
+Layar kosong memakai adegan Natal pixel 2.5D (langit, kado memantul, salju) yang bergeser saat HP
+dimiringkan. Menyimpan promo memunculkan percikan pixel, dan Radar Global punya ikon pixel per kategori.
+Semua dibuat dari resep [Pixelbolt](https://github.com/skulitom/Pixelbolt) di `art/pixelbolt/`
+(cara membuat ulang ada di README folder itu). Animasi berhenti bila "Hapus animasi" aktif.
+
 ## Rust
 
 Logika inti (tanggal promo, deteksi stok habis, dedup) berjalan di Rust lewat `libnewst.so`, dengan cadangan Kotlin yang identik sehingga pratinjau AI Studio tetap jalan. Detail: [`rust/README.md`](rust/README.md).
