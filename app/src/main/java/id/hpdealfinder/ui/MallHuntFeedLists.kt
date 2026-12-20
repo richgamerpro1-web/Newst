@@ -429,12 +429,13 @@ internal fun EmptyStateView(
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val visibleHeight = maxHeight
         // Scroll di dalam BoxWithConstraints supaya maxHeight = tinggi layar yang benar-benar terlihat.
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
                 .fillMaxWidth()
-                .heightIn(min = maxHeight)
+                .heightIn(min = visibleHeight)
                 .padding(top = topPadding, bottom = bottomPadding)
                 .padding(horizontal = 32.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.Center,
@@ -442,7 +443,7 @@ internal fun EmptyStateView(
         ) {
             // Ruang di antara header dan panggung bawah bisa sempit (mis. saat banner error muncul):
             // ilustrasi mengecil atau disembunyikan supaya tombol aksi tidak tertutup.
-            val freeHeight = maxHeight - topPadding - bottomPadding
+            val freeHeight = visibleHeight - topPadding - bottomPadding
             if (freeHeight >= 300.dp) {
                 val sceneHeight = if (freeHeight >= 440.dp) 128.dp else 84.dp
                 ChristmasParallaxScene(
