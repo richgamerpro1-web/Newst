@@ -31,3 +31,9 @@ Pixel Worlds & VFX subsystems in this Android application incorporate structural
 ## 5. PixelForge sample sheet (`assets/avengers/hero/testhero_sheet`)
 - **License:** MIT (Agent Skill PixelForge sample, `docs/avengers-research/samples/character/`)
 - **Scope in app:** Reference hero sheet (64x64, 4x4 grid) used to validate the manifest-driven `AvengersSheetLoader.loadCharacter` format (cell/pivot/footBaseline/actions). It is a test/sample asset, not a shipped character.
+
+## 6. Agent skills (`.claude/skills/`)
+These files are tooling for coding agents (Claude Code). They are **not** compiled into or shipped with the Android app. Each is copied verbatim from upstream with its license kept beside it; see `.claude/skills/README.md`.
+- **Pixelbolt** (`skulitom/Pixelbolt`, skill `pixelbolt-pixel-art`, v0.26.0): MIT License (`.claude/skills/pixelbolt-pixel-art/LICENSE`).
+- **UI UX Pro Max** (`nextlevelbuilder/ui-ux-pro-max-skill`): MIT License, Copyright (c) 2024 Next Level Builder (`.claude/skills/_licenses/ui-ux-pro-max-skill-LICENSE`). The bundled `ui-styling` skill is Apache License 2.0 (`.claude/skills/ui-styling/LICENSE.txt`); its fonts in `ui-styling/canvas-fonts/` are under the SIL Open Font License (per-font `*-OFL.txt`).
+- **Stitch Skills** (`google-labs-code/stitch-skills`): Apache License 2.0 (`.claude/skills/_licenses/stitch-skills-LICENSE`).
