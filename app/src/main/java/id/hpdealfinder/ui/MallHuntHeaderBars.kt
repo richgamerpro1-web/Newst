@@ -128,7 +128,8 @@ internal fun ThreadsHeaderBar(
     onOpenCodeExport: () -> Unit,
     onSyncClick: () -> Unit,
     onOpenGlobalRadar: () -> Unit = {},
-    onOpenPixelWorlds: () -> Unit = {}
+    onOpenPixelWorlds: () -> Unit = {},
+    onOpenMusic: () -> Unit = {}
 ) {
     var cityMenuExpanded by remember { mutableStateOf(false) }
     var aiMenuExpanded by remember { mutableStateOf(false) }
@@ -266,6 +267,12 @@ internal fun ThreadsHeaderBar(
                         expanded = moreMenuExpanded,
                         onDismissRequest = { moreMenuExpanded = false }
                     ) {
+                        DropdownMenuItem(
+                            text = { Text("Musik") },
+                            leadingIcon = { Icon(MhIcons.MusicNote, contentDescription = null) },
+                            onClick = { moreMenuExpanded = false; onOpenMusic() },
+                            modifier = Modifier.testTag("btn_open_music")
+                        )
                         DropdownMenuItem(
                             text = { Text("Radar Global") },
                             leadingIcon = { Icon(MhIcons.Public, contentDescription = null) },

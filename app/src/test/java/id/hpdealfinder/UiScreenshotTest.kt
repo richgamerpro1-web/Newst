@@ -1,5 +1,11 @@
 package id.hpdealfinder
 
+import id.hpdealfinder.music.MusicUiState
+import id.hpdealfinder.ui.music.MiniPlayer
+import id.hpdealfinder.ui.animation.liquid.LiquidSwipeTransition
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
 import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -145,6 +151,35 @@ class UiScreenshotTest {
             }
             println("UI-SHOT saved motion frames")
         }.onFailure { println("UI-SHOT gagal motion: " + it.stackTraceToString().lines().take(12).joinToString(" | ")) }
+    }
+
+    /** Frame tengah liquid swipe: promo berikutnya muncul dari kanan dengan gelombang + riak. */
+    @Test fun liquidSwipeFrame() = shoot("liquid-swipe", dark = false) {
+        Box(Modifier.fillMaxWidth().height(560.dp)) {
+            LiquidSwipeTransition(
+                current = items[0],
+                previous = null,
+                next = items[1],
+                pageKey = { it.id },
+                onCommit = {},
+                pageBackground = MaterialTheme.colorScheme.background,
+                waveTint = Color(0xFF2997FF),
+                previewProgress = 0.42f,
+                modifier = Modifier.fillMaxSize()
+            ) { page ->
+                PromoCard(item = page, isSavedTab = false, nowMillis = now, onCardClick = {}, onToggleSave = {},
+                    onUpdateStock = {}, onOpenSource = {})
+            }
+        }
+    }
+
+    @Test fun miniPlayer() = shoot("mini-player", dark = false) {
+        MiniPlayer(
+            state = MusicUiState(connected = true, hasMedia = true, isPlaying = true, title = "Evaluasi",
+                artist = "Hindia", positionMs = 74_000, durationMs = 213_000),
+            onOpen = {},
+            modifier = Modifier.fillMaxWidth().padding(12.dp)
+        )
     }
 
     @Test fun feedLight() = shoot("feed-light", dark = false) { Feed() }

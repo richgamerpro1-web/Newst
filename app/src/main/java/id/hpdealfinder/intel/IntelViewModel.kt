@@ -1,5 +1,6 @@
 package id.hpdealfinder.intel
 
+import kotlinx.coroutines.flow.Flow
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -152,6 +153,9 @@ class IntelViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun closeEvent() { _selectedEventId.value = null }
+
+    /** Artikel satu peristiwa, dipakai untuk menyiapkan halaman tetangga saat liquid swipe. */
+    fun articlesFor(eventId: String): Flow<List<IntelArticle>> = dao.observeEventArticles(eventId)
 
     fun retranslate(eventId: String) {
         viewModelScope.launch {

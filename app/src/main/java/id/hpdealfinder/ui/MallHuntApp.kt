@@ -1,6 +1,10 @@
 package id.hpdealfinder.ui
 
+import id.hpdealfinder.ui.music.MusicScreen
+import id.hpdealfinder.ui.music.MiniPlayer
+import id.hpdealfinder.music.MusicPlayer
 import id.hpdealfinder.ui.motion.tabSlideIn
+import id.hpdealfinder.ui.motion.AuroraBackdrop
 import kotlin.math.roundToInt
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.layout.offset
@@ -158,6 +162,11 @@ fun MallHuntApp(viewModel: RadarViewModel) {
     }
 
     var showPixelWorlds by rememberSaveable { mutableStateOf(false) }
+    var showMusic by rememberSaveable { mutableStateOf(false) }
+    val musicState by MusicPlayer.state.collectAsStateWithLifecycle()
+    val musicContext = LocalContext.current
+    // Sambungkan lagi ke sesi musik bila pengguna pernah memutar lagu, supaya mini player langsung muncul.
+    LaunchedEffect(Unit) { MusicPlayer.connectIfUsed(musicContext) }
     if (showPixelWorlds) {
         PixelWorldsHost(
             onExit = { showPixelWorlds = false }
@@ -272,10 +281,11 @@ fun MallHuntApp(viewModel: RadarViewModel) {
         val useRail = maxWidth >= 600.dp
         val railWidthOffset = if (useRail) 84.dp else 0.dp
         val heroStageHeight = (maxHeight * 0.24f).coerceIn(160.dp, 180.dp)
+        val miniPlayerSpace = if (musicState.hasMedia) 68.dp else 0.dp
         val feedBottomPadding = if (useRail) {
-            heroStageHeight + 36.dp + navBottomInset
+            heroStageHeight + 36.dp + navBottomInset + miniPlayerSpace
         } else {
-            heroStageHeight + 84.dp + navBottomInset
+            heroStageHeight + 84.dp + navBottomInset + miniPlayerSpace
         }
 
         // GlasmioBackdropHost records the scrolling feed layer so the floating glass header,
@@ -289,6 +299,12 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                         .padding(start = railWidthOffset),
                     contentAlignment = Alignment.TopCenter
                 ) {
+                    // Aksen aurora di belakang header kaca (dibiaskan oleh kaca, bukan warna utama baru).
+                    AuroraBackdrop(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(headerHeightDp + 48.dp)
+                    )
                     // Threads DESIGN.md 640px centered feed column
                     Box(
                         modifier = Modifier
@@ -457,7 +473,8 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                     viewModel.triggerSync(customKeyword = customQuery)
                                 },
                                 onOpenGlobalRadar = { showGlobalRadar = true },
-                                onOpenPixelWorlds = { showPixelWorlds = true }
+                                onOpenPixelWorlds = { showPixelWorlds = true },
+                                onOpenMusic = { showMusic = true }
                             )
 
                             GlasmioSearchBar(
@@ -595,12 +612,30 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                 start = 16.dp + railWidthOffset,
                                 end = 16.dp,
                                 bottom = if (useRail) {
-                                    heroStageHeight + 24.dp + navBottomInset
+                                    heroStageHeight + 24.dp + navBottomInset + miniPlayerSpace
                                 } else {
-                                    heroStageHeight + 92.dp + navBottomInset
+                                    heroStageHeight + 92.dp + navBottomInset + miniPlayerSpace
                                 }
                             )
                     )
+
+                    // Mini player musik: tepat di atas panggung Avengers, tidak menutupi aset maupun tombol.
+                    if (musicState.hasMedia) {
+                        MiniPlayer(
+                            state = musicState,
+                            onOpen = { showMusic = true },
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .windowInsetsPadding(WindowInsets.navigationBars)
+                                .padding(
+                                    start = 12.dp + railWidthOffset,
+                                    end = 12.dp,
+                                    bottom = heroStageHeight + if (useRail) 14.dp else 78.dp
+                                )
+                                .widthIn(max = 430.dp)
+                                .fillMaxWidth()
+                        )
+                    }
 
                     // Stacked Bottom-Right Liquid Glass Action Buttons:
                     // Chatbot Icon directly ABOVE the + FAB
@@ -671,7 +706,9 @@ fun MallHuntApp(viewModel: RadarViewModel) {
             onOpenInAppThreads = { url ->
                 viewModel.closeDetail()
                 viewModel.openThreadsInApp(url = url, title = promo.namaEvent)
-            }
+            },
+            neighbors = if (state.activeTab == AppTab.SAVED) state.filteredSaved else state.filteredFeed,
+            onNavigate = viewModel::openDetail
         )
     }
 
@@ -698,6 +735,10 @@ fun MallHuntApp(viewModel: RadarViewModel) {
             },
             onSaveSettings = viewModel::saveAiAndScraperSettings
         )
+    }
+
+    if (showMusic) {
+        MusicScreen(onClose = { showMusic = false })
     }
 
     if (showGlobalRadar) {

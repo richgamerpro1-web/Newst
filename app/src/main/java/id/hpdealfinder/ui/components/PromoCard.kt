@@ -5,6 +5,7 @@ import id.hpdealfinder.ui.icons.MhIcons
 import id.hpdealfinder.ui.motion.popOnChange
 import id.hpdealfinder.ui.motion.attentionPulse
 import id.hpdealfinder.ui.motion.flameFlicker
+import id.hpdealfinder.ui.motion.holoSheen
 import id.hpdealfinder.ui.pixel.SaveSparkleOverlay
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.graphicsLayer
@@ -488,6 +489,7 @@ fun DealTemperatureBadge(item: PromoItem) {
         modifier = Modifier
             .clip(CircleShape)
             .background(bg)
+            .holoSheen(enabled = isHot)
             .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
         Row(

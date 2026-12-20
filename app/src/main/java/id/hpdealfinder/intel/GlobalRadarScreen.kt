@@ -1,5 +1,6 @@
 package id.hpdealfinder.intel
 
+import id.hpdealfinder.ui.animation.liquid.LiquidSwipeTransition
 import id.hpdealfinder.ui.icons.MhIcons
 
 import androidx.activity.compose.BackHandler
@@ -253,7 +254,7 @@ private fun NewsTab(vm: IntelViewModel) {
     }
 
     if (selectedEventId != null) {
-        EventDetailSheet(vm = vm, showTranslated = showTranslated, onDismiss = vm::closeEvent)
+        EventDetailSheet(vm = vm, showTranslated = showTranslated, events = events, settings = settings, onDismiss = vm::closeEvent)
     }
 }
 
@@ -380,40 +381,110 @@ private fun EventCard(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EventDetailSheet(vm: IntelViewModel, showTranslated: Boolean, onDismiss: () -> Unit) {
-    val articles by vm.selectedArticles.collectAsStateWithLifecycle()
+private fun EventDetailSheet(
+    vm: IntelViewModel,
+    showTranslated: Boolean,
+    events: List<EventRow>,
+    settings: IntelSettings,
+    onDismiss: () -> Unit
+) {
     val translating by vm.translatingEvent.collectAsStateWithLifecycle()
     val eventId by vm.selectedEventId.collectAsStateWithLifecycle()
-    val uriHandler = LocalUriHandler.current
-    val now = remember(articles) { System.currentTimeMillis() }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val index = events.indexOfFirst { it.eventId == eventId }
+    val current = events.getOrNull(index)
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            item(key = "header") {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (current == null) {
+            // Peristiwa tidak ada di daftar yang sedang difilter: tampilkan tanpa navigasi geser.
+            eventId?.let { EventPage(vm, it, null, showTranslated, translating, settings) }
+        } else {
+            // Geser kiri/kanan untuk pindah ke berita berikut/sebelumnya dengan gelombang cair.
+            LiquidSwipeTransition(
+                current = current,
+                previous = events.getOrNull(index - 1),
+                next = events.getOrNull(index + 1),
+                pageKey = { it.eventId },
+                onCommit = { vm.openEvent(it.eventId) },
+                pageBackground = MaterialTheme.colorScheme.surfaceContainerLow,
+                waveTint = MaterialTheme.colorScheme.primary,
+                nextLabel = "Berita berikutnya",
+                previousLabel = "Berita sebelumnya",
+                modifier = Modifier.fillMaxWidth()
+            ) { row ->
+                EventPage(vm, row.eventId, row, showTranslated, translating && row.eventId == eventId, settings)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EventPage(
+    vm: IntelViewModel,
+    eventId: String,
+    row: EventRow?,
+    showTranslated: Boolean,
+    translating: Boolean,
+    settings: IntelSettings
+) {
+    val articles by remember(eventId) { vm.articlesFor(eventId) }.collectAsStateWithLifecycle(emptyList())
+    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    val now = remember(articles) { System.currentTimeMillis() }
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item(key = "header") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (row != null) {
+                    if (settings.effectiveLoadImages && !row.imageUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = row.imageUrl,
+                            contentDescription = null,
+                            imageLoader = IntelImages.loader(context, settings),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(168.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                        )
+                    }
                     Text(
-                        "Dilaporkan ${articles.size} sumber",
-                        style = MaterialTheme.typography.titleMedium,
+                        IntelCategory.fromName(row.category).label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        if (showTranslated && !row.titleId.isNullOrBlank()) row.titleId else row.titleOriginal,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Urut dari laporan pertama. Laporan komunitas ditandai terpisah dari sumber resmi.",
-                        style = MaterialTheme.typography.bodySmall,
+                        row.sourceName + " · " + MallHuntConstants.formatRelativeTimeWib(row.publishedMillis, now),
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (translating) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    OutlinedButton(onClick = { eventId?.let(vm::retranslate) }, enabled = !translating) {
-                        Icon(MhIcons.Translate, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Terjemahkan ulang")
-                    }
+                }
+                Text(
+                    "Dilaporkan ${articles.size} sumber",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "Urut dari laporan pertama. Laporan komunitas ditandai terpisah dari sumber resmi.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (translating) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                OutlinedButton(onClick = { vm.retranslate(eventId) }, enabled = !translating) {
+                    Icon(MhIcons.Translate, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Terjemahkan ulang")
                 }
             }
+        }
             items(articles, key = { it.id }) { article ->
                 val title = if (showTranslated && !article.titleId.isNullOrBlank()) article.titleId else article.titleOriginal
                 val summary = if (showTranslated && !article.summaryId.isNullOrBlank()) article.summaryId else article.summaryOriginal
@@ -466,7 +537,6 @@ private fun EventDetailSheet(vm: IntelViewModel, showTranslated: Boolean, onDism
                     }
                 }
             }
-        }
     }
 }
 

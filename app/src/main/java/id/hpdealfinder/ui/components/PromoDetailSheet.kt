@@ -1,5 +1,6 @@
 package id.hpdealfinder.ui.components
 
+import id.hpdealfinder.ui.animation.liquid.LiquidSwipeTransition
 import id.hpdealfinder.ui.icons.MhIcons
 
 import id.hpdealfinder.ui.motion.popOnChange
@@ -55,7 +56,9 @@ fun PromoDetailSheet(
     onDeleteSaved: () -> Unit,
     onUpdateStock: (StockStatus) -> Unit,
     onOpenSource: (String) -> Unit,
-    onOpenInAppThreads: (String) -> Unit
+    onOpenInAppThreads: (String) -> Unit,
+    neighbors: List<PromoItem> = emptyList(),
+    onNavigate: (PromoItem) -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val semantic = LocalMallHuntColors.current
@@ -70,388 +73,427 @@ fun PromoDetailSheet(
         sheetState = sheetState,
         containerColor = glassColors.groupedBackground
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 30.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        val index = neighbors.indexOfFirst { it.id == item.id }
+        // Geser kiri/kanan untuk pindah ke promo berikut/sebelumnya di daftar yang sedang dibuka.
+        LiquidSwipeTransition(
+            current = item,
+            previous = if (index > 0) neighbors[index - 1] else null,
+            next = if (index >= 0 && index < neighbors.lastIndex) neighbors[index + 1] else null,
+            pageKey = { it.id },
+            onCommit = onNavigate,
+            pageBackground = glassColors.groupedBackground,
+            waveTint = glassColors.accent,
+            nextLabel = "Promo berikutnya",
+            previousLabel = "Promo sebelumnya",
+            modifier = Modifier.fillMaxWidth()
+        ) { page ->
+            PromoDetailBody(
+                item = page,
+                onToggleSave = onToggleSave,
+                onDeleteSaved = onDeleteSaved,
+                onUpdateStock = onUpdateStock,
+                onOpenSource = onOpenSource,
+                onOpenInAppThreads = onOpenInAppThreads
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PromoDetailBody(
+    item: PromoItem,
+    onToggleSave: () -> Unit,
+    onDeleteSaved: () -> Unit,
+    onUpdateStock: (StockStatus) -> Unit,
+    onOpenSource: (String) -> Unit,
+    onOpenInAppThreads: (String) -> Unit
+) {
+    val semantic = LocalMallHuntColors.current
+    val glassColors = GlasmioTheme.colors
+    val context = LocalContext.current
+    val tapHaptic = rememberTapHaptic()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 30.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Author row (Threads header)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            // Author row (Threads header)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                ThreadsAuthorAvatar(
-                    avatarUrl = item.authorAvatarUrl,
-                    handle = item.authorHandle,
-                    size = 42.dp
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = item.authorHandle.ifBlank { "@threads" },
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = glassColors.content
-                        )
-                        if (item.isAuthorVerified) {
-                            Icon(
-                                imageVector = MhIcons.VerifiedFilled,
-                                contentDescription = "Terverifikasi",
-                                tint = semantic.verifiedBlue,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-                    }
+            ThreadsAuthorAvatar(
+                avatarUrl = item.authorAvatarUrl,
+                handle = item.authorHandle,
+                size = 42.dp
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Text(
-                        text = MallHuntConstants.formatRelativeTimeWib(item.eventTimestampMillis),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = glassColors.secondaryContent
+                        text = item.authorHandle.ifBlank { "@threads" },
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = glassColors.content
                     )
+                    if (item.isAuthorVerified) {
+                        Icon(
+                            imageVector = MhIcons.VerifiedFilled,
+                            contentDescription = "Terverifikasi",
+                            tint = semantic.verifiedBlue,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
                 }
-            }
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                DealTemperatureBadge(item = item)
-                LikesBadge(likeCount = item.likeCount)
-                ValidityBadge(item.validityStatus)
-                EffortBadge(item.effortLevel)
-                PillBadge(
-                    text = item.kategori.label,
-                    bgColor = MaterialTheme.colorScheme.surfaceVariant,
-                    textColor = MaterialTheme.colorScheme.onSurfaceVariant
+                Text(
+                    text = MallHuntConstants.formatRelativeTimeWib(item.eventTimestampMillis),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = glassColors.secondaryContent
                 )
-                if (item.relevanceScore > 0) {
-                    PillBadge(
-                        text = "Relevansi ${item.relevanceScore}%",
-                        bgColor = semantic.reviewBg,
-                        textColor = semantic.reviewText
+            }
+        }
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            DealTemperatureBadge(item = item)
+            LikesBadge(likeCount = item.likeCount)
+            ValidityBadge(item.validityStatus)
+            EffortBadge(item.effortLevel)
+            PillBadge(
+                text = item.kategori.label,
+                bgColor = MaterialTheme.colorScheme.surfaceVariant,
+                textColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (item.relevanceScore > 0) {
+                PillBadge(
+                    text = "Relevansi ${item.relevanceScore}%",
+                    bgColor = semantic.reviewBg,
+                    textColor = semantic.reviewText
+                )
+            }
+            StockBadge(item.statusStok)
+        }
+
+        Text(
+            text = item.namaEvent,
+            style = MaterialTheme.typography.headlineSmall,
+            color = glassColors.content
+        )
+
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = semantic.freeBg,
+            border = BorderStroke(0.8.dp, semantic.freeText.copy(alpha = 0.25f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = MhIcons.CardGiftcard,
+                    contentDescription = "Barang Gratis",
+                    tint = semantic.freeText
+                )
+                Column {
+                    Text(
+                        text = "Barang / Benefit Gratis",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = semantic.freeText
+                    )
+                    Text(
+                        text = item.freeItem,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = semantic.freeText
                     )
                 }
-                StockBadge(item.statusStok)
             }
+        }
 
+        // Full Threads Media (Photos + Video Player)
+        if (item.imageUrls.isNotEmpty() || !item.videoUrl.isNullOrBlank()) {
+            PromoMediaPreview(
+                imageUrls = item.imageUrls,
+                videoUrl = item.videoUrl,
+                promoId = "detail_${item.id}",
+                mediaHeight = 230.dp,
+                allowInlineVideoToggle = false
+            )
+        }
+
+        if (item.ringkasan.isNotBlank()) {
             Text(
-                text = item.namaEvent,
-                style = MaterialTheme.typography.headlineSmall,
+                text = item.ringkasan,
+                style = MaterialTheme.typography.bodyLarge,
                 color = glassColors.content
             )
+        }
 
+        if (item.detectedCapabilities.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Konteks Terdeteksi (AI Lokal)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = glassColors.secondaryContent
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    item.detectedCapabilities.forEach { cap ->
+                        PillBadge(
+                            text = capabilityLabel(cap),
+                            bgColor = MaterialTheme.colorScheme.surfaceVariant,
+                            textColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        // Full claim checklist inside Glasmio grouped section
+        GlasmioGroupedSection(title = "Syarat & Cara Klaim") {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item.syaratKlaim.forEachIndexed { idx, step ->
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = MhIcons.CheckCircle,
+                            contentDescription = null,
+                            tint = glassColors.accent,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .size(18.dp)
+                        )
+                        Text(
+                            text = "${idx + 1}. $step",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = glassColors.content
+                        )
+                    }
+                }
+            }
+        }
+
+        if (!item.authorReplyNote.isNullOrBlank()) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = semantic.freeBg,
-                border = BorderStroke(0.8.dp, semantic.freeText.copy(alpha = 0.25f)),
+                shape = RoundedCornerShape(14.dp),
+                color = glassColors.elevatedBackground,
+                border = BorderStroke(0.6.dp, glassColors.separator),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = MhIcons.CardGiftcard,
-                        contentDescription = "Barang Gratis",
-                        tint = semantic.freeText
-                    )
-                    Column {
-                        Text(
-                            text = "Barang / Benefit Gratis",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = semantic.freeText
-                        )
-                        Text(
-                            text = item.freeItem,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = semantic.freeText
-                        )
-                    }
-                }
-            }
-
-            // Full Threads Media (Photos + Video Player)
-            if (item.imageUrls.isNotEmpty() || !item.videoUrl.isNullOrBlank()) {
-                PromoMediaPreview(
-                    imageUrls = item.imageUrls,
-                    videoUrl = item.videoUrl,
-                    promoId = "detail_${item.id}",
-                    mediaHeight = 230.dp,
-                    allowInlineVideoToggle = false
-                )
-            }
-
-            if (item.ringkasan.isNotBlank()) {
                 Text(
-                    text = item.ringkasan,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = glassColors.content
+                    text = "↳ Balasan pembuat thread: ${item.authorReplyNote}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = glassColors.secondaryContent,
+                    modifier = Modifier.padding(12.dp)
                 )
             }
+        }
 
-            if (item.detectedCapabilities.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Konteks Terdeteksi (AI Lokal)",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = glassColors.secondaryContent
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        item.detectedCapabilities.forEach { cap ->
-                            PillBadge(
-                                text = capabilityLabel(cap),
-                                bgColor = MaterialTheme.colorScheme.surfaceVariant,
-                                textColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+        // Metadata in iOS / Glasmio grouped table
+        GlasmioGroupedSection(title = "Detail Info Promo") {
+            DetailLine("Lokasi / Platform", "${item.namaMall} (${item.kotaLokasi})")
+            GlasmioSectionDivider()
+            DetailLine("Waktu Muncul", MallHuntConstants.formatExactAppearanceWib(item.eventTimestampMillis))
+            GlasmioSectionDivider()
+            DetailLine("Interaksi Threads", "${item.likeCount} like · ${item.replyCount} balasan · ${item.repostCount} repost")
+            GlasmioSectionDivider()
+            DetailLine("Periode Promo", "${item.periodeTeks} (Mulai: ${item.tanggalMulai} · Batas: ${item.tanggalBerakhir})")
+            GlasmioSectionDivider()
+            val daysLeft = PromoDateParser.daysUntil(item.tanggalBerakhir)
+            if (daysLeft != null) {
+                DetailLine(
+                    "Sisa Waktu Promo",
+                    when {
+                        daysLeft < 0 -> "Sudah berakhir"
+                        daysLeft == 0 -> "Berakhir hari ini"
+                        daysLeft == 1 -> "Berakhir besok"
+                        else -> "Berakhir dalam $daysLeft hari"
                     }
-                }
+                )
+                GlasmioSectionDivider()
             }
-
-            // Full claim checklist inside Glasmio grouped section
-            GlasmioGroupedSection(title = "Syarat & Cara Klaim") {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    item.syaratKlaim.forEachIndexed { idx, step ->
-                        Row(
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = MhIcons.CheckCircle,
-                                contentDescription = null,
-                                tint = glassColors.accent,
-                                modifier = Modifier
-                                    .padding(top = 2.dp)
-                                    .size(18.dp)
-                            )
-                            Text(
-                                text = "${idx + 1}. $step",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = glassColors.content
-                            )
-                        }
-                    }
-                }
+            DetailLine("Batas Kuota", item.kuotaInfo)
+            GlasmioSectionDivider()
+            DetailLine("Status AI", "${item.aiSourceLabel} (Skor relevansi ${item.relevanceScore}%)")
+            GlasmioSectionDivider()
+            if (item.isSaved) {
+                val remDays = MallHuntConstants.remainingSavedDays(item.expiresAtMillis)
+                DetailLine("Masa Simpan", "Auto-hapus dalam $remDays hari (maks. 14 hari sejak disimpan)")
+            } else {
+                val feedRem = MallHuntConstants.remainingFeedDays(item.eventTimestampMillis)
+                DetailLine("Kesegaran Feed", "Tampil di feed maksimal $feedRem hari lagi (batas 7 hari)")
             }
+        }
 
-            if (!item.authorReplyNote.isNullOrBlank()) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = glassColors.elevatedBackground,
-                    border = BorderStroke(0.6.dp, glassColors.separator),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "↳ Balasan pembuat thread: ${item.authorReplyNote}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = glassColors.secondaryContent,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
+        if (item.namaMall != "Cek Sumber" && item.namaMall != "Lokasi tidak disebutkan") {
+            OutlinedButton(
+                onClick = {
+                    val mapsUrl = "https://www.google.com/maps/search/?api=1&query=${Uri.encode("${item.namaMall} ${item.kotaLokasi}")}"
+                    onOpenSource(mapsUrl)
+                },
+                shape = CircleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp)
+                    .testTag("detail_open_maps")
+            ) {
+                Icon(
+                    imageVector = MhIcons.LocationOn,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.size(6.dp))
+                Text("Rute Google Maps (${item.namaMall})")
             }
+        }
 
-            // Metadata in iOS / Glasmio grouped table
-            GlasmioGroupedSection(title = "Detail Info Promo") {
-                DetailLine("Lokasi / Platform", "${item.namaMall} (${item.kotaLokasi})")
-                GlasmioSectionDivider()
-                DetailLine("Waktu Muncul", MallHuntConstants.formatExactAppearanceWib(item.eventTimestampMillis))
-                GlasmioSectionDivider()
-                DetailLine("Interaksi Threads", "${item.likeCount} like · ${item.replyCount} balasan · ${item.repostCount} repost")
-                GlasmioSectionDivider()
-                DetailLine("Periode Promo", "${item.periodeTeks} (Mulai: ${item.tanggalMulai} · Batas: ${item.tanggalBerakhir})")
-                GlasmioSectionDivider()
-                val daysLeft = PromoDateParser.daysUntil(item.tanggalBerakhir)
-                if (daysLeft != null) {
-                    DetailLine(
-                        "Sisa Waktu Promo",
-                        when {
-                            daysLeft < 0 -> "Sudah berakhir"
-                            daysLeft == 0 -> "Berakhir hari ini"
-                            daysLeft == 1 -> "Berakhir besok"
-                            else -> "Berakhir dalam $daysLeft hari"
-                        }
-                    )
-                    GlasmioSectionDivider()
-                }
-                DetailLine("Batas Kuota", item.kuotaInfo)
-                GlasmioSectionDivider()
-                DetailLine("Status AI", "${item.aiSourceLabel} (Skor relevansi ${item.relevanceScore}%)")
-                GlasmioSectionDivider()
-                if (item.isSaved) {
-                    val remDays = MallHuntConstants.remainingSavedDays(item.expiresAtMillis)
-                    DetailLine("Masa Simpan", "Auto-hapus dalam $remDays hari (maks. 14 hari sejak disimpan)")
-                } else {
-                    val feedRem = MallHuntConstants.remainingFeedDays(item.eventTimestampMillis)
-                    DetailLine("Kesegaran Feed", "Tampil di feed maksimal $feedRem hari lagi (batas 7 hari)")
-                }
+        // Stock quick update
+        Text(
+            text = "Update Status Stok di Lokasi",
+            style = MaterialTheme.typography.titleSmall,
+            color = glassColors.content
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            OutlinedButton(
+                onClick = { onUpdateStock(StockStatus.TERSEDIA) },
+                shape = CircleShape,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .testTag("detail_stock_ada")
+            ) {
+                Text("Tersedia")
             }
-
-            if (item.namaMall != "Cek Sumber" && item.namaMall != "Lokasi tidak disebutkan") {
-                OutlinedButton(
-                    onClick = {
-                        val mapsUrl = "https://www.google.com/maps/search/?api=1&query=${Uri.encode("${item.namaMall} ${item.kotaLokasi}")}"
-                        onOpenSource(mapsUrl)
-                    },
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp)
-                        .testTag("detail_open_maps")
-                ) {
-                    Icon(
-                        imageVector = MhIcons.LocationOn,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text("Rute Google Maps (${item.namaMall})")
-                }
+            OutlinedButton(
+                onClick = { onUpdateStock(StockStatus.HABIS) },
+                shape = CircleShape,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .testTag("detail_stock_habis")
+            ) {
+                Text("Stok Habis")
             }
+        }
 
-            // Stock quick update
+        if (item.sourceLinks.isNotEmpty()) {
             Text(
-                text = "Update Status Stok di Lokasi",
+                text = "Buka Postingan Threads Asli (${item.sourceLinks.size})",
                 style = MaterialTheme.typography.titleSmall,
                 color = glassColors.content
             )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                OutlinedButton(
-                    onClick = { onUpdateStock(StockStatus.TERSEDIA) },
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp)
-                        .testTag("detail_stock_ada")
-                ) {
-                    Text("Tersedia")
-                }
-                OutlinedButton(
-                    onClick = { onUpdateStock(StockStatus.HABIS) },
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp)
-                        .testTag("detail_stock_habis")
-                ) {
-                    Text("Stok Habis")
-                }
-            }
-
-            if (item.sourceLinks.isNotEmpty()) {
-                Text(
-                    text = "Buka Postingan Threads Asli (${item.sourceLinks.size})",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = glassColors.content
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    item.sourceLinks.forEachIndexed { idx, src ->
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                item.sourceLinks.forEachIndexed { idx, src ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedButton(
+                            onClick = { onOpenInAppThreads(src.url) },
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .testTag("detail_source_inapp_$idx")
                         ) {
-                            OutlinedButton(
-                                onClick = { onOpenInAppThreads(src.url) },
-                                shape = CircleShape,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(44.dp)
-                                    .testTag("detail_source_inapp_$idx")
-                            ) {
-                                Text(text = "Buka di APK", maxLines = 1)
-                            }
-                            OutlinedButton(
-                                onClick = { onOpenSource(src.url) },
-                                shape = CircleShape,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(44.dp)
-                                    .testTag("detail_source_$idx")
-                            ) {
-                                Icon(
-                                    imageVector = MhIcons.OpenInNew,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.size(6.dp))
-                                Text(text = "App Threads", maxLines = 1)
-                            }
+                            Text(text = "Buka di APK", maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = { onOpenSource(src.url) },
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .testTag("detail_source_$idx")
+                        ) {
+                            Icon(
+                                imageVector = MhIcons.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.size(6.dp))
+                            Text(text = "App Threads", maxLines = 1)
                         }
                     }
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth()
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Button(
+                onClick = {
+                    tapHaptic()
+                    onToggleSave()
+                },
+                shape = CircleShape,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(50.dp)
+                    .testTag("detail_toggle_save")
             ) {
-                Button(
-                    onClick = {
-                        tapHaptic()
-                        onToggleSave()
-                    },
-                    shape = CircleShape,
+                Icon(
+                    imageVector = if (item.isSaved) MhIcons.BookmarkFilled else MhIcons.Bookmark,
+                    contentDescription = null,
                     modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
-                        .testTag("detail_toggle_save")
-                ) {
-                    Icon(
-                        imageVector = if (item.isSaved) MhIcons.BookmarkFilled else MhIcons.Bookmark,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .popOnChange(item.isSaved)
-                    )
-                    Spacer(modifier = Modifier.size(8.dp))
-                    Text(if (item.isSaved) "Tersimpan (14 hr)" else "Simpan Ringkasan")
-                }
+                        .size(18.dp)
+                        .popOnChange(item.isSaved)
+                )
+                Spacer(modifier = Modifier.size(8.dp))
+                Text(if (item.isSaved) "Tersimpan (14 hr)" else "Simpan Ringkasan")
+            }
 
+            OutlinedButton(
+                onClick = {
+                    tapHaptic()
+                    sharePromo(context, item)
+                },
+                shape = CircleShape,
+                modifier = Modifier
+                    .height(50.dp)
+                    .testTag("detail_share")
+            ) {
+                Icon(
+                    imageVector = MhIcons.Share,
+                    contentDescription = "Bagikan promo"
+                )
+            }
+
+            if (item.isSaved) {
                 OutlinedButton(
-                    onClick = {
-                        tapHaptic()
-                        sharePromo(context, item)
-                    },
+                    onClick = onDeleteSaved,
                     shape = CircleShape,
                     modifier = Modifier
                         .height(50.dp)
-                        .testTag("detail_share")
+                        .testTag("detail_delete_saved")
                 ) {
                     Icon(
-                        imageVector = MhIcons.Share,
-                        contentDescription = "Bagikan promo"
+                        imageVector = MhIcons.DeleteOutline,
+                        contentDescription = "Hapus Ringkasan"
                     )
-                }
-
-                if (item.isSaved) {
-                    OutlinedButton(
-                        onClick = onDeleteSaved,
-                        shape = CircleShape,
-                        modifier = Modifier
-                            .height(50.dp)
-                            .testTag("detail_delete_saved")
-                    ) {
-                        Icon(
-                            imageVector = MhIcons.DeleteOutline,
-                            contentDescription = "Hapus Ringkasan"
-                        )
-                    }
                 }
             }
         }
