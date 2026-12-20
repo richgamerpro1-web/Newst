@@ -25,7 +25,7 @@ fun liquidWaveGeometry(progress: Float, width: Float, height: Float, touchY: Flo
     val p = progress.coerceIn(0f, 1f)
     val side = width * p.pow(2.1f)
     val edgeX = width - side
-    val horR = width * 0.45f * sin(PI.toFloat() * p) + minBulgePx * (1f - p)
+    val horR = (width * 0.45f * sin(PI.toFloat() * p) + minBulgePx * (1f - p)).coerceAtLeast(0f)
     val vertR = height * (0.14f + 0.95f * p)
     val cy = touchY.coerceIn(0f, height) * (1f - p) + (height / 2f) * p
     return LiquidWave(edgeX = edgeX, bulgeX = (edgeX - horR).coerceAtLeast(-width), centerY = cy, vertRadius = vertR)
