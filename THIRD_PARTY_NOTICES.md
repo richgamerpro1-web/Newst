@@ -37,3 +37,10 @@ These files are tooling for coding agents (Claude Code). They are **not** compil
 - **Pixelbolt** (`skulitom/Pixelbolt`, skill `pixelbolt-pixel-art`, v0.26.0): MIT License (`.claude/skills/pixelbolt-pixel-art/LICENSE`).
 - **UI UX Pro Max** (`nextlevelbuilder/ui-ux-pro-max-skill`): MIT License, Copyright (c) 2024 Next Level Builder (`.claude/skills/_licenses/ui-ux-pro-max-skill-LICENSE`). The bundled `ui-styling` skill is Apache License 2.0 (`.claude/skills/ui-styling/LICENSE.txt`); its fonts in `ui-styling/canvas-fonts/` are under the SIL Open Font License (per-font `*-OFL.txt`).
 - **Stitch Skills** (`google-labs-code/stitch-skills`): Apache License 2.0 (`.claude/skills/_licenses/stitch-skills-LICENSE`).
+
+## 7. last30days skill (`mvanhorn/last30days-skill`)
+
+- Lokasi: `.claude/skills/last30days/` (skill Claude Code, tidak ikut masuk APK).
+- Lisensi: MIT, Copyright (c) 2026 Matt Van Horn — teks lengkap di `.claude/skills/last30days/LICENSE`.
+- Sumber: commit `827d1080b3dfde26158dc8705176d3dfbef8061c`; `assets/` dan skrip pengembangan tidak disalin.
+- Di dalamnya ada `scripts/lib/vendor/bird-search` (MIT, lisensi di folder tersebut).

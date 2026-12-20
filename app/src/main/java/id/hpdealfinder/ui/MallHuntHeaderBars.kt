@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.graphics.Color
+import id.hpdealfinder.ui.motion.popOnChange
+import id.hpdealfinder.ui.motion.shakeOnChange
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -129,7 +132,8 @@ internal fun ThreadsHeaderBar(
     onSyncClick: () -> Unit,
     onOpenGlobalRadar: () -> Unit = {},
     onOpenPixelWorlds: () -> Unit = {},
-    onOpenMusic: () -> Unit = {}
+    onOpenMusic: () -> Unit = {},
+    onOpenSwipeDeck: () -> Unit = {}
 ) {
     var cityMenuExpanded by remember { mutableStateOf(false) }
     var aiMenuExpanded by remember { mutableStateOf(false) }
@@ -156,7 +160,7 @@ internal fun ThreadsHeaderBar(
     ) {
         val base = when {
             state.isLiveAutoSyncing -> "Live menyegarkan..."
-            state.prefs.lastSyncMillis <= 0L -> "Threads Live · Multi-AI Keyless"
+            state.prefs.lastSyncMillis <= 0L -> "Threads Live · AI cloud gratis saja"
             else -> MallHuntConstants.formatRelativeTimeWib(state.prefs.lastSyncMillis, state.nowMillis)
         }
         val secs = state.prefs.liveRefreshSeconds
@@ -164,6 +168,7 @@ internal fun ThreadsHeaderBar(
         if (state.prefs.periodicSyncEnabled) "$base · $freqLabel" else base
     }
 
+    val freeGuard = state.prefs.freeAiGuard
     val aiShortLabel = when (state.prefs.preferredAiProvider) {
         AiProviderId.AUTO -> "AI Auto"
         AiProviderId.AI_OFFLINE -> "Offline"
@@ -268,6 +273,12 @@ internal fun ThreadsHeaderBar(
                         onDismissRequest = { moreMenuExpanded = false }
                     ) {
                         DropdownMenuItem(
+                            text = { Text("Mode Swipe 3D") },
+                            leadingIcon = { Icon(MhIcons.AutoAwesome, contentDescription = null) },
+                            onClick = { moreMenuExpanded = false; onOpenSwipeDeck() },
+                            modifier = Modifier.testTag("btn_open_swipe_deck")
+                        )
+                        DropdownMenuItem(
                             text = { Text("Musik") },
                             leadingIcon = { Icon(MhIcons.MusicNote, contentDescription = null) },
                             onClick = { moreMenuExpanded = false; onOpenMusic() },
@@ -314,6 +325,7 @@ internal fun ThreadsHeaderBar(
                     onClick = { aiMenuExpanded = true },
                     modifier = Modifier
                         .height(32.dp)
+                        .shakeOnChange(freeGuard.lastAutoDisableMillis)
                         .testTag("btn_ai_switch")
                 ) {
                     Row(
@@ -321,11 +333,18 @@ internal fun ThreadsHeaderBar(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+                        val anyBlocked = freeGuard.blocks.isNotEmpty()
                         Icon(
-                            imageVector = MhIcons.AutoAwesome,
-                            contentDescription = "Pilih Model AI Gratis",
-                            modifier = Modifier.size(15.dp),
-                            tint = glassColors.content
+                            imageVector = if (anyBlocked) MhIcons.ShieldAlert else MhIcons.ShieldCheck,
+                            contentDescription = if (anyBlocked) {
+                                "Pilih AI gratis (ada penyedia yang dinonaktifkan otomatis)"
+                            } else {
+                                "Pilih AI gratis (terkunci gratis saja)"
+                            },
+                            modifier = Modifier
+                                .size(15.dp)
+                                .popOnChange(anyBlocked),
+                            tint = if (anyBlocked) Color(0xFFFF9F0A) else glassColors.switchOnGreen
                         )
                         Text(
                             text = aiShortLabel,
@@ -348,12 +367,28 @@ internal fun ThreadsHeaderBar(
                 ) {
                     AiProviderId.entries.forEach { provider ->
                         val isSelected = state.prefs.preferredAiProvider == provider
+                        val status = when {
+                            freeGuard.isBlocked(provider) -> "Dinonaktifkan otomatis (tanda berbayar)"
+                            provider == AiProviderId.AI_9 && !freeGuard.firebaseNoBillingConfirmed ->
+                                "Terkunci: konfirmasi paket Spark di Pengaturan"
+                            provider == AiProviderId.AUTO -> "Hanya AI gratis yang aktif"
+                            else -> null
+                        }
                         DropdownMenuItem(
                             text = {
-                                Text(
-                                    text = if (isSelected) "✓ ${provider.label}" else provider.label,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                )
+                                Column {
+                                    Text(
+                                        text = if (isSelected) "✓ ${provider.label}" else provider.label,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                    if (status != null) {
+                                        Text(
+                                            text = status,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = glassColors.secondaryContent
+                                        )
+                                    }
+                                }
                             },
                             onClick = {
                                 onAiProviderSelected(provider)

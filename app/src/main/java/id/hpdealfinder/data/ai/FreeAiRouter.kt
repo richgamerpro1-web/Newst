@@ -29,16 +29,13 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.URLEncoder
 import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 private const val TAG = "FreeAiRouter"
 private const val POLLINATIONS_POST_URL = "https://text.pollinations.ai/"
-private const val COOLDOWN_MS = 45_000L
 
 /** Model Gemini lewat Firebase AI Logic (sama dengan model cadangan chatbot). */
 private const val FIREBASE_EXTRACTION_MODEL = "gemini-3.5-flash-lite"
@@ -54,6 +51,8 @@ private const val PER_POST_BUDGET_MS = 35_000L
 private const val CIRCUIT_FAILURE_THRESHOLD = 6
 private const val CIRCUIT_OPEN_MS = 120_000L
 
+private const val OFFLINE_BADGE = "Dijawab oleh AI Offline v1.0"
+
 private const val EXTRACTION_SYSTEM_PROMPT =
     "Kamu mengekstrak info promo/event/postingan media sosial Indonesia menjadi tepat 1 objek JSON valid. " +
         "Jawab HANYA dengan JSON, tanpa markdown, tanpa penjelasan. Jangan mengarang info yang tidak ada di teks."
@@ -65,47 +64,47 @@ enum class AiProviderId(
 ) {
     AUTO(
         modelId = "auto",
-        label = "AI: Auto (Semua)",
+        label = "AI: Auto (Gratis)",
         isRemote = false
     ),
     AI_1(
         modelId = "openai",
-        label = "AI-1: GPT-4.1 mini",
+        label = "AI-1: OpenAI Fast",
         isRemote = true
     ),
     AI_2(
         modelId = "gemini",
-        label = "AI-2: Gemini 2.5 Flash",
+        label = "AI-2: Gemini (Pollinations)",
         isRemote = true
     ),
     AI_3(
         modelId = "qwen",
-        label = "AI-3: Qwen 3 (32B)",
+        label = "AI-3: Qwen",
         isRemote = true
     ),
     AI_4(
         modelId = "deepseek",
-        label = "AI-4: DeepSeek V3 / R1",
+        label = "AI-4: DeepSeek",
         isRemote = true
     ),
     AI_5(
         modelId = "llama",
-        label = "AI-5: Llama 4 Scout",
+        label = "AI-5: Llama",
         isRemote = true
     ),
     AI_6(
         modelId = "mistral",
-        label = "AI-6: Mistral Small 3.1",
+        label = "AI-6: Mistral",
         isRemote = true
     ),
     AI_7(
         modelId = "openai-large",
-        label = "AI-7: GPT-4.1 Full",
+        label = "AI-7: OpenAI Large",
         isRemote = true
     ),
     AI_8(
         modelId = "searchgpt",
-        label = "AI-8: SearchGPT (Web)",
+        label = "AI-8: SearchGPT",
         isRemote = true
     ),
     AI_9(
@@ -121,8 +120,9 @@ enum class AiProviderId(
 
     companion object {
         /**
-         * Urutan Auto: dua model Pollinations tercepat, lalu Gemini via Firebase sebagai cadangan
-         * yang benar-benar terpisah (bukan Pollinations), lalu sisa model Pollinations.
+         * Urutan dasar Auto: dua model Pollinations tercepat, lalu Gemini via Firebase (hanya jika
+         * pengguna sudah memastikan proyeknya tanpa billing), lalu sisa model Pollinations.
+         * Antrean nyata selalu disaring [FreeAiPolicy.freeQueue].
          */
         val REMOTE_PRIORITY_QUEUE = listOf(AI_1, AI_2, AI_9, AI_3, AI_4, AI_5, AI_6, AI_7, AI_8)
 
@@ -148,26 +148,34 @@ data class ExtractionOutcome(
 )
 
 /**
- * Router ekstraksi Multi-AI.
- * - AI-1..AI-8: Pollinations (tanpa API key), POST JSON dengan cadangan GET.
- * - AI-9: Gemini lewat Firebase AI Logic (memakai konfigurasi Firebase aplikasi, tanpa key di kode).
+ * Router ekstraksi Multi-AI, dikunci ke AI cloud GRATIS saja.
+ * - AI-1..AI-8: Pollinations tanpa akun/API key (hanya POST JSON, tanpa cadangan GET). Klien HTTP-nya
+ *   dijaga [FreeOnlyInterceptor]: hanya host gratis, tanpa kredensial, redirect ke host lain diputus.
+ *   Semua request tanpa akun berbagi [KeylessRateGate] (1 per 45 detik, batas gratis per jaringan).
+ * - Model yang tidak ada di katalog gratis tanpa akun, atau dijawab "model tidak tersedia" (404),
+ *   dinonaktifkan otomatis dan aktif sendiri lagi bila katalog kembali mencantumkannya gratis.
+ * - AI-9: Gemini lewat Firebase, HANYA setelah pengguna memastikan proyek Firebase di paket Spark
+ *   (tanpa billing) dan maksimal [FreeAiPolicy.FIREBASE_DAILY_CAP] panggilan per hari.
+ * - Sinyal berbayar (HTTP 402, butuh akun, error billing, katalog berubah, redirect aneh) →
+ *   penyedia dinonaktifkan otomatis dan disimpan; hanya pengguna yang bisa mengaktifkannya lagi.
+ * - Kuota gratis habis ("Free limit reached", HTTP 402/429) / gangguan → menunggu sesuai waktu yang
+ *   disebut server (cooldown), BUKAN dianggap tagihan. Tidak ada fallback berbayar:
+ *   jika tidak ada AI gratis yang siap, postingan memakai AI Offline dan diperkaya ulang nanti.
  * - Maksimal [MAX_REMOTE_ATTEMPTS_PER_POST] penyedia per postingan dan batas waktu [PER_POST_BUDGET_MS].
- * - Penyedia yang 429/503/timeout didinginkan [COOLDOWN_MS]; jika jaringan gagal beruntun,
- *   semua AI jarak jauh diistirahatkan [CIRCUIT_OPEN_MS] lalu langsung memakai AI Offline.
- * - Jawaban AI hanya diterima jika berisi field ekstraksi yang dikenal (bukan objek error).
  */
-class FreeAiRouter {
+class FreeAiRouter(
+    private val guardStore: FreeAiGuardStore = InMemoryFreeAiGuardStore(),
+    private val clock: () -> Long = { System.currentTimeMillis() },
+    /** Klien keyless yang dijaga [FreeOnlyInterceptor]. Tes menyisipkan penjawab palsu DI BELAKANG penjaga. */
+    private val client: OkHttpClient = FreeAiHttp.keylessClient()
+) {
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .writeTimeout(10, TimeUnit.SECONDS)
-        .callTimeout(20, TimeUnit.SECONDS)
-        .build()
-
-    private val cooldownUntilMap = ConcurrentHashMap<AiProviderId, Long>()
+    /** Firebase tidak terkonfigurasi di build ini: jangan dicoba lagi selama sesi. */
+    @Volatile
+    private var firebaseUnavailable = false
     private val consecutiveFailures = AtomicInteger(0)
     private val remoteBlockedUntil = AtomicLong(0L)
+    private val catalogCheckInFlight = AtomicBoolean(false)
 
     suspend fun extractStructuredPromo(
         rawPost: RawThreadPost,
@@ -176,134 +184,230 @@ class FreeAiRouter {
         allowRemoteAi: Boolean = true
     ): ExtractionOutcome = withContext(Dispatchers.IO) {
         if (!allowRemoteAi || config.preferredProvider == AiProviderId.AI_OFFLINE) {
-            val offlineItem = extractLocallyWithoutExternalApi(rawPost, localClassification)
-            return@withContext ExtractionOutcome(
-                item = offlineItem.copy(aiSourceLabel = "Dijawab oleh AI Offline v1.0"),
-                providerUsed = "Dijawab oleh AI Offline v1.0"
-            )
+            return@withContext offlineOutcome(rawPost, localClassification)
         }
 
-        val queue = buildPriorityQueue(config.preferredProvider)
-        val startedAt = System.currentTimeMillis()
-        var attempts = 0
+        refreshCatalogIfDue()
+        val queue = buildPriorityQueue(config.preferredProvider, guardStore.readGuard())
+        if (queue.isEmpty()) {
+            Log.i(TAG, "Tidak ada AI cloud gratis yang aktif; memakai AI Offline sambil menunggu")
+            return@withContext offlineOutcome(rawPost, localClassification)
+        }
 
+        val startedAt = clock()
+        var attempts = 0
         val remoteBlocked = startedAt < remoteBlockedUntil.get()
         if (remoteBlocked) {
             Log.i(TAG, "AI jarak jauh sedang diistirahatkan; memakai AI Offline")
         }
         for (provider in if (remoteBlocked) emptyList() else queue) {
-            val now = System.currentTimeMillis()
+            val now = clock()
             if (attempts >= MAX_REMOTE_ATTEMPTS_PER_POST) break
             if (now - startedAt > PER_POST_BUDGET_MS) break
-            val cooldownUntil = cooldownUntilMap[provider] ?: 0L
-            if (now < cooldownUntil) continue
-            attempts++
+            // FREE TIER VALIDATOR + jeda pemulihan, dibaca ulang tiap penyedia (status bisa berubah di tengah sinkronisasi).
+            val guard = guardStore.readGuard()
+            if (!FreeTierValidator.check(guard, provider, now).allowed) continue
+            if (now < FreeAiRecovery.readyAtMillis(guard, provider, now, KeylessRateGate.nextAllowedAtMillis())) continue
 
-            val aiJson = if (provider == AiProviderId.AI_9) {
+            val result = if (provider == AiProviderId.AI_9) {
                 callFirebaseGemini(provider, rawPost, localClassification)
             } else {
-                callPollinationsWithGetFallback(
-                    provider = provider,
-                    post = rawPost,
-                    local = localClassification
-                )
+                callKeyless(provider, rawPost, localClassification)
             }
-            if (aiJson == null) {
-                if (consecutiveFailures.incrementAndGet() >= CIRCUIT_FAILURE_THRESHOLD) {
-                    remoteBlockedUntil.set(System.currentTimeMillis() + CIRCUIT_OPEN_MS)
-                    consecutiveFailures.set(0)
-                    Log.w(TAG, "Terlalu banyak kegagalan AI beruntun; jeda ${CIRCUIT_OPEN_MS / 1000} detik")
-                    break
-                }
-            } else {
+            if (result.skipped) continue
+            attempts++
+
+            val json = result.json
+            if (json != null) {
                 consecutiveFailures.set(0)
+                guardStore.updateGuard { FreeAiRecovery.recordSuccess(it, provider, clock()) }
                 val badge = "Dijawab oleh ${provider.label}"
-                val mapped = buildItemFromStructuredJson(
-                    raw = rawPost,
-                    local = localClassification,
-                    json = aiJson,
-                    providerBadge = badge
-                )
                 return@withContext ExtractionOutcome(
-                    item = mapped,
+                    item = buildItemFromStructuredJson(
+                        raw = rawPost,
+                        local = localClassification,
+                        json = json,
+                        providerBadge = badge
+                    ),
                     providerUsed = badge
                 )
             }
+
+            applyVerdict(provider, result.verdict)
+            if (result.verdict.signal == CostSignal.TRANSIENT &&
+                consecutiveFailures.incrementAndGet() >= CIRCUIT_FAILURE_THRESHOLD
+            ) {
+                remoteBlockedUntil.set(clock() + CIRCUIT_OPEN_MS)
+                consecutiveFailures.set(0)
+                Log.w(TAG, "Terlalu banyak kegagalan AI beruntun; jeda ${CIRCUIT_OPEN_MS / 1000} detik")
+                break
+            }
         }
 
-        val offlineItem = extractLocallyWithoutExternalApi(rawPost, localClassification)
-        val offlineBadge = "Dijawab oleh AI Offline v1.0"
-        ExtractionOutcome(
-            item = offlineItem.copy(aiSourceLabel = offlineBadge),
-            providerUsed = offlineBadge
-        )
+        offlineOutcome(rawPost, localClassification)
     }
 
-    fun buildPriorityQueue(selected: AiProviderId): List<AiProviderId> {
-        if (selected == AiProviderId.AI_OFFLINE) return emptyList()
-        if (selected == AiProviderId.AUTO || !selected.isRemote) {
-            return AiProviderId.REMOTE_PRIORITY_QUEUE
-        }
-        return buildList {
-            add(selected)
-            AiProviderId.REMOTE_PRIORITY_QUEUE.forEach { if (it != selected) add(it) }
-        }
-    }
+    /** Antrean penyedia yang boleh dipakai menurut aturan gratis (bawaan: AI-9 terkunci). */
+    fun buildPriorityQueue(
+        selected: AiProviderId,
+        guard: FreeAiGuardState = FreeAiGuardState()
+    ): List<AiProviderId> = FreeAiPolicy.freeQueue(selected, guard)
 
     fun extractOfflineInstant(
         rawPost: RawThreadPost,
         localClassification: LocalClassificationResult
     ): PromoItem {
         return extractLocallyWithoutExternalApi(rawPost, localClassification)
-            .copy(aiSourceLabel = "Dijawab oleh AI Offline v1.0")
+            .copy(aiSourceLabel = OFFLINE_BADGE)
     }
 
-    private fun callPollinationsWithGetFallback(
-        provider: AiProviderId,
-        post: RawThreadPost,
-        local: LocalClassificationResult
-    ): JSONObject? {
-        val todayIso = MallHuntConstants.currentWibDateIso()
-        val prompt = buildExtractionPrompt(todayIso, post, local)
+    /** Waktu siap tercepat penyedia gratis tervalidasi (null = tidak ada yang bisa ditunggu). */
+    suspend fun nextFreeSlotAt(selected: AiProviderId): Long? {
+        val guard = guardStore.readGuard()
+        val queue = buildPriorityQueue(selected, guard)
+            .filterNot { it == AiProviderId.AI_9 && firebaseUnavailable }
+        return FreeAiRecovery.nextRetryAt(queue, guard, clock(), KeylessRateGate.nextAllowedAtMillis())
+    }
 
-        // 1. Primary: POST https://text.pollinations.ai/ with JSON body
-        val postResult = tryPostPollinations(provider, prompt)
-        if (postResult.json != null) return postResult.json
-        if (postResult.isRateLimited || postResult.isNetworkError) {
-            // Timeout / koneksi putus: GET ke server yang sama hampir pasti gagal juga, jadi langsung lanjut.
-            cooldownUntilMap[provider] = System.currentTimeMillis() + COOLDOWN_MS
-            return null
+    private fun offlineOutcome(rawPost: RawThreadPost, local: LocalClassificationResult): ExtractionOutcome {
+        val offlineItem = extractLocallyWithoutExternalApi(rawPost, local)
+        return ExtractionOutcome(
+            item = offlineItem.copy(aiSourceLabel = OFFLINE_BADGE),
+            providerUsed = OFFLINE_BADGE
+        )
+    }
+
+    private suspend fun applyVerdict(provider: AiProviderId, verdict: CostVerdict) {
+        val now = clock()
+        val after = guardStore.updateGuard { FreeAiRecovery.recordFailure(it, provider, verdict, now) }
+        if (after.isBlocked(provider)) {
+            Log.w(TAG, "${provider.label} dinonaktifkan otomatis: ${verdict.reason}")
+            return
         }
-
-        // 2. Cadangan GET: https://text.pollinations.ai/{encodedPrompt}?model={modelId}&json=true
-        val getResult = tryGetPollinations(provider, prompt)
-        if (getResult.json != null) return getResult.json
-
-        cooldownUntilMap[provider] = System.currentTimeMillis() + COOLDOWN_MS
-        return null
+        // Batas kecepatan gratis keyless berlaku per JARINGAN untuk semua model: semua ikut menunggu selama
+        // waktu yang diminta server. (Backoff eksponensial penyedia ini sendiri tersimpan di healthFor.)
+        if (provider.costRoute == CostRoute.KEYLESS_NO_ACCOUNT && verdict.signal == CostSignal.RATE_LIMITED) {
+            KeylessRateGate.holdUntil(now + (verdict.retryAfterMs ?: FreeAiPolicy.KEYLESS_MIN_INTERVAL_MS))
+        }
     }
 
-    private data class PollinationsAttempt(
+    // ---------------------------------------------------------------- katalog (deteksi perubahan)
+
+    /**
+     * Cek katalog model Pollinations paling sering tiap [FreeAiPolicy.CATALOG_CHECK_INTERVAL_MS].
+     * Model yang berubah jadi butuh tier/akun/bayar dinonaktifkan otomatis.
+     * @return true jika katalog berhasil dibaca dan diterapkan.
+     */
+    suspend fun refreshCatalogIfDue(force: Boolean = false): Boolean {
+        if (!force && !FreeAiPolicy.isCatalogCheckDue(guardStore.readGuard(), clock())) return false
+        if (!catalogCheckInFlight.compareAndSet(false, true)) return false
+        return try {
+            val fetched = withContext(Dispatchers.IO) { fetchCatalog() }
+            val now = clock()
+            guardStore.updateGuard { state ->
+                when (fetched) {
+                    is CatalogFetch.Models -> FreeAiPolicy.applyCatalog(state, fetched.models, now)
+                    is CatalogFetch.Refused -> FreeAiPolicy.blockAllKeyless(state, fetched.reason, now)
+                    CatalogFetch.Unavailable -> FreeAiPolicy.catalogCheckFailed(state, now)
+                }
+            }
+            fetched is CatalogFetch.Models
+        } finally {
+            catalogCheckInFlight.set(false)
+        }
+    }
+
+    private sealed interface CatalogFetch {
+        data class Models(val models: List<CatalogModel>) : CatalogFetch
+        data class Refused(val reason: String) : CatalogFetch
+        data object Unavailable : CatalogFetch
+    }
+
+    private fun fetchCatalog(): CatalogFetch = try {
+        val req = Request.Builder()
+            .url(FreeAiPolicy.POLLINATIONS_CATALOG_URL)
+            .header("Accept", "application/json")
+            .get()
+            .build()
+        client.newCall(req).execute().use { resp ->
+            val body = resp.body?.string().orEmpty()
+            if (resp.isSuccessful) {
+                PollinationsCatalog.parse(body)?.let { CatalogFetch.Models(it) } ?: CatalogFetch.Unavailable
+            } else {
+                val verdict = FreeAiPolicy.classifyHttp(resp.code, body, keyless = true)
+                if (verdict.signal == CostSignal.PAYMENT_REQUIRED) {
+                    CatalogFetch.Refused("Katalog: ${verdict.reason}")
+                } else {
+                    CatalogFetch.Unavailable
+                }
+            }
+        }
+    } catch (e: FreeOnlyViolationException) {
+        CatalogFetch.Refused("Katalog dialihkan: ${e.message}")
+    } catch (e: Exception) {
+        Log.w(TAG, "Katalog AI gratis belum bisa dicek: ${e.message}")
+        CatalogFetch.Unavailable
+    }
+
+    // ---------------------------------------------------------------- panggilan penyedia
+
+    private data class RemoteResult(
         val json: JSONObject? = null,
-        val isRateLimited: Boolean = false,
-        val isNetworkError: Boolean = false
+        val verdict: CostVerdict = CostVerdict.OK,
+        /** Tidak ada request yang dikirim (terkunci/batas harian): tidak dihitung sebagai percobaan. */
+        val skipped: Boolean = false
     )
 
     /**
-     * Cadangan nyata di luar Pollinations: Gemini lewat Firebase AI Logic. Hanya jalan jika
-     * Firebase sudah terkonfigurasi (google-services.json ada); jika tidak, langsung dilewati.
+     * Satu request POST ke AI tanpa akun. Tidak ada cadangan GET: prompt tidak pernah ditaruh di URL,
+     * dan batas gratis (1 jawaban/45 detik per jaringan) tidak dihabiskan dua kali.
+     */
+    private suspend fun callKeyless(
+        provider: AiProviderId,
+        post: RawThreadPost,
+        local: LocalClassificationResult
+    ): RemoteResult {
+        val guard = guardStore.readGuard()
+        if (!FreeTierValidator.check(guard, provider, clock()).allowed) return RemoteResult(skipped = true)
+        if (!KeylessRateGate.tryAcquire(clock())) {
+            // Jatah gratis bersama sedang dipakai: postingan ini menunggu sinkronisasi berikutnya.
+            return RemoteResult(skipped = true)
+        }
+        val model = guard.requestModelFor(provider)
+        val prompt = buildExtractionPrompt(MallHuntConstants.currentWibDateIso(), post, local)
+        return tryPostPollinations(provider, model, prompt)
+    }
+
+    /**
+     * Cadangan di luar Pollinations: Gemini lewat Firebase AI Logic. Hanya jalan jika Firebase
+     * terkonfigurasi, pengguna sudah memastikan paket Spark (tanpa billing), dan jatah harian aman
+     * masih ada. Jatah dipesan SEBELUM request dikirim.
      */
     private suspend fun callFirebaseGemini(
         provider: AiProviderId,
         post: RawThreadPost,
         local: LocalClassificationResult
-    ): JSONObject? {
+    ): RemoteResult {
+        if (firebaseUnavailable) return RemoteResult(skipped = true)
         val firebaseReady = runCatching { FirebaseApp.getInstance() }.isSuccess
         if (!firebaseReady) {
             // Tanpa konfigurasi Firebase, jangan coba lagi selama sesi ini.
-            cooldownUntilMap[provider] = Long.MAX_VALUE
-            return null
+            firebaseUnavailable = true
+            return RemoteResult(skipped = true)
         }
+        val now = clock()
+        var reserved = false
+        val after = guardStore.updateGuard { state ->
+            val (next, ok) = FreeAiPolicy.reserveFirebaseCall(state, now)
+            reserved = ok
+            next
+        }
+        if (!reserved) {
+            // Terkunci atau batas aman harian tercapai (pulih tengah malam Pasifik, lihat FreeAiRecovery).
+            Log.i(TAG, "${provider.label} dilewati: ${FreeTierValidator.check(after, provider, now).reason}")
+            return RemoteResult(skipped = true)
+        }
+
         val prompt = buildExtractionPrompt(MallHuntConstants.currentWibDateIso(), post, local)
         return try {
             val model = Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
@@ -317,33 +421,33 @@ class FreeAiRouter {
             )
             val response = withTimeout(FIREBASE_TIMEOUT_MS) { model.generateContent(prompt) }
             val parsed = parseJsonFromModelBody(response.text.orEmpty())
-            if (parsed == null) {
-                cooldownUntilMap[provider] = System.currentTimeMillis() + COOLDOWN_MS
+            if (parsed != null) {
+                RemoteResult(json = parsed)
+            } else {
+                RemoteResult(verdict = CostVerdict(CostSignal.TRANSIENT, "Jawaban Gemini tidak bisa dipakai"))
             }
-            parsed
         } catch (e: TimeoutCancellationException) {
             Log.w(TAG, "${provider.label} timeout")
-            cooldownUntilMap[provider] = System.currentTimeMillis() + COOLDOWN_MS
-            null
+            RemoteResult(verdict = CostVerdict(CostSignal.TRANSIENT, "Timeout"))
         } catch (e: CancellationException) {
             throw e
         } catch (e: QuotaExceededException) {
-            Log.w(TAG, "${provider.label} kuota habis", e)
-            cooldownUntilMap[provider] = System.currentTimeMillis() + COOLDOWN_MS * 4
-            null
+            Log.w(TAG, "${provider.label} kuota gratis habis", e)
+            RemoteResult(verdict = CostVerdict(CostSignal.FREE_QUOTA_EXHAUSTED, "Kuota gratis Gemini habis"))
         } catch (e: Exception) {
             Log.w(TAG, "${provider.label} error: ${e.message}")
-            cooldownUntilMap[provider] = System.currentTimeMillis() + COOLDOWN_MS
-            null
+            RemoteResult(verdict = FreeAiPolicy.classifyError(e::class.java.name, e.message))
         }
     }
 
-    private fun tryPostPollinations(provider: AiProviderId, prompt: String): PollinationsAttempt {
+    private fun tryPostPollinations(provider: AiProviderId, model: String, prompt: String): RemoteResult {
         return try {
             val payload = JSONObject().apply {
-                put("model", provider.modelId)
+                put("model", model)
                 put("jsonMode", true)
                 put("temperature", 0.1)
+                // Jangan tampilkan isi postingan pengguna di feed publik penyedia.
+                put("private", true)
                 put("messages", JSONArray().apply {
                     put(JSONObject().apply {
                         put("role", "system")
@@ -363,49 +467,30 @@ class FreeAiRouter {
                 .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
                 .build()
 
-            client.newCall(req).execute().use { resp ->
-                if (resp.code == 429 || resp.code == 503 || resp.code == 402) {
-                    Log.w(TAG, "${provider.label} POST limited HTTP ${resp.code}")
-                    return PollinationsAttempt(isRateLimited = true)
-                }
-                if (!resp.isSuccessful) {
-                    Log.w(TAG, "${provider.label} POST HTTP ${resp.code}")
-                    return PollinationsAttempt()
-                }
-                val rawBody = resp.body?.string().orEmpty()
-                PollinationsAttempt(json = parseJsonFromModelBody(rawBody))
-            }
+            client.newCall(req).execute().use { resp -> readPollinationsResponse(provider, "POST", resp) }
+        } catch (e: FreeOnlyViolationException) {
+            RemoteResult(verdict = CostVerdict(CostSignal.PAYMENT_REQUIRED, e.message.orEmpty()))
         } catch (e: java.io.IOException) {
             Log.w(TAG, "${provider.label} POST network error: ${e.message}")
-            PollinationsAttempt(isNetworkError = true)
+            RemoteResult(verdict = CostVerdict(CostSignal.TRANSIENT, "Jaringan"))
         } catch (e: Exception) {
             Log.w(TAG, "${provider.label} POST error: ${e.message}")
-            PollinationsAttempt()
+            RemoteResult(verdict = CostVerdict(CostSignal.TRANSIENT, e.javaClass.simpleName))
         }
     }
 
-    private fun tryGetPollinations(provider: AiProviderId, prompt: String): PollinationsAttempt {
-        return try {
-            val compactPrompt = prompt.take(1500)
-            val encodedPrompt = URLEncoder.encode(compactPrompt, "UTF-8").replace("+", "%20")
-            val getUrl = "$POLLINATIONS_POST_URL$encodedPrompt?model=${provider.modelId}&json=true"
-            val req = Request.Builder()
-                .url(getUrl)
-                .header("Accept", "application/json, text/plain")
-                .get()
-                .build()
-
-            client.newCall(req).execute().use { resp ->
-                if (resp.code == 429 || resp.code == 503 || resp.code == 402) {
-                    return PollinationsAttempt(isRateLimited = true)
-                }
-                if (!resp.isSuccessful) return PollinationsAttempt()
-                val rawBody = resp.body?.string().orEmpty()
-                PollinationsAttempt(json = parseJsonFromModelBody(rawBody))
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "${provider.label} GET fallback error: ${e.message}")
-            PollinationsAttempt()
+    private fun readPollinationsResponse(provider: AiProviderId, method: String, resp: okhttp3.Response): RemoteResult {
+        val rawBody = resp.body?.string().orEmpty()
+        if (!resp.isSuccessful) {
+            val verdict = FreeAiPolicy.classifyHttp(resp.code, rawBody, keyless = true, retryAfterHeader = resp.header("Retry-After"))
+            Log.w(TAG, "${provider.label} $method HTTP ${resp.code} → ${verdict.signal}")
+            return RemoteResult(verdict = verdict)
+        }
+        val json = parseJsonFromModelBody(rawBody)
+        return if (json != null) {
+            RemoteResult(json = json)
+        } else {
+            RemoteResult(verdict = FreeAiPolicy.classifyUnusableAnswer(rawBody))
         }
     }
 
@@ -429,7 +514,7 @@ class FreeAiRouter {
             ?.takeIf { it.isNotEmpty() }
             ?: if (outer != null) return null else trimmed
 
-        val cleanJson = contentText
+        val cleanJson = FreeAiPolicy.stripProviderNotices(contentText)
             .replace("```json", "")
             .replace("```", "")
             .trim()
@@ -728,7 +813,7 @@ class FreeAiRouter {
             validityStatus = validity,
             relevanceScore = local.relevanceScore,
             detectedCapabilities = local.detectedCapabilities,
-            aiSourceLabel = "Dijawab oleh AI Offline v1.0",
+            aiSourceLabel = OFFLINE_BADGE,
             sourceLinks = buildSources(raw),
             tags = tags,
             likeCount = raw.likeCount,

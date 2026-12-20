@@ -4,6 +4,7 @@ import id.hpdealfinder.data.PromoDateParser
 import id.hpdealfinder.data.PromoValidityStatus
 import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.ai.AiProviderId
+import id.hpdealfinder.data.ai.FreeAiGuardState
 import id.hpdealfinder.data.ai.FreeAiRouter
 import id.hpdealfinder.data.ai.LocalClassificationResult
 import id.hpdealfinder.data.scraper.RawThreadPost
@@ -11,6 +12,7 @@ import id.hpdealfinder.data.scraper.ThreadsScraperService
 import id.hpdealfinder.notify.PromoNotifier
 import id.hpdealfinder.ui.components.buildPromoShareText
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -66,11 +68,21 @@ class AiAndScraperParsingTest {
     }
 
     @Test
-    fun autoQueueUsesFirebaseGeminiAsEarlyIndependentFallback() {
-        val queue = router.buildPriorityQueue(AiProviderId.AUTO)
-        assertEquals(AiProviderId.AI_9, queue[2])
-        assertTrue(router.buildPriorityQueue(AiProviderId.AI_OFFLINE).isEmpty())
-        assertEquals(AiProviderId.AI_9, router.buildPriorityQueue(AiProviderId.AI_9).first())
+    fun autoQueueKeepsFirebaseLockedUntilSparkIsConfirmed() {
+        // Bawaan aman: Gemini via Firebase (bisa ditagih di paket Blaze) tidak ada di antrean.
+        val verified = verifiedGuard(1L)
+        val lockedQueue = router.buildPriorityQueue(AiProviderId.AUTO, verified)
+        assertFalse(AiProviderId.AI_9 in lockedQueue)
+        assertEquals(8, lockedQueue.size)
+        assertFalse(AiProviderId.AI_9 in router.buildPriorityQueue(AiProviderId.AI_9, verified))
+        assertTrue(router.buildPriorityQueue(AiProviderId.AI_OFFLINE, verified).isEmpty())
+        // Sebelum katalog divalidasi: harga tidak diketahui → antrean kosong (AI Offline).
+        assertTrue(router.buildPriorityQueue(AiProviderId.AUTO).isEmpty())
+
+        // Setelah pengguna memastikan paket Spark: AI-9 jadi cadangan awal yang terpisah dari Pollinations.
+        val confirmed = verified.copy(firebaseNoBillingConfirmed = true)
+        assertEquals(AiProviderId.AI_9, router.buildPriorityQueue(AiProviderId.AUTO, confirmed)[2])
+        assertEquals(AiProviderId.AI_9, router.buildPriorityQueue(AiProviderId.AI_9, confirmed).first())
     }
 
     @Test

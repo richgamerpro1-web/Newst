@@ -16,6 +16,11 @@ private const val DEBUG_STORE_PREFIX = "com.google.firebase.appcheck.debug.store
 private const val DEBUG_SECRET_KEY = "com.google.firebase.appcheck.debug.DEBUG_SECRET"
 private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 
+/**
+ * Token App Check TIDAK diperbarui otomatis di latar belakang: token (dan penilaian reCAPTCHA di
+ * build rilis) hanya diminta saat jalur Gemini via Firebase benar-benar dipakai, dan jalur itu
+ * terkunci sampai pengguna memastikan proyek Firebase-nya tanpa billing (lihat [FreeAiPolicy]).
+ */
 fun configureAppCheck(context: Context, intent: Intent?) {
     try {
         if (FirebaseApp.getApps(context).isEmpty()) {
@@ -39,7 +44,8 @@ fun configureAppCheck(context: Context, intent: Intent?) {
             }
 
             FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-                DebugAppCheckProviderFactory.getInstance()
+                DebugAppCheckProviderFactory.getInstance(),
+                /* isTokenAutoRefreshEnabled = */ false
             )
             Log.d(TAG, "DebugAppCheckProviderFactory installed.")
         } else {
@@ -48,7 +54,8 @@ fun configureAppCheck(context: Context, intent: Intent?) {
                 val siteKey = context.getString(resId)
                 if (siteKey.isNotBlank()) {
                     FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-                        RecaptchaAppCheckProviderFactory.getInstance(siteKey)
+                        RecaptchaAppCheckProviderFactory.getInstance(siteKey),
+                        /* isTokenAutoRefreshEnabled = */ false
                     )
                     Log.d(TAG, "RecaptchaAppCheckProviderFactory installed.")
                 } else {

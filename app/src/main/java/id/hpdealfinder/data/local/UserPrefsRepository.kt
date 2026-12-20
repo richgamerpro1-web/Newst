@@ -11,6 +11,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import id.hpdealfinder.data.SortMode
 import id.hpdealfinder.data.ai.AiProviderId
 import id.hpdealfinder.data.ai.FreeAiConfig
+import id.hpdealfinder.data.ai.FreeAiGuardState
+import id.hpdealfinder.data.ai.FreeAiGuardStore
 import id.hpdealfinder.data.ai.LocalModelOption
 import id.hpdealfinder.data.scraper.ScraperConfig
 import id.hpdealfinder.ui.theme.AppThemeMode
@@ -70,7 +72,9 @@ data class UserPrefs(
     /** URL scraper bridge milik sendiri (opsional), harus https://. */
     val scraperBridgeUrl: String = "",
     val notifyNewPromos: Boolean = true,
-    val notifyExpiringSaved: Boolean = true
+    val notifyExpiringSaved: Boolean = true,
+    /** Pengunci "AI cloud gratis saja": penyedia yang dinonaktifkan otomatis, konfirmasi Spark, jatah harian. */
+    val freeAiGuard: FreeAiGuardState = FreeAiGuardState()
 ) {
     val activeAccount: ThreadsAccountProfile?
         get() = threadsAccounts.firstOrNull { it.id == activeAccountId }
@@ -108,7 +112,15 @@ data class UserPrefs(
     }
 }
 
-class UserPrefsRepository(private val context: Context) {
+private fun decodeGuard(raw: String?): FreeAiGuardState =
+    if (raw.isNullOrBlank()) {
+        FreeAiGuardState()
+    } else {
+        // Data rusak tidak boleh membuka kunci: AI-9 tetap terkunci karena bawaannya belum dikonfirmasi.
+        runCatching { prefsJson.decodeFromString<FreeAiGuardState>(raw) }.getOrDefault(FreeAiGuardState())
+    }
+
+class UserPrefsRepository(private val context: Context) : FreeAiGuardStore {
     private object Keys {
         val SELECTED_CITY = stringPreferencesKey("selected_city")
         val LAST_SYNC_WIB_DATE = stringPreferencesKey("last_sync_wib_date")
@@ -135,6 +147,7 @@ class UserPrefsRepository(private val context: Context) {
         val SCRAPER_BRIDGE_URL = stringPreferencesKey("scraper_bridge_url")
         val NOTIFY_NEW_PROMOS = booleanPreferencesKey("notify_new_promos")
         val NOTIFY_EXPIRING_SAVED = booleanPreferencesKey("notify_expiring_saved")
+        val FREE_AI_GUARD = stringPreferencesKey("free_ai_guard_v1")
     }
 
     val prefsFlow: Flow<UserPrefs> = context.mallHuntPrefs.data.map { prefs ->
@@ -177,11 +190,25 @@ class UserPrefsRepository(private val context: Context) {
             threadsApiToken = prefs[Keys.THREADS_API_TOKEN].orEmpty(),
             scraperBridgeUrl = prefs[Keys.SCRAPER_BRIDGE_URL].orEmpty(),
             notifyNewPromos = prefs[Keys.NOTIFY_NEW_PROMOS] ?: true,
-            notifyExpiringSaved = prefs[Keys.NOTIFY_EXPIRING_SAVED] ?: true
+            notifyExpiringSaved = prefs[Keys.NOTIFY_EXPIRING_SAVED] ?: true,
+            freeAiGuard = decodeGuard(prefs[Keys.FREE_AI_GUARD])
         )
     }
 
     suspend fun getSnapshot(): UserPrefs = prefsFlow.first()
+
+    override suspend fun readGuard(): FreeAiGuardState =
+        decodeGuard(context.mallHuntPrefs.data.first()[Keys.FREE_AI_GUARD])
+
+    override suspend fun updateGuard(transform: (FreeAiGuardState) -> FreeAiGuardState): FreeAiGuardState {
+        var result = FreeAiGuardState()
+        context.mallHuntPrefs.edit { prefs ->
+            val next = transform(decodeGuard(prefs[Keys.FREE_AI_GUARD]))
+            prefs[Keys.FREE_AI_GUARD] = prefsJson.encodeToString(next)
+            result = next
+        }
+        return result
+    }
 
     suspend fun setSelectedCity(city: String) {
         context.mallHuntPrefs.edit { it[Keys.SELECTED_CITY] = city }

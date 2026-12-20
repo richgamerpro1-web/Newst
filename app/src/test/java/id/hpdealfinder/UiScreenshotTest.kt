@@ -32,6 +32,18 @@ import id.hpdealfinder.ui.components.PromoCard
 import id.hpdealfinder.ui.theme.AppThemeMode
 import id.hpdealfinder.ui.theme.MallHuntTheme
 import id.hpdealfinder.ui.motion.staggeredEntrance
+import id.hpdealfinder.data.ai.AiProviderId
+import id.hpdealfinder.data.ai.CatalogModel
+import id.hpdealfinder.data.ai.ChatbotUiState
+import id.hpdealfinder.data.ai.FreeAiGuardState
+import id.hpdealfinder.data.ai.FreeAiPolicy
+import id.hpdealfinder.ui.components.FreeAiWaitingCard
+import id.hpdealfinder.ui.components.FreeOnlyAiPanel
+import id.hpdealfinder.ui.intro.NewstIntro
+import id.hpdealfinder.ui.swipe.DeckFilter
+import id.hpdealfinder.ui.swipe.PromoSwipeDeckScreen
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -180,6 +192,73 @@ class UiScreenshotTest {
             onOpen = {},
             modifier = Modifier.fillMaxWidth().padding(12.dp)
         )
+    }
+
+    /** Status AI gratis seperti hasil cek katalog asli 20 Des 2026: hanya AI-1 tersisa, AI-9 terkunci. */
+    private fun liveFreeAiGuard(): FreeAiGuardState = FreeAiPolicy.applyCatalog(
+        FreeAiGuardState(),
+        listOf(CatalogModel(setOf("openai-fast", "openai"), "anonymous", false, "openai-fast")),
+        now - 5 * 60_000L
+    )
+
+    @Composable
+    private fun FreeAiPanelShot() {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+            FreeOnlyAiPanel(
+                guard = liveFreeAiGuard(),
+                preferredProvider = AiProviderId.AUTO,
+                onSelectProvider = {},
+                onConfirmFirebaseNoBilling = {},
+                onReenableProvider = {},
+                onCheckNow = {},
+                nowMillis = now
+            )
+        }
+    }
+
+    @Test fun freeAiPanelLight() = shoot("free-ai-panel-light", dark = false) { FreeAiPanelShot() }
+    @Test fun freeAiPanelDark() = shoot("free-ai-panel-dark", dark = true) { FreeAiPanelShot() }
+
+    @Test fun chatWaitingForFreeAi() = shoot("chat-waiting-free-ai", dark = true) {
+        Box(Modifier.padding(16.dp)) {
+            FreeAiWaitingCard(
+                state = ChatbotUiState.WaitingForFreeAi(
+                    startedAtMillis = System.currentTimeMillis(),
+                    untilMillis = System.currentTimeMillis() + 45_000L,
+                    reason = "AI-1: OpenAI Fast: HTTP 402: batas gratis tercapai, menunggu",
+                    lastUserPrompt = "Promo gratis hari ini?"
+                ),
+                onCancel = {}
+            )
+        }
+    }
+
+    @Test fun swipeDeck() = shoot("swipe-deck-3d", dark = true) {
+        Box(Modifier.height(820.dp)) {
+            PromoSwipeDeckScreen(items = items, onClose = {}, onSave = {}, onOpen = {}, initialFilter = DeckFilter.ALL)
+        }
+    }
+
+    /** Beberapa bingkai intro pembuka pada waktu tertentu. */
+    @Test fun introFrames() {
+        runCatching {
+            compose.mainClock.autoAdvance = false
+            compose.setContent {
+                MallHuntTheme(themeMode = AppThemeMode.DARK) {
+                    Box(Modifier.height(820.dp).fillMaxWidth().background(Color(0xFFF4F1EA))) { NewstIntro(onFinished = {}) }
+                }
+            }
+            var t = 0L
+            listOf(250L, 700L, 1_200L, 1_650L).forEach { at ->
+                compose.mainClock.advanceTimeBy(at - t)
+                t = at
+                compose.onRoot().captureRoboImage(
+                    filePath = File(outDir, "intro-${at}ms.png").path,
+                    roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
+                )
+            }
+            println("UI-SHOT saved intro frames")
+        }.onFailure { println("UI-SHOT gagal intro: " + it.stackTraceToString().lines().take(30).joinToString(" | ")) }
     }
 
     @Test fun feedLight() = shoot("feed-light", dark = false) { Feed() }

@@ -10,8 +10,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,6 +28,7 @@ import id.hpdealfinder.notify.PromoNotifier
 import id.hpdealfinder.ui.MallHuntApp
 import id.hpdealfinder.ui.RadarViewModel
 import id.hpdealfinder.ui.glasmio.GlassAppearance
+import id.hpdealfinder.ui.intro.NewstIntro
 import id.hpdealfinder.ui.theme.MallHuntTheme
 
 class MainActivity : ComponentActivity() {
@@ -65,7 +72,12 @@ class MainActivity : ComponentActivity() {
                 themeMode = themeConfig.first,
                 glassAppearance = themeConfig.second
             ) {
-                MallHuntApp(viewModel = viewModel)
+                // Intro pembuka sekali per peluncuran; aplikasi sudah dimuat di bawahnya.
+                var introDone by rememberSaveable { mutableStateOf(false) }
+                Box(Modifier.fillMaxSize()) {
+                    MallHuntApp(viewModel = viewModel)
+                    if (!introDone) NewstIntro(onFinished = { introDone = true })
+                }
             }
         }
     }

@@ -29,7 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -47,11 +46,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -62,8 +63,17 @@ import id.hpdealfinder.R
 import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.ai.ApkChatMessage
 import id.hpdealfinder.data.ai.ChatbotUiState
+import id.hpdealfinder.data.ai.CloudStatus
+import id.hpdealfinder.data.ai.OfflineDigest
 import id.hpdealfinder.ui.glasmio.GlasmioPillSurface
 import id.hpdealfinder.ui.glasmio.GlasmioTheme
+import id.hpdealfinder.ui.motion.CountdownRing
+import id.hpdealfinder.ui.motion.TypewriterText
+import id.hpdealfinder.ui.motion.TypingDots
+import id.hpdealfinder.ui.motion.auraRing
+import id.hpdealfinder.ui.motion.bubbleEntrance
+import id.hpdealfinder.ui.motion.shakeOnChange
+import id.hpdealfinder.ui.motion.spinning
 import id.hpdealfinder.ui.theme.LocalMallHuntColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -75,13 +85,17 @@ fun AiChatbotSheet(
     aiItemsCount: Int,
     onDismiss: () -> Unit,
     onSendMessage: (String) -> Unit,
-    onResetChat: () -> Unit
+    onResetChat: () -> Unit,
+    onCancelWait: () -> Unit = {},
+    cloudStatus: CloudStatus? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val glassColors = GlasmioTheme.colors
     val semantic = LocalMallHuntColors.current
     val listState = rememberLazyListState()
     var inputText by rememberSaveable { mutableStateOf("") }
+    // Pesan yang sudah ada saat sheet dibuka tidak dianimasikan ulang.
+    val initialMessageIds = remember { messages.map { it.id }.toSet() }
 
     BackHandler(onBack = onDismiss)
 
@@ -91,7 +105,8 @@ fun AiChatbotSheet(
         }
     }
 
-    val isBusy = chatState is ChatbotUiState.Loading || chatState is ChatbotUiState.Streaming
+    val isWaiting = chatState is ChatbotUiState.WaitingForFreeAi
+    val isBusy = chatState is ChatbotUiState.Loading || chatState is ChatbotUiState.Streaming || isWaiting
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -121,6 +136,7 @@ fun AiChatbotSheet(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
+                            .auraRing(active = isBusy)
                             .size(38.dp)
                             .clip(CircleShape)
                             .background(glassColors.accent)
@@ -139,7 +155,7 @@ fun AiChatbotSheet(
                             color = glassColors.content
                         )
                         Text(
-                            text = "Membahas $totalApkItems hasil APK ($aiItemsCount AI muncul) · Gemini",
+                            text = "Membahas $totalApkItems hasil APK ($aiItemsCount AI muncul) · AI cloud gratis saja",
                             style = MaterialTheme.typography.labelSmall,
                             color = glassColors.secondaryContent
                         )
@@ -177,6 +193,8 @@ fun AiChatbotSheet(
 
             HorizontalDivider(color = semantic.hairline, thickness = 0.6.dp)
 
+            cloudStatus?.let { CloudDegradedBanner(status = it, modifier = Modifier.padding(top = 4.dp)) }
+
             // Quick Prompt Pills scoped strictly to APK items
             Row(
                 modifier = Modifier
@@ -185,19 +203,21 @@ fun AiChatbotSheet(
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // label → prompt. "Ringkasan 30 Hari" = gaya skill last30days, tetap jalan offline.
                 val quickPrompts = listOf(
-                    "Ringkas semua hasil di APK",
-                    "AI apa yang muncul waktu itu?",
-                    "Promo & gratisan paling ramai",
-                    "Postingan media sosial terbaru"
+                    "📰 Ringkasan 30 Hari" to OfflineDigest.LAST30_PROMPT,
+                    "Ringkas semua hasil di APK" to "Ringkas semua hasil di APK",
+                    "AI apa yang muncul waktu itu?" to "AI apa yang muncul waktu itu?",
+                    "Promo & gratisan paling ramai" to "Promo & gratisan paling ramai",
+                    "Postingan media sosial terbaru" to "Postingan media sosial terbaru"
                 )
-                quickPrompts.forEachIndexed { idx, prompt ->
+                quickPrompts.forEachIndexed { idx, (label, prompt) ->
                     AssistChip(
                         onClick = { if (!isBusy) onSendMessage(prompt) },
                         enabled = !isBusy,
                         shape = CircleShape,
-                        label = { Text(prompt, style = MaterialTheme.typography.labelMedium) },
-                        modifier = Modifier.testTag("chip_chat_prompt_$idx")
+                        label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+                        modifier = Modifier.testTag(if (idx == 0) "chip_chat_last30" else "chip_chat_prompt_${idx - 1}")
                     )
                 }
             }
@@ -258,7 +278,7 @@ fun AiChatbotSheet(
                                     color = glassColors.content
                                 )
                                 Text(
-                                    text = "Chatbot ini terhubung langsung ke Gemini via Firebase AI Logic dan hanya meringkas/menjawab berdasarkan $totalApkItems postingan media sosial, AI, promo, mall, gratisan, dan simpanan di APK.",
+                                    text = "Chatbot hanya memakai AI cloud gratis (model tanpa akun, atau Gemini via Firebase jika kamu sudah memastikan paket Spark tanpa billing) dan hanya meringkas/menjawab berdasarkan $totalApkItems postingan media sosial, AI, promo, mall, gratisan, dan simpanan di APK. Jika semua AI gratis penuh, chatbot menunggu, bukan membayar.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = glassColors.secondaryContent
                                 )
@@ -268,7 +288,14 @@ fun AiChatbotSheet(
                 }
 
                 items(items = messages, key = { it.id }) { msg ->
-                    ChatMessageBubble(message = msg)
+                    val isNew = msg.id !in initialMessageIds
+                    // Jawaban utuh (bukan streaming) diketik ulang di layar; jawaban streaming sudah "mengetik" sendiri.
+                    val typewriter = remember(msg.id) { isNew && !msg.isUser && !msg.isStreaming }
+                    ChatMessageBubble(
+                        message = msg,
+                        animateEntrance = isNew,
+                        typewriter = typewriter
+                    )
                 }
 
                 if (chatState is ChatbotUiState.Loading) {
@@ -276,18 +303,35 @@ fun AiChatbotSheet(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.padding(vertical = 6.dp)
+                            modifier = Modifier
+                                .padding(vertical = 6.dp)
+                                .bubbleEntrance(animate = true, fromEnd = false)
                         ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 4.dp),
+                                color = glassColors.elevatedBackground,
+                                border = BorderStroke(0.6.dp, semantic.hairline)
+                            ) {
+                                TypingDots(
+                                    color = glassColors.accent,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                                )
+                            }
                             Text(
-                                text = "Membaca & meringkas $totalApkItems hasil APK...",
+                                text = "Mencari AI gratis yang siap untuk $totalApkItems hasil APK...",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = glassColors.secondaryContent
                             )
                         }
+                    }
+                }
+
+                if (chatState is ChatbotUiState.WaitingForFreeAi) {
+                    item(key = "chat_waiting_free") {
+                        FreeAiWaitingCard(
+                            state = chatState,
+                            onCancel = onCancelWait
+                        )
                     }
                 }
 
@@ -296,7 +340,9 @@ fun AiChatbotSheet(
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.errorContainer,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .shakeOnChange(chatState)
                         ) {
                             Column(
                                 modifier = Modifier.padding(12.dp),
@@ -385,12 +431,93 @@ fun AiChatbotSheet(
 }
 
 @Composable
-private fun ChatMessageBubble(message: ApkChatMessage) {
+internal fun FreeAiWaitingCard(
+    state: ChatbotUiState.WaitingForFreeAi,
+    onCancel: () -> Unit
+) {
+    val glassColors = GlasmioTheme.colors
+    val semantic = LocalMallHuntColors.current
+    val amber = Color(0xFFFF9F0A)
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = glassColors.elevatedBackground,
+        border = BorderStroke(0.8.dp, amber.copy(alpha = 0.55f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .bubbleEntrance(animate = true, fromEnd = false)
+            .testTag("chat_waiting_free_ai")
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.padding(14.dp)
+        ) {
+            CountdownRing(
+                startMillis = state.startedAtMillis,
+                untilMillis = state.untilMillis,
+                color = amber,
+                trackColor = semantic.hairline
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = MhIcons.Hourglass,
+                        contentDescription = null,
+                        tint = amber,
+                        modifier = Modifier
+                            .size(16.dp)
+                            .spinning()
+                    )
+                    Text(
+                        text = "Menunggu AI gratis",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = glassColors.content
+                    )
+                }
+                Text(
+                    text = "Semua AI cloud gratis sedang penuh. Dicoba lagi otomatis — tanpa jalur berbayar.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = glassColors.secondaryContent
+                )
+                if (state.reason.isNotBlank()) {
+                    Text(
+                        text = state.reason,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = glassColors.secondaryContent,
+                        maxLines = 2
+                    )
+                }
+                TextButton(
+                    onClick = onCancel,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    modifier = Modifier.testTag("btn_chat_cancel_wait")
+                ) {
+                    Text("Batalkan menunggu")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatMessageBubble(
+    message: ApkChatMessage,
+    animateEntrance: Boolean,
+    typewriter: Boolean
+) {
     val glassColors = GlasmioTheme.colors
     val semantic = LocalMallHuntColors.current
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .bubbleEntrance(animate = animateEntrance, fromEnd = message.isUser),
         horizontalAlignment = if (message.isUser) Alignment.End else Alignment.Start
     ) {
         Surface(
@@ -408,8 +535,9 @@ private fun ChatMessageBubble(message: ApkChatMessage) {
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(
+                TypewriterText(
                     text = message.text,
+                    animate = typewriter,
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (message.isUser) MaterialTheme.colorScheme.onPrimary else glassColors.content
                 )

@@ -40,6 +40,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import id.hpdealfinder.ui.motion.AnimatedCount
 import id.hpdealfinder.ui.motion.PromoCardSkeleton
 import id.hpdealfinder.ui.motion.pressScale
+import id.hpdealfinder.ui.motion.pressTilt
 import id.hpdealfinder.ui.motion.spinning
 import id.hpdealfinder.ui.motion.staggeredEntrance
 import androidx.compose.foundation.rememberScrollState
@@ -338,6 +339,7 @@ internal fun RadarFeedList(
                     .animateItem()
                     .staggeredEntrance(index = if (index < 10) index else 0, animate = isNew)
                     .pressScale()
+                    .pressTilt(maxDegrees = 3.5f)
             )
         }
     }
@@ -411,6 +413,7 @@ internal fun SavedSummaryList(
                     .animateItem()
                     .staggeredEntrance(index = if (index < 10) index else 0, animate = isNew)
                     .pressScale()
+                    .pressTilt(maxDegrees = 3.5f)
             )
         }
     }

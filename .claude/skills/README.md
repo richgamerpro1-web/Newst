@@ -10,6 +10,7 @@ Skill ini **tidak** ikut masuk ke APK dan tidak memengaruhi build Gradle.
 | `pixelbolt-pixel-art` | [skulitom/Pixelbolt](https://github.com/skulitom/Pixelbolt) 0.26.0 (`npx pixelbolt skill install`) | MIT (`pixelbolt-pixel-art/LICENSE`) |
 | `ui-ux-pro-max`, `design`, `design-system`, `brand`, `ui-styling`, `banner-design`, `slides` | [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (`.claude/skills`) | MIT (`_licenses/ui-ux-pro-max-skill-LICENSE`); `ui-styling` memakai Apache-2.0 (`ui-styling/LICENSE.txt`), font di `ui-styling/canvas-fonts` memakai SIL OFL (file `*-OFL.txt`) |
 | `design-md`, `taste-design`, `extract-design-md`, `enhance-prompt`, `shadcn-ui`, `site-md`, `extract-static-html`, `generate-design`, `manage-design-system`, `upload-to-stitch`, `code-to-design`, `stitch-loop`, `react-components`, `react-native`, `react-vite-dashboard`, `remotion` | [google-labs-code/stitch-skills](https://github.com/google-labs-code/stitch-skills) (`plugins/*/skills`) | Apache-2.0 (`_licenses/stitch-skills-LICENSE`) |
+| `last30days` | [mvanhorn/last30days-skill](https://github.com/mvanhorn/last30days-skill) commit `827d108` | MIT (`last30days/LICENSE`); catatan repo ini di `last30days/NEWST.md` (hanya sumber gratis tanpa kunci) |
 
 Semua skill disalin apa adanya dari upstream, tanpa diubah.
 

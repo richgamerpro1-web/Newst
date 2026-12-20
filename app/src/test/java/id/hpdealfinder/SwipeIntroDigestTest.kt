@@ -1,0 +1,113 @@
+package id.hpdealfinder
+
+import id.hpdealfinder.data.EffortLevel
+import id.hpdealfinder.data.KategoriPromo
+import id.hpdealfinder.data.StockStatus
+import id.hpdealfinder.data.ai.OfflineDigest
+import id.hpdealfinder.data.local.PromoItem
+import id.hpdealfinder.ui.intro.IntroMath
+import id.hpdealfinder.ui.swipe.DeckFilter
+import id.hpdealfinder.ui.swipe.SwipeDecision
+import id.hpdealfinder.ui.swipe.SwipeDeckMath
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+
+class SwipeIntroDigestTest {
+    private val now = 1_797_700_000_000L
+
+    private fun item(id: String, title: String, kategori: KategoriPromo = KategoriPromo.PROMO, ageDays: Long = 1, likes: Int = 10) = PromoItem(
+        id = id, namaEvent = title, freeItem = "Belum disebutkan", ringkasan = "", syaratKlaim = emptyList(),
+        namaMall = "Grand Indonesia", kotaLokasi = "Jakarta", kategori = kategori, effortLevel = EffortLevel.GRATIS_MURNI,
+        tanggalMulai = "", tanggalBerakhir = "", periodeTeks = "", kuotaInfo = "", statusStok = StockStatus.TERSEDIA,
+        sourceLinks = emptyList(), tags = emptyList(), likeCount = likes, authorHandle = "@promo",
+        eventTimestampMillis = now - ageDays * 86_400_000L, isInFeed = true, isSaved = false, savedAtMillis = null,
+        expiresAtMillis = now + 2 * 86_400_000L, updatedAtMillis = now
+    )
+
+    @Test
+    fun swipeDecisionUsesDistanceOrFlingVelocity() {
+        val w = 1000f
+        assertEquals(SwipeDecision.RETURN, SwipeDeckMath.decide(100f, 0f, w))
+        assertEquals(SwipeDecision.SAVE, SwipeDeckMath.decide(400f, 0f, w))
+        assertEquals(SwipeDecision.SKIP, SwipeDeckMath.decide(-400f, 0f, w))
+        assertEquals(SwipeDecision.SAVE, SwipeDeckMath.decide(60f, 2_500f, w))    // dilempar cepat
+        assertEquals(SwipeDecision.SKIP, SwipeDeckMath.decide(-60f, -2_500f, w))
+        assertEquals(SwipeDecision.RETURN, SwipeDeckMath.decide(0f, 0f, 0f))
+    }
+
+    @Test
+    fun cardTiltsIn3dAndStackRisesSmoothly() {
+        val w = 1000f
+        assertEquals(-SwipeDeckMath.MAX_ROTATION_Y, SwipeDeckMath.rotationY(5_000f, w), 0.001f)
+        assertEquals(0f, SwipeDeckMath.rotationY(0f, w), 0.001f)
+        assertTrue(SwipeDeckMath.rotationZ(200f, w) > 0f)
+        // Kartu belakang naik ke posisi kartu atas saat swipe selesai.
+        assertEquals(0.93f, SwipeDeckMath.stackScale(1, 0f), 0.001f)
+        assertEquals(1f, SwipeDeckMath.stackScale(1, 1f), 0.001f)
+        assertEquals(0f, SwipeDeckMath.stackOffsetDp(1, 1f), 0.001f)
+        assertEquals(0f, SwipeDeckMath.stackTiltX(2, 1f), 0.001f)
+    }
+
+    @Test
+    fun foodPromosAreDetectedAndFiltered() {
+        val kopi = item("1", "Gratis Es Kopi Susu di Janji Jiwa")
+        val burger = item("2", "Buy 1 Get 1 Burger")
+        val gadget = item("3", "Diskon headphone")
+        val teknik = item("4", "Workshop fotografi kafetaria", KategoriPromo.EVENT) // "kafe" di dalam kata lain tidak dihitung
+        assertTrue(SwipeDeckMath.isFoodPromo(kopi))
+        assertTrue(SwipeDeckMath.isFoodPromo(burger))
+        assertFalse(SwipeDeckMath.isFoodPromo(gadget))
+        assertFalse(SwipeDeckMath.isFoodPromo(teknik))
+        assertEquals(listOf(kopi, burger), SwipeDeckMath.filter(listOf(kopi, burger, gadget, teknik), DeckFilter.FOOD))
+        assertEquals(listOf(teknik), SwipeDeckMath.filter(listOf(kopi, teknik), DeckFilter.EVENT))
+        assertEquals("☕", SwipeDeckMath.themeEmoji(kopi))
+        assertEquals("🍔", SwipeDeckMath.themeEmoji(burger))
+    }
+
+    @Test
+    fun burstParticlesFlyOutThenFade() {
+        val start = SwipeDeckMath.burstParticle(3, 12, 0f, 100f)
+        val end = SwipeDeckMath.burstParticle(3, 12, 1f, 100f)
+        assertEquals(0f, abs(start[0]) + abs(start[1]), 0.001f)
+        assertTrue(abs(end[0]) + abs(end[1]) > 40f)
+        assertEquals(0f, end[3], 0.001f)
+    }
+
+    @Test
+    fun introTimelineLandsLogoRevealsAppAndEnds() {
+        assertEquals(100f, IntroMath.logoRotationY(0), 0.001f)
+        assertEquals(0f, IntroMath.logoRotationY(700), 0.001f)
+        assertEquals(1f, IntroMath.logoScale(700), 0.001f)
+        assertTrue(IntroMath.letterProgress(0, 11, 900) > IntroMath.letterProgress(10, 11, 900))
+        assertEquals(1f, IntroMath.letterProgress(10, 11, 1_400), 0.001f)
+        assertEquals(0f, IntroMath.revealRadius(1_000, 400f, 800f), 0.001f)
+        assertTrue(IntroMath.revealRadius(IntroMath.TOTAL_MS, 400f, 800f) >= 447f) // setengah diagonal 894
+        assertFalse(IntroMath.isFinished(1_000, reducedMotion = false))
+        assertTrue(IntroMath.isFinished(IntroMath.TOTAL_MS, reducedMotion = false))
+        assertTrue(IntroMath.isFinished(IntroMath.REDUCED_MOTION_MS, reducedMotion = true))
+        val front = IntroMath.orbitPoint(0, 0, 100f)
+        assertTrue(front[2] in -1f..1f)
+    }
+
+    @Test
+    fun offlineDigestSummarizes30DaysWithoutPretendingToBeGenerativeAi() {
+        val items = listOf(
+            item("1", "Gratis Es Kopi Susu", KategoriPromo.FREEBIES, ageDays = 2, likes = 300),
+            item("2", "Event Natal Mall", KategoriPromo.EVENT, ageDays = 10, likes = 20),
+            item("3", "Promo lama", KategoriPromo.PROMO, ageDays = 45, likes = 999)
+        )
+        assertTrue(OfflineDigest.isLast30DaysRequest(OfflineDigest.LAST30_PROMPT))
+        val digest = OfflineDigest.last30Days(items, emptyList(), now)
+        assertTrue(digest.contains("Total 2 postingan"))
+        assertTrue(digest.contains("Gratis Es Kopi Susu"))
+        assertFalse(digest.contains("Promo lama"))           // di luar 30 hari
+        assertTrue(digest.contains("AI Offline"))
+        val search = OfflineDigest.answer("ada kopi gratis?", items, emptyList(), now)
+        assertTrue(search.lines().first().contains("cocok"))
+        assertTrue(search.contains("Gratis Es Kopi Susu"))
+        assertTrue(OfflineDigest.answer("sepatu lari", items, emptyList(), now).startsWith("Tidak ada postingan"))
+    }
+}
