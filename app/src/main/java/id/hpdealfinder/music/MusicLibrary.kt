@@ -111,3 +111,16 @@ fun filterSongs(songs: List<Song>, query: String): List<Song> {
             it.album.contains(q, ignoreCase = true)
     }
 }
+
+/** Lagu dari HP sebagai [Track] (audio penuh milik pengguna). */
+fun Song.toTrack(): Track = Track(
+    id = "local:$id",
+    title = title,
+    artist = artist,
+    album = album,
+    artworkUrl = artworkUri?.toString(),
+    durationMs = durationMs,
+    audioUrl = uri.toString(),
+    audioKind = AudioKind.FULL,
+    source = "HP"
+)

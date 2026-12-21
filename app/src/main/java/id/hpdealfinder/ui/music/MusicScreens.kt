@@ -1,281 +1,196 @@
 package id.hpdealfinder.ui.music
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
-import android.provider.Settings
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.app.ActivityCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.media3.common.Player
-import coil.compose.AsyncImage
-import id.hpdealfinder.music.MusicLibrary
+import androidx.lifecycle.viewmodel.compose.viewModel
+import id.hpdealfinder.music.MusicLibraryOps
 import id.hpdealfinder.music.MusicPlayer
 import id.hpdealfinder.music.MusicUiState
-import id.hpdealfinder.music.Song
-import id.hpdealfinder.music.filterSongs
-import id.hpdealfinder.music.formatDuration
+import id.hpdealfinder.music.Track
 import id.hpdealfinder.ui.icons.MhIcons
-import id.hpdealfinder.ui.motion.tabularNumbers
 import kotlinx.coroutines.delay
 
-/** Posisi seek bar diperbarui dua kali per detik selama lagu diputar. */
-@Composable
-private fun PollPlaybackPosition(isPlaying: Boolean) {
-    LaunchedEffect(isPlaying) {
-        while (isPlaying) {
-            MusicPlayer.refresh()
-            delay(500)
-        }
-    }
-}
+// =====================================================================================================
+// Mini player (dipakai di feed utama dan di dalam bagian Musik)
+// =====================================================================================================
 
-@Composable
-private fun Artwork(uri: Uri?, size: androidx.compose.ui.unit.Dp, corner: androidx.compose.ui.unit.Dp) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(size)
-            .clip(RoundedCornerShape(corner))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-    ) {
-        Icon(MhIcons.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(size * 0.42f))
-        if (uri != null) {
-            AsyncImage(model = uri, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-        }
-    }
-}
-
-/** Mini player yang menempel di atas panggung bawah selama ada lagu di antrean. */
+/** Mini player kaca yang melayang selama ada lagu di antrean. */
 @Composable
 fun MiniPlayer(state: MusicUiState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     PollPlaybackPosition(state.isPlaying)
-    Surface(
-        onClick = onOpen,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 6.dp,
+    val artwork = state.currentTrack?.artworkUrl ?: state.artworkUri?.toString()
+    val accent = rememberArtworkAccent(artwork)
+    Box(
         modifier = modifier
-            .height(60.dp)
+            .height(64.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Brush.horizontalGradient(listOf(lerpDark(accent, 0.55f), Color(0xF0151722))))
+            .clickable(onClickLabel = "Buka pemutar", onClick = onOpen)
             .testTag("music_mini_player")
     ) {
-        Column {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 8.dp, end = 4.dp)
-            ) {
-                Artwork(state.artworkUri, 42.dp, 10.dp)
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(state.title.ifBlank { "Musik" }, style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(state.artist, style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                IconButton(onClick = MusicPlayer::togglePlay, modifier = Modifier.testTag("music_mini_toggle")) {
-                    Icon(
-                        if (state.isPlaying) MhIcons.PauseFilled else MhIcons.PlayArrowFilled,
-                        contentDescription = if (state.isPlaying) "Jeda" else "Putar"
-                    )
-                }
-                IconButton(onClick = MusicPlayer::next) {
-                    Icon(MhIcons.SkipNextFilled, contentDescription = "Lagu berikutnya")
-                }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize().padding(start = 8.dp, end = 4.dp, bottom = 2.dp)
+        ) {
+            CoverImage(artwork, 46.dp, 12.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(state.title.ifBlank { "Musik" }, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(state.artist, color = Color.White.copy(alpha = 0.7f), fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            val fraction = if (state.durationMs > 0) state.positionMs.toFloat() / state.durationMs else 0f
-            LinearProgressIndicator(
-                progress = { fraction.coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().height(2.dp)
+            MiniEqualizer(state.isPlaying, Color.White.copy(alpha = 0.8f))
+            IconButton(onClick = MusicPlayer::togglePlay, modifier = Modifier.testTag("music_mini_toggle")) {
+                Icon(
+                    if (state.isPlaying) MhIcons.PauseFilled else MhIcons.PlayArrowFilled,
+                    contentDescription = if (state.isPlaying) "Jeda" else "Putar",
+                    tint = Color.White
+                )
+            }
+            IconButton(onClick = MusicPlayer::next) {
+                Icon(MhIcons.SkipNextFilled, contentDescription = "Lagu berikutnya", tint = Color.White)
+            }
+        }
+        val fraction = if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.15f)))
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(fraction).height(2.dp).background(Color.White))
+    }
+}
+
+private fun lerpDark(c: Color, t: Float): Color = androidx.compose.ui.graphics.lerp(Color(0xFF151722), c, t)
+
+// =====================================================================================================
+// Navigasi bagian Musik
+// =====================================================================================================
+
+enum class MusicTab(val label: String) { HOME("Beranda"), SEARCH("Cari"), DISCOVER("Discover"), LIBRARY("Koleksi") }
+
+private fun MusicTab.icon(): ImageVector = when (this) {
+    MusicTab.HOME -> MusicIcons.Home
+    MusicTab.SEARCH -> MhIcons.Search
+    MusicTab.DISCOVER -> MusicIcons.Compass
+    MusicTab.LIBRARY -> MusicIcons.Library
+}
+
+sealed interface MusicRoute {
+    data object Trending : MusicRoute
+    data object Favorites : MusicRoute
+    data object Recent : MusicRoute
+    data object Local : MusicRoute
+    data class Artist(val id: String, val name: String) : MusicRoute
+    data class Album(val id: String, val title: String) : MusicRoute
+    data class Playlist(val id: String) : MusicRoute
+}
+
+/**
+ * Bottom navigation kaca dengan indikator "cair": kedua tepinya mengejar posisi baru dengan kecepatan berbeda,
+ * jadi pil meregang lalu menyusut saat berpindah tab.
+ */
+@Composable
+internal fun LiquidNavBar(selected: MusicTab, onSelect: (MusicTab) -> Unit, modifier: Modifier = Modifier) {
+    val tabs = MusicTab.entries
+    GlassSurface(modifier.height(66.dp).fillMaxWidth(), shape = RoundedCornerShape(33.dp), strong = true) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)) {
+            val itemW: Dp = maxWidth / tabs.size
+            val target = itemW * selected.ordinal
+            var last by remember { mutableStateOf(selected.ordinal) }
+            val movingRight = selected.ordinal >= last
+            LaunchedEffect(selected) { last = selected.ordinal }
+            val fast = spring<Dp>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+            val slow = spring<Dp>(dampingRatio = 0.62f, stiffness = Spring.StiffnessLow)
+            val left by animateDpAsState(target, if (movingRight) slow else fast, label = "left")
+            val right by animateDpAsState(target + itemW, if (movingRight) fast else slow, label = "right")
+            Box(
+                Modifier
+                    .offset(x = left)
+                    .width((right - left).coerceAtLeast(24.dp))
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.10f))))
             )
-        }
-    }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-
-/** Layar Musik: izin, Now Playing, cari, dan daftar lagu dari penyimpanan HP. */
-@Composable
-fun MusicScreen(onClose: () -> Unit) {
-    Dialog(
-        onDismissRequest = onClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-    ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            MusicContent(onClose)
-        }
-    }
-}
-
-@Composable
-private fun MusicContent(onClose: () -> Unit) {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var granted by remember { mutableStateOf(MusicLibrary.hasPermission(context)) }
-    var askedOnce by rememberSaveable { mutableStateOf(false) }
-    var reloadKey by remember { mutableIntStateOf(0) }
-    val state by MusicPlayer.state.collectAsStateWithLifecycle()
-
-    // Cek ulang izin setiap kali layar kembali aktif (setelah dialog izin atau halaman Pengaturan).
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                val now = MusicLibrary.hasPermission(context)
-                if (now != granted) {
-                    granted = now
-                    reloadKey++
-                }
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    LaunchedEffect(Unit) { MusicPlayer.connect(context) }
-
-    val loaded by produceState<List<Song>?>(initialValue = null, granted, reloadKey) {
-        value = if (granted) MusicLibrary.load(context) else emptyList()
-    }
-    var query by rememberSaveable { mutableStateOf("") }
-    val songs = remember(loaded, query) { filterSongs(loaded.orEmpty(), query) }
-
-    Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
-            IconButton(onClick = onClose) { Icon(MhIcons.ArrowBack, contentDescription = "Kembali") }
-            Text("Musik", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        }
-        if (!granted) {
-            val activity = context.findActivity()
-            val permanentlyDenied = askedOnce && activity != null &&
-                !ActivityCompat.shouldShowRequestPermissionRationale(activity, MusicLibrary.requiredPermission)
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(24.dp)
-            ) {
-                Text("Putar lagu dari HP kamu", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    "MallHunt butuh izin membaca file audio untuk menampilkan lagu di penyimpanan HP. " +
-                        "Lagu tetap berputar saat kamu scroll, pindah tab, membuka aplikasi lain, atau mengunci layar.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (permanentlyDenied) {
-                    Button(onClick = {
-                        context.startActivity(
-                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    }) { Text("Buka pengaturan izin") }
-                } else {
-                    Button(
-                        onClick = {
-                            askedOnce = true
-                            activity?.let { ActivityCompat.requestPermissions(it, arrayOf(MusicLibrary.requiredPermission), 4401) }
-                        },
-                        modifier = Modifier.testTag("music_grant_permission")
-                    ) { Text("Izinkan akses lagu") }
-                }
-            }
-            return@Column
-        }
-
-        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
-            if (state.hasMedia) {
-                item(key = "now") { NowPlaying(state) }
-            }
-            item(key = "search") {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text("Cari judul, artis, atau album") },
-                    leadingIcon = { Icon(MhIcons.Search, contentDescription = null) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-            }
-            when {
-                loaded == null -> item(key = "loading") {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(16.dp))
-                }
-                songs.isEmpty() -> item(key = "empty") {
-                    Text(
-                        if (query.isBlank()) "Belum ada lagu di HP ini. Salin file MP3/M4A/FLAC ke folder Music, lalu buka lagi."
-                        else "Tidak ada lagu yang cocok dengan \"$query\".",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(24.dp)
-                    )
-                }
-                else -> itemsIndexed(songs, key = { _, s -> s.id }) { index, song ->
-                    SongRow(song, isCurrent = state.currentMediaId == song.id.toString(), isPlaying = state.isPlaying) {
-                        MusicPlayer.playQueue(context, songs, index)
+            Row(Modifier.fillMaxSize()) {
+                tabs.forEach { tab ->
+                    val isSel = tab == selected
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(28.dp))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClickLabel = tab.label
+                            ) { onSelect(tab) }
+                            .testTag("music_tab_${tab.name.lowercase()}")
+                    ) {
+                        Icon(tab.icon(), contentDescription = null, tint = if (isSel) Color.White else MusicColors.TextDim, modifier = Modifier.size(22.dp))
+                        Text(tab.label, color = if (isSel) Color.White else MusicColors.TextDim, fontSize = 11.sp,
+                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium)
                     }
                 }
             }
@@ -283,108 +198,254 @@ private fun MusicContent(onClose: () -> Unit) {
     }
 }
 
+/**
+ * Kerangka bagian Musik tanpa status sendiri (dipakai layar sungguhan & tes screenshot):
+ * latar dinamis, isi halaman, mini player melayang, dan bottom navigation.
+ */
 @Composable
-private fun NowPlaying(state: MusicUiState) {
-    PollPlaybackPosition(state.isPlaying)
-    var dragging by remember { mutableStateOf(false) }
-    var dragValue by remember { mutableFloatStateOf(0f) }
-    val duration = state.durationMs.coerceAtLeast(1L)
-    val shownPos = if (dragging) (dragValue * duration).toLong() else state.positionMs
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)
-    ) {
-        Box(modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth().aspectRatio(1f)) {
-            Artwork(state.artworkUri, 280.dp, 24.dp)
+internal fun MusicHubScaffold(
+    tab: MusicTab,
+    onSelectTab: (MusicTab) -> Unit,
+    player: MusicUiState,
+    onOpenNowPlaying: () -> Unit,
+    toast: String?,
+    content: @Composable (PaddingValues) -> Unit
+) {
+    val artwork = player.currentTrack?.artworkUrl ?: player.artworkUri?.toString()
+    val accent = rememberArtworkAccent(artwork)
+    Box(Modifier.fillMaxSize().background(MusicColors.Background).testTag("music_hub")) {
+        DynamicBackdrop(artwork, accent, animate = player.isPlaying)
+        val bottomSpace = if (player.hasMedia) 160.dp else 96.dp
+        Box(Modifier.fillMaxSize().statusBarsPadding()) {
+            content(PaddingValues(bottom = bottomSpace))
         }
-        Text(state.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-            maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(state.artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Slider(
-            value = if (dragging) dragValue else (state.positionMs.toFloat() / duration).coerceIn(0f, 1f),
-            onValueChange = { dragging = true; dragValue = it },
-            onValueChangeFinished = {
-                MusicPlayer.seekTo((dragValue * duration).toLong())
-                dragging = false
-            },
-            modifier = Modifier.semantics { contentDescription = "Posisi lagu" }
-        )
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Text(formatDuration(shownPos), style = MaterialTheme.typography.labelSmall.tabularNumbers())
-            Spacer(Modifier.weight(1f))
-            Text(formatDuration(state.durationMs), style = MaterialTheme.typography.labelSmall.tabularNumbers())
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconButton(onClick = MusicPlayer::toggleShuffle) {
-                Icon(MhIcons.Shuffle, contentDescription = if (state.shuffle) "Acak: aktif" else "Acak: mati",
-                    tint = if (state.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            IconButton(onClick = MusicPlayer::previous) { Icon(MhIcons.SkipPreviousFilled, contentDescription = "Lagu sebelumnya") }
-            Surface(
-                onClick = MusicPlayer::togglePlay,
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(64.dp).testTag("music_toggle")
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        if (state.isPlaying) MhIcons.PauseFilled else MhIcons.PlayArrowFilled,
-                        contentDescription = if (state.isPlaying) "Jeda" else "Putar",
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(28.dp)
-                    )
+        Column(
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp)
+                .widthIn(max = 560.dp).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            AnimatedVisibility(toast != null, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
+                GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), strong = true) {
+                    Text(toast.orEmpty(), color = MusicColors.Text, fontSize = 13.5.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
                 }
             }
-            IconButton(onClick = MusicPlayer::next) { Icon(MhIcons.SkipNextFilled, contentDescription = "Lagu berikutnya") }
-            IconButton(onClick = MusicPlayer::cycleRepeat) {
-                val (icon, label) = when (state.repeatMode) {
-                    Player.REPEAT_MODE_ONE -> MhIcons.RepeatOne to "Ulang: satu lagu"
-                    Player.REPEAT_MODE_ALL -> MhIcons.RepeatAll to "Ulang: semua"
-                    else -> MhIcons.RepeatAll to "Ulang: mati"
-                }
-                Icon(icon, contentDescription = label,
-                    tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            AnimatedVisibility(player.hasMedia, enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
+                MiniPlayer(player, onOpenNowPlaying, Modifier.fillMaxWidth())
             }
+            LiquidNavBar(tab, onSelectTab)
         }
     }
 }
 
+/** Layar Musik: Discovery online + lagu di HP, pemutar, antrean, playlist, favorit, riwayat. */
 @Composable
-private fun SongRow(song: Song, isCurrent: Boolean, isPlaying: Boolean, onClick: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClickLabel = "Putar ${song.title}", onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+fun MusicScreen(onClose: () -> Unit) {
+    var tab by rememberSaveable { mutableStateOf(MusicTab.HOME) }
+    val stack = remember { mutableStateListOf<MusicRoute>() }
+    var showNowPlaying by remember { mutableStateOf(false) }
+    var showQueue by remember { mutableStateOf(false) }
+
+    fun back() {
+        when {
+            showQueue -> showQueue = false
+            showNowPlaying -> showNowPlaying = false
+            stack.isNotEmpty() -> stack.removeAt(stack.lastIndex)
+            tab != MusicTab.HOME -> tab = MusicTab.HOME
+            else -> onClose()
+        }
+    }
+
+    Dialog(
+        onDismissRequest = ::back,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
-        Artwork(song.artworkUri, 46.dp, 10.dp)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                song.title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,
-                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                "${song.artist} · ${formatDuration(song.durationMs)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+        MusicHub(
+            tab = tab,
+            onSelectTab = { t -> if (t == tab) stack.clear() else { tab = t; stack.clear() } },
+            stack = stack,
+            push = { stack.add(it) },
+            pop = ::back,
+            showNowPlaying = showNowPlaying,
+            setNowPlaying = { showNowPlaying = it },
+            showQueue = showQueue,
+            setQueue = { showQueue = it }
+        )
+    }
+}
+
+@Composable
+private fun MusicHub(
+    tab: MusicTab,
+    onSelectTab: (MusicTab) -> Unit,
+    stack: List<MusicRoute>,
+    push: (MusicRoute) -> Unit,
+    pop: () -> Unit,
+    showNowPlaying: Boolean,
+    setNowPlaying: (Boolean) -> Unit,
+    showQueue: Boolean,
+    setQueue: (Boolean) -> Unit
+) {
+    val context = LocalContext.current
+    val vm: MusicViewModel = viewModel()
+    val player by MusicPlayer.state.collectAsStateWithLifecycle()
+    val library by vm.library.collectAsStateWithLifecycle()
+    val online by vm.online.collectAsStateWithLifecycle()
+    val trending by vm.trending.collectAsStateWithLifecycle()
+    val recommended by vm.recommended.collectAsStateWithLifecycle()
+    val genres by vm.genres.collectAsStateWithLifecycle()
+    val selectedGenre by vm.selectedGenre.collectAsStateWithLifecycle()
+    val genreTracks by vm.genreTracks.collectAsStateWithLifecycle()
+    val search by vm.search.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        MusicPlayer.connect(context)
+        vm.onOpen()
+    }
+
+    var toast by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(toast) { if (toast != null) { delay(2_200); toast = null } }
+    LaunchedEffect(player.errorMessage) {
+        player.errorMessage?.let { toast = it; delay(2_400); MusicPlayer.dismissError() }
+    }
+    var pickerTrack by remember { mutableStateOf<Track?>(null) }
+    var creatingPlaylist by remember { mutableStateOf(false) }
+
+    val favorites = remember(library.favorites) { library.favorites.map { it.id }.toSet() }
+    val now = NowInfo(player.currentMediaId, player.isPlaying, favorites)
+    val actions = remember(context) {
+        MusicActions(
+            play = { list, i -> MusicPlayer.playTracks(context, list, i) },
+            shuffle = { list -> MusicPlayer.playTracks(context, list, -1, shuffle = true) },
+            playNext = { t -> MusicPlayer.enqueue(context, t, playNext = true); toast = "Diputar berikutnya: ${t.title}" },
+            addToQueue = { t -> MusicPlayer.enqueue(context, t, playNext = false); toast = "Ditambahkan ke antrean" },
+            toggleFavorite = { t -> vm.toggleFavorite(t) },
+            addToPlaylist = { t -> pickerTrack = t },
+            openArtist = { id, name -> setNowPlaying(false); setQueue(false); push(MusicRoute.Artist(id, name)) },
+            openAlbum = { id, title -> setNowPlaying(false); setQueue(false); push(MusicRoute.Album(id, title)) },
+            openSource = { t ->
+                t.sourceUrl?.let { url ->
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
+            }
+        )
+    }
+
+    val route = stack.lastOrNull()
+    Box(Modifier.fillMaxSize()) {
+    MusicHubScaffold(tab, onSelectTab, player, onOpenNowPlaying = { setNowPlaying(true) }, toast = toast) { padding ->
+        AnimatedContent(
+            targetState = tab to route,
+            transitionSpec = {
+                val (fromTab, fromRoute) = initialState
+                val (toTab, toRoute) = targetState
+                when {
+                    fromTab != toTab -> (fadeIn(tween(260)) + scaleIn(initialScale = 0.96f)) togetherWith (fadeOut(tween(160)) + scaleOut(targetScale = 1.02f))
+                    toRoute != null && fromRoute != toRoute && (fromRoute == null || stack.contains(fromRoute)) ->
+                        (slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = 380f)) { it / 2 } + fadeIn()) togetherWith
+                            (slideOutHorizontally { -it / 5 } + fadeOut())
+                    else -> (slideInHorizontally { -it / 5 } + fadeIn()) togetherWith (slideOutHorizontally(spring(dampingRatio = 0.85f, stiffness = 380f)) { it / 2 } + fadeOut())
+                }
+            },
+            label = "musicRoute"
+        ) { (t, r) ->
+            when (r) {
+                null -> when (t) {
+                    MusicTab.HOME -> MusicHomePage(
+                        library, trending, recommended, genres, online, now, actions,
+                        onOpenTrending = { push(MusicRoute.Trending) },
+                        onOpenGenre = { g -> onSelectTab(MusicTab.DISCOVER); vm.selectGenre(g) },
+                        onOpenFavorites = { push(MusicRoute.Favorites) },
+                        onOpenRecent = { push(MusicRoute.Recent) },
+                        onOpenSearch = { onSelectTab(MusicTab.SEARCH) },
+                        onRefresh = { vm.refreshHome(force = true) },
+                        contentPadding = padding
+                    )
+                    MusicTab.SEARCH -> MusicSearchPage(
+                        search,
+                        suggestions = (MusicLibraryOps.topArtists(library, 4) + trending.data.orEmpty().map { it.artist }).distinct().take(10),
+                        now, actions, vm::onQueryChange, vm::loadMore, vm::retrySearch, padding
+                    )
+                    MusicTab.DISCOVER -> MusicDiscoverPage(
+                        genres, selectedGenre, genreTracks, trending, now, actions,
+                        onSelectGenre = { vm.selectGenre(it) },
+                        onOpenTrending = { push(MusicRoute.Trending) },
+                        onRetry = { vm.refreshHome(force = true) },
+                        contentPadding = padding
+                    )
+                    MusicTab.LIBRARY -> MusicLibraryPage(
+                        library,
+                        onOpenFavorites = { push(MusicRoute.Favorites) },
+                        onOpenRecent = { push(MusicRoute.Recent) },
+                        onOpenLocal = { push(MusicRoute.Local) },
+                        onOpenPlaylist = { push(MusicRoute.Playlist(it)) },
+                        onCreatePlaylist = { creatingPlaylist = true },
+                        contentPadding = padding
+                    )
+                }
+                MusicRoute.Trending -> MusicTrendingPage(trending, now, actions, pop, { vm.refreshHome(force = true) }, padding)
+                MusicRoute.Favorites -> MusicTrackListPage(
+                    "Favorit", library.favorites, "Belum ada favorit. Ketuk ♡ di lagu mana pun.", now, actions, pop, padding, "music_favorites"
+                )
+                MusicRoute.Recent -> MusicTrackListPage(
+                    "Baru diputar", library.recent, "Belum ada lagu yang diputar.", now, actions, pop, padding, "music_recent",
+                    onClear = vm::clearRecent
+                )
+                MusicRoute.Local -> MusicLocalPage(now, actions, pop, padding)
+                is MusicRoute.Artist -> MusicArtistPage(r.id, r.name, vm::artist, now, actions, pop, padding)
+                is MusicRoute.Album -> MusicAlbumPage(r.id, r.title, vm::album, now, actions, pop, padding)
+                is MusicRoute.Playlist -> MusicPlaylistPage(
+                    library.playlists.firstOrNull { it.id == r.id }, now, actions, pop,
+                    onRename = { vm.renamePlaylist(r.id, it) },
+                    onDelete = { vm.deletePlaylist(r.id); pop() },
+                    onRemoveTrack = { vm.removeFromPlaylist(r.id, it) },
+                    onMove = { a, b -> vm.movePlaylistTrack(r.id, a, b) },
+                    contentPadding = padding
+                )
+            }
         }
-        if (isCurrent) {
-            Icon(
-                if (isPlaying) MhIcons.PauseFilled else MhIcons.PlayArrowFilled,
-                contentDescription = if (isPlaying) "Sedang diputar" else "Dijeda",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
-            )
-        }
+    }
+
+    AnimatedVisibility(
+        visible = showNowPlaying && player.hasMedia,
+        enter = slideInVertically(spring(dampingRatio = 0.82f, stiffness = 320f)) { it } + fadeIn(),
+        exit = slideOutVertically(tween(260)) { it } + fadeOut()
+    ) {
+        val current = player.currentTrack
+        NowPlayingScreen(
+            state = player,
+            isFavorite = current != null && current.id in favorites,
+            onClose = { setNowPlaying(false) },
+            onOpenQueue = { setQueue(true) },
+            onToggleFavorite = { vm.toggleFavorite(it) },
+            onAddToPlaylist = { pickerTrack = it },
+            onOpenArtist = actions.openArtist,
+            onOpenAlbum = actions.openAlbum,
+            onOpenSource = actions.openSource
+        )
+    }
+    AnimatedVisibility(
+        visible = showQueue,
+        enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = 340f)) { it } + fadeIn(),
+        exit = slideOutVertically(tween(240)) { it } + fadeOut()
+    ) {
+        QueueScreen(player, onClose = { setQueue(false) })
+    }
+
+    pickerTrack?.let { t ->
+        PlaylistPickerDialog(
+            track = t,
+            playlists = library.playlists,
+            onPick = { pl -> vm.addToPlaylist(pl.id, t); toast = "Ditambahkan ke ${pl.name}"; pickerTrack = null },
+            onCreate = { name -> vm.createPlaylist(name, t); toast = "Playlist \"${name.trim()}\" dibuat"; pickerTrack = null },
+            onDismiss = { pickerTrack = null }
+        )
+    }
+    }
+    if (creatingPlaylist) {
+        TextInputDialog("Playlist baru", "", "Buat", onConfirm = { name ->
+            val id = vm.createPlaylist(name)
+            creatingPlaylist = false
+            push(MusicRoute.Playlist(id))
+        }, onDismiss = { creatingPlaylist = false })
     }
 }
