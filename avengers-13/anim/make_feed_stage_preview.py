@@ -3,7 +3,7 @@
 SIMULATION rendered in Python, not a phone recording: the 13 atlases the app ships (app/src/main/assets/atlas,
 80x80 cells, one row per animation), positions/pivots/z-order from CharacterCatalog, the CharacterAnimState
 frame/hold/travel logic and the tap/feed reactions of HeroStageMath. Particle VFX are not drawn.
-Output: avengers-13/anim/preview/feed_stage_interaksi.gif, feed_stage_lempar_duet.gif
+Output: avengers-13/anim/preview/feed_stage_interaksi.gif, feed_stage_lempar_duet.gif, feed_stage_widow_scan.gif
 """
 import math
 from pathlib import Path
@@ -163,24 +163,26 @@ EVENTS = [
 TOTAL = 11400
 
 
-def feed_layer(t, scroll_from):
+def feed_layer(t, scroll_from, ch=None, stage_y=None):
     """Fake feed cards behind the stage; scrolls during the fast-scroll beat."""
-    img = Image.new("RGBA", (CW, CH), (16, 18, 30, 255))
+    ch = ch or CH
+    stage_y = stage_y or STAGE_Y
+    img = Image.new("RGBA", (CW, ch), (16, 18, 30, 255))
     d = ImageDraw.Draw(img)
     off = 0
     if scroll_from is not None:
         u = min(1.0, max(0.0, (t - scroll_from) / 700))
         off = int((1 - (1 - u) ** 3) * 520)
-    for k in range(-1, 8):
+    for k in range(-1, ch // 104 + 2):
         y = 10 + k * 104 - off % 104
         d.rounded_rectangle([18, y, CW - 18, y + 92], radius=14, fill=(34, 38, 60, 255), outline=(255, 255, 255, 30))
         d.rectangle([30, y + 14, 120, y + 78], fill=(70 + (k * 37) % 90, 90, 140, 255))
         d.rectangle([134, y + 18, CW - 60, y + 30], fill=(200, 200, 215, 255))
         d.rectangle([134, y + 40, CW - 140, y + 50], fill=(140, 140, 160, 255))
-    stage = Image.new("RGBA", (CW, CH), (0, 0, 0, 0))
+    stage = Image.new("RGBA", (CW, ch), (0, 0, 0, 0))
     sd = ImageDraw.Draw(stage)
-    for yy in range(STAGE_Y - 20, CH):
-        p = (yy - (STAGE_Y - 20)) / (CH - STAGE_Y + 20)
+    for yy in range(stage_y - 20, ch):
+        p = (yy - (stage_y - 20)) / (ch - stage_y + 20)
         a = int(194 * min(1, p * 1.4))
         sd.line([(0, yy), (CW, yy)], fill=(9, 12, 18, a))
     img.alpha_composite(stage)
@@ -374,6 +376,102 @@ def main2():
     print(path.name, len(frames), "frames", round(path.stat().st_size / 1024), "KB")
 
 
+# ------------------------------------------------------------------ scenario 3: Black Widow memindai kartu feed
+RES = ANIM.parent.parent / "app/src/main/res/drawable-nodpi"
+WIDOW = Image.open(RES / "hero_idle_black_widow.png").convert("RGBA")
+CH3 = CH + 320                                        # taller, phone-like: feed above, stage at the bottom
+STAGE3 = CH3 - SCENE_H * S - 8
+CARD_Y = [10 + k * 104 for k in range(-1, CH3 // 104 + 2)]   # same layout as feed_layer (no scroll)
+TARGET_CARD = 2                                       # third visible card (y = 218), well above the stage
+
+
+def main3():
+    for h in HEROES:
+        h.play("IDLE")
+        h.th = [0.0, 0.0, 0.0, 0.0, "HOME", 0]
+    widow = BY_ID[12]
+    hold, pick, rel, total = 600, 950, 1900, 4300
+    card_top = CARD_Y[TARGET_CARD + 1]
+    target = (CW * 0.55, card_top + 46)
+    frames, t = [], 0.0
+    carried_x = 0.0
+    while t <= total:
+        if t < pick:
+            caption = "Tahan Black Widow lalu seret ke atas, ke kartu promo"
+        elif t < rel:
+            caption = "Widow keluar panggung dan mengikuti jari, dengan bidikan pixel"
+        elif t < rel + 450:
+            caption = "Lepas di kartu: Widow's Bite memindai kartu itu..."
+        else:
+            caption = "...lalu detail promonya terbuka; Widow kembali ke panggung"
+        finger = None
+        cx0, cy0 = widow.center()
+        start = (OX + cx0 * S, STAGE3 + cy0 * S)
+        if hold <= t < pick:
+            finger = start
+        elif pick <= t < rel:
+            u = ease((t - pick) / (rel - pick))
+            finger = (start[0] + (target[0] - start[0]) * u, start[1] + (target[1] - start[1]) * u)
+            if finger[1] < STAGE3:                    # carried out of the stage: hidden there
+                widow.th = [carried_x, -(widow.ay + 120.0), 0.0, 0.0, "HELD", 0]
+                widow.play("IDLE") if widow.cur.typ != "IDLE" else None
+        elif rel <= t < rel + DT:
+            widow.th = [carried_x, 10.0 - widow.ay, 0.0, 0.0, "AIR", 0]
+            widow.play("SPECIAL")
+        for h in HEROES:
+            h.advance(DT)
+            if h.th[4] in ("AIR", "RETURN"):
+                h.th, landed = step_throw(h.th, DT, h.floating, h.ax, h.ay)
+                if landed:
+                    h.play("ATTACK")
+                elif h.th[4] == "RETURN" and h.cur.typ == "IDLE":
+                    h.play("MOVEMENT")
+        c = feed_layer(t, None, CH3, STAGE3)
+        d = ImageDraw.Draw(c)
+        on_stage = [h for h in ORDERED if not (h.th[4] == "HELD" and h.th[1] < -h.ay)]   # app clips the stage box
+        for h in on_stage:
+            h.shadow(d, OX, STAGE3)
+        for h in on_stage:
+            h.draw(c, OX, STAGE3)
+        layer = Image.new("RGBA", (CW, CH3), (0, 0, 0, 0))
+        ld = ImageDraw.Draw(layer)
+        if finger and finger[1] < STAGE3 and pick <= t < rel:
+            f = int(t // 110) % 16
+            spr = WIDOW.crop((f * 43, 0, (f + 1) * 43, 59)).resize((43 * S, 59 * S), Image.NEAREST)
+            layer.alpha_composite(spr, (int(finger[0] - spr.width / 2), int(finger[1] - spr.height * 0.95)))
+            b = S
+            for dd in range(3, 7):
+                for (dx, dy) in ((dd * b, 0), (-(dd + 1) * b, 0), (0, dd * b), (0, -(dd + 1) * b)):
+                    ld.rectangle([finger[0] + dx, finger[1] + dy, finger[0] + dx + b - 1, finger[1] + dy + b - 1],
+                                 fill=(157, 255, 250, 255))
+        elif finger:
+            ld.ellipse([finger[0] - 16, finger[1] - 16, finger[0] + 16, finger[1] + 16], outline=(255, 255, 255, 255), width=3)
+        if rel <= t < rel + 700:
+            u = (t - rel) / 700
+            for ring in (0, 1):
+                g = (u * 6 + ring * 3) * S
+                a = int(255 * (1 - u) * (0.95 if ring == 0 else 0.5))
+                ld.rectangle([18 - g, card_top - g, CW - 18 + g, card_top + 92 + g], outline=(157, 255, 250, a), width=S)
+        if t >= rel + 450:
+            u = ease((t - rel - 450) / 350)
+            top = int(CH3 - (CH3 * 0.55) * u)
+            ld.rounded_rectangle([10, top, CW - 10, CH3 + 30], radius=22, fill=(24, 26, 44, 245), outline=(255, 255, 255, 60))
+            ld.rectangle([CW // 2 - 30, top + 10, CW // 2 + 30, top + 14], fill=(120, 120, 140, 255))
+            ld.text((30, top + 30), "Detail promo (kartu yang dipindai Black Widow)", fill=(255, 255, 255, 255))
+            for k in range(4):
+                ld.rectangle([30, top + 60 + k * 22, CW - 60 - k * 70, top + 70 + k * 22], fill=(150, 150, 170, 255))
+        c.alpha_composite(layer)
+        d = ImageDraw.Draw(c)
+        d.rectangle([0, 0, CW, 24], fill=(0, 0, 0, 170))
+        d.text((10, 6), "Panggung hero di feed  |  " + caption, fill=(255, 255, 255))
+        frames.append(c.convert("RGB").quantize(colors=255, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE))
+        t += DT
+    path = OUT / "feed_stage_widow_scan.gif"
+    frames[0].save(path, save_all=True, append_images=frames[1:], duration=int(DT), loop=0, optimize=True)
+    print(path.name, len(frames), "frames", round(path.stat().st_size / 1024), "KB")
+
+
 if __name__ == "__main__":
     main()
     main2()
+    main3()

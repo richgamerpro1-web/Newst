@@ -32,6 +32,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -128,8 +130,8 @@ fun AssemblePixelStageOverlay(
         if (offsets[i] != o) offsets[i] = o
     }
 
-    // ---- Sentuhan: tap, angkat, seret, lempar.
-    val touchHandler = remember(states, react) {
+    // ---- Sentuhan: tap, angkat, seret, lempar (Black Widow juga bisa dibawa ke kartu feed).
+    val touchHandler = remember(states, react, controller) {
         object : HeroStageTouchHandler {
             private fun sceneOf(bounds: IntSize) = HeroStageMath.transform(
                 bounds.width.toFloat(), bounds.height.toFloat(),
@@ -185,6 +187,16 @@ fun AssemblePixelStageOverlay(
             override fun drag(position: Offset, bounds: IntSize) {
                 val i = memory.held
                 if (i < 0) return
+                val c = controller
+                if (c != null && HeroStageMath.canLeaveStage(states[i].def.id) && HeroStageMath.isCarriedOut(position.y)) {
+                    // Black Widow dibawa keluar panggung: HeroCarryLayer menggambarnya di bawah jari.
+                    c.carry = memory.stageRoot + position
+                    val hideY = -(states[i].def.anchor.y + 120).toFloat()
+                    throws[i] = throws[i].copy(y = hideY)
+                    setOffset(i, throws[i].x, hideY)
+                    return
+                }
+                if (c?.carry != null) c.carry = null
                 val t = sceneOf(bounds)
                 val anchor = states[i].def.anchor
                 val homeY = HeroStageMath.bodyCenterY(anchor.y, 0, floating[i])
@@ -201,6 +213,19 @@ fun AssemblePixelStageOverlay(
             override fun release(velocityPxPerMs: Offset, bounds: IntSize) {
                 val i = memory.held
                 if (i < 0) return
+                val c = controller
+                val carried = c?.carry
+                if (c != null && carried != null) {
+                    // Dilepas di luar panggung: pindai kartu di bawah jari (bila ada), lalu Widow kembali.
+                    c.carry = null
+                    c.cards.hit(carried)?.let { (id, rect) -> c.requestScan(id, rect) }
+                    val top = 10f - states[i].def.anchor.y
+                    throws[i] = HeroStageMath.Throw(x = throws[i].x, y = top, phase = HeroStageMath.ThrowPhase.AIR)
+                    setOffset(i, throws[i].x, top)
+                    react(i, AnimType.SPECIAL)
+                    memory.held = -1
+                    return
+                }
                 val t = sceneOf(bounds)
                 throws[i] = throws[i].copy(
                     vx = HeroStageMath.releaseVelocity(velocityPxPerMs.x, t.scale),
@@ -381,6 +406,7 @@ fun AssemblePixelStageOverlay(
             .clipToBounds()
             .background(backdropBrush)
             .heroStageTouch(touchHandler)
+            .onGloballyPositioned { memory.stageRoot = it.positionInRoot() }
             .testTag("assemble_pixel_stage_overlay"),
     ) {
         val current = bundle
@@ -505,6 +531,7 @@ fun AssemblePixelStageOverlay(
 
 /** Memori sentuhan & jadwal panggung (bukan state Compose: hanya dibaca/ditulis di sentuhan dan tick). */
 private class StageMemory(count: Int) {
+    var stageRoot = Offset.Zero
     var held = -1
     var grabDX = 0f
     var grabDY = 0f

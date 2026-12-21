@@ -250,4 +250,23 @@ object HeroStageMath {
 
     /** Pengali jeda aksi acak: malam / hemat baterai = dua kali lebih jarang. */
     fun cooldownFactor(night: Boolean, saver: Boolean): Float = if (night || saver) 2f else 1f
+
+    // ------------------------------------------------------------------ Black Widow memindai kartu
+    /** Lama denyut Widow's Bite di kartu, dan jeda sebelum detail kartu dibuka. */
+    const val SCAN_PULSE_MS = 700L
+    const val SCAN_OPEN_DELAY_MS = 450L
+
+    /** Hanya Black Widow yang bisa dibawa keluar panggung ke kartu feed. */
+    fun canLeaveStage(heroId: Int): Boolean = heroId == ID_BLACK_WIDOW
+
+    /** Jari di atas tepi atas panggung (y lokal panggung < 0): hero sedang dibawa ke feed. */
+    fun isCarriedOut(localY: Float): Boolean = localY < 0f
+
+    /** Frame maju lalu mundur (0..n-1..1) agar animasi berulang tanpa lompatan. */
+    fun pingPongFrame(elapsedMs: Long, frameMs: Int, count: Int): Int {
+        if (count <= 1) return 0
+        val period = 2 * count - 2
+        val i = ((elapsedMs.coerceAtLeast(0L) / frameMs.coerceAtLeast(1)) % period).toInt()
+        return if (i < count) i else period - i
+    }
 }

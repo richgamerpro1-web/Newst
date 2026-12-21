@@ -191,6 +191,7 @@ S = {
     "cap_throw": strip("hero_cap_throw", 45), "shield": strip("hero_shield_spin", 12),
     "portal": strip("hero_strange_portal", 75), "spidey": strip("hero_idle_spider_man", 53),
     "thor": strip("hero_idle_thor", 64), "iron": strip("hero_ironman_land", 42),
+    "aura": strip("hero_strange_aura", 75),
 }
 ASSEMBLE = [("falcon", 80), ("doctor_strange", 78), ("vision", 53), ("scarlet_witch", 59), ("war_machine", 57),
             ("spider_man", 53), ("iron_man", 42), ("hawkeye", 45), ("black_widow", 43), ("captain_america", 45),
@@ -465,5 +466,34 @@ def scene_intro():
     save_gif(frames, "swipe_intro_iron_man", "Buka Mode Swipe: Iron Man mendarat lalu jadi debu")
 
 
+def ping_pong(ms, frame_ms, count):
+    """Port of HeroStageMath.pingPongFrame."""
+    if count <= 1:
+        return 0
+    period = 2 * count - 2
+    i = int(max(0, ms) // frame_ms) % period
+    return i if i < count else period - i
+
+
+def scene_empty():
+    # StrangeAuraBadge(widthDp = 120): about 330 px of a 960 px deck on a phone -> same share of this preview.
+    k = pixel_scale(W * 330 / 960, 75, 1.0)
+    frames = []
+    for t in timeline(94 * 60):
+        c = BG.copy()
+        sprite(c, S["aura"][ping_pong(t, 60, 48)], k, 0, -80)
+        d = ImageDraw.Draw(c)
+        lines = [("Semua kartu semua sudah dilihat", (255, 255, 255)), ("Tekan Sync di beranda untuk promo baru.", (190, 190, 205))]
+        for j, (txt, col) in enumerate(lines):
+            w = d.textlength(txt)
+            d.text((CW / 2 - w / 2, CH / 2 + 10 + j * 22), txt, fill=col)
+        d.rounded_rectangle([CW / 2 - 80, CH / 2 + 62, CW / 2 + 80, CH / 2 + 94], radius=16, fill=(123, 97, 255))
+        w = d.textlength("Ulangi dari awal")
+        d.text((CW / 2 - w / 2, CH / 2 + 72), "Ulangi dari awal", fill=(255, 255, 255))
+        frames.append(c)
+    save_gif(frames, "swipe_empty_strange_aura", "Dek selesai: Doctor Strange beraura api emas")
+
+
 if __name__ == "__main__":
     scene_skip(); scene_save(); scene_undo(); scene_cancel(); scene_fast(); scene_assemble(); scene_intro()
+    scene_empty()

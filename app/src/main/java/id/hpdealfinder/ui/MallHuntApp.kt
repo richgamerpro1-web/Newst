@@ -22,6 +22,7 @@ import androidx.compose.animation.core.tween
 import id.hpdealfinder.ui.motion.MotionTokens
 import android.net.Uri
 import android.os.SystemClock
+import kotlinx.coroutines.delay
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -83,6 +84,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -120,6 +122,8 @@ import id.hpdealfinder.ui.components.AiSettingsSheet
 import id.hpdealfinder.ui.components.AssemblePixelStageOverlay
 import id.hpdealfinder.ui.components.HeroStageController
 import id.hpdealfinder.ui.components.HeroStageEvent
+import id.hpdealfinder.ui.components.HeroCarryLayer
+import id.hpdealfinder.ui.components.HeroStageMath
 import id.hpdealfinder.ui.components.PromoCard
 import id.hpdealfinder.ui.components.PromoDetailSheet
 import id.hpdealfinder.ui.components.SourceCodeExportDialog
@@ -308,6 +312,14 @@ fun MallHuntApp(viewModel: RadarViewModel) {
     LaunchedEffect(isSyncing) {
         if (isSyncing) heroStage.emit(HeroStageEvent.SyncStarted)
     }
+    // Black Widow dilepas di atas kartu: tunggu denyut Widow's Bite, lalu buka detail kartu itu.
+    val feedForScan by rememberUpdatedState(state.filteredFeed)
+    LaunchedEffect(heroStage) {
+        heroStage.scanRequests.collect { id ->
+            delay(HeroStageMath.SCAN_OPEN_DELAY_MS)
+            feedForScan.firstOrNull { it.id == id }?.let { viewModel.openDetail(it) }
+        }
+    }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -398,7 +410,8 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                     onCardClick = viewModel::openDetail,
                                     onToggleSave = viewModel::toggleSave,
                                     onUpdateStock = viewModel::updateStockStatus,
-                                    onOpenSource = openExternalUrl
+                                    onOpenSource = openExternalUrl,
+                                    cardRegistry = heroStage.cards
                                 )
                             }
                         } else {
@@ -736,6 +749,9 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                 }
             }
         )
+
+        // Black Widow yang dibawa keluar panggung + denyut pindai kartu (di atas feed, tanpa menangkap sentuhan).
+        HeroCarryLayer(controller = heroStage)
     }
 
     selectedPromo?.let { promo ->

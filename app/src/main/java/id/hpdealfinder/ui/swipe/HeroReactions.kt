@@ -26,6 +26,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import id.hpdealfinder.ui.components.HeroStageMath
 import id.hpdealfinder.ui.pixel.PixelSpriteSpec
 import kotlin.math.abs
 import kotlin.math.floor
@@ -177,6 +179,20 @@ internal fun AssembleReaction(trigger: Int, enabled: Boolean, modifier: Modifier
             )
         }
     }
+}
+
+/** Semua kartu sudah dilihat: Doctor Strange dengan api emas, diputar maju-mundur tanpa lompatan. */
+@Composable
+internal fun StrangeAuraBadge(widthDp: Int = 120, modifier: Modifier = Modifier) {
+    val spec = HeroSwipeAssets.STRANGE_AURA
+    val clockMs = rememberLoopClockMs()
+    val widthPx = with(LocalDensity.current) { widthDp.dp.toPx() }
+    HeroFrame(
+        spec = spec,
+        frame = HeroStageMath.pingPongFrame(clockMs, 60, spec.frameCount),
+        pixel = HeroReactionMath.pixelScale(widthPx, spec.frameWidth, 1f),
+        modifier = modifier
+    )
 }
 
 /** Saat Mode Swipe dibuka: Iron Man jatuh di kanan bawah, mendarat, berdiri, lalu menjadi debu. */

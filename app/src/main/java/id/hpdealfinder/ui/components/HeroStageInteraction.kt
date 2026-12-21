@@ -1,7 +1,12 @@
 package id.hpdealfinder.ui.components
 
+import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -35,9 +40,31 @@ sealed interface HeroStageEvent {
     data object SyncStarted : HeroStageEvent
 }
 
+/** Posisi kartu feed di layar (koordinat root), supaya hero yang dibawa keluar panggung tahu kartu di bawah jari. */
+class FeedCardRegistry {
+    private val rects = LinkedHashMap<String, Rect>()
+
+    fun update(id: String, rect: Rect) {
+        rects[id] = rect
+    }
+
+    fun remove(id: String) {
+        rects.remove(id)
+    }
+
+    /** Kartu di bawah titik [root] (koordinat root), atau null. */
+    fun hit(root: Offset): Pair<String, Rect>? =
+        rects.entries.firstOrNull { it.value.contains(root) }?.let { it.key to it.value }
+}
+
+/** Denyut Widow's Bite di atas kartu yang sedang dipindai. */
+data class HeroScan(val rect: Rect, val startedAtMs: Long)
+
 /**
  * Penghubung feed -> panggung hero. Feed mengirim event lewat [emit]; [scrollConnection] dipasang sebagai
  * nestedScroll di wadah feed sehingga lemparan feed terbaca tanpa mengubah kode list. Tidak menyimpan apa pun.
+ * Black Widow bisa dibawa keluar panggung ke kartu feed: [carry] = posisi jari (root) selama dibawa,
+ * [scan] = denyut di kartu, [scanRequests] = id kartu yang dipindai (lalu detailnya dibuka).
  */
 class HeroStageController {
     private val _events = MutableSharedFlow<HeroStageEvent>(
@@ -46,8 +73,25 @@ class HeroStageController {
     )
     val events: SharedFlow<HeroStageEvent> = _events.asSharedFlow()
 
+    val cards = FeedCardRegistry()
+
+    var carry by mutableStateOf<Offset?>(null)
+    var scan by mutableStateOf<HeroScan?>(null)
+
+    private val _scanRequests = MutableSharedFlow<String>(
+        extraBufferCapacity = 4,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    val scanRequests: SharedFlow<String> = _scanRequests.asSharedFlow()
+
     fun emit(event: HeroStageEvent) {
         _events.tryEmit(event)
+    }
+
+    /** Widow dilepas di atas kartu [id]: denyut di [rect], lalu feed membuka detail kartu itu. */
+    fun requestScan(id: String, rect: Rect) {
+        scan = HeroScan(rect, SystemClock.uptimeMillis())
+        _scanRequests.tryEmit(id)
     }
 
     val scrollConnection: NestedScrollConnection = object : NestedScrollConnection {

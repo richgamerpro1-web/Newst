@@ -65,6 +65,11 @@ seperti sebelumnya.
 | ![Spider-Man menarik kartu](avengers-13/anim/preview/swipe_cancel_spider_web.gif) | ![Petir Thor](avengers-13/anim/preview/swipe_fast_thor_bolt.gif) | ![Avengers Assemble](avengers-13/anim/preview/swipe_assemble.gif) | ![Iron Man mendarat](avengers-13/anim/preview/swipe_intro_iron_man.gif) |
 | Spider-Man menarik kartu kembali dengan jaring | Thor menyambar kartu dengan petir | 14 hero melompat bergelombang | Iron Man mendarat, berdiri, lalu jadi debu (41 frame) |
 
+| Semua kartu sudah dilihat |
+|---|
+| ![Doctor Strange beraura api emas](avengers-13/anim/preview/swipe_empty_strange_aura.gif) |
+| Doctor Strange beraura api emas, 48 frame dari sheet pengguna, diputar maju-mundur. Kalau "Hapus animasi" aktif, tampil emoji 🎉. |
+
 Keterangan:
 - GIF di atas adalah **simulasi**, bukan rekaman HP. GIF dirender di Python dengan strip PNG dan timeline yang sama
   dengan aplikasi ([`avengers-13/anim/make_swipe_previews.py`](avengers-13/anim/make_swipe_previews.py)).
@@ -91,8 +96,11 @@ Panggung 13 hero di atas navigasi bawah sekarang bisa disentuh dan ikut bereaksi
 | Sesekali (13–20 dtk) | **Duet** dua hero: perisai Cap memantul ke palu Thor, panah Hawkeye ditangkap Black Panther, repulsor Iron Man & War Machine, Wanda & Vision, kejar-kejaran Spider-Man & Falcon, portal Strange & Black Widow, adu kekuatan Hulk & Thor |
 | Malam (22.00–05.00) | Panggung lebih redup, hero lebih santai (aksi acak 2× lebih jarang, tanpa duet) |
 | Mode hemat daya / baterai ≤15% | Panggung 10 fps, tanpa ultimate dan duet otomatis. Label menunjukkan modenya. |
+| **Tahan Black Widow lalu seret ke atas, ke kartu promo** | Widow keluar panggung dan mengikuti jari dengan bidikan pixel. Kalau dilepas di atas kartu, Widow's Bite berdenyut di kartu itu, lalu detail promonya terbuka. Widow kembali ke panggung. |
 
 ![Angkat & lempar hero, duet, mode malam](avengers-13/anim/preview/feed_stage_lempar_duet.gif)
+
+![Black Widow memindai kartu promo](avengers-13/anim/preview/feed_stage_widow_scan.gif)
 
 Keterangan:
 - **Feed tetap berfungsi.** Panggung berbagi sentuhan dengan feed di bawahnya (`sharePointerInputWithSiblings`), jadi scroll dan tap kartu tetap jalan. Yang tidak diteruskan hanya tap yang mengenai hero, dan geseran saat hero sedang dipegang.

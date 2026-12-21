@@ -24,11 +24,13 @@ sesuai pose asli, dan tidak ada warna RGB baru.
 
 ![Angkat & lempar hero, duet, mode malam](preview/feed_stage_lempar_duet.gif)
 
+![Black Widow memindai kartu promo](preview/feed_stage_widow_scan.gif)
+
 **Reaksi di Mode Swipe** (simulasi; lihat [README utama](../../README.md#reaksi-hero-pixel-di-mode-swipe)):
 
-| Lewati | Simpan | Kembali | Batal | Lempar cepat | Tiap 10 simpanan | Saat dibuka |
-|---|---|---|---|---|---|---|
-| ![](preview/swipe_skip_war_machine.gif) | ![](preview/swipe_save_cap_shield.gif) | ![](preview/swipe_undo_strange_portal.gif) | ![](preview/swipe_cancel_spider_web.gif) | ![](preview/swipe_fast_thor_bolt.gif) | ![](preview/swipe_assemble.gif) | ![](preview/swipe_intro_iron_man.gif) |
+| Lewati | Simpan | Kembali | Batal | Lempar cepat | Tiap 10 simpanan | Saat dibuka | Dek selesai |
+|---|---|---|---|---|---|---|---|
+| ![](preview/swipe_skip_war_machine.gif) | ![](preview/swipe_save_cap_shield.gif) | ![](preview/swipe_undo_strange_portal.gif) | ![](preview/swipe_cancel_spider_web.gif) | ![](preview/swipe_fast_thor_bolt.gif) | ![](preview/swipe_assemble.gif) | ![](preview/swipe_intro_iron_man.gif) | ![](preview/swipe_empty_strange_aura.gif) |
 
 ## Isi
 
@@ -90,6 +92,7 @@ Spesifikasinya ada di `ui/swipe/HeroSwipeAssets.kt`:
 | `hero_cap_throw` | 1 | Captain America tanpa perisai: perisai dibuang, separuh kiri badan dicerminkan |
 | `hero_shield_spin` | 8 | perisai dipotong dari sprite Captain America, lalu diputar (dipipihkan dan dicerminkan) |
 | `hero_strange_portal` | 40 | sheet pengguna `sources/strange_portal_sheet.webp` (portal emas) |
+| `hero_strange_aura` | 48 | sheet pengguna `sources/strange_aura_sheet.webp` (frame 013–060, api emas; label nomor frame di tiap sel dibuang) |
 | `hero_ironman_land` | 41 | sheet pengguna `sources/ironman_land_dust_sheet.webp` (mendarat, berdiri, jadi debu) |
 
 **Cara sheet pengguna dirapikan:**

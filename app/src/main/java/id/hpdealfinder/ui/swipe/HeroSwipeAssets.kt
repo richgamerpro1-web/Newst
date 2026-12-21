@@ -34,6 +34,9 @@ object HeroSwipeAssets {
     /** Doctor Strange membuka portal emas (40 frame, dari sheet pengguna). */
     val STRANGE_PORTAL = PixelSpriteSpec(R.drawable.hero_strange_portal, 75, 60, IntArray(40) { 28 }, loop = false)
 
+    /** Doctor Strange dengan api emas yang naik (48 frame, dari sheet pengguna); diputar maju-mundur. */
+    val STRANGE_AURA = PixelSpriteSpec(R.drawable.hero_strange_aura, 75, 60, IntArray(48) { 60 }, loop = true)
+
     /** Iron Man mendarat, berdiri, lalu menjadi debu (41 frame, dari sheet pengguna). */
     val IRON_MAN_LAND = PixelSpriteSpec(R.drawable.hero_ironman_land, 42, 39, IntArray(41) { 70 }, loop = false)
 

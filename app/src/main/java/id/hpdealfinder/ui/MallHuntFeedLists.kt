@@ -73,6 +73,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -84,6 +85,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -108,6 +111,7 @@ import id.hpdealfinder.ui.components.AddManualSheet
 import id.hpdealfinder.ui.components.AiChatbotSheet
 import id.hpdealfinder.ui.components.AiSettingsSheet
 import id.hpdealfinder.ui.components.AssemblePixelStageOverlay
+import id.hpdealfinder.ui.components.FeedCardRegistry
 import id.hpdealfinder.ui.components.PromoCard
 import id.hpdealfinder.ui.components.PromoDetailSheet
 import id.hpdealfinder.ui.components.SourceCodeExportDialog
@@ -225,7 +229,9 @@ internal fun RadarFeedList(
     onCardClick: (PromoItem) -> Unit,
     onToggleSave: (PromoItem) -> Unit,
     onUpdateStock: (PromoItem, StockStatus) -> Unit,
-    onOpenSource: (String) -> Unit
+    onOpenSource: (String) -> Unit,
+    /** Bila diisi, tiap kartu melaporkan posisinya (dipakai Black Widow dari panggung hero untuk memindai kartu). */
+    cardRegistry: FeedCardRegistry? = null
 ) {
     val semantic = LocalMallHuntColors.current
     val emptyTitle = when (activeTab) {
@@ -326,6 +332,11 @@ internal fun RadarFeedList(
             contentType = { _, _ -> "promo_thread" }
         ) { index, promo ->
             val isNew = seenIds.add(promo.id)
+            if (cardRegistry != null) {
+                DisposableEffect(promo.id) {
+                    onDispose { cardRegistry.remove(promo.id) }
+                }
+            }
             PromoCard(
                 item = promo,
                 isSavedTab = false,
@@ -340,6 +351,13 @@ internal fun RadarFeedList(
                     .staggeredEntrance(index = if (index < 10) index else 0, animate = isNew)
                     .pressScale()
                     .pressTilt(maxDegrees = 3.5f)
+                    .then(
+                        if (cardRegistry != null) {
+                            Modifier.onGloballyPositioned { cardRegistry.update(promo.id, it.boundsInRoot()) }
+                        } else {
+                            Modifier
+                        }
+                    )
             )
         }
     }

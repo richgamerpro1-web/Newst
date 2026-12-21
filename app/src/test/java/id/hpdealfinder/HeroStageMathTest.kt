@@ -3,9 +3,14 @@ package id.hpdealfinder
 import id.hpdealfinder.pixelengine.data.CharacterCatalog
 import id.hpdealfinder.pixelengine.engine.AnimType
 import id.hpdealfinder.ui.AppTab
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import id.hpdealfinder.ui.components.FeedCardRegistry
 import id.hpdealfinder.ui.components.HeroStageMath
+import id.hpdealfinder.ui.swipe.HeroSwipeAssets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -201,5 +206,42 @@ class HeroStageMathTest {
         assertFalse("nilai baterai tak terbaca", HeroStageMath.batterySaver(Int.MIN_VALUE, charging = false, powerSaveMode = false))
         assertEquals(2f, HeroStageMath.cooldownFactor(night = true, saver = false), 0f)
         assertEquals(1f, HeroStageMath.cooldownFactor(night = false, saver = false), 0f)
+    }
+
+    @Test
+    fun onlyBlackWidowCanBeCarriedToTheFeed() {
+        assertTrue(HeroStageMath.canLeaveStage(HeroStageMath.ID_BLACK_WIDOW))
+        for (h in heroes) {
+            if (h.id != HeroStageMath.ID_BLACK_WIDOW) assertFalse(h.name, HeroStageMath.canLeaveStage(h.id))
+        }
+        assertTrue(HeroStageMath.isCarriedOut(-1f))
+        assertFalse(HeroStageMath.isCarriedOut(0f))
+        assertFalse(HeroStageMath.isCarriedOut(30f))
+    }
+
+    @Test
+    fun feedCardRegistryFindsTheCardUnderTheFinger() {
+        val reg = FeedCardRegistry()
+        reg.update("a", Rect(0f, 100f, 1080f, 400f))
+        reg.update("b", Rect(0f, 400f, 1080f, 700f))
+        assertEquals("a", reg.hit(Offset(500f, 250f))?.first)
+        assertEquals("b", reg.hit(Offset(10f, 699f))?.first)
+        assertNull("di atas kartu pertama", reg.hit(Offset(500f, 50f)))
+        reg.remove("a")
+        assertNull(reg.hit(Offset(500f, 250f)))
+        // Posisi diperbarui saat feed digulir.
+        reg.update("b", Rect(0f, 100f, 1080f, 400f))
+        assertEquals("b", reg.hit(Offset(500f, 250f))?.first)
+    }
+
+    @Test
+    fun pingPongLoopsWithoutJumps() {
+        val seq = (0 until 12).map { HeroStageMath.pingPongFrame(it * 60L, 60, 4) }
+        assertEquals(listOf(0, 1, 2, 3, 2, 1, 0, 1, 2, 3, 2, 1), seq)
+        val n = HeroSwipeAssets.STRANGE_AURA.frameCount
+        val frames = (0 until 400).map { HeroStageMath.pingPongFrame(it * 60L, 60, n) }
+        assertTrue(frames.zipWithNext().all { (a, b) -> kotlin.math.abs(a - b) <= 1 })
+        assertEquals(n - 1, frames.max())
+        assertEquals(0, HeroStageMath.pingPongFrame(5_000L, 60, 1))
     }
 }

@@ -8,6 +8,9 @@ hero_shield_spin     : the shield cut out of Captain America, 8-frame spin (as d
 hero_strange_portal  : Doctor Strange opening a portal, 40 frames (75x60), from the user's sheet
                        sources/strange_portal_sheet.webp (1125x900 = 10x10 cells upscaled 1.5x): downscaled by 1.5,
                        one 48-colour palette for all frames, hard alpha, bleed from the row above removed
+hero_strange_aura    : Doctor Strange with rising golden flames, 48 frames (75x60), frames 013-060 of the user's
+                       sheet sources/strange_aura_sheet.webp (same 1.5x layout as the portal sheet; the "001"
+                       frame-number labels in each cell's top-left corner are removed)
 hero_ironman_land    : Iron Man lands, stands, then turns to dust, 41 frames (42x39), from the user's sheet
                        sources/ironman_land_dust_sheet.webp (12 cells of 125 px per row, native pixel 3 px):
                        sampled per cell at the detected 3 px grid phase, hard alpha, one 48-colour palette
@@ -114,6 +117,26 @@ for k in range(20, 60):                       # arcs appear -> ring closes -> ru
             f[m] = 0
     frames.append(f)
 save_strip(quantize_frames(frames), "hero_strange_portal")
+
+# ---- Doctor Strange golden-flame aura (user sheet, same 10x10 / 1.5x layout, numbered cells)
+src = Image.open(ANIM / "sources/strange_aura_sheet.webp").convert("RGBA")
+small = np.array(src.resize((750, 600), Image.NEAREST))
+small[..., 3] = np.where(small[..., 3] >= 110, 255, 0)
+frames = []
+for k in range(12, 60):                       # frames 013..060: flames rise around him
+    r, c = divmod(k, 10)
+    f = small[r * 60:(r + 1) * 60, c * 75:(c + 1) * 75].copy()
+    lab, n = ndimage.label(f[..., 3] > 0, structure=np.ones((3, 3)))
+    total = (f[..., 3] > 0).sum()
+    for i in range(1, n + 1):
+        m = lab == i
+        ys, xs = np.where(m)
+        label_box = ys.max() < 11 and xs.max() < 22 and f[m][:, :3].max() < 90   # dark "013" digits
+        bleed = m[0].any() and m.sum() < 0.4 * total
+        if label_box or bleed:
+            f[m] = 0
+    frames.append(f)
+save_strip(quantize_frames(frames), "hero_strange_aura")
 
 # ---- Iron Man landing -> standing -> dust (user sheet, 125 px cells, native pixel 3 px)
 im = Image.open(ANIM / "sources/ironman_land_dust_sheet.webp").convert("RGBA")
