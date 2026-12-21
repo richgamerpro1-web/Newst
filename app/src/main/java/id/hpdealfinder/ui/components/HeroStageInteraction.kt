@@ -58,49 +58,101 @@ class HeroStageController {
     }
 }
 
+/** Sentuhan di panggung hero. Posisi dalam px panggung; [bounds] = ukuran panggung. */
+interface HeroStageTouchHandler {
+    /** Tap singkat. Kembalikan true bila mengenai hero (kartu di bawahnya tidak ikut terbuka). */
+    fun tap(position: Offset, bounds: IntSize): Boolean
+
+    /** Tahan lalu geser. Kembalikan true bila hero terangkat (feed tidak ikut tergulir selama dipegang). */
+    fun pickUp(position: Offset, bounds: IntSize): Boolean
+
+    fun drag(position: Offset, bounds: IntSize)
+
+    /** Jari dilepas: [velocityPxPerMs] = kecepatan lemparan (px layar / ms). */
+    fun release(velocityPxPerMs: Offset, bounds: IntSize)
+}
+
 /**
- * Tap di panggung yang tetap meneruskan sentuhan ke feed di bawahnya: geser/scroll sampai ke feed seperti biasa.
- * [onTap] menerima posisi dan ukuran panggung, lalu mengembalikan true bila mengenai hero. Hanya saat itu
- * "lepas jari" dikonsumsi, supaya kartu di bawah hero tidak ikut terbuka.
+ * Sentuhan panggung yang tetap meneruskan sentuhan ke feed di bawahnya (geser/scroll feed seperti biasa).
+ * Hanya tap yang mengenai hero dan hero yang sedang dipegang yang tidak diteruskan.
  */
-internal fun Modifier.heroTapPassThrough(onTap: (Offset, IntSize) -> Boolean): Modifier = this then HeroTapElement(onTap)
+internal fun Modifier.heroStageTouch(handler: HeroStageTouchHandler): Modifier = this then HeroTouchElement(handler)
 
-private data class HeroTapElement(val onTap: (Offset, IntSize) -> Boolean) : ModifierNodeElement<HeroTapNode>() {
-    override fun create(): HeroTapNode = HeroTapNode(onTap)
+private data class HeroTouchElement(val handler: HeroStageTouchHandler) : ModifierNodeElement<HeroTouchNode>() {
+    override fun create(): HeroTouchNode = HeroTouchNode(handler)
 
-    override fun update(node: HeroTapNode) {
-        node.onTap = onTap
+    override fun update(node: HeroTouchNode) {
+        node.handler = handler
     }
 }
 
-private class HeroTapNode(var onTap: (Offset, IntSize) -> Boolean) : Modifier.Node(), PointerInputModifierNode {
+private class HeroTouchNode(var handler: HeroStageTouchHandler) : Modifier.Node(), PointerInputModifierNode {
     private var downId: PointerId? = null
     private var downPos = Offset.Zero
     private var downTime = 0L
     private var moved = false
+    private var holding = false
+    private var lastPos = Offset.Zero
+    private var lastTime = 0L
+    private var velocity = Offset.Zero
+    private var lastBounds = IntSize.Zero
 
     override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
         // Main: tombol di dalam panggung (Pixel Worlds, label) sudah lebih dulu menangani sentuhannya.
         if (pass != PointerEventPass.Main) return
         val change = pointerEvent.changes.firstOrNull() ?: return
+        lastBounds = bounds
         if (change.changedToDownIgnoreConsumed()) {
             downId = change.id
             downPos = change.position
             downTime = change.uptimeMillis
+            lastPos = change.position
+            lastTime = change.uptimeMillis
+            velocity = Offset.Zero
             moved = false
+            holding = false
             return
         }
         if (change.id != downId) return
+        val slop = 10f * requireDensity().density
         if (change.pressed) {
-            if ((change.position - downPos).getDistance() > 10f * requireDensity().density) moved = true
+            val dt = (change.uptimeMillis - lastTime).coerceAtLeast(1L).toFloat()
+            velocity = velocity * 0.5f + ((change.position - lastPos) / dt) * 0.5f
+            lastPos = change.position
+            lastTime = change.uptimeMillis
+            if (holding) {
+                change.consume()
+                handler.drag(change.position, bounds)
+                return
+            }
+            if (!moved) {
+                val dist = (change.position - downPos).getDistance()
+                val held = change.uptimeMillis - downTime >= HeroStageMath.LONG_PRESS_MS
+                if (held && dist <= slop * 2f && !change.isConsumed && handler.pickUp(downPos, bounds)) {
+                    holding = true
+                    change.consume()
+                    handler.drag(change.position, bounds)
+                } else if (dist > slop) {
+                    moved = true
+                }
+            }
+            return
+        }
+        if (holding) {
+            change.consume()
+            handler.release(velocity, bounds)
+            holding = false
+            downId = null
             return
         }
         val quick = change.uptimeMillis - downTime <= 450L
-        if (!moved && quick && !change.isConsumed && onTap(change.position, bounds)) change.consume()
+        if (!moved && quick && !change.isConsumed && handler.tap(change.position, bounds)) change.consume()
         downId = null
     }
 
     override fun onCancelPointerInput() {
+        if (holding) handler.release(Offset.Zero, lastBounds)
+        holding = false
         downId = null
     }
 

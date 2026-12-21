@@ -22,6 +22,8 @@ sesuai pose asli, dan tidak ada warna RGB baru.
 
 ![Panggung hero di feed](preview/feed_stage_interaksi.gif)
 
+![Angkat & lempar hero, duet, mode malam](preview/feed_stage_lempar_duet.gif)
+
 **Reaksi di Mode Swipe** (simulasi; lihat [README utama](../../README.md#reaksi-hero-pixel-di-mode-swipe)):
 
 | Lewati | Simpan | Kembali | Batal | Lempar cepat | Tiap 10 simpanan | Saat dibuka |

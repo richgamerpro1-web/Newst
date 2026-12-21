@@ -87,9 +87,15 @@ Panggung 13 hero di atas navigasi bawah sekarang bisa disentuh dan ikut bereaksi
 | Pindah tab | Penjaga tab beraksi: Semua → Iron Man, Mall → Black Panther, Promo → Black Widow, Gratisan → Hulk, AI → Vision, Tersimpan → Captain America |
 | Sinkronisasi dimulai | Thor menyambar |
 | Setiap hari | Ultimate otomatis dimainkan oleh **hero hari ini**, dengan label "Hero hari ini: …". Ke-13 hero mendapat giliran dalam 13 hari. |
+| **Tahan hero ±0,3 dtk lalu seret** | Hero terangkat; feed tidak ikut tergulir selama hero dipegang. Saat dilepas, hero terlempar. Hero berdiri jatuh kena gravitasi, memantul, mendarat dengan hentakan, lalu berjalan pulang. Hero melayang ditarik pegas kembali ke posisinya. |
+| Sesekali (13–20 dtk) | **Duet** dua hero: perisai Cap memantul ke palu Thor, panah Hawkeye ditangkap Black Panther, repulsor Iron Man & War Machine, Wanda & Vision, kejar-kejaran Spider-Man & Falcon, portal Strange & Black Widow, adu kekuatan Hulk & Thor |
+| Malam (22.00–05.00) | Panggung lebih redup, hero lebih santai (aksi acak 2× lebih jarang, tanpa duet) |
+| Mode hemat daya / baterai ≤15% | Panggung 10 fps, tanpa ultimate dan duet otomatis. Label menunjukkan modenya. |
+
+![Angkat & lempar hero, duet, mode malam](avengers-13/anim/preview/feed_stage_lempar_duet.gif)
 
 Keterangan:
-- **Feed tetap berfungsi.** Panggung berbagi sentuhan dengan feed di bawahnya (`sharePointerInputWithSiblings`), jadi scroll dan tap kartu tetap jalan. Hanya tap yang mengenai hero yang tidak diteruskan ke kartu.
+- **Feed tetap berfungsi.** Panggung berbagi sentuhan dengan feed di bawahnya (`sharePointerInputWithSiblings`), jadi scroll dan tap kartu tetap jalan. Yang tidak diteruskan hanya tap yang mengenai hero, dan geseran saat hero sedang dipegang.
 - **Reaksi otomatis** mati bila "Hapus animasi" aktif.
 - **Kode:** `ui/components/HeroStageInteraction.kt` dan `HeroStageMath.kt` (diuji di `HeroStageMathTest`).
 - **GIF di atas simulasi**, dirender dari atlas yang sama dengan aplikasi

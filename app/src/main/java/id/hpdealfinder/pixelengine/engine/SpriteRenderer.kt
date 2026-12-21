@@ -18,6 +18,9 @@ import kotlin.math.roundToInt
 /**
  * Renderer scene pixel-perfect: satu Canvas menggambar seluruh 13 karakter
  * dengan FilterQuality.None, scale integer, dan IntOffset.
+ *
+ * [extraOffsetOf] (px scene, per id karakter) menggeser figur di luar travel animasinya, misalnya saat hero
+ * diangkat/dilempar di panggung feed. Baca state Compose di dalamnya agar Canvas menggambar ulang saat berubah.
  */
 @Composable
 fun SpriteScene(
@@ -26,6 +29,7 @@ fun SpriteScene(
     sceneSize: SceneSize,
     modifier: Modifier = Modifier,
     showAnchors: Boolean = false,
+    extraOffsetOf: (characterId: Int) -> IntOffset = { IntOffset.Zero },
 ) {
     val ordered = rememberOrdered(states)
 
@@ -44,6 +48,7 @@ fun SpriteScene(
                 scale = scale,
                 originX = originX,
                 originY = originY,
+                extra = extraOffsetOf(state.def.id),
             )
         }
 
@@ -55,6 +60,7 @@ fun SpriteScene(
                 originX = originX,
                 originY = originY,
                 showAnchors = showAnchors,
+                extra = extraOffsetOf(state.def.id),
             )
         }
     }
@@ -65,15 +71,16 @@ private fun DrawScope.drawGroundShadow(
     scale: Int,
     originX: Int,
     originY: Int,
+    extra: IntOffset = IntOffset.Zero,
 ) {
     val def = state.def
     val isFloating = state.current.pivot.y < 0.7f
     val floorY = if (isFloating) 138 else def.anchor.y
-    val lift = (floorY - (def.anchor.y + state.travel.y)).coerceAtLeast(0)
+    val lift = (floorY - (def.anchor.y + state.travel.y + extra.y)).coerceAtLeast(0)
     val shadowW = ((if (def.id == 10) 26 else 18) - lift / 12).coerceAtLeast(10) * scale
     val shadowH = (if (isFloating) 2 else 3) * scale
     val alpha = if (isFloating) 0.22f else 0.42f
-    val cx = originX + (def.anchor.x + state.travel.x) * scale
+    val cx = originX + (def.anchor.x + state.travel.x + extra.x) * scale
     val cy = originY + floorY * scale
     drawRect(
         color = Color.Black.copy(alpha = alpha),
@@ -89,6 +96,7 @@ private fun DrawScope.drawCharacter(
     originX: Int,
     originY: Int,
     showAnchors: Boolean,
+    extra: IntOffset = IntOffset.Zero,
 ) {
     val def = state.def
     val anim = state.current
@@ -99,8 +107,8 @@ private fun DrawScope.drawCharacter(
     val dstW = anim.frameWidth * unit
     val dstH = anim.frameHeight * unit
 
-    val anchorX = originX + def.anchor.x * scale + state.travel.x * scale
-    val anchorY = originY + def.anchor.y * scale + state.travel.y * scale
+    val anchorX = originX + def.anchor.x * scale + (state.travel.x + extra.x) * scale
+    val anchorY = originY + def.anchor.y * scale + (state.travel.y + extra.y) * scale
 
     val x = anchorX - (anim.pivot.x * dstW).roundToInt()
     val y = anchorY - (anim.pivot.y * dstH).roundToInt()

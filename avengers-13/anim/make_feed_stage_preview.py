@@ -3,7 +3,7 @@
 SIMULATION rendered in Python, not a phone recording: the 13 atlases the app ships (app/src/main/assets/atlas,
 80x80 cells, one row per animation), positions/pivots/z-order from CharacterCatalog, the CharacterAnimState
 frame/hold/travel logic and the tap/feed reactions of HeroStageMath. Particle VFX are not drawn.
-Output: avengers-13/anim/preview/feed_stage_interaksi.gif
+Output: avengers-13/anim/preview/feed_stage_interaksi.gif, feed_stage_lempar_duet.gif
 """
 import math
 from pathlib import Path
@@ -61,6 +61,7 @@ class Hero:
             "ULTIMATE": Anim("ULTIMATE", 4, 12, ut, False, holds={2: 3, 7: 2}),
         }
         self.play("IDLE")
+        self.th = [0.0, 0.0, 0.0, 0.0, "HOME", 0]   # x, y, vx, vy, phase, bounces (HeroStageMath.Throw)
 
     def play(self, typ):
         self.cur = self.anims[typ]
@@ -100,25 +101,30 @@ class Hero:
             self.travel = {FB: (d, 0), SIDE: (-d, 0), HOP: (0, -d)}[a.mode]
 
     def center(self):
-        x = self.ax + self.travel[0]
-        y = (self.ay + self.travel[1]) if self.floating else (self.ay + self.travel[1] - 30)
+        x = self.ax + self.travel[0] + self.th[0]
+        y = ((self.ay + self.travel[1]) if self.floating else (self.ay + self.travel[1] - 30)) + self.th[1]
         return x, y
+
+    def off(self):
+        return int(round(self.th[0])), int(round(self.th[1]))
 
     def draw(self, canvas, ox, oy):
         a = self.cur
         fr = self.atlas.crop((self.frame * CELL, a.row * CELL, (self.frame + 1) * CELL, (a.row + 1) * CELL))
         fr = fr.resize((CELL * S, CELL * S), Image.NEAREST)
         piv = (0.5, 0.5) if self.floating else (0.5, 0.9)
-        x = ox + (self.ax + self.travel[0]) * S - int(piv[0] * CELL * S + 0.5)
-        y = oy + (self.ay + self.travel[1]) * S - int(piv[1] * CELL * S + 0.5)
+        ex, ey = self.off()
+        x = ox + (self.ax + self.travel[0] + ex) * S - int(piv[0] * CELL * S + 0.5)
+        y = oy + (self.ay + self.travel[1] + ey) * S - int(piv[1] * CELL * S + 0.5)
         canvas.alpha_composite(fr, (x, y)) if x >= 0 and y >= 0 else paste_clipped(canvas, fr, x, y)
 
     def shadow(self, d, ox, oy):
         floor = 138 if self.floating else self.ay
-        lift = max(0, floor - (self.ay + self.travel[1]))
+        ex, ey = self.off()
+        lift = max(0, floor - (self.ay + self.travel[1] + ey))
         w = max(10, (26 if self.id == 10 else 18) - lift // 12) * S
         h = (2 if self.floating else 3) * S
-        cx = ox + (self.ax + self.travel[0]) * S
+        cx = ox + (self.ax + self.travel[0] + ex) * S
         cy = oy + floor * S
         d.rectangle([cx - w // 2, cy, cx + w // 2, cy + h], fill=(0, 0, 0, 56 if self.floating else 107))
 
@@ -237,5 +243,137 @@ def main():
     print(path.name, len(frames), "frames", round(path.stat().st_size / 1024), "KB")
 
 
+# ------------------------------------------------------------------ scenario 2: angkat & lempar, duet, malam
+G, WALK, KEEP, MINB, MAXB, SK, SC, EDGE, SKY = 0.0016, 0.07, 0.38, 0.18, 3, 0.00004, 0.009, 8, 10
+
+
+def step_throw(th, dt, floating, ax, ay):
+    """Port of HeroStageMath.stepThrow (same constants, 16 ms substeps)."""
+    x, y, vx, vy, ph, b = th
+    if ph in ("HOME", "HELD"):
+        return th, False
+    landed = False
+    min_x, max_x, min_y = EDGE - ax, SCENE_W - EDGE - ax, SKY - ay
+    left = min(max(dt, 0), 100)
+    while left > 0 and ph != "HOME":
+        d = min(16, left)
+        left -= d
+        if ph == "RETURN":
+            st = WALK * d
+            if abs(x) <= st:
+                x, ph = 0.0, "HOME"
+            else:
+                x -= st * (1 if x > 0 else -1)
+            continue
+        if floating:
+            vx += (-SK * x - SC * vx) * d
+            vy += (-SK * y - SC * vy) * d
+        else:
+            vy += G * d
+        x += vx * d
+        y += vy * d
+        if x < min_x: x, vx = min_x, abs(vx) * 0.5
+        if x > max_x: x, vx = max_x, -abs(vx) * 0.5
+        if y < min_y: y, vy = min_y, abs(vy) * 0.3
+        if floating:
+            max_y = (SCENE_H - SKY) - ay
+            if y > max_y: y, vy = max_y, -abs(vy) * 0.3
+            if abs(x) < 0.6 and abs(y) < 0.6 and abs(vx) < 0.02 and abs(vy) < 0.02:
+                x = y = vx = vy = 0.0
+                ph = "HOME"
+        elif y >= 0 and vy > 0:
+            y = 0.0
+            if vy > MINB and b < MAXB:
+                vy, vx, b = -vy * KEEP, vx * 0.7, b + 1
+            else:
+                vx = vy = 0.0
+                ph, landed = "RETURN", True
+    return [x, y, vx, vy, ph, b], landed
+
+
+# (hold_ms, pick_ms, release_ms, heroId, drag_to (x, y) px scene, release velocity px scene/ms)
+GRABS = [(700, 1050, 1650, 8, (55, -70), (0.35, -0.45)), (4300, 4650, 5250, 5, (-70, 45), (-0.9, 0.35))]
+EVENTS2 = [
+    (300, "Tahan hero ~0,3 dtk lalu seret: hero terangkat, feed tidak ikut tergulir"),
+    (1650, "Lepas: dilempar, memantul, mendarat (hentakan), lalu jalan pulang"),
+    (4300, "Hero melayang (Vision) juga bisa diangkat..."),
+    (5250, "...dan ditarik pegas kembali ke posisinya"),
+    (6800, "Duet: perisai Cap memantul ke palu Thor"),
+    (8200, "Duet: panah Hawkeye ditangkap Black Panther"),
+    (9500, "Malam (22.00-05.00): panggung redup, hero santai"),
+]
+DUET_EVENTS = [(6800, 8, "ATTACK", 9, "SPECIAL", 320), (8200, 6, "ATTACK", 13, "SPECIAL", 260)]
+TOTAL2 = 11000
+
+
+def ease(u):
+    u = min(1.0, max(0.0, u))
+    return 1 - (1 - u) ** 3
+
+
+def main2():
+    for h in HEROES:
+        h.play("IDLE")
+        h.th = [0.0, 0.0, 0.0, 0.0, "HOME", 0]
+    frames, caption, t = [], "", 0.0
+    caps = list(EVENTS2)
+    pending = []
+    while t <= TOTAL2:
+        while caps and caps[0][0] <= t:
+            caption = caps.pop(0)[1]
+        for (ms, lead, la, partner, pa, delay) in DUET_EVENTS:
+            if ms <= t < ms + DT:
+                BY_ID[lead].play(la)
+                pending.append((ms + delay, partner, pa))
+        for p in list(pending):
+            if p[0] <= t:
+                BY_ID[p[1]].play(p[2])
+                pending.remove(p)
+        finger = None
+        for (hold, pick, rel, hid, to, vel) in GRABS:
+            h = BY_ID[hid]
+            if hold <= t < pick:
+                finger = h.center()
+            elif pick <= t < rel:
+                if h.th[4] != "HELD":
+                    h.th = [0.0, 0.0, 0.0, 0.0, "HELD", 0]
+                    h.play("IDLE")
+                u = ease((t - pick) / (rel - pick))
+                h.th[0], h.th[1] = to[0] * u, to[1] * u
+                finger = h.center()
+            elif rel <= t < rel + DT:
+                h.th = [h.th[0], h.th[1], vel[0], vel[1], "AIR", 0]
+        for h in HEROES:
+            h.advance(DT)
+            if h.th[4] in ("AIR", "RETURN"):
+                h.th, landed = step_throw(h.th, DT, h.floating, h.ax, h.ay)
+                if landed:
+                    h.play("ATTACK")
+                elif h.th[4] == "RETURN" and h.cur.typ == "IDLE":
+                    h.play("MOVEMENT")
+        c = feed_layer(t, None)
+        d = ImageDraw.Draw(c)
+        for h in ORDERED:
+            h.shadow(d, OX, OY)
+        for h in ORDERED:
+            h.draw(c, OX, OY)
+        if t >= 9500:
+            tint = Image.new("RGBA", (CW, CH - STAGE_Y + 20), (0, 10, 30, 61))
+            c.alpha_composite(tint, (0, STAGE_Y - 20))
+            d = ImageDraw.Draw(c)
+        if finger:
+            fx, fy = OX + finger[0] * S, OY + finger[1] * S
+            d.ellipse([fx - 16, fy - 16, fx + 16, fy + 16], outline=(255, 255, 255, 255), width=3)
+            d.ellipse([fx - 4, fy - 4, fx + 4, fy + 4], outline=(255, 255, 255, 255), width=2)
+        d.rectangle([0, 0, CW, 24], fill=(0, 0, 0, 170))
+        d.text((10, 6), "Panggung hero di feed  |  " + caption, fill=(255, 255, 255))
+        frames.append(c.convert("RGB").quantize(colors=255, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE))
+        t += DT
+    path = OUT / "feed_stage_lempar_duet.gif"
+    frames[0].save(path, save_all=True, append_images=frames[1:], duration=int(DT), loop=0, optimize=True)
+    print(path.name, len(frames), "frames", round(path.stat().st_size / 1024), "KB")
+
+
 if __name__ == "__main__":
     main()
+    main2()
