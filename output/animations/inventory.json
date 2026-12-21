@@ -1,0 +1,1031 @@
+{
+ "originals": [
+  {
+   "file": "dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png",
+   "bytes": 41965,
+   "sha256": "456fdadca535bc932a68c657e8aea023d90804a129dd4754ce1c3e5127c729cf",
+   "width": 362,
+   "height": 294,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 58500,
+   "semi_transparent_px": 32510,
+   "opaque_px": 15418
+  },
+  {
+   "file": "avengers-13/atlas.png",
+   "bytes": 69047,
+   "sha256": "5ea4dba40730a98d2a0533a6b7c97b6b0ccf94bbdf2938598a469b450412e49e",
+   "width": 2048,
+   "height": 2048,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 3725152,
+   "semi_transparent_px": 45396,
+   "opaque_px": 423756
+  },
+  {
+   "file": "avengers-13/black-panther.png",
+   "bytes": 1677,
+   "sha256": "fc8d67df099373aa3db76bb0e7a85d414bbc39be7a9c3ae7e30ddca3fd3c5dc5",
+   "width": 164,
+   "height": 216,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 26000,
+   "semi_transparent_px": 128,
+   "opaque_px": 9296
+  },
+  {
+   "file": "avengers-13/black-widow.png",
+   "bytes": 2074,
+   "sha256": "4a508a75e2673d89024c7313642c7e6da60cb4887218724d9458f4b1a99215ec",
+   "width": 172,
+   "height": 236,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 29936,
+   "semi_transparent_px": 32,
+   "opaque_px": 10624
+  },
+  {
+   "file": "avengers-13/captain-america.png",
+   "bytes": 2463,
+   "sha256": "65c61fbfc303abc77b49072d9877aee3ba9570f73949551394ab9282f8eef553",
+   "width": 180,
+   "height": 240,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 29808,
+   "semi_transparent_px": 0,
+   "opaque_px": 13392
+  },
+  {
+   "file": "avengers-13/doctor-strange.png",
+   "bytes": 8034,
+   "sha256": "e387f9d2c987d46ec7ccb956c07e8cfa9815a66d036eb5f17768ae60c72bab92",
+   "width": 312,
+   "height": 272,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 50048,
+   "semi_transparent_px": 9136,
+   "opaque_px": 25680
+  },
+  {
+   "file": "avengers-13/falcon.png",
+   "bytes": 3295,
+   "sha256": "cb17b6e95fab1b0253deceb2dda6b314cd077c0fad713517b4f87fd62f79859b",
+   "width": 320,
+   "height": 276,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 69104,
+   "semi_transparent_px": 0,
+   "opaque_px": 19216
+  },
+  {
+   "file": "avengers-13/hawkeye.png",
+   "bytes": 1975,
+   "sha256": "d34b4b51710d9ba39d3fffc569e8eb33d1303030f72a823eb9246a59f1a4fcfc",
+   "width": 180,
+   "height": 220,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 28144,
+   "semi_transparent_px": 160,
+   "opaque_px": 11296
+  },
+  {
+   "file": "avengers-13/hulk.png",
+   "bytes": 2798,
+   "sha256": "dd4ab3f8627549cfe16812d4674ce94b1bf0422f5b98b43192b4dc55b688fcb2",
+   "width": 216,
+   "height": 284,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 41504,
+   "semi_transparent_px": 320,
+   "opaque_px": 19520
+  },
+  {
+   "file": "avengers-13/iron-man.png",
+   "bytes": 2405,
+   "sha256": "918b2f1424ac611b049826a1da45d93cf367f282d1df0c03234218e80f6d9d68",
+   "width": 168,
+   "height": 196,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 23440,
+   "semi_transparent_px": 240,
+   "opaque_px": 9248
+  },
+  {
+   "file": "avengers-13/scarlet-witch.png",
+   "bytes": 6406,
+   "sha256": "3fe337578f3ff97d9175616534a6371d5effc29460514fd65a33fd46e6191593",
+   "width": 236,
+   "height": 260,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 40336,
+   "semi_transparent_px": 4784,
+   "opaque_px": 16240
+  },
+  {
+   "file": "avengers-13/spider-man.png",
+   "bytes": 2038,
+   "sha256": "08877f9830f99e8c00070a11b1e5ce20c848fab4e7cd1365e6419b1673713097",
+   "width": 212,
+   "height": 212,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 35136,
+   "semi_transparent_px": 0,
+   "opaque_px": 9808
+  },
+  {
+   "file": "avengers-13/thor.png",
+   "bytes": 7137,
+   "sha256": "e24fed961e6552c4af34b1c4bcb9ea08d242c587e897806d174ef091b873781a",
+   "width": 256,
+   "height": 252,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 45056,
+   "semi_transparent_px": 4464,
+   "opaque_px": 14992
+  },
+  {
+   "file": "avengers-13/vision.png",
+   "bytes": 2515,
+   "sha256": "3f1edc4276b28b96e151502be49b5794c34cefeb24a78782448840b1f13b347e",
+   "width": 212,
+   "height": 232,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 31744,
+   "semi_transparent_px": 0,
+   "opaque_px": 17440
+  },
+  {
+   "file": "avengers-13/war-machine.png",
+   "bytes": 3658,
+   "sha256": "5dcd0f95d34cd663c46768f9853e70f6eaec71da5bbe76fdadeda062e427fd41",
+   "width": 228,
+   "height": 192,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 31280,
+   "semi_transparent_px": 912,
+   "opaque_px": 11584
+  },
+  {
+   "file": "heroes/black-panther.png",
+   "bytes": 6761,
+   "sha256": "73c05e5b5f1439c7366b2d61c0e91f553d60a36c99731556fdf4e978e753c127",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 963760,
+   "semi_transparent_px": 1152,
+   "opaque_px": 83664
+  },
+  {
+   "file": "heroes/black-widow.png",
+   "bytes": 7152,
+   "sha256": "96817654e64a7fa4de0a08d394984fe35c30c1909e1da405fa99606493747914",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 952672,
+   "semi_transparent_px": 288,
+   "opaque_px": 95616
+  },
+  {
+   "file": "heroes/captain-america.png",
+   "bytes": 7846,
+   "sha256": "fa0db98998596fe30ebfabc6a742f2fdee639bdba7d66ba02025f01aef96e51b",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 928048,
+   "semi_transparent_px": 0,
+   "opaque_px": 120528
+  },
+  {
+   "file": "heroes/doctor-strange.png",
+   "bytes": 13822,
+   "sha256": "1f1ff9e21b02144a1b5d711bdd0c221eaf6781f12977a130df89dfb204e22503",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 735232,
+   "semi_transparent_px": 82224,
+   "opaque_px": 231120
+  },
+  {
+   "file": "heroes/falcon.png",
+   "bytes": 9172,
+   "sha256": "2e4cee47c5e5cbe7bad4ac89b899d05f5d98f0c8134e0660bc83a8d4527c1584",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 875632,
+   "semi_transparent_px": 0,
+   "opaque_px": 172944
+  },
+  {
+   "file": "heroes/hawkeye.png",
+   "bytes": 7159,
+   "sha256": "0894fa69835c7992211cee22c42b2e3c97f6c329a5919f9efb02f12cd5b746a0",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 945472,
+   "semi_transparent_px": 1440,
+   "opaque_px": 101664
+  },
+  {
+   "file": "heroes/hulk.png",
+   "bytes": 8267,
+   "sha256": "b850564f71654ba83d40986d701c9ed7898b2df51d7bcdf1b84eabdfed112009",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 870016,
+   "semi_transparent_px": 2880,
+   "opaque_px": 175680
+  },
+  {
+   "file": "heroes/iron-man.png",
+   "bytes": 7341,
+   "sha256": "a46397c09d58dee7e422bc26ba6a25a61b4512ba380d5144effe495b6b0bdc10",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 963184,
+   "semi_transparent_px": 2160,
+   "opaque_px": 83232
+  },
+  {
+   "file": "heroes/scarlet-witch.png",
+   "bytes": 11868,
+   "sha256": "b1c713282747220ba0545fdd66d39a0320f9936cfef715cf10492d409f1bc2fa",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 859360,
+   "semi_transparent_px": 43056,
+   "opaque_px": 146160
+  },
+  {
+   "file": "heroes/spider-man.png",
+   "bytes": 7200,
+   "sha256": "71f5cab658f96bc84e77139557ff38d4506290001df55a3f168ddd5ec7894222",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 960304,
+   "semi_transparent_px": 0,
+   "opaque_px": 88272
+  },
+  {
+   "file": "heroes/thor.png",
+   "bytes": 12360,
+   "sha256": "fd20b311865fe8380656686d83f1450e65c7104ebc0bec6cc4402593386dc34f",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 873472,
+   "semi_transparent_px": 40176,
+   "opaque_px": 134928
+  },
+  {
+   "file": "heroes/vision.png",
+   "bytes": 7857,
+   "sha256": "924a210d2c6b6d97b7c4f031ebb0d7d11002f7a0a292e87b7bc742ca67036121",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 891616,
+   "semi_transparent_px": 0,
+   "opaque_px": 156960
+  },
+  {
+   "file": "heroes/war-machine.png",
+   "bytes": 8628,
+   "sha256": "e6f591d2da0441c151897379cb001313695f4f629f90a7fd2429f01f8e36fbed",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 936112,
+   "semi_transparent_px": 8208,
+   "opaque_px": 104256
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/black-panther/badan.png",
+   "bytes": 916,
+   "sha256": "e78f8cf4a6bea288f34156507d001be44ae5df1f008803bb24306f1c4282f8e8",
+   "width": 29,
+   "height": 53,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 966,
+   "semi_transparent_px": 1,
+   "opaque_px": 570
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/black-panther/bayangan.png",
+   "bytes": 247,
+   "sha256": "8b0d0404d2bd26bcfd1ceb04052ba43622509e2673c508a8e404abbc3eeab877",
+   "width": 29,
+   "height": 16,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 232,
+   "semi_transparent_px": 42,
+   "opaque_px": 190
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/black-widow/badan.png",
+   "bytes": 1205,
+   "sha256": "9b4eebf6b2341b5ce0f19287c21a1d59f2d1fe178a16c2fbf593a2e43ccba9c0",
+   "width": 31,
+   "height": 45,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 740,
+   "semi_transparent_px": 0,
+   "opaque_px": 655
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/black-widow/bayangan.png",
+   "bytes": 271,
+   "sha256": "c8e95f7b43c5b5eb840a64336ccf5821fc6c38f230f92c1fe4c02afa5ee501c6",
+   "width": 31,
+   "height": 17,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 265,
+   "semi_transparent_px": 43,
+   "opaque_px": 219
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/captain-america/badan.png",
+   "bytes": 1521,
+   "sha256": "7ea4a85299bc65d8f01aaf1e4f835ba0e0978504ec0a817eb07610fa862c0e99",
+   "width": 33,
+   "height": 46,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 699,
+   "semi_transparent_px": 0,
+   "opaque_px": 819
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/captain-america/bayangan.png",
+   "bytes": 262,
+   "sha256": "3d31c957381ca9d5a84e0ec3ac769e09e374e41e5ea23033d2e4d5ba5117784a",
+   "width": 33,
+   "height": 18,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 277,
+   "semi_transparent_px": 30,
+   "opaque_px": 287
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/doctor-strange/badan.png",
+   "bytes": 7377,
+   "sha256": "2c216bc4fe64d132270d7044aba6e5ece0a0a6915e408b42d5369da012c4502a",
+   "width": 65,
+   "height": 63,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 1099,
+   "semi_transparent_px": 1494,
+   "opaque_px": 1502
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/doctor-strange/bayangan.png",
+   "bytes": 339,
+   "sha256": "c79002809fe440590e5d2406f6fb00d87cdf0b614d6c48f6f270bb1973a32ad3",
+   "width": 65,
+   "height": 19,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 734,
+   "semi_transparent_px": 58,
+   "opaque_px": 443
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/falcon/badan.png",
+   "bytes": 2053,
+   "sha256": "fcc58bd5b9d530ee5f839ff5beda32889dd5fe112205f7af9f1cb146448e4c19",
+   "width": 69,
+   "height": 58,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 2801,
+   "semi_transparent_px": 0,
+   "opaque_px": 1201
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/falcon/bayangan.png",
+   "bytes": 373,
+   "sha256": "70e996710ef2ab8aff17e37c5b8a3aa3c74f38dec17879c21fbb2d5dacf31b6d",
+   "width": 69,
+   "height": 21,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 972,
+   "semi_transparent_px": 81,
+   "opaque_px": 396
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/hawkeye/badan.png",
+   "bytes": 1142,
+   "sha256": "9f69753f32f5bc94a442a8d9712db0cfe913d7c696235e6f0698ba43f433823a",
+   "width": 33,
+   "height": 41,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 657,
+   "semi_transparent_px": 0,
+   "opaque_px": 696
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/hawkeye/bayangan.png",
+   "bytes": 232,
+   "sha256": "95e702c0d01ee9264f15d6c8a783a4fd560cb476fc3d56ccfe55e88e3dd15ee6",
+   "width": 32,
+   "height": 16,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 236,
+   "semi_transparent_px": 40,
+   "opaque_px": 236
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/hulk/badan.png",
+   "bytes": 1633,
+   "sha256": "b597a4c966be9ff531d171f9690ea3462dd22f63ce5397081e54e2cc4fd9b3fa",
+   "width": 41,
+   "height": 56,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 1102,
+   "semi_transparent_px": 8,
+   "opaque_px": 1186
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/hulk/bayangan.png",
+   "bytes": 316,
+   "sha256": "5ae9e974c1f4706ac36fd6f1762f868a0dfafab16149b801511c441f357fdca2",
+   "width": 41,
+   "height": 22,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 434,
+   "semi_transparent_px": 58,
+   "opaque_px": 410
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/iron-man/badan.png",
+   "bytes": 1457,
+   "sha256": "cb5961ec474a40d0d59258b810ff87df9192da45b96e8da54d05fa7a04512a76",
+   "width": 30,
+   "height": 33,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 449,
+   "semi_transparent_px": 0,
+   "opaque_px": 541
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/iron-man/bayangan.png",
+   "bytes": 211,
+   "sha256": "1c20ba5ba65a218be68019181d97a0dcbf6d87819da075e4baad9477b766cea8",
+   "width": 30,
+   "height": 13,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 166,
+   "semi_transparent_px": 39,
+   "opaque_px": 185
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/scarlet-witch/badan.png",
+   "bytes": 6941,
+   "sha256": "5cdd70d7d856358a1ad04ce3141347bacaa0497bdc94073aab7760a7584abd1f",
+   "width": 54,
+   "height": 58,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 482,
+   "semi_transparent_px": 1633,
+   "opaque_px": 1017
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/scarlet-witch/bayangan.png",
+   "bytes": 271,
+   "sha256": "f4ce7a0b71bae4af5756d75c10fc25d1ded4e09b928f2a4f2238b4e2cb18dfc9",
+   "width": 35,
+   "height": 15,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 270,
+   "semi_transparent_px": 41,
+   "opaque_px": 214
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/spider-man/badan.png",
+   "bytes": 1221,
+   "sha256": "cb22f4b2523001351974c9a9daa62c2470be8b17997f08be391aaa619fed8df8",
+   "width": 46,
+   "height": 39,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 1177,
+   "semi_transparent_px": 0,
+   "opaque_px": 617
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/spider-man/bayangan.png",
+   "bytes": 278,
+   "sha256": "813404b4aaaf59b19ceb73d8f7d4b1c0b5728038531bde3cb1922c55712818ac",
+   "width": 35,
+   "height": 15,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 279,
+   "semi_transparent_px": 55,
+   "opaque_px": 191
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/spider-man/bayangan_jaring.png",
+   "bytes": 341,
+   "sha256": "2ee2f1a20d566b20a508e56ba724bfa4eb3bab46c37d9c36d24ed1b8883ac928",
+   "width": 130,
+   "height": 29,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 3683,
+   "semi_transparent_px": 70,
+   "opaque_px": 17
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/spider-man/jaring.png",
+   "bytes": 795,
+   "sha256": "7b7aa5cc0f96750518e85e3811fe950fed9464ec23ed5da602cad034f9ca73e1",
+   "width": 199,
+   "height": 150,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 29621,
+   "semi_transparent_px": 0,
+   "opaque_px": 229
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/thor/badan.png",
+   "bytes": 7025,
+   "sha256": "8944bcf6c0980f5ef80dbef321ec55e8b5dcbccfcc0c0e0336703c62757c5fd0",
+   "width": 58,
+   "height": 57,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 1279,
+   "semi_transparent_px": 1102,
+   "opaque_px": 925
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/thor/bayangan.png",
+   "bytes": 293,
+   "sha256": "52d682f7230d2cef71af6449ccdeaec8fa441f7f45ca5e975d7db04de8343dae",
+   "width": 38,
+   "height": 18,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 384,
+   "semi_transparent_px": 40,
+   "opaque_px": 260
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/vision/badan.png",
+   "bytes": 1470,
+   "sha256": "8215cc6d6196c429f8410b1e889f8e711e4792102c7fdcbb2c7d9bbc0a69993a",
+   "width": 41,
+   "height": 47,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 835,
+   "semi_transparent_px": 0,
+   "opaque_px": 1092
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/vision/bayangan.png",
+   "bytes": 246,
+   "sha256": "5ca14ec1bf664d049ff3629b089cacdc26c029c8fac8702404cd2e023b23a325",
+   "width": 41,
+   "height": 17,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 285,
+   "semi_transparent_px": 32,
+   "opaque_px": 380
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/war-machine/badan.png",
+   "bytes": 3277,
+   "sha256": "80e79a714bef233b278a48fb4bbc7b62de7944d4f91cf410aaa9425837f677f8",
+   "width": 53,
+   "height": 39,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 981,
+   "semi_transparent_px": 366,
+   "opaque_px": 720
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/war-machine/bayangan.png",
+   "bytes": 214,
+   "sha256": "10a20b824a895623018845fe14b232b85f2a602a2ecf291b363cd4339f997201",
+   "width": 37,
+   "height": 12,
+   "mode": "RGBA",
+   "has_alpha": true,
+   "transparent_px": 191,
+   "semi_transparent_px": 33,
+   "opaque_px": 220
+  },
+  {
+   "file": "gerbang-emas/assets/original_heroes/manifest.json",
+   "bytes": 5292,
+   "sha256": "3906b480eb7f59af741fe6b8742b06744c394d25ea4c2b7a1ba51df5f4f0a70e"
+  }
+ ],
+ "characters": [
+  {
+   "slug": "hawkeye",
+   "name": "Hawkeye",
+   "no": 1,
+   "pipeline_source": "gerbang-emas/assets/original_heroes/hawkeye/badan.png",
+   "cutout_matches_source_sheet": true,
+   "source_rect": [
+    13,
+    199,
+    33,
+    41
+   ],
+   "other_parts": [
+    "bayangan"
+   ],
+   "avengers13_file": "avengers-13/hawkeye.png",
+   "avengers13_is_exact_4x": true,
+   "avengers13_native_size": [
+    45,
+    55
+   ],
+   "heroes_1024_file": "heroes/hawkeye.png"
+  },
+  {
+   "slug": "iron-man",
+   "name": "Iron Man",
+   "no": 2,
+   "pipeline_source": "gerbang-emas/assets/original_heroes/iron-man/badan.png",
+   "cutout_matches_source_sheet": true,
+   "source_rect": [
+    246,
+    207,
+    30,
+    33
+   ],
+   "other_parts": [
+    "bayangan"
+   ],
+   "avengers13_file": "avengers-13/iron-man.png",
+   "avengers13_is_exact_4x": true,
+   "avengers13_native_size": [
+    42,
+    49
+   ],
+   "heroes_1024_file": "heroes/iron-man.png"
+  },
+  {
+   "slug": "captain-america",
+   "name": "Captain America",
+   "no": 3,
+   "pipeline_source": "gerbang-emas/assets/original_heroes/captain-america/badan.png",
+   "cutout_matches_source_sheet": true,
+   "source_rect": [
+    104,
+    194,
+    33,
+    46
+   ],
+   "other_parts": [
+    "bayangan"
+   ],
+   "avengers13_file": "avengers-13/captain-america.png",
+   "avengers13_is_exact_4x": true,
+   "avengers13_native_size": [
+    45,
+    60
+   ],
+   "heroes_1024_file": "heroes/captain-america.png"
+  },
+  {
+   "slug": "vision",
+   "name": "Vision",
+   "no": 4,
+   "pipeline_source": "gerbang-emas/assets/original_heroes/vision/badan.png",
+   "cutout_matches_source_sheet": true,
+   "source_rect": [
+    300,
+    130,
+    41,
+    47
+   ],
+   "other_parts": [
+    "bayangan"
+   ],
+   "avengers13_file": "avengers-13/vision.png",
+   "avengers13_is_exact_4x": true,
+   "avengers13_native_size": [
+    53,
+    58
+   ],
+   "heroes_1024_file": "heroes/vision.png"
+  },
+  {
+   "slug": "thor",
+   "name": "Thor",
+   "no": 5,
+   "pipeline_source": "gerbang-emas/assets/original_heroes/thor/badan.png",
+   "cutout_matches_source_sheet": true,
+   "source_rect": [
+    138,
+    188,
+    58,
+    57
+   ],
+   "other_parts": [
+    "bayangan"
+   ],
+   "avengers13_file": "avengers-13/thor.png",
+   "avengers13_is_exact_4x": true,
+   "avengers13_native_size": [
+    64,
+    63
+   ],
+   "heroes_1024_file": "heroes/thor.png"
+  },
+  {
+   "slug": "scarlet-witch",
+   "name": "Scarlet Witch",
+   "no": 6,
+   "pipeline_source": "gerbang-emas/assets/original_heroes/scarlet-witch/badan.png",
+   "cutout_matches_source_sheet": true,
+   "source_rect": [
+    47,
+    187,
+    54,
+    58
+   ],
+   "other_parts": [
+    "bayangan"
+   ],
+   "avengers13_file": "avengers-13/scarlet-witch.png",
+   "avengers13_is_exact_4x": true,
+   "avengers13_native_size": [
+    59,
+    65
+   ],
+   "heroes_1024_file": "heroes/scarlet-witch.png"
+  },
+  {
+   "slug": "black-widow",
+   "name": "Black Widow",
+   "no": 7,
+   "pipeline_source": "gerbang-emas/assets/original_heroes/black-widow/badan.png",
+   "cutout_matches_source_sheet": true,
+   "source_rect": [
+    280,
+    195,
+    31,
+    45
+   ],
+   "other_parts": [
+    "bayangan"
+   ],
+   "avengers13_file": "avengers-13/black-widow.png",
+   "avengers13_is_exact_4x": true,
+   "avengers13_native_size": [
+    43,
+    59
+   ],
+   "heroes_1024_file": "heroes/black-widow.png"
+  },
+  {
+   "slug": "hulk",
+   "name": "Hulk",
+   "no": 8,
+   "pipeline_source": "gerbang-emas/assets/original_heroes/hulk/badan.png",
+   "cutout_matches_source_sheet": true,
+   "source_rect": [
+    191,
+    184,
+    41,
+    56
+   ],
+   "other_parts": [
+    "bayangan"
+   ],
+   "avengers13_file": "avengers-13/hulk.png",
+   "avengers13_is_exact_4x": true,
+   "avengers13_native_size": [
+    54,
+    71
+   ],
+   "heroes_1024_file": "heroes/hulk.png"
+  },
+  {
+   "slug": "spider-man",
+   "name": "Spider-Man",
+   "no": 9,
+   "pipeline_source": "gerbang-emas/assets/original_heroes/spider-man/badan.png",
+   "cutout_matches_source_sheet": true,
+   "source_rect": [
+    237,
+    150,
+    46,
+    39
+   ],
+   "other_parts": [
+    "bayangan",
+    "bayangan_jaring",
+    "jaring"
+   ],
+   "avengers13_file": "avengers-13/spider-man.png",
+   "avengers13_is_exact_4x": true,
+   "avengers13_native_size": [
+    53,
+    53
+   ],
+   "heroes_1024_file": "heroes/spider-man.png"
+  },
+  {
+   "slug": "war-machine",
+   "name": "War Machine",
+   "no": 10,
+   "pipeline_source": "gerbang-emas/assets/original_heroes/war-machine/badan.png",
+   "cutout_matches_source_sheet": true,
+   "source_rect": [
+    26,
+    144,
+    53,
+    39
+   ],
+   "other_parts": [
+    "bayangan"
+   ],
+   "avengers13_file": "avengers-13/war-machine.png",
+   "avengers13_is_exact_4x": true,
+   "avengers13_native_size": [
+    57,
+    48
+   ],
+   "heroes_1024_file": "heroes/war-machine.png"
+  },
+  {
+   "slug": "falcon",
+   "name": "Falcon",
+   "no": 11,
+   "pipeline_source": "gerbang-emas/assets/original_heroes/falcon/badan.png",
+   "cutout_matches_source_sheet": true,
+   "source_rect": [
+    81,
+    117,
+    69,
+    58
+   ],
+   "other_parts": [
+    "bayangan"
+   ],
+   "avengers13_file": "avengers-13/falcon.png",
+   "avengers13_is_exact_4x": true,
+   "avengers13_native_size": [
+    80,
+    69
+   ],
+   "heroes_1024_file": "heroes/falcon.png"
+  },
+  {
+   "slug": "black-panther",
+   "name": "Black Panther",
+   "no": 12,
+   "pipeline_source": "gerbang-emas/assets/original_heroes/black-panther/badan.png",
+   "cutout_matches_source_sheet": true,
+   "source_rect": [
+    317,
+    187,
+    29,
+    53
+   ],
+   "other_parts": [
+    "bayangan"
+   ],
+   "avengers13_file": "avengers-13/black-panther.png",
+   "avengers13_is_exact_4x": true,
+   "avengers13_native_size": [
+    41,
+    54
+   ],
+   "heroes_1024_file": "heroes/black-panther.png"
+  },
+  {
+   "slug": "doctor-strange",
+   "name": "Doctor Strange",
+   "no": 13,
+   "pipeline_source": "gerbang-emas/assets/original_heroes/doctor-strange/badan.png",
+   "cutout_matches_source_sheet": true,
+   "source_rect": [
+    157,
+    129,
+    65,
+    63
+   ],
+   "other_parts": [
+    "bayangan"
+   ],
+   "avengers13_file": "avengers-13/doctor-strange.png",
+   "avengers13_is_exact_4x": true,
+   "avengers13_native_size": [
+    78,
+    68
+   ],
+   "heroes_1024_file": "heroes/doctor-strange.png"
+  }
+ ],
+ "existing_animation_assets": {
+  "gerbang-emas/animation/portal/belakang": 1080,
+  "gerbang-emas/animation/portal/depan": 1080,
+  "gerbang-emas/animation/portal_opening": 270,
+  "gerbang-emas/spritesheets": [
+   "gerbang-emas/spritesheets/heroes/hero_asli_atlas.json",
+   "gerbang-emas/spritesheets/heroes/hero_asli_atlas.png",
+   "gerbang-emas/spritesheets/portal/gerbang_surya_loop_90f.json",
+   "gerbang-emas/spritesheets/portal/gerbang_surya_loop_90f.png",
+   "gerbang-emas/spritesheets/portal/gerbang_surya_pembukaan_15fps.json",
+   "gerbang-emas/spritesheets/portal/gerbang_surya_pembukaan_15fps.png"
+  ],
+  "intro-portal/efek": {
+   "belakang": 480,
+   "depan": 480,
+   "mask_celah": 480
+  },
+  "strange-pixel/frames": {
+   "s1": 203,
+   "s2": 203,
+   "s3": 203,
+   "s4": 203
+  },
+  "app/src/main/assets/avengers": [
+   "app/src/main/assets/avengers/fx/arcane-beam.json",
+   "app/src/main/assets/avengers/fx/arcane-beam.png",
+   "app/src/main/assets/avengers/fx/chain-lightning.json",
+   "app/src/main/assets/avengers/fx/chain-lightning.png",
+   "app/src/main/assets/avengers/fx/disintegrate.json",
+   "app/src/main/assets/avengers/fx/disintegrate.png",
+   "app/src/main/assets/avengers/fx/portal.json",
+   "app/src/main/assets/avengers/fx/portal.png",
+   "app/src/main/assets/avengers/fx/shield-block.json",
+   "app/src/main/assets/avengers/fx/shield-block.png",
+   "app/src/main/assets/avengers/hero/testhero_sheet.json",
+   "app/src/main/assets/avengers/hero/testhero_sheet.png"
+  ],
+  "gerbang-emas/renders/final": [
+   "README.md",
+   "portal_emas_5x4_40detik.mp4"
+  ]
+ },
+ "notes": [
+  "avengers-13/<hero>.png adalah perbesaran 4x persis dari kotak di PNG sumber; kotak itu ikut memuat piksel tetangga (mis. doctor-strange.png berisi lingkaran emas yang menutupi badan). Pipeline memakai potongan badan.png yang bersih.",
+  "heroes/<hero>.png (1024x1024) adalah versi gambar lain (bukan perbesaran integer sumber); diinventaris, tidak dipakai.",
+  "Status lisensi PNG sumber tidak tercatat di repo (THIRD_PARTY_NOTICES.md tidak menyebutnya). Hasil di output/ adalah turunan dari gambar itu dan mewarisi statusnya."
+ ]
+}

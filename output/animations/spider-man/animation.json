@@ -1,0 +1,1079 @@
+{
+ "hero": "spider-man",
+ "name": "Spider-Man",
+ "source": "gerbang-emas/assets/original_heroes/spider-man/badan.png",
+ "source_sha256": "cb22f4b2523001351974c9a9daa62c2470be8b17997f08be391aaa619fed8df8",
+ "pixelbolt_recipe": "spider-man.pixel.json",
+ "pixelbolt_version": "0.26.0",
+ "pixelbolt_sheet": "pixelbolt/spider-man.png",
+ "pixelbolt_atlas": "pixelbolt/spider-man.atlas.json",
+ "playground_link": "https://skulitom.github.io/Pixelbolt/playground/#v=0.26.0&r=7V3rctw2sn4Xnr-Ki7iS1Gvo51Z-kHM51q58KcteO7XlqiiWN3aeKA-UBzmHZINDEP1hCA0pjXflVa0oho0GGkDf0fhX9s_du9vrN6-zS3GRva5f7bLL7Pbt9Xb37qdX9evsIvt4vX3_Mrusyovs5e76f1--zy5LdZG9rW9279_vsst_ZX_9-Wt2mf3Pvur-t88usr_-vGvfSJvnwtKb37pvSmn0ht58ad-Ue5ErQW_u2zfNXmzUlt58bd-YKjdS05t_d1Ci2lQ7evN7-0YosZE5vfnWYdfKGNfO9_aNltY2e3rzRwdVio3q31x1_aN_2eeL7PaXV82bm9t2hLd5dvm37MVff_76Yv6_liwX2YskqPbbVKDu0w5oPlT_IQv01593kx8ITw34LXQwv41-vnQ_YSsOimmka-O--zne0gBIDY1a8vtyHzQVtHYAPdbYb66D910zX8PGRgNyjQ3vuAGO_-RaHBOIb3A8zHt_yF9cm3dse6PhevOOCXgPyPjXn796vfYaHn_umr5zD_dc06P117V8zzXeffbVp5qj8F2A4X5E4UPzQ-vMyh-j6eG-HgYyGsevf_357xGuYXHc9e8PeL6MRjj06I5F1uP7vfu584fTY_x1hDHAddfB_TZCNB0cM_E9ym8jlMPUjL-5c2S_G4H_PkL4ZTys8aJ94Xrdj-zLiKpwHRxQHAg2poW_KHrKuFXuejYskXuHa4Ll66jRYST3_lbwxtMhOfzfeIkMw_jK7etv7uf7QObRNIQL_Ncp5_htNOdfRz9fuib7n755hn8fZmLS5L2btTFhvh1tDzc4LJVxg3-4HyBdQHP3_nLs3_wR61bQ1At__Y7n5Xc3xNFEfJ2wTNTgRKZEWwtkDtfgmDX0C_Gbo9a4Y7BNttGvbn69zk2aQVIWNNiPfNxg0N4dQ8ToxAw9vD80-GXUGlAoQINfHZu5d83e-SQc9nq4grgmv436OIz7m88Uhw9mNzm0-t1v8m7yxbwG-03R77HvI2bzx4i__TG7yUmb30cc4fuo5T9G6z3a3NDesHe_-Y19n8lnXvhy61vQt5SG_LbGw5vBotg2eI6U_XyR3eafOoPiiv2C_3fVYZwPcfUiDeDKjWkmxNULFuCq-we-d1S7mn7PQPRvAoCrKwBBf7t5uQq-n0C4v-YCDH8MM38VfD-GODzOAxiBDl3q_zsPcAUArgDAFQNwFQHwoT2AKw5gAu4DxL6fThwPEBLssAOZ70N69QD939MB-HjGAFfdxISz4A0kJCvq1vSfz0WOfx8HYL6PAXCfB4yNGe4EEgMc_p4HgLgBAMDcAwKgoS8FgGm7IABD0iUwHF9Ngcw78j0jJJMBYiIiIobR9y-ynz9fZPt39avdbXb5t385l-f19mb3U_7_Ft32w7v6fe8PleYie_O2_-zN2-wy293cXL-93WUX2afsUuUX2S_ZZSEuso_ZpaouspfZpbnINm9u3rxrfYl598-0je6vb2522-zy_bsPu88X1NrmzdtfMudmbL2u7Ze3n7LLvH3Z_fqYXWrbNdy2_ym7lLZDqvTnn9t2xp0X59t5QZ0vXOfnttICHpqR-ZgGRoU0kD8MDcwyNGDWgTp_GtAitrNbkZFmjAlpoJ9p8JM5fxqYtfeC_WFosB5PLM6XBlGh9rG--cdUIuf5-XT-wYs4upEP6-Dt9afdTT8w0__HQo7GsimbXV1XdcYC5CHAttzsGgjAYNhWm33TAABdMV1STVWbFiCYR3HG80g7SPfzqOZvxMhy0PObkRXXm34-rAxJKc-YlP6WSCBljKcxNFDnS4PjPE2fb-cfk6cVIQNpmkZU2wSe1oi6qBQCYDBs8sbWMoGnbfWmbizL08wZz-MPxtPsGZPysXhacb40iPK0dx9eT9S0tlcnd13Drt9cv6am2jy0bkVdZJ9kdlmWF9kvsv97aG1nd3afb2XGwVcefKUgvKlZ-B6_zn387d8p-B28w8_AA_w5MVjCT_Dt3_Pwax--gPA8_sJ49CuKRPoXpT9_eSL9C-p_Rfgt9b-ai7_w4UsID-gv-_kj-I6csv97Hv2ND19A-DH-cOt-iuzdot-6JW3di-zd7lX9tk1qvOqbVxu1aZuf337h8UfVI6ClLJZAMNEm5JhvmEWGoGRIIyX61WgfhOD4FKhUS5-lsyY6P1Q1k2NxZuZ3hqOYk-iW06asYNSv7UbV-6Li9TUGYNtsRbMFAJazcjujFWFgADbNRtQQA9elTiMEAJwK2ai6qkwLMBWb4mnEpmO7lS827Gy2pX34EsJHxZY1BG8I3szFbz34SkD4uNg0Pts2s_EbH76C8AC_8cROlSeKrUr48OZEsWVSxZb14atZYisQu0Xur79ittqkffgKwi8lNuXKYrPdziuLzUWGEBObD5PLs8WmXEJsqmoZsTm_MzGxGdpR8onsqGKYwjFDsnPtiEr48BrCA4ZEAklM8ItE_A5eQvi4QFITgaQSBZKaCKQQPjp-M4E3c_FX0oc3ED5qx5qJQJ8tkMiOHQSSThRIBRkPxhcIerZA1j58AeGXEghqbTsqX10gLDKEmEAw6wqE-Z64mB2VLyMQ5ncmJhBMIBDUEwkEmsKJhmYTNbQB3kD4KENqTfHxhm7_noe_9OAHgRDCRzX0QSCUqQKhOk0gVLnP0G2qQCg8eJHLVIlAnqli4tksEj2bhU8ABj7qWVSl75lr_57n2as8-FJA-GfP2rNn7UfzrHFuLNts6jLF7xUDcH6vMbvY7DemESl-r12j6zwBw1ZuykYfGcMYoKmbvNpwnjX9pIaUlr4ho-cGRMiQ0ZOAFAMP2Kb1PCOObc72rBDbHDwrYpZnJQjIaOUHhPRcuUWeSQfv8DPwQGyR3Ct9-pm5YqPSPnwF4aPjHzyjzpCdbUgJH94melZp_lU1EXuz8UsfvoDwz561Z8_aj-RZM08UaiGGVPgb0szWo6UPbyB81NU-hFpwqCSKf0aoJmrIzPAMAoZsfPgq0bPoQl1OoMlUQ1b58EWiIVv4GSYlzjCJG9Jygn-2QuB7FocMkdmGrPbhq1l25LNn7dmzds6etb9_ePV2krPW7oyzSbcbdz1BsGo4fj1frApMRf1QGe-1YhKOPJV4RhPWhYXELfJwXYiUdSG9dWGQpqDRuhgbuBolp9SGt7lNCFA3tSgRgFFMNku9zZtNAoY-IwdhYMbQ7BtTiwQMTVXvq-bIGMahva3dbJoyAcOmaLZ1NQZI2p9mvITkfEePtz-F8FqZv7VEpJkUphtpxsz3gSkNKTNJ9O42l0zZXNrbXAJsLjVrc1nGodVtLqv4ZcPslX5zAQC3MFWwuRAGZq_0mwthMIwHrNtcCAPcXEfGIIPNlUClfnONAR50dKGfMFHObsVPt_d31_xWYicXdBUuaJWyoO14QbcnwdkFLcsVkvaFDvuuU_peeH1Hkk7CzXhK3xlGYlL6bry-I-1Nbtbouw37blP6rjwmqBATXKbv_nqX87XGyOZL8C_FNt_kaHNHyCKFkMIjJNp8ul6EkMUD2Y-nqraSfkTHhx6T95tJUOJjBpU_Gzf16-0ZG1T_jbORZMY8nXmboLFiTTPhZKJ_wNF6rcxfGKKAfUkI_Lb-FtAXk7AusG1i5y_SuJE8U1dsbL2pyqaZr43quq4sAGAxdPruEQyebSg2RaNSMHRRa4SBs29jAByGzW6jG4iBM-o3tSx3CRjqXa2rFAz9weuUMZimqYuEeehtpxYg4FRJNuGjciqf489nD2bciKcOpjjicCsJ9rnErdj5rFcZSBZbsWuGqSfSc4dSR3eWCLgDADCWAei4A8LAeY467oAwcF3qNjvCIBF3SBhDzx2OjCHkDggD5A5H5iHkDggD51_ruEPCPPTcoQUIuEOSgf2o3ME_0r9UZQDFErlE20lvZxO5304AwGEItxPCINF2QhjgdgIAqmL8XTEAjkr9dkJjYJLQ-u10ZAzhdjoyD-F2Qhi4oiXddjoyhnA7tQDBdkry-TxtkQlmsJZLAuz2gRTzWXK3DwAAl1vZ7wOEgaF_vw8AAMcw-2UNAJzrLdwHCWPo9wEaA0PWfh8cGYMK9gHCwHjH-32AMJSMw77bB0fGEDrsW4BgHyT5D8-n2MqrN_8MytQGlWIO6RuUlkvZK5qyN6SXPdLsmr3Z2QNRH-Q7XcNnLfNw7McKyaGxG0qllGb-2LV8zLFToSEKKcsT1QnyG2sZkvBYATlIQrd8bAIJH3X5kMeYAocJkVm27JVKLs3J-q8V67_uZuJYGbvnxXx0MR8rpvefzAuPFaCDY5fpy0eWT7B8ZL7I8hEVXD7HCs8hEqoH8EL5FLxQlIvwQpFcup3lhQLzwmPl754Xc2wx1-_f15tpueRFstwfQ6ul3ieVQ5KP2XsnyvPUXcDX06QpPHEz0SqeBP-IlkmVRNRj0rIYz9-JZzYpqH_qmc3hAOxpwVjK9bfcfKQc5JfLr-0Z-fduba-Wf-_marX8e6LbeueY5aEswRr59yLZ4ODoTDL21D1BEv_EPSFcIYaT1uZAmCnd-8u6W0fnaWtzoNkSCOLkXAJDlNIzEHjcRpBx1YuYwjU5MJvhSvQDs9nXN7dsmq0gRuofj2r3RrFjvXYE4JWOow5vWAC3x0WIgQeoQgT991byPVIIQWN5AIkwlCUP4MKvAYAAXXI5IQGRcj4A78agwjHkPMChEPAUgC-VTsfKynAIPILhNE8AoPjj_sIgqjZ8KrIDKAMiWZ5Ikll6NG_8SsITXQGq5mGXaO1N6smTkpBStUCKR1USnM65pJbAK8ekJiyCgdeb6Uzrw47pzTC506_0YU1uu4iVQIInel5qxsQfEcHSnjzxw3iXwBAnxQwM3l4jGdKnyAk1aA4TRlPXc2SkRUxBgkop_fehSBb8947VhuJFFnyoDXUo5yPOJWrf8pG5MhwAsf4oJ-eEEWDMjHDpSVTwPaJyhSZAYIA8pYK7Nhwyf-gsIoB5eepEvAwAdoBIaliT0zEATYsATEAkxaspxCa5eePXUYl6pHiqWvS9MKx0TCnhIPXi0vG4h49ccyff5eaOkfPMiMjcmwBSDCcuJrNqzCyF3SUUBpOwBevOhruf9to-pmZxGPjNKSD_avh1V0D-BdhFAXvEMzwyrUy4EyzfIwdgw70GNuehovc8fdoxmNkcSUKOVIIuuUt_QrICjb1CZN2BiYbzsANclVl7tDL2LMewKRyjfEyO4dzhOuIOL35MZ_7t293mur556uNAMZ3W9d_d6cQbAlWSxhkj0HoIirURILV_6RGsh8DdZbf2JK-HoDgFwUMyLk-iA5hJsR91M6wcyUkBkD9eIQ2k5AVTQeGUUJIV4Bj8wRs81a1BDnwFAUCWL7S5NjwGxyAZZZwftAMIVRDJOxkp29qGY9gD9Z2ihozOwpPVaqRRANXRSqSz7HjNzqVnM0YRr0Y5AMYo4gFsgXyAm_iJsdCYtbzZRRgs4_icmEVO0D7xSc8E1gAqJTbVUkweyMEFEMQl-QII4pJ8AQQ6yp6Xm4P1EMRVhQUQxEt5L0ciIMmXW6brIYjrIsuNAITYjyA4F2VH7qLKDuNTA8FFfXA9T6NavGZRCCg-orqLCruU81LZ6S6hRAPxTld5I_RtlryioJgjNRQU5n0VpLsw3pA9TyWnu4QeYODDtq7Kbah_8b4KwsBpeEDpZI7HkYIP3PaHW9Cmrj_ex2wtmriKVwld8n7ob6mBSni4mI_R5Tnd5YnPfp-uWmz2K6sWCyCIqxYLIIhL_uVGsB6CuGBebpLXQxAXzEcQnIvcbCNLMTHImI5xuSlDEQKCCAKyrqiTgLE1NbjAooAAUeOUkzm8ZKacWsvIHB6DAwhjy8AzokoYpuTJ6gQtI0KA3NTQqwBkjobqCJCbJhz0YZNEAEIdDKScWdKQwkFrXjKToGUWH4hIWZhCtt_wgvaJyyic7iRYjsk_S_KHOgmeVYWjToJnXeRUXeR0J8EPruzQTVeKyRADBbry0ISnFDFe3hR5THxgEciY8BUo38CUMSGpDLQjHE0AVTFIdwnl_o4ftDqkfU7jRqD-TAGdNcDAlqGiQGIcpPYlBwewSggCTa4UdzjTUbXWhr6XuJOAixsBKhnorAG6yxPXrHmOPzyHB5699-cjN5Fz3ZDbmJGb4C4JEQbVSW7yXgWL_czRgDRnawJRbqEJD8YgkScb5AGrw13v0zHEAcKDNRXw9xfQWQNMeAlFCBCD2KuQnKvASzWaB-aA0x44CQggXEsVkP0GTlz0vghu8fETR8oCl1mjeEH7xEWxTncSLJcu9pwT-FAnwXPS4VEnwXNW46lZjac7CX7wtEkn90PTEZx5MkwWJEVE-MQAm5qY6ZSdUO7vQZcsAtgBaxbLfRCvoAzCUMjuQdrkoYTEVIzz-hcpO4xFLkFSowgVhbgYP1zBOjM4AFVCCwJNdBCDmTigHRVhGIioBNInmELXtA1BRETBQFPUlcI5a0DqQdItPOfoVWhjdKvqIgsgiOsiCyCIqwrLjWA9BHFJvtwkr4cgLsmPIDgbQZtHBS2XUAeYIxOFjxaisDgpMHoHZoJxWkCbHwAcCh1NZQ6w-UluhpJ5yw9aMcU0yBsfTT3gvDsgVT-HIgSE7bEbAniyBVRHgIaETw_wst8BhGsJuVIscjiB07Ya5ik2QLug5IaQrAXwKiTd0naOXgWTVJzpAZJ8AQRxSb4AgrgkXwBB3Kuw3ByshyCuKiyAIO5VWI5E6H75xZbpegjiushyI0AlAOMIzkXZyW1c2WGyIOPKTmgvg8MAlHrABQeiXgWmGsweAJQQIJpIz8l9HsBVHQ21ozp6AoKpvQKqNdCBBi4xAEhlWGpsw0-chSVtkBtCJKqETncJ1xJwpTiAcC0ZYPMXMLkhekFXwglUYoiM0lnwyk55_srOsy7yX6Aq_JdL8rMXtMRNmQw8kBjAVAgil2v0QAPHukAGHqy4uQWynynEQADRzPv5rm9ikIytaaNlEnSYvaZ4m59ujWK8O3XUfc8dNwA5IzLVky0SsyFcuQrmuAHwKtgwZkG1IcCgYblX4D8iQcvlKYJgUwG9OxUvaKvzF7Rxr8JyruPn-MBDvQrPAYijXoXnCMepEY7TvQo_egglh7YmSJvMw7B9XNmRUHwAVcRC4xToX0whBlIUgHYEK56D5AbFnOIgugI3RD4smgmVcl7uO2WH8e6AEAoW4yCEkhxNkKnZEDhXIX7z6PwDpcx1q7QNJwWYPty8v35Vv59eyLlypcYwJZRRFTe8qqhhai5Qd90qDicUGAXustpwQjU4tAzLiYC97gDCRCZQvTlSYY6P65EjSjFmB7jdoETcBJwQdl1iVjGYOIvsFOBMcwBh5BA402hpMBbpFhg2vZ0iw0FLcHUHGTbhoA1I85bI_AMXLjgAphoyP4ZKIJtXRMnKiLIdWHy4Dgw4Md8vb8nwXFDvXaINBMgqGS8oGclg0O5iq9lcQ0KuEc2eZw7zNSOuvoqRVK5tJJ2O4IiRdDqCIzbMYiNYD8ERE2OxSV4PwRETI47gXCyAvLUAWBUp6W7HBVWkUociISqlHEBYVgscptZMsXeS5eAgTwkdrUA0VzCiyWvVpOgzp68LgEEkhg8dAFM5BoTe3DXGcyWtgaG3EmSUwZq6NVAkNVRgwBgO98dMqcTrI5oJUEbr67hifEwhYX4M7g7QEKAEEwfr65joSf75p-AdAFMuh6dSqVAcARRGotvKmOUNLGUNyxaBBHdn-DLxd35pSJjDCdIZJSzsCJz2jgkwXAPMA1bCNuvqVO39aavqVAsgiOtUCyCI61TLjWA9BHGdarlJXg9BXKc6guBsdKot0qmS7nheUKcqmEQdkiG8mV0wbieyOAE77Rl2yXB4njsWFXLaSeBQgRnuIHfbWf6z08kdQOiMADfukLYg5xcIVGgewMEBDS9PBdnh7nTb7NCyhlclAV8bpz0TlUBswCI3eQnGYJDgrIH2bKADGHQJkhVcZGSY0xLxKyzgNV2WJ6uEeQ2apxIFSiVzoys4i1mGdhLNA0jmsMjsAfPgAJiDNMBfWKEo0NixdZIwBLH8Ol9KGK6HoFgbQVwpXG4E6yGI62zLTfJ6COJK4REECXr5qup962jhNR71VBpPjqK_QOg4gDCCrQGzkzBuBlw2FCcIhT9I4irg4XlUcAYWmQWn1cRhg05lCLgJnQm0xSPYEAOQgy5tMhwDCHlrfHogmkGowqUBfG0utz-caaA9G3hvUg26JJFHEiRmupkOu1RHFXpOW-DJ6gBCf2EOzlZClw0IeBLrYxR6C8KRFVpLGuRZGhTlbcAWhUUMwJEJB8CYDKCuAlRVQaSayFqG-0HJU1UkO_gu2eJyeinxjG6ROh3BkWuqTkcQ18EWQKCjgnW5OVgPwZE6lKcjKB-JRKgO5WLLdD0ERyppLjYCVIcyjuBc1FRpkZqqn0hNdel3jIkdrYvImdggZgYL-YCIFqkWjAcJ3VIE5XgB3DUUGJld44muwmY8SJqPBjkA5i5NIMeJx8zO1nK5VCGVcn7i6HZuruwUUPFopkNdBJTOokBhGc408EY6gNCpJcEdLRKtJaDtGBilBilqGkZHgb-T8ogZnVDx8-AAQgtGgktQKbU5xNCA_EgVxpBpLfGDprA2EzgvQKYytpFAlDpHfja0pynzj4nlAwBYGN2cHLs8MCT27oDFcpGAHrwAgriivQCCYm0EOqoHLzcH6yGIa_ILICgfiUToLpm18yKXm4PVR4CuelkqJ0-uarYqhdRU80RqqoHRLCDHHQATLwO6SI6UyCruWGQcvODAqkBiGdQAkfCOeFDSwwGEgwYhPA1PIQDVgrLNmICz4ueBMvgZJdKAbDMK4TH178E8wKrooHieAwiLhsTVVOYQFLCRKNuMWUsy2SCJnjhiDBJQHsYyq5XyKaKFcxmvNgrL5yhovgFR9hI5qStw8osWXwgA7h0mk4fL5AXhCOYaPsrkjR4U4i4tAnF8WMAYJGBYGJYfX1a4hl67XSwfDGiFCyCI67ULIIjrtQsgiOu1y83Begjieu0CCOJ67XIkAlrhcst0PQRxvXa5EQC99giCc9FrNTxrYh9Trz1laK2K5w9tT_-W2gWBNFgMARI3iyEo1kaggTRYeg7WQ4Dk2WIIykciUbDFl16m6yFAAnPpEQTSYBaCBK1rJeWt7-QOxsqKx2TWXmvulFw_HNG3Fiao7Pej1vb1zS1qTo87J0TQObIBcXPnOH1kh47L2HmjlocT9IdRizCBJTLsMCGM8QwV0ZQzxjOk-awfCmAy8ReQ3E1WJBMdsSBaKGCEh_eqiApFbUENXQkvCQS32TkAJvuKt4QlvKSmARUwFATgHQyCwlqhRwJkkDmPRIgB1UXQaOIacCRPh_NAwXBw4hQeXARnFygrn5lpUNBCwAsD2nxHlp-WT8ZPKfBoe1agelYQEnPbzOOnLk-yZ1dSBOyZrBXc3PnyU1MgfioOB0k_9sznZf9rPhVnMS8QqXU-s3DagEtYwTxNUH1EwBwVBVg8zgTlXZFu04Ts0YKNb5HDFhztcgBM1XMwBnIJMwHwaK0cxv8Kov6kSXNjiBamYboEDuQ79siMgR-0ZK7k6qlkQNVzeIIfZCPR0uAAosKciUdoVNurejJ-SgGgVsx_7P3evGrV2JkM9Rh_HrSUNRjqys6gCjLUQxn6g5YvQv4WGfZ4ATHXFhH34te0Awgz7MC1RVRZg2F34KysgKX_Ba8YCXyYkA_V4F2j-FCN449M2C-q0TKnQIvoyRHmbApgFe5AJGNZgAORKuwSjQFw4ALF2PZRnZmJ16JDncx532is093EzbA7XhLS0mDOOWnAgSUCkAIwVPGo1RJ9jqoGO-hjb6G97BWSCTkrOY-juuorxKFVyKFJZuP2zpelqhqyVD2kAXzsNY-XkzI6R8k4j38B_S5HegU4S-RuTg8nBoSanTI1-84ZgUvYAB4M9z6oMuVM-NlX3zqWylizvJOAuDzDIRGzKFH0G5xxdEotU6EJFBNl6gATDwZ-C3jBiwZMmykxSeKZnweySrmJA6q_RgAgQ5gzLg7pIzxLfdTqaj4voEVgu9asQvaq3c5kqWrMUg1kqZH2zvjEyAayVFqH5OzoJ0UyexcPexb_AsagAwhFYQm2MjwmCxKKnDrF1E4D6T45YqmgOluEaQODllgqUyUvqtba0AQDzmbn5GQORANmAeuggpMmAlYFAw5zfCM6qJLnHPxM2hVQnMWwlKdpV2DiMMMDnl0MAFarRotvWyCW-qjFlXxeQKumt1gLYoGhtqOreSzV2Uq91mtNqPUOqsqPx1LFFrJUOpjfSxLVk1GFHC4y7FBR4PgX2DfMvT9k0kbL-XMYAP-CFxyDTNbIvgEMDx9gB3sf8i9Qm90BMJXBgMKWyizc6mdKaoL6DAYZ_qCkZqRLcfcxY3hGq3xy8xD11XIAgKUKZCI1CnHIRy3G4rVWDKvsY3ZZGuTSk3omg5RjHbZgYi6D4rEGg1y5fOAeMchDdcTDlKgkKs5jRmDX5OGKIx0XZJhDDbIGfoISrekSbDOIAZRYxbsGVGZx7G7-iQs76ALz3Mdu5zO1XwCrgOwO1Op3fgLGQQ3COrBAtgGBIwO5F5g4g9YSqgmI2R0gKyzx1wCPELwcsY2W_fz554usft0y0us3r2_bLXu9vdm1v_fv6le7lo12b7qrZboH4R6ke1DuQbsH4x6seyiyny-ymzdt73p2mn2sb_7h42nfdHi6B-EepHtQ7kG7B-MerHsI8bz78NpH8-7D6w5L-1vQb0m_Ff3W9NsEzf39w6u3fnvtm67B7kG4B-kelHvQ7sG4B-seRt0mzpbd1K-3PqL2TYeoexDuQboH5R60ezBhs6_e_HMyve2brtnuQbgH6R6Ue9DuwbgH6x5Cstfv39ebyQT37zpc9CgOj_LwqA6P-vBoDo_28MhQjm5m9HG76xo7eUjPYvQsR89q9KxHz2b0bEfPxei5HD1XAVWc0uL3zbu_ybupwCux61Wf82p8eCcpvfRzL73Ry83xAst-UMT35_mm6FjtmlD-8-f_Aw",
+ "playground_link_chars": 11090,
+ "playground_link_parts": null,
+ "open_locally": "npx -y pixelbolt@0.26.0 preview output/animations/spider-man/spider-man.pixel.json",
+ "facing": "left",
+ "flip_for_other_direction": true,
+ "cell": {
+  "w": 98,
+  "h": 83
+ },
+ "pivot": {
+  "x": 49,
+  "y": 73
+ },
+ "rest_sprite_rect": [
+  26,
+  34,
+  46,
+  39
+ ],
+ "sheet_rows": "sheet_rows.png",
+ "columns": 14,
+ "rows": 9,
+ "actions": {
+  "idle": {
+   "frames": 8,
+   "fps": 8,
+   "loop": true,
+   "technique": "stamp badan asli: bob 1px + condong 1px + napas 1 baris (squash nearest)",
+   "limitation": null,
+   "row": 0,
+   "unique_frames": 6
+  },
+  "walk": {
+   "frames": 8,
+   "fps": 10,
+   "loop": true,
+   "technique": "stamp badan asli: bob 1px + condong + squash kontak",
+   "limitation": "Tanpa siklus kaki: kaki di gambar asli tidak terpisah / tertutup efek / hero melayang. Siklus kaki sungguhan butuh gambar pose baru.",
+   "pixelbolt": null,
+   "row": 1,
+   "unique_frames": 5
+  },
+  "run": {
+   "frames": 6,
+   "fps": 14,
+   "loop": true,
+   "technique": "stamp badan asli: condong 3px + bob 2px + bayangan sisa + garis laju",
+   "limitation": "Tanpa siklus kaki lari (butuh gambar pose baru).",
+   "row": 2,
+   "unique_frames": 6
+  },
+  "jump": {
+   "frames": 8,
+   "fps": 12,
+   "loop": false,
+   "technique": "stamp badan asli: antisipasi squash -> stretch -> puncak -> turun",
+   "limitation": "Kaki tidak ditekuk (butuh pose baru).",
+   "row": 3,
+   "unique_frames": 8
+  },
+  "land": {
+   "frames": 6,
+   "fps": 12,
+   "loop": false,
+   "technique": "stamp badan asli: squash tumbukan + pantul + debu",
+   "limitation": null,
+   "row": 4,
+   "unique_frames": 6
+  },
+  "move": {
+   "frames": 8,
+   "fps": 10,
+   "loop": true,
+   "technique": "stamp badan asli, swing: berayun pada tali jaring",
+   "variant": "swing",
+   "limitation": null,
+   "row": 5,
+   "unique_frames": 5
+  },
+  "attack": {
+   "frames": 8,
+   "fps": 14,
+   "loop": false,
+   "technique": "stamp badan asli: ancang -> terjang + kilat putih; benturan \"burst\"",
+   "limitation": "Lengan/senjata tidak bergerak terpisah (butuh pose serang baru).",
+   "events": {
+    "hit_frame": 3
+   },
+   "row": 6,
+   "unique_frames": 7
+  },
+  "special": {
+   "frames": 10,
+   "fps": 12,
+   "loop": true,
+   "technique": "aura berdenyut (siluet asli digeser 1-2px) + rona warna + motif \"burst\"",
+   "limitation": null,
+   "row": 7,
+   "unique_frames": 10
+  },
+  "ultimate": {
+   "frames": 14,
+   "fps": 14,
+   "loop": false,
+   "technique": "isi tenaga (aura melebar + partikel memusat) -> kilat -> gelombang kejut + motif",
+   "limitation": null,
+   "events": {
+    "flash_frame": 6
+   },
+   "row": 8,
+   "unique_frames": 14
+  }
+ },
+ "frames": [
+  {
+   "filename": "idle-0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 125
+  },
+  {
+   "filename": "idle-1.png",
+   "frame": {
+    "x": 98,
+    "y": 0,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 125
+  },
+  {
+   "filename": "idle-2.png",
+   "frame": {
+    "x": 196,
+    "y": 0,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 125
+  },
+  {
+   "filename": "idle-3.png",
+   "frame": {
+    "x": 294,
+    "y": 0,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 125
+  },
+  {
+   "filename": "idle-4.png",
+   "frame": {
+    "x": 392,
+    "y": 0,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 125
+  },
+  {
+   "filename": "idle-5.png",
+   "frame": {
+    "x": 490,
+    "y": 0,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 125
+  },
+  {
+   "filename": "idle-6.png",
+   "frame": {
+    "x": 588,
+    "y": 0,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 125
+  },
+  {
+   "filename": "idle-7.png",
+   "frame": {
+    "x": 686,
+    "y": 0,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 125
+  },
+  {
+   "filename": "walk-0.png",
+   "frame": {
+    "x": 0,
+    "y": 83,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk-1.png",
+   "frame": {
+    "x": 98,
+    "y": 83,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk-2.png",
+   "frame": {
+    "x": 196,
+    "y": 83,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk-3.png",
+   "frame": {
+    "x": 294,
+    "y": 83,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk-4.png",
+   "frame": {
+    "x": 392,
+    "y": 83,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk-5.png",
+   "frame": {
+    "x": 490,
+    "y": 83,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk-6.png",
+   "frame": {
+    "x": 588,
+    "y": 83,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk-7.png",
+   "frame": {
+    "x": 686,
+    "y": 83,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 100
+  },
+  {
+   "filename": "run-0.png",
+   "frame": {
+    "x": 0,
+    "y": 166,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "run-1.png",
+   "frame": {
+    "x": 98,
+    "y": 166,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "run-2.png",
+   "frame": {
+    "x": 196,
+    "y": 166,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "run-3.png",
+   "frame": {
+    "x": 294,
+    "y": 166,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "run-4.png",
+   "frame": {
+    "x": 392,
+    "y": 166,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "run-5.png",
+   "frame": {
+    "x": 490,
+    "y": 166,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "jump-0.png",
+   "frame": {
+    "x": 0,
+    "y": 249,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "jump-1.png",
+   "frame": {
+    "x": 98,
+    "y": 249,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "jump-2.png",
+   "frame": {
+    "x": 196,
+    "y": 249,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "jump-3.png",
+   "frame": {
+    "x": 294,
+    "y": 249,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "jump-4.png",
+   "frame": {
+    "x": 392,
+    "y": 249,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "jump-5.png",
+   "frame": {
+    "x": 490,
+    "y": 249,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "jump-6.png",
+   "frame": {
+    "x": 588,
+    "y": 249,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "jump-7.png",
+   "frame": {
+    "x": 686,
+    "y": 249,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "land-0.png",
+   "frame": {
+    "x": 0,
+    "y": 332,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "land-1.png",
+   "frame": {
+    "x": 98,
+    "y": 332,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "land-2.png",
+   "frame": {
+    "x": 196,
+    "y": 332,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "land-3.png",
+   "frame": {
+    "x": 294,
+    "y": 332,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "land-4.png",
+   "frame": {
+    "x": 392,
+    "y": 332,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "land-5.png",
+   "frame": {
+    "x": 490,
+    "y": 332,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "move-0.png",
+   "frame": {
+    "x": 0,
+    "y": 415,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 100
+  },
+  {
+   "filename": "move-1.png",
+   "frame": {
+    "x": 98,
+    "y": 415,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 100
+  },
+  {
+   "filename": "move-2.png",
+   "frame": {
+    "x": 196,
+    "y": 415,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 100
+  },
+  {
+   "filename": "move-3.png",
+   "frame": {
+    "x": 294,
+    "y": 415,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 100
+  },
+  {
+   "filename": "move-4.png",
+   "frame": {
+    "x": 392,
+    "y": 415,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 100
+  },
+  {
+   "filename": "move-5.png",
+   "frame": {
+    "x": 490,
+    "y": 415,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 100
+  },
+  {
+   "filename": "move-6.png",
+   "frame": {
+    "x": 588,
+    "y": 415,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 100
+  },
+  {
+   "filename": "move-7.png",
+   "frame": {
+    "x": 686,
+    "y": 415,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 100
+  },
+  {
+   "filename": "attack-0.png",
+   "frame": {
+    "x": 0,
+    "y": 498,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "attack-1.png",
+   "frame": {
+    "x": 98,
+    "y": 498,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "attack-2.png",
+   "frame": {
+    "x": 196,
+    "y": 498,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "attack-3.png",
+   "frame": {
+    "x": 294,
+    "y": 498,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "attack-4.png",
+   "frame": {
+    "x": 392,
+    "y": 498,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "attack-5.png",
+   "frame": {
+    "x": 490,
+    "y": 498,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "attack-6.png",
+   "frame": {
+    "x": 588,
+    "y": 498,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "attack-7.png",
+   "frame": {
+    "x": 686,
+    "y": 498,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "special-0.png",
+   "frame": {
+    "x": 0,
+    "y": 581,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "special-1.png",
+   "frame": {
+    "x": 98,
+    "y": 581,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "special-2.png",
+   "frame": {
+    "x": 196,
+    "y": 581,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "special-3.png",
+   "frame": {
+    "x": 294,
+    "y": 581,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "special-4.png",
+   "frame": {
+    "x": 392,
+    "y": 581,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "special-5.png",
+   "frame": {
+    "x": 490,
+    "y": 581,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "special-6.png",
+   "frame": {
+    "x": 588,
+    "y": 581,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "special-7.png",
+   "frame": {
+    "x": 686,
+    "y": 581,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "special-8.png",
+   "frame": {
+    "x": 784,
+    "y": 581,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "special-9.png",
+   "frame": {
+    "x": 882,
+    "y": 581,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 83
+  },
+  {
+   "filename": "ultimate-0.png",
+   "frame": {
+    "x": 0,
+    "y": 664,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-1.png",
+   "frame": {
+    "x": 98,
+    "y": 664,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-2.png",
+   "frame": {
+    "x": 196,
+    "y": 664,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-3.png",
+   "frame": {
+    "x": 294,
+    "y": 664,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-4.png",
+   "frame": {
+    "x": 392,
+    "y": 664,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-5.png",
+   "frame": {
+    "x": 490,
+    "y": 664,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-6.png",
+   "frame": {
+    "x": 588,
+    "y": 664,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-7.png",
+   "frame": {
+    "x": 686,
+    "y": 664,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-8.png",
+   "frame": {
+    "x": 784,
+    "y": 664,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-9.png",
+   "frame": {
+    "x": 882,
+    "y": 664,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-10.png",
+   "frame": {
+    "x": 980,
+    "y": 664,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-11.png",
+   "frame": {
+    "x": 1078,
+    "y": 664,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-12.png",
+   "frame": {
+    "x": 1176,
+    "y": 664,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  },
+  {
+   "filename": "ultimate-13.png",
+   "frame": {
+    "x": 1274,
+    "y": 664,
+    "w": 98,
+    "h": 83
+   },
+   "duration": 71
+  }
+ ],
+ "meta": {
+  "frameTags": [
+   {
+    "name": "idle",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   },
+   {
+    "name": "walk",
+    "from": 8,
+    "to": 15,
+    "direction": "forward"
+   },
+   {
+    "name": "run",
+    "from": 16,
+    "to": 21,
+    "direction": "forward"
+   },
+   {
+    "name": "jump",
+    "from": 22,
+    "to": 29,
+    "direction": "forward"
+   },
+   {
+    "name": "land",
+    "from": 30,
+    "to": 35,
+    "direction": "forward"
+   },
+   {
+    "name": "move",
+    "from": 36,
+    "to": 43,
+    "direction": "forward"
+   },
+   {
+    "name": "attack",
+    "from": 44,
+    "to": 51,
+    "direction": "forward"
+   },
+   {
+    "name": "special",
+    "from": 52,
+    "to": 61,
+    "direction": "forward"
+   },
+   {
+    "name": "ultimate",
+    "from": 62,
+    "to": 75,
+    "direction": "forward"
+   }
+  ],
+  "size": {
+   "w": 1372,
+   "h": 747
+  }
+ },
+ "pixelbolt_check": {
+  "ok": true,
+  "delivered": {
+   "size": [
+    98,
+    83
+   ],
+   "animations": {
+    "idle": {
+     "frames": 8,
+     "loop": true
+    },
+    "walk": {
+     "frames": 8,
+     "loop": true
+    },
+    "run": {
+     "frames": 6,
+     "loop": true
+    },
+    "jump": {
+     "frames": 8,
+     "loop": false
+    },
+    "land": {
+     "frames": 6,
+     "loop": false
+    },
+    "move": {
+     "frames": 8,
+     "loop": true
+    },
+    "attack": {
+     "frames": 8,
+     "loop": false
+    },
+    "special": {
+     "frames": 10,
+     "loop": true
+    },
+    "ultimate": {
+     "frames": 14,
+     "loop": false
+    }
+   },
+   "colors": 698,
+   "transparent": true,
+   "partlyTransparent": true,
+   "gifs": [
+    392,
+    332
+   ],
+   "sheet": {
+    "size": [
+     784,
+     830
+    ],
+    "columns": 8,
+    "rows": 10
+   }
+  },
+  "motion": {
+   "idle": {
+    "box": [
+     [
+      26,
+      34,
+      46,
+      42
+     ],
+     [
+      26,
+      34,
+      47,
+      42
+     ],
+     [
+      26,
+      35,
+      47,
+      41
+     ],
+     [
+      27,
+      36,
+      45,
+      40
+     ],
+     [
+      27,
+      36,
+      45,
+      40
+     ],
+     [
+      26,
+      35,
+      45,
+      41
+     ],
+     [
+      26,
+      34,
+      45,
+      42
+     ],
+     [
+      26,
+      34,
+      46,
+      42
+     ]
+    ],
+    "lowest": [
+     75,
+     75,
+     75,
+     75,
+     75,
+     75,
+     75,
+     75
+    ]
+   }
+  },
+  "notes": [
+   "\"idle\" has identical neighbouring frames: \"idle-3\" = \"idle-4\" and \"idle-7\" = \"idle-0\"; keep one of each (with their durations added up) or change the others. From the export folder, pixelbolt inspect spider-man.pixel.json --animation idle shows its frames in play order.",
+   "The GIFs are 4 times the frame size (392×332), as the scale asked for makes them. If the user asked for GIFs that size, \"gifScale\": 4 in expect checks it; if they asked for GIFs at the frames' own size, render again with --gif-scale 1."
+  ]
+ },
+ "gif_made_by": "pixelbolt"
+}

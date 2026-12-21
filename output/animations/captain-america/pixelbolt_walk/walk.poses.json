@@ -1,0 +1,118 @@
+{
+  "format": "pixelforge-poses",
+  "version": 1,
+  "name": "captain-america",
+  "width": 41,
+  "height": 54,
+  "palette": {
+    "a": "#060819ff",
+    "b": "#2d3541ff",
+    "c": "#505d99ff",
+    "d": "#1c2627ff",
+    "e": "#839ba8ff",
+    "f": "#edefefff",
+    "g": "#c47368ff",
+    "h": "#662b26ff",
+    "i": "#f0f2f2ff",
+    "j": "#2d9599ff",
+    "k": "#ffcda8ff",
+    "l": "#be7374ff",
+    "m": "#f8254cff",
+    "n": "#8f1031ff",
+    "o": "#396697ff",
+    "p": "#929bb7ff"
+  },
+  "parts": {
+    "left-footA": {
+      "rows": [
+        "...bcda",
+        "...bcda",
+        "..abcda",
+        "..abcda",
+        "aadcbda",
+        "abdddba",
+        "abbbbda",
+        ".addda.",
+        ".abba..",
+        ".abba..",
+        ".ada...",
+        "abba...",
+        "abba..."
+      ]
+    },
+    "left-footB": {
+      "rows": [
+        "adcb...",
+        "adcb...",
+        "adcba..",
+        "adcba..",
+        "adbcdaa",
+        "abdddba",
+        "adbbbba",
+        ".addda.",
+        "..abba.",
+        "..abba.",
+        "...ada.",
+        "...abba",
+        "...abba"
+      ]
+    },
+    "left-body": {
+      "rows": [
+        "..........aaaaaa.................",
+        ".........abcccccaa...............",
+        "........accccccccca..............",
+        ".......abbbcccccccca.............",
+        ".....aaacccbcccccccba............",
+        ".....abbdbbcbccccbeba............",
+        ".....addbdbbcbcccfbea............",
+        "......abdbdbcbccbffea............",
+        "......adbbdbcbccbfbea............",
+        "......adaddbbbbbccbba............",
+        "......aagadddgaabcbba............",
+        ".......agghhdgijabba.............",
+        ".......agghhbbbjibca.............",
+        "........aahgggccccka.............",
+        ".........aghggggkka..............",
+        ".......aahbghgggkhaa.............",
+        ".....aaalhcbbhhhhbhaaaa..........",
+        "....acfclbcccbdbcchlbea...aa.....",
+        "....afcflfffcbfbcfflebba.amna....",
+        "....acfflcccefffecclbbeaameena...",
+        "...acbbbhfffcefecffheebameffina..",
+        "...abcchddddbfbfbdddhbaneffeein..",
+        "...abccabcbdccbccbbcabamffemneia.",
+        "..addca.abcbccbccbca.anefemmnnea.",
+        ".acbba...aanbcbcbna..amffmmobnnea",
+        ".acbba....anbcbcbnaa.amffmoofbnea",
+        "alcca....alhhfphhlha.amffmeeffnea",
+        "allla....alhlpflhlha.amffmofebnea",
+        "ahhaa....abbcbbbbba..amffmbofbnea",
+        "ahhlla..accbcccbbcca.amffmmbbnnea",
+        "ahhlha..accbbccbbcca.anefemmnnea.",
+        ".ahlla.acbcbddddbcbca.amffemneia.",
+        "..aaa..anbbccaacbbbna.aneffeein..",
+        ".......anbcccaabcbbna..ameffina..",
+        ".......anbcca..abcbna...ameena...",
+        "......adddca....abddda...amna....",
+        "..........................aa....."
+      ]
+    }
+  },
+  "poses": [
+    {
+      "name": "stand-left",
+      "origin": [20, 50],
+      "parts": [
+        { "name": "footA", "part": "left-footA", "at": [-12, -13], "cleanup": false },
+        { "name": "footB", "part": "left-footB", "at": [1, -13], "cleanup": false },
+        { "name": "body", "part": "left-body", "at": [-16, -46], "cleanup": false }
+      ]
+    },
+    { "name": "stand-right", "mirror": "stand-left" }
+  ],
+  "animations": { "stand-left": { "frames": ["stand-left"] }, "stand-right": { "frames": ["stand-right"] } },
+  "walkCycles": {
+    "walk-left": { "rest": "stand-left", "direction": "left", "feet": ["footA", "footB"], "mirrorAs": "walk-right" }
+  }
+}

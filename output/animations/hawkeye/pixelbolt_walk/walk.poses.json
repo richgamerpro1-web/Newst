@@ -1,0 +1,109 @@
+{
+  "format": "pixelforge-poses",
+  "version": 1,
+  "name": "hawkeye",
+  "width": 41,
+  "height": 49,
+  "palette": {
+    "a": "#15001eff",
+    "b": "#94623bff",
+    "c": "#493020ff",
+    "d": "#c47368ff",
+    "e": "#7e6c87ff",
+    "f": "#ffcda8ff",
+    "g": "#483f4cff",
+    "h": "#683941ff",
+    "i": "#f0f2f2ff",
+    "j": "#2d9599ff",
+    "k": "#570f53ff",
+    "l": "#99358fff",
+    "m": "#202026ff",
+    "n": "#310439ff"
+  },
+  "parts": {
+    "left-footA": {
+      "rows": [
+        "...egmgga",
+        "...egmgga",
+        "...egmgga",
+        "..aegmgga",
+        "..aegmma.",
+        ".aggeea..",
+        ".aggga...",
+        ".aeea....",
+        "amga.....",
+        "amga.....",
+        "aeea.....",
+        "aeea....."
+      ]
+    },
+    "left-footB": {
+      "rows": [
+        "ammm...",
+        "ammm...",
+        "ammm...",
+        "ammma..",
+        "aeeea..",
+        "aegga..",
+        ".agga..",
+        "..aga..",
+        "..agma.",
+        "..aeea.",
+        "..aeeea"
+      ]
+    },
+    "left-body": {
+      "rows": [
+        ".................aa..aa..........",
+        "................abaaabaaa........",
+        ".............aaabbcbbcbba........",
+        "............acbcbcbbcbbca........",
+        "............abcbcbbccbccaa.......",
+        "...........acccbcbccbccbca.......",
+        "...........abccccbccbcbcca.......",
+        "...........acbccccccbcbcca.......",
+        "......aa...abcbcdddcccbca........",
+        ".....aaea..acbcdddfffffda........",
+        "....aaegeaaaacbdddffffffa........",
+        "....aegegegadacdhdffffffa........",
+        ".....aegegeaddadhccffffa.........",
+        "......aegeaaddhddijccdfaa........",
+        "......ageagaaahdddjihdfka........",
+        ".......aggaaggahdddddfaka........",
+        "........aalllmkahdddfaka.........",
+        "........akmmlkmkahhhaka..........",
+        "........akggmlkmlmddgka.aaa......",
+        ".........aggmmamklgggkaaddha.....",
+        "..........ammmamklggkammdmmda....",
+        "..........akllamklmkammmgmhda....",
+        ".aa.......aallkalmmkaaaagmda.....",
+        ".aga.....agmagglamanllllaaaa.....",
+        "aagmaaaaagmnamglaeannnnnlla....aa",
+        "aeaggggggmnkagmkammaaaaannla..aea",
+        ".aeaklllllklmagmammmmaammankaaea.",
+        "..aeaakkkklmmmammaammmmaamaaaea..",
+        "...aeeaaaaaaaaaggmdaaaaaaaaeeaa..",
+        "....aaeeeeggggaggmaggggeeeeaaka..",
+        "......aaaaeeeeammmaeeeeaaaa..aa..",
+        ".......aamaaaaaadddaaaagga.......",
+        "................aaaa............."
+      ]
+    }
+  },
+  "poses": [
+    {
+      "name": "stand-left",
+      "origin": [20, 45],
+      "parts": [
+        { "name": "footA", "part": "left-footA", "at": [-12, -12], "cleanup": false },
+        { "name": "footB", "part": "left-footB", "at": [6, -12], "cleanup": false },
+        { "name": "body", "part": "left-body", "at": [-16, -41], "cleanup": false }
+      ]
+    },
+    { "name": "stand-right", "mirror": "stand-left" }
+  ],
+  "animations": { "stand-left": { "frames": ["stand-left"] }, "stand-right": { "frames": ["stand-right"] } },
+  "walkCycles": {
+    "walk-left": { "rest": "stand-left", "direction": "left", "feet": ["footA", "footB"], "mirrorAs": "walk-right" }
+  }
+}

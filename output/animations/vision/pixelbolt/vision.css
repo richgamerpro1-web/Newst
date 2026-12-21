@@ -1,0 +1,130 @@
+/* Pixelbolt: atlas coordinates are pixels at the exported scale. */
+.pf-vision {
+  display: inline-block;
+  width: 93px; height: 91px;
+  background-image: url("vision.png");
+  background-repeat: no-repeat; image-rendering: pixelated;
+}
+.pf-vision-idle { background-position: -0px -0px; animation: pf-vision-idle 1000ms steps(1, end) infinite; }
+@keyframes pf-vision-idle {
+  0% { background-position: -0px -0px; }
+  12.5% { background-position: -93px -0px; }
+  25% { background-position: -186px -0px; }
+  37.5% { background-position: -279px -0px; }
+  50% { background-position: -372px -0px; }
+  62.5% { background-position: -465px -0px; }
+  75% { background-position: -558px -0px; }
+  87.5% { background-position: -651px -0px; }
+  100% { background-position: -0px -0px; }
+}
+.pf-vision-walk { background-position: -0px -91px; animation: pf-vision-walk 800ms steps(1, end) infinite; }
+@keyframes pf-vision-walk {
+  0% { background-position: -0px -91px; }
+  12.5% { background-position: -93px -91px; }
+  25% { background-position: -186px -91px; }
+  37.5% { background-position: -279px -91px; }
+  50% { background-position: -372px -91px; }
+  62.5% { background-position: -465px -91px; }
+  75% { background-position: -558px -91px; }
+  87.5% { background-position: -651px -91px; }
+  100% { background-position: -0px -91px; }
+}
+.pf-vision-run { background-position: -0px -182px; animation: pf-vision-run 426ms steps(1, end) infinite; }
+@keyframes pf-vision-run {
+  0% { background-position: -0px -182px; }
+  16.66666667% { background-position: -93px -182px; }
+  33.33333333% { background-position: -186px -182px; }
+  50% { background-position: -279px -182px; }
+  66.66666667% { background-position: -372px -182px; }
+  83.33333333% { background-position: -465px -182px; }
+  100% { background-position: -0px -182px; }
+}
+.pf-vision-jump { background-position: -558px -182px; animation: pf-vision-jump 664ms steps(1, end) 1 forwards; }
+@keyframes pf-vision-jump {
+  0% { background-position: -558px -182px; }
+  12.5% { background-position: -651px -182px; }
+  25% { background-position: -0px -273px; }
+  37.5% { background-position: -93px -273px; }
+  50% { background-position: -186px -273px; }
+  62.5% { background-position: -279px -273px; }
+  75% { background-position: -372px -273px; }
+  87.5% { background-position: -465px -273px; }
+  100% { background-position: -465px -273px; }
+}
+.pf-vision-land { background-position: -558px -273px; animation: pf-vision-land 498ms steps(1, end) 1 forwards; }
+@keyframes pf-vision-land {
+  0% { background-position: -558px -273px; }
+  16.66666667% { background-position: -651px -273px; }
+  33.33333333% { background-position: -0px -364px; }
+  50% { background-position: -93px -364px; }
+  66.66666667% { background-position: -186px -364px; }
+  83.33333333% { background-position: -279px -364px; }
+  100% { background-position: -279px -364px; }
+}
+.pf-vision-move { background-position: -372px -364px; animation: pf-vision-move 800ms steps(1, end) infinite; }
+@keyframes pf-vision-move {
+  0% { background-position: -372px -364px; }
+  12.5% { background-position: -465px -364px; }
+  25% { background-position: -558px -364px; }
+  37.5% { background-position: -651px -364px; }
+  50% { background-position: -0px -455px; }
+  62.5% { background-position: -93px -455px; }
+  75% { background-position: -186px -455px; }
+  87.5% { background-position: -279px -455px; }
+  100% { background-position: -372px -364px; }
+}
+.pf-vision-attack { background-position: -372px -455px; animation: pf-vision-attack 568ms steps(1, end) 1 forwards; }
+@keyframes pf-vision-attack {
+  0% { background-position: -372px -455px; }
+  12.5% { background-position: -465px -455px; }
+  25% { background-position: -558px -455px; }
+  37.5% { background-position: -651px -455px; }
+  50% { background-position: -0px -546px; }
+  62.5% { background-position: -93px -546px; }
+  75% { background-position: -186px -546px; }
+  87.5% { background-position: -279px -546px; }
+  100% { background-position: -279px -546px; }
+}
+.pf-vision-special { background-position: -372px -546px; animation: pf-vision-special 830ms steps(1, end) infinite; }
+@keyframes pf-vision-special {
+  0% { background-position: -372px -546px; }
+  10% { background-position: -465px -546px; }
+  20% { background-position: -558px -546px; }
+  30% { background-position: -651px -546px; }
+  40% { background-position: -0px -637px; }
+  50% { background-position: -93px -637px; }
+  60% { background-position: -186px -637px; }
+  70% { background-position: -279px -637px; }
+  80% { background-position: -372px -637px; }
+  90% { background-position: -465px -637px; }
+  100% { background-position: -372px -546px; }
+}
+.pf-vision-ultimate { background-position: -558px -637px; animation: pf-vision-ultimate 994ms steps(1, end) 1 forwards; }
+@keyframes pf-vision-ultimate {
+  0% { background-position: -558px -637px; }
+  7.14285714% { background-position: -651px -637px; }
+  14.28571429% { background-position: -0px -728px; }
+  21.42857143% { background-position: -93px -728px; }
+  28.57142857% { background-position: -186px -728px; }
+  35.71428571% { background-position: -279px -728px; }
+  42.85714286% { background-position: -372px -728px; }
+  50% { background-position: -465px -728px; }
+  57.14285714% { background-position: -558px -728px; }
+  64.28571429% { background-position: -651px -728px; }
+  71.42857143% { background-position: -0px -819px; }
+  78.57142857% { background-position: -93px -819px; }
+  85.71428571% { background-position: -186px -819px; }
+  92.85714286% { background-position: -279px -819px; }
+  100% { background-position: -279px -819px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf-vision-idle { animation: none; }
+  .pf-vision-walk { animation: none; }
+  .pf-vision-run { animation: none; }
+  .pf-vision-jump { animation: none; }
+  .pf-vision-land { animation: none; }
+  .pf-vision-move { animation: none; }
+  .pf-vision-attack { animation: none; }
+  .pf-vision-special { animation: none; }
+  .pf-vision-ultimate { animation: none; }
+}
