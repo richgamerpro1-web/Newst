@@ -296,7 +296,11 @@ internal class HeroStageEngine(
         return world.heroAt(at.x - root.x, at.y - root.y)
     }
 
+    /** Hero di bawah jari saat layar mulai disentuh. Dialah yang kena tap atau terangkat, walau sempat meloncat pergi. */
+    private var touched = -1
+
     override fun press(position: Offset): Boolean {
+        touched = heroUnder(position)
         if (!menuOpen) return false
         if (listOf(HeroSpot.MENU, HeroSpot.TOOLS).any { controller.spots[it]?.contains(position) == true }) return false
         onCloseMenu()
@@ -304,7 +308,7 @@ internal class HeroStageEngine(
     }
 
     override fun tap(position: Offset): Boolean {
-        val i = heroUnder(position)
+        val i = touched
         if (i < 0) return false
         val now = SystemClock.uptimeMillis()
         if (now - comboAt[i] > HeroStageMath.TAP_COMBO_WINDOW_MS) comboCount[i] = 0
@@ -323,7 +327,7 @@ internal class HeroStageEngine(
     }
 
     override fun pickUp(position: Offset): Boolean {
-        val i = heroUnder(position)
+        val i = touched
         if (i < 0 || !world.pickUp(i)) return false
         onPickedUp()
         drag(position)

@@ -142,6 +142,39 @@ class HeroStageTouchTest {
     }
 
     @Test
+    fun aHeroThatMovesAwayWhileBeingHeldIsStillCaught() {
+        aloneAt(400f)
+        val start = scrolled()
+        val at = chest()
+        compose.onRoot().performTouchInput { down(at) }
+        step(100)
+        engine.world.bodies[cap].x -= 160f // sempat berjalan atau meloncat pergi sebelum tahanannya cukup lama
+        step(300)
+        assertEquals("tetap terpegang", cap, engine.world.held)
+        assertEquals("berada di jari", at.x, engine.world.bodies[cap].x, 1f)
+        compose.onRoot().performTouchInput { repeat(5) { moveBy(Offset(0f, -40f)) } }
+        step(50)
+        assertEquals("feed tidak ikut tergulir", start, scrolled())
+        compose.onRoot().performTouchInput { advanceEventTime(200); up() }
+        step(50)
+        assertEquals(-1, engine.world.held)
+    }
+
+    @Test
+    fun aHeroThatWalksUnderTheFingerDoesNotStealTheTap() {
+        aloneAt(400f)
+        val at = chest()
+        engine.world.bodies[cap].x = 700f
+        compose.onRoot().performTouchInput { down(at) }
+        step(25)
+        engine.world.bodies[cap].x = 400f
+        compose.onRoot().performTouchInput { up() }
+        step(50)
+        assertEquals("kartu yang disentuh tetap terbuka", 1, cardClicks)
+        assertEquals(AnimType.IDLE, engine.states[cap].current.type)
+    }
+
+    @Test
     fun swipingAcrossAHeroScrollsTheFeed() {
         aloneAt(400f)
         val start = scrolled()
