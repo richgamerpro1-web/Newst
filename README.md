@@ -117,7 +117,8 @@ Keterangan:
 - **Feed tetap berfungsi.** Scroll dan tap kartu tetap jalan di sela-sela hero. Yang diambil hero hanya tap yang tepat mengenai badannya, dan geseran saat ia sedang dipegang.
 - **Saat feed tertutup** layar lain (baca artikel, musik, radar), hero berhenti digambar supaya tidak membebani HP.
 - **"Hapus animasi" aktif:** gerak awalnya Santai, dan reaksi otomatis mati.
-- **Gambar hero tidak diubah.** Semua piksel berasal dari `assets/atlas/` dan sheet di [`avengers-13/anim/`](avengers-13/anim/README.md), diperbesar dengan kelipatan bulat tanpa penghalusan.
+- **File gambar hero tidak diubah.** Semua piksel berasal dari `assets/atlas/` dan sheet di [`avengers-13/anim/`](avengers-13/anim/README.md), diperbesar dengan kelipatan bulat tanpa penghalusan.
+- **Frame serangan utuh.** Di atlas, badan hero pada 83 frame serangan dan spesial terpotong atau melar. Aplikasi menampilkan versi utuhnya dari `assets/atlas/utuh/`, yang disusun ulang dari sprite asli hero yang sama ([sebelum dan sesudah](avengers-13/anim/preview/frame_utuh.png)).
 - **GIF di atas** direkam dari tampilan aplikasi yang dirender di komputer (Robolectric), bukan dari HP.
 - **Kode:** `ui/components/desktop/` (gerak di `DesktopHeroWorld.kt`, gambar di `DesktopHeroStage.kt`, toolbar di `HeroDock.kt`) dan `ui/components/HeroStageInteraction.kt`. Tesnya `DesktopHeroWorldTest`, `HeroStageTouchTest`, dan `DesktopHeroStageUiTest`.
 

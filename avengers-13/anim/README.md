@@ -57,8 +57,7 @@ Di folder ini sendiri:
 - `idle_index.json`: daftar semua sheet idle
 - `idle_report.json`: hasil cek per karakter
 - `all_13_idle_preview.gif`: pratinjau gabungan
-
-- `usulan-frame-utuh/`: **usulan, belum dipakai aplikasi.** 83 frame serangan dan spesial yang di `app/src/main/assets/atlas/` badannya terpotong atau melar, disusun ulang dari sprite aslinya (`pulihkan_frame.py`). Lihat [sebelum dan sesudah](usulan-frame-utuh/sebelum_sesudah.png). File atlas aslinya tidak diubah.
+- `pulihkan_frame.py`: menyusun ulang 83 frame serangan dan spesial yang di `app/src/main/assets/atlas/` badannya terpotong atau melar, hanya dari piksel sprite aslinya. Lihat [sebelum dan sesudah](preview/frame_utuh.png) dan daftarnya di `frame_utuh.json`. Hasilnya di `app/src/main/assets/atlas/utuh/` dan dipasang aplikasi saat atlas dimuat (`HeroAtlas.kt`); file atlas aslinya tidak diubah. Kalau sebuah atlas diganti, jalankan ulang skrip ini.
 
 Tampilkan dengan filter **nearest-neighbor / Point**, tanpa smoothing.
 

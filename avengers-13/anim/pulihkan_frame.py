@@ -1,9 +1,11 @@
 """Pulihkan frame ATTACK/SPECIAL yang badannya terpotong atau melar di assets/atlas/char_*.png.
 
-File atlas asli TIDAK diubah. Hasilnya ditulis ke usulan-frame-utuh/ sebagai usulan:
-  char_XX.png    hanya sel yang dipulihkan (80x80, letak sel sama dengan atlas), sisanya transparan
-  frames.json    daftar sel yang dipulihkan
-  sebelum_sesudah.png, <hero>.gif   untuk diperiksa mata
+File atlas asli TIDAK diubah. Hasilnya:
+  app/src/main/assets/atlas/utuh/char_XX_<crc>.png   hanya sel yang dipulihkan (letaknya sama dengan di atlas), sisanya
+                                                     transparan; <crc> = CRC32 atlas asalnya, dicek HeroAtlas.kt
+  frame_utuh.json                                    daftar sel yang dipulihkan
+  preview/frame_utuh.png                             sebelum dan sesudah, untuk diperiksa mata
+Kalau sebuah atlas diganti, jalankan ulang skrip ini; sampai itu dilakukan aplikasi memakai atlas barunya apa adanya.
 
 Cara kerja: setiap frame serangan aslinya adalah sprite asli (<hero>/base_1x.png) yang digeser per baris (condong maju),
 lalu terpotong di tepi kotak badan, dan di ATTACK lima hero sebagian barisnya dilebarkan. Skrip ini membaca geseran tiap
@@ -11,6 +13,7 @@ baris dari piksel yang masih cocok, meletakkan sprite asli yang utuh dengan gese
 frame itu di atasnya. Tidak ada piksel atau warna baru.
 """
 import json
+import zlib
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -19,7 +22,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ANIM = Path(__file__).parent
 ATLAS = ANIM.parent.parent / "app/src/main/assets/atlas"
-OUT = ANIM / "usulan-frame-utuh"
+OUT = ATLAS / "utuh"
 CELL = 80
 ROWS = {"ATTACK": (2, 6), "SPECIAL": (3, 8)}       # MOVEMENT tidak rusak: di sana kakinya memang digerakkan
 HEROES = ["war-machine", "falcon", "doctor-strange", "spider-man", "vision", "hawkeye", "scarlet-witch",
@@ -171,7 +174,8 @@ def restore(base, frame, smeared):
 
 def one_hero(job):
     n, hero = job
-    sheet = np.array(Image.open(ATLAS / f"char_{n:02d}.png").convert("RGBA")).astype(int)
+    source = ATLAS / f"char_{n:02d}.png"
+    sheet = np.array(Image.open(source).convert("RGBA")).astype(int)
     base, match = place_body(hero, sheet)
     patch = np.zeros_like(sheet)
     report, pairs = [], []
@@ -188,11 +192,11 @@ def one_hero(job):
             report.append(dict(hero=hero, atlas=f"char_{n:02d}", anim=name, row=row, col=i,
                                piksel_rusak=broken, piksel_di_luar_sel=lost))
             pairs.append((hero, name, i, frame.copy(), fixed))
-    target = OUT / f"char_{n:02d}.png"
+    for old in OUT.glob(f"{source.stem}_*.png"):
+        old.unlink()
     if pairs:
-        Image.fromarray(patch.astype(np.uint8)).save(target, optimize=True)
-    elif target.exists():
-        target.unlink()
+        crc = zlib.crc32(source.read_bytes())
+        Image.fromarray(patch.astype(np.uint8)).save(OUT / f"{source.stem}_{crc:08x}.png", optimize=True)
     return hero, match, report, pairs
 
 
@@ -204,7 +208,8 @@ def main():
             print(f"{hero:16s} sprite asli cocok {match:.0%} dengan IDLE 0, {len(pairs)} frame dipulihkan")
             report += rows
             before_after += pairs
-    (OUT / "frames.json").write_text(json.dumps(report, indent=1) + "\n")
+    lines = ",\n".join(" " + json.dumps(r) for r in report)
+    (ANIM / "frame_utuh.json").write_text(f"[\n{lines}\n]\n")
     return before_after
 
 
@@ -229,7 +234,7 @@ def poster(pairs):
             panel.alpha_composite(Image.fromarray(f.astype(np.uint8)).resize((size, size), Image.NEAREST))
             pic.paste(panel.convert("RGB"), (x, yy))
             d.text((x + 8, yy + 6), tag, fill=(150, 30, 20) if j == 0 else (10, 100, 50), font=font)
-    pic.save(OUT / "sebelum_sesudah.png", optimize=True)
+    pic.save(ANIM / "preview/frame_utuh.png", optimize=True)
     print(pic.size)
 
 

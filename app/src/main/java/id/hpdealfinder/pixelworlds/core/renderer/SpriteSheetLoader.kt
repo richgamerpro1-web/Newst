@@ -2,9 +2,9 @@ package id.hpdealfinder.pixelworlds.core.renderer
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.collection.LruCache
 import androidx.compose.runtime.compositionLocalOf
+import id.hpdealfinder.pixelengine.engine.HeroAtlas
 import java.io.IOException
 
 /** One shared LRU sprite-sheet loader across feeds and scenes. */
@@ -24,13 +24,7 @@ class SpriteSheetLoader(
         cache.get(key)?.let { return it }
         val bmp = try {
             if (!key.startsWith("asset://")) throw IOException("not an asset key: $key")
-            context.assets.open(key.removePrefix("asset://")).use { stream ->
-                val opts = BitmapFactory.Options().apply {
-                    inScaled = false
-                    inPreferredConfig = Bitmap.Config.ARGB_8888
-                }
-                BitmapFactory.decodeStream(stream, null, opts) ?: placeholderBuilder()
-            }
+            HeroAtlas.decode(context, key.removePrefix("asset://"))
         } catch (_: IOException) {
             placeholderBuilder()
         }
