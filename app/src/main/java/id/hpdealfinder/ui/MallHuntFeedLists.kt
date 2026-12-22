@@ -15,10 +15,8 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -91,9 +89,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -122,7 +117,6 @@ import id.hpdealfinder.pixelworlds.PixelWorldsHost
 import id.hpdealfinder.ui.components.AddManualSheet
 import id.hpdealfinder.ui.components.AiChatbotSheet
 import id.hpdealfinder.ui.components.AiSettingsSheet
-import id.hpdealfinder.ui.components.AssemblePixelStageOverlay
 import id.hpdealfinder.ui.components.FeedCardRegistry
 import id.hpdealfinder.ui.components.PromoCard
 import id.hpdealfinder.ui.components.SourceCodeExportDialog
@@ -565,17 +559,7 @@ internal fun EmptyStateView(
             val freeHeight = visibleHeight - topPadding - bottomPadding
             if (freeHeight >= 300.dp) {
                 val sceneHeight = if (freeHeight >= 440.dp) 144.dp else 92.dp
-                // Cahaya efek pixel dibuat untuk latar gelap, jadi selalu diberi panggung malam sendiri.
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(sceneHeight)
-                        .clip(RoundedCornerShape(sceneHeight * 0.3f))
-                        .background(Brush.verticalGradient(listOf(Color(0xFF1B1F33), Color(0xFF0A0B12))))
-                        .clearAndSetSemantics { }
-                ) {
-                    PixelFx(id = fxId, modifier = Modifier.fillMaxSize())
-                }
+                PixelFx(id = fxId, modifier = Modifier.size(sceneHeight).clearAndSetSemantics { })
             }
             Spacer(modifier = Modifier.height(16.dp))
             Text(

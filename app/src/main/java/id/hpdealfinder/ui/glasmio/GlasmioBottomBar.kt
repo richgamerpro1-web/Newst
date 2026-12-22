@@ -85,7 +85,9 @@ fun <T> GlasmioFloatingBottomBar(
     onSelectTab: (T) -> Unit,
     modifier: Modifier = Modifier,
     /** Isi lensa tab aktif (warna kategori). Bila diisi, ikon & label aktif berwarna putih. */
-    selectedBrush: Brush? = null
+    selectedBrush: Brush? = null,
+    /** Dipasang tepat di pil kacanya (bukan di wadah selebar layar), mis. untuk membaca posisinya. */
+    pillModifier: Modifier = Modifier
 ) {
     val colors = GlasmioTheme.colors
     val dimensions = GlasmioTheme.dimensions
@@ -126,7 +128,7 @@ fun <T> GlasmioFloatingBottomBar(
             .padding(horizontal = 10.dp, vertical = 10.dp)
     ) {
         BoxWithConstraints(
-            modifier = Modifier
+            modifier = pillModifier
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .height(dimensions.bottomBarHeight)

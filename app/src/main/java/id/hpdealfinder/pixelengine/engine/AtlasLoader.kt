@@ -1,13 +1,10 @@
 package id.hpdealfinder.pixelengine.engine
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.IOException
 
 /** Hasil pemuatan atlas, termasuk daftar file yang gagal dimuat. */
 data class AtlasBundle(
@@ -33,7 +30,7 @@ object AtlasLoader {
         val missing = mutableListOf<String>()
 
         for (key in keys.distinct()) {
-            val bitmap = runCatching { decode(context, key) }.getOrNull()
+            val bitmap = runCatching { HeroAtlas.decode(context, "$ASSET_DIR/$key.png") }.getOrNull()
             if (bitmap == null) {
                 missing += key
             } else {
@@ -41,21 +38,6 @@ object AtlasLoader {
             }
         }
         AtlasBundle(loaded, missing)
-    }
-
-    @Throws(IOException::class)
-    private fun decode(context: Context, key: String): Bitmap {
-        val path = "$ASSET_DIR/$key.png"
-        val options = BitmapFactory.Options().apply {
-            inScaled = false
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-            inDither = false
-            inMutable = false
-        }
-        context.assets.open(path).use { stream ->
-            return BitmapFactory.decodeStream(stream, null, options)
-                ?: throw IOException("Gagal decode $path")
-        }
     }
 
     /**
