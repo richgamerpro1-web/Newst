@@ -4,6 +4,15 @@ import id.hpdealfinder.core.NewstCore
 import id.hpdealfinder.core.TextCore
 import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.PromoDateParser
+import id.hpdealfinder.data.scraper.RawThreadPost
+import id.hpdealfinder.data.scraper.ThreadsScraperService
+import id.hpdealfinder.intel.ClusterConfig
+import id.hpdealfinder.intel.EventClusterer
+import id.hpdealfinder.intel.EventMatcher
+import id.hpdealfinder.intel.IntelEvent
+import id.hpdealfinder.intel.kotlinLooksIndonesian
+import id.hpdealfinder.ui.swipe.SwipeDeckMath
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -164,5 +173,134 @@ class RustParityTest {
                 NewstCore.nativeNormalizeTokens(input)?.let { j -> if (j.isEmpty()) emptySet() else j.split('\n').toSet() }
             }
         )
+    }
+
+    // ------------------------------------------------------------ Radar Global, Mode Swipe, dedup Threads
+
+    private val titleFragments = listOf(
+        "Linux", "kernel", "kernels", "6.19", "6.20", "v6.20", "V1.2.3-rc1", "1.2.3.4", "v2.0-", "1.", ".5", "3.14-beta.2",
+        "v1.2_x", "OpenAI", "GPT-6", "OpenSSH", "NASA", "iPhone", "releases", "released", "class", "bus", "gas", "News", "THE",
+        "the", "dan", "yang", "Yang", "ini", "untuk", "di", "CVE-2026-12345", "cve-2026-1234567890", "CVE-2026-123",
+        "GHSA-ab12-CD34-ef56", "ghsa-1-2-3", "xCVE-2025-0001y", "[r/linux]", "[R/Android]", "[r/]", "[r/a b]", "[", "C++", "C#",
+        ".NET", "--", "-", "a", "7", "²", "٣", "Café", "ÉCOLE", "Straße", "Ünal", "Привет", "日本語", "한국", "हिन्दी",
+        "İstanbul", "🎉", "𝐁𝐨𝐥𝐝", "Ⅷ", "AI", "A1", "ABCDEFGHI", "Patch", "exploited", "reasoning", "mode", "chief"
+    )
+
+    private fun randomTitle(rnd: Random): String {
+        val parts = List(1 + rnd.nextInt(12)) { titleFragments[rnd.nextInt(titleFragments.size)] }
+        return buildString {
+            parts.forEachIndexed { i, part ->
+                append(part)
+                // Hanya ASCII yang boleh menempel: batas kata regex di JVM (ASCII) dan Android (ICU) berbeda untuk huruf lain.
+                val canGlue = (listOf(part) + parts.drop(i + 1).take(1)).all { f -> f.all { it.code < 128 } }
+                append(if (canGlue && rnd.nextInt(5) == 0) listOf(",", ":", "/", "")[rnd.nextInt(4)] else " ")
+            }
+        }
+    }
+
+    private val urls = listOf(
+        "https://github.com/Owner/Repo.git", "https://github.com/a/b/releases/tag/v1", "https://github.com/a",
+        "http://x.com/?u=github.com/github.com/A_b/c-d.e?x", "https://example.com/berita", ""
+    )
+
+    @Test
+    fun titleSignatureMatchesKotlin() {
+        val rnd = Random(11L)
+        val titles = List(20_000) { randomTitle(rnd) } + corpus(12L, 3000).filter { t -> t.all { it.code < 128 } }
+        val extra = setOf("rel:owner/repo@v1")
+        for (url in urls) {
+            assertParity(
+                "titleSignature@$url", if (url == urls[0]) titles else titles.take(1000),
+                // Urutan ikut dibandingkan karena token & entitas disimpan ke database sebagai teks.
+                kotlin = { EventClusterer.kotlinSignature(it, url, 5L, extra).let { s -> Triple(s.tokens.toList(), s.entities.toList(), s) } },
+                rust = {
+                    val (tokens, entities) = NewstCore.nativeTitleSignature(it, url)!!.split('\n')
+                    EventClusterer.signatureOf(EventClusterer.splitKeys(tokens), EventClusterer.splitKeys(entities) + extra, 5L)
+                        .let { s -> Triple(s.tokens.toList(), s.entities.toList(), s) }
+                }
+            )
+        }
+    }
+
+    @Test
+    fun eventMatcherMatchesKotlin() {
+        val hour = 3_600_000L
+        for (threshold in listOf(0.3f, 0.6f, 0.95f)) {
+            val rnd = Random((threshold * 100).toLong())
+            val config = ClusterConfig(titleThreshold = threshold.toDouble())
+            fun event(i: Int) = IntelEvent("e$i", "TECH", "a$i", 0L, 0L, 1, "", "")
+            fun signature() = EventClusterer.kotlinSignature(
+                randomTitle(rnd), urls[rnd.nextInt(urls.size)], rnd.nextInt(96) * hour,
+                if (rnd.nextInt(10) == 0) setOf("rel:o/r@v${rnd.nextInt(5)}") else emptySet()
+            )
+            val initial = List(300) { event(it) to signature() }
+            var found = 0
+            EventMatcher(initial, useRust = true).use { rust ->
+                EventMatcher(initial, useRust = false).use { kotlin ->
+                    repeat(1500) { step ->
+                        val sig = signature()
+                        val expected = kotlin.find(sig, config)
+                        assertEquals("langkah $step, ambang $threshold: $sig", expected, rust.find(sig, config))
+                        if (expected >= 0) {
+                            found++
+                            listOf(rust, kotlin).forEach { it.replace(expected, event(step), sig) }
+                        } else {
+                            listOf(rust, kotlin).forEach { it.addFirst(event(step), sig) }
+                        }
+                    }
+                }
+                assertTrue("Rust harus tetap aktif sampai akhir", rust.usesRust)
+            }
+            assertTrue("data uji harus memuat pasangan yang cocok dan tidak ($found)", found in 50..1450)
+        }
+    }
+
+    @Test
+    fun looksIndonesianMatchesKotlin() {
+        val rnd = Random(13L)
+        assertParity(
+            "looksIndonesian", List(5000) { randomTitle(rnd) } + corpus(14L, 3000),
+            kotlin = { kotlinLooksIndonesian(it) },
+            rust = { NewstCore.nativeLooksIndonesian(it) }
+        )
+    }
+
+    @Test
+    fun foodTextMatchesKotlin() {
+        val rnd = Random(15L)
+        val around = listOf("", " ", "s", "é", "ी", "Ⅷ", "7", "-", "\n", "語", "🍔", "_", "#")
+        fun pick(list: List<String>) = list[rnd.nextInt(list.size)]
+        val glued = SwipeDeckMath.FOOD_WORDS.flatMap { w -> around.flatMap { a -> around.map { b -> a + w + b } } }
+        val mixed = List(5000) { pick(around) + pick(SwipeDeckMath.FOOD_WORDS).drop(rnd.nextInt(2)) + pick(around) + randomTitle(rnd).lowercase() }
+        assertParity(
+            "isFoodText", glued + mixed + corpus(16L, 2000).map { it.lowercase() },
+            kotlin = { SwipeDeckMath.kotlinIsFoodText(it) },
+            rust = { NewstCore.nativeIsFoodText(it) }
+        )
+    }
+
+    @Test
+    fun dropRepostsMatchesKotlin() {
+        val scraper = ThreadsScraperService()
+        val words = "gratis kopi susu mall kokas promo hari ini diskon tiket nonton bandung".split(' ')
+        var dropped = 0
+        var referralsKept = 0
+        for (seed in 0L until 60L) {
+            val rnd = Random(seed)
+            val posts = List(rnd.nextInt(80)) { i ->
+                val caption = if (rnd.nextInt(8) == 0) "" else List(1 + rnd.nextInt(8)) { words[rnd.nextInt(words.size)] }.joinToString(" ")
+                // Sebagian postingan membawa satu atau dua kode referral, urutannya acak.
+                val codes = if (rnd.nextInt(4) == 0) List(1 + rnd.nextInt(2)) { "claude.ai/referral/KODE${rnd.nextInt(4)}" } else emptyList()
+                val text = (listOf(caption) + codes).joinToString(" ")
+                RawThreadPost("$i", listOf("@a", "@A", "@b", "@c")[rnd.nextInt(4)], text, "https://t/$i", "", "TEST")
+            }
+            val images = posts.map { if (rnd.nextBoolean()) null else "gambar${rnd.nextInt(6)}.jpg" }
+            val expected = scraper.kotlinDropReposts(posts, images).map { it.postId }
+            assertEquals("seed $seed", expected, scraper.rustDropReposts(posts, images).map { it.postId })
+            dropped += posts.size - expected.size
+            referralsKept += posts.count { it.postId in expected && "referral" in it.text }
+        }
+        assertTrue("data uji harus memuat repost", dropped > 100)
+        assertTrue("data uji harus memuat referral", referralsKept > 100)
     }
 }

@@ -10,6 +10,7 @@ import com.google.mlkit.nl.translate.TranslateRemoteModel
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
+import id.hpdealfinder.core.NewstCore
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -89,7 +90,13 @@ internal suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { cont
 }
 
 /** Heuristik cepat sebelum ML Kit: teks yang jelas berbahasa Indonesia tidak perlu diproses. */
-internal fun looksIndonesian(text: String): Boolean {
+internal fun looksIndonesian(text: String): Boolean = NewstCore.viaRust(
+    native = { NewstCore.nativeLooksIndonesian(text) },
+    kotlin = { kotlinLooksIndonesian(text) }
+)
+
+/** Implementasi Kotlin (cadangan & acuan uji kesetaraan untuk versi Rust). */
+internal fun kotlinLooksIndonesian(text: String): Boolean {
     val words = text.lowercase().split(Regex("[^a-z]+")).filter { it.isNotBlank() }
     if (words.size < 4) return false
     val markers = setOf("yang", "dan", "di", "ke", "dari", "untuk", "dengan", "ini", "itu", "akan", "tidak", "adalah", "pada", "bisa", "juga", "sudah")

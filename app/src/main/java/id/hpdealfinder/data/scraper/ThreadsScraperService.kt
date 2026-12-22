@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.util.Log
+import id.hpdealfinder.core.NewstCore
 import id.hpdealfinder.core.TextCore
 import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.local.DEFAULT_THREADS_HANDLES_CSV
@@ -1028,8 +1029,6 @@ class ThreadsScraperService(private val context: Context? = null) {
             return channelBonus + p.likeCount + p.imageUrls.size * 15 + (if (p.videoUrl != null) 25 else 0) + (if (p.authorAvatarUrl != null) 5 else 0)
         }
 
-        fun normalizeTokens(text: String): Set<String> = TextCore.normalizeTokens(text)
-
         fun imageKey(p: RawThreadPost): String? {
             val first = p.imageUrls.firstOrNull() ?: return null
             return first.substringBefore('?').substringAfterLast('/').takeIf { it.length >= 8 }
@@ -1041,11 +1040,39 @@ class ThreadsScraperService(private val context: Context? = null) {
             .map { grp -> grp.maxByOrNull(::qualityScore) ?: grp.first() }
             .sortedByDescending(::qualityScore)
 
+        return NewstCore.viaRust(
+            native = { rustDropReposts(uniqueByUrl, uniqueByUrl.map(::imageKey)) },
+            kotlin = { kotlinDropReposts(uniqueByUrl, uniqueByUrl.map(::imageKey)) }
+        )
+    }
+
+    internal fun rustDropReposts(posts: List<RawThreadPost>, imageKeys: List<String?>): List<RawThreadPost> {
+        val authors = mutableListOf<String>()
+        val authorIds = IntArray(posts.size) { i ->
+            val author = posts[i].author
+            val known = authors.indexOfFirst { it.equals(author, ignoreCase = true) }
+            if (known >= 0) known else authors.size.also { authors.add(author) }
+        }
+        val images = HashMap<String, Int>()
+        val imageIds = IntArray(posts.size) { i -> imageKeys[i]?.let { key -> images.getOrPut(key) { images.size } } ?: -1 }
+        // Sama dengan ClaudeReferral.sameReferral: nomor sama = kumpulan kode sama, -1 = bukan referral.
+        val referrals = HashMap<Set<String>, Int>()
+        val referralIds = IntArray(posts.size) { i ->
+            val links = ClaudeReferral.links(posts[i].text).toSet()
+            if (links.isEmpty()) -1 else referrals.getOrPut(links) { referrals.size }
+        }
+        val texts = Array(posts.size) { posts[it].text }
+        val kept = NewstCore.nativeDedupPosts(texts, authorIds, imageIds, referralIds) ?: error("null")
+        return kept.map { posts[it] }
+    }
+
+    /** Implementasi Kotlin (cadangan & acuan uji kesetaraan untuk versi Rust). */
+    internal fun kotlinDropReposts(posts: List<RawThreadPost>, imageKeys: List<String?>): List<RawThreadPost> {
         val accepted = mutableListOf<Triple<RawThreadPost, Set<String>, String?>>()
 
-        for (candidate in uniqueByUrl) {
-            val imgKey = imageKey(candidate)
-            val tokens = normalizeTokens(candidate.text)
+        for ((index, candidate) in posts.withIndex()) {
+            val imgKey = imageKeys[index]
+            val tokens = TextCore.normalizeTokens(candidate.text)
             val isDuplicate = accepted.any { (existing, existingTokens, existingImgKey) ->
                 val sameReferral = ClaudeReferral.sameReferral(existing.text, candidate.text)
                 if (sameReferral != null) {

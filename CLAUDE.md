@@ -16,4 +16,5 @@
 ## Build & tes
 
 - `./gradlew testDebugUnitTest` (UI screenshot: `UI_SHOTS=true`), `./gradlew assembleDebug`.
+- Uji kelancaran di HP dengan `./gradlew assembleCepat` (tidak debuggable); APK debug selalu lebih lambat.
 - Tes aturan gratis: `FreeAiPolicyTest`, `FreeAiRecoveryTest`.

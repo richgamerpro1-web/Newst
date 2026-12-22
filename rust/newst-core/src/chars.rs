@@ -1,6 +1,8 @@
 //! Utilitas karakter yang meniru kelas karakter regex Java/Kotlin yang dipakai versi Kotlin.
 //! Teks diproses sebagai unit UTF-16 supaya posisi indeks sama persis dengan `String` Kotlin.
 
+use crate::unicode_tables::{DECIMAL, LETTER};
+
 pub fn utf16(s: &str) -> Vec<u16> {
     s.encode_utf16().collect()
 }
@@ -95,4 +97,45 @@ pub fn java_hash(units: &[u16]) -> i32 {
     units
         .iter()
         .fold(0i32, |h, &c| h.wrapping_mul(31).wrapping_add(c as i32))
+}
+
+fn in_ranges(table: &[(u32, u32)], c: char) -> bool {
+    let cp = c as u32;
+    table
+        .binary_search_by(|&(lo, hi)| {
+            if cp < lo {
+                std::cmp::Ordering::Greater
+            } else if cp > hi {
+                std::cmp::Ordering::Less
+            } else {
+                std::cmp::Ordering::Equal
+            }
+        })
+        .is_ok()
+}
+
+/// `\p{L}`. Berbeda dari `char::is_alphabetic`, yang juga memuat tanda vokal dan angka Romawi.
+#[inline]
+pub fn is_letter(c: char) -> bool {
+    if c.is_ascii() {
+        c.is_ascii_alphabetic()
+    } else {
+        in_ranges(&LETTER, c)
+    }
+}
+
+/// `Char.isDigit()` Kotlin (kategori Nd).
+#[inline]
+pub fn is_decimal(c: char) -> bool {
+    if c.is_ascii() {
+        c.is_ascii_digit()
+    } else {
+        in_ranges(&DECIMAL, c)
+    }
+}
+
+/// `String.length` Kotlin (jumlah unit UTF-16).
+#[inline]
+pub fn len16(s: &str) -> usize {
+    s.chars().map(char::len_utf16).sum()
 }
