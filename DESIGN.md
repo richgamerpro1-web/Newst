@@ -37,3 +37,6 @@ MallHunt AI merges three design languages from `awesome-design-md` with **Glasmi
 - **Tab Makan** berisi promo makanan/minuman saja. **Tab AI** punya dua pilihan: News AI dan Referral Claude; hanya link resmi
   `claude.ai/referral/KODE` yang ditampilkan, dan syarat guest pass selalu terlihat. Jangan menulis kode "pasti aktif" atau "gratis murni".
 - **Efek pixel** (`PixelFx`) selalu di atas panel gelap, dan semua gerak menghormati "Hapus animasi".
+- **Layar baca** (`ui/reader/ArticleReader.kt`): artikel dibuka sebagai tumpukan kartu 3D. Geser kiri = berikutnya, kanan = sebelumnya.
+  Urutan dikunci saat dibuka. Feed di belakang beku, tidak digambar, dan animasinya berhenti (`LocalAmbientPaused`);
+  posisinya baru pindah ke artikel terakhir saat pengguna kembali. Layar penuh lain yang menutup feed harus mengikuti pola ini.

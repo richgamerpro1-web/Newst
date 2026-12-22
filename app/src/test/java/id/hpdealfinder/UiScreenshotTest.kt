@@ -63,6 +63,10 @@ import id.hpdealfinder.ui.glasmio.GlasmioNavItem
 import id.hpdealfinder.ui.glasmio.glasmioGlassSurface
 import id.hpdealfinder.ui.icons.MhIcons
 import id.hpdealfinder.ui.motion.AuroraBackdrop
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import id.hpdealfinder.ui.reader.ArticleReader
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -340,6 +344,28 @@ class UiScreenshotTest {
         }
     }
 
+    /** Layar baca di tengah geseran: kartu atas miring, kartu berikutnya naik. */
+    private fun reader(name: String, dark: Boolean, drag: Float) {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            MallHuntTheme(themeMode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT) {
+                ArticleReader(items[0], items, {}, {}, {}, {}, {}, { _, _ -> }, {}, { _, _ -> })
+            }
+        }
+        compose.mainClock.advanceTimeBy(1_500)
+        if (drag != 0f) compose.onNodeWithTag("reader_card").performTouchInput {
+            down(center); repeat(10) { moveBy(Offset(drag / 10f, 0f)) }
+        }
+        compose.mainClock.advanceTimeBy(100)
+        compose.onRoot().captureRoboImage(
+            filePath = File(outDir, "$name.png").path,
+            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)
+        )
+    }
+
+    @Test fun readerLight() { runCatching { reader("reader-light", false, 0f) }.onFailure { println("UI-SHOT gagal reader-light $it") } }
+    @Test fun readerSwipe() { runCatching { reader("reader-swipe", false, -520f) }.onFailure { println("UI-SHOT gagal reader-swipe $it") } }
+    @Test fun readerSwipeDark() { runCatching { reader("reader-swipe-dark", true, -520f) }.onFailure { println("UI-SHOT gagal reader-swipe-dark $it") } }
     @Test fun homeMakanLight() = shoot("home-makan", dark = false) { Home(AppTab.MAKAN) }
     @Test fun homeReferralLight() = shoot("home-referral", dark = false) { Home(AppTab.AI, AiMode.REFERRAL) }
     @Test fun homeReferralDark() = shoot("home-referral-dark", dark = true) { Home(AppTab.AI, AiMode.REFERRAL) }

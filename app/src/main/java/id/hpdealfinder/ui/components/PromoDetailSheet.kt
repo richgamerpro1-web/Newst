@@ -1,12 +1,10 @@
 package id.hpdealfinder.ui.components
 
-import id.hpdealfinder.ui.animation.liquid.LiquidSwipeTransition
 import id.hpdealfinder.ui.icons.MhIcons
 
 import id.hpdealfinder.ui.motion.popOnChange
 import id.hpdealfinder.ui.motion.rememberTapHaptic
 import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,14 +21,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,58 +47,6 @@ import id.hpdealfinder.ui.discover.DealTicket
 import id.hpdealfinder.ui.discover.ReferralActions
 import id.hpdealfinder.ui.discover.deadlineLabel
 import androidx.compose.runtime.remember
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable
-fun PromoDetailSheet(
-    item: PromoItem,
-    onDismiss: () -> Unit,
-    onToggleSave: () -> Unit,
-    onDeleteSaved: () -> Unit,
-    onUpdateStock: (StockStatus) -> Unit,
-    onOpenSource: (String) -> Unit,
-    onOpenInAppThreads: (String) -> Unit,
-    neighbors: List<PromoItem> = emptyList(),
-    onNavigate: (PromoItem) -> Unit = {}
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val semantic = LocalMallHuntColors.current
-    val glassColors = GlasmioTheme.colors
-    val context = LocalContext.current
-    val tapHaptic = rememberTapHaptic()
-
-    BackHandler(onBack = onDismiss)
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = glassColors.groupedBackground
-    ) {
-        val index = neighbors.indexOfFirst { it.id == item.id }
-        // Geser kiri/kanan untuk pindah ke promo berikut/sebelumnya di daftar yang sedang dibuka.
-        LiquidSwipeTransition(
-            current = item,
-            previous = if (index > 0) neighbors[index - 1] else null,
-            next = if (index >= 0 && index < neighbors.lastIndex) neighbors[index + 1] else null,
-            pageKey = { it.id },
-            onCommit = onNavigate,
-            pageBackground = glassColors.groupedBackground,
-            waveTint = glassColors.accent,
-            nextLabel = "Promo berikutnya",
-            previousLabel = "Promo sebelumnya",
-            modifier = Modifier.fillMaxWidth()
-        ) { page ->
-            PromoDetailBody(
-                item = page,
-                onToggleSave = onToggleSave,
-                onDeleteSaved = onDeleteSaved,
-                onUpdateStock = onUpdateStock,
-                onOpenSource = onOpenSource,
-                onOpenInAppThreads = onOpenInAppThreads
-            )
-        }
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

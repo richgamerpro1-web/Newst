@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import id.hpdealfinder.ui.motion.LocalAmbientPaused
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -286,7 +287,7 @@ fun AssemblePixelStageOverlay(
 
     SceneClock(
         states = states,
-        running = bundle?.isUsable == true,
+        running = bundle?.isUsable == true && !LocalAmbientPaused.current,
         targetFps = if (saver) HeroStageMath.FPS_SAVER else HeroStageMath.FPS_NORMAL,
     ) { dtMs ->
         elapsedMs += dtMs

@@ -79,6 +79,10 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -121,7 +125,6 @@ import id.hpdealfinder.ui.components.AiSettingsSheet
 import id.hpdealfinder.ui.components.AssemblePixelStageOverlay
 import id.hpdealfinder.ui.components.FeedCardRegistry
 import id.hpdealfinder.ui.components.PromoCard
-import id.hpdealfinder.ui.components.PromoDetailSheet
 import id.hpdealfinder.ui.components.SourceCodeExportDialog
 import id.hpdealfinder.ui.components.ThreadsInAppBrowserDialog
 import id.hpdealfinder.ui.glasmio.GlasmioBackdropHost
@@ -244,7 +247,11 @@ internal fun RadarFeedList(
     quickActions: List<QuickAction> = emptyList(),
     /** Korsel "Paling panas"; dimatikan saat mencari supaya hasil langsung terlihat. */
     showSpotlight: Boolean = false,
-    aiMode: AiMode = AiMode.NEWS
+    aiMode: AiMode = AiMode.NEWS,
+    listState: LazyListState = rememberLazyListState(),
+    /** Id tujuan gulir sekali jalan (yang pertama ditemukan dipakai); kosong = tidak ada. */
+    scrollTo: List<String> = emptyList(),
+    onScrolled: () -> Unit = {}
 ) {
     val isReferral = activeTab == AppTab.AI && aiMode == AiMode.REFERRAL
     val semantic = LocalMallHuntColors.current
@@ -309,7 +316,12 @@ internal fun RadarFeedList(
     val seenIds = remember { mutableSetOf<String>() }
     val spotlight = remember(items, showSpotlight) { if (showSpotlight) pickSpotlight(items) else emptyList() }
 
+    // Baris sebelum kartu pertama: pintasan, info referral, korsel, dan ringkasan urutan.
+    val headerRows = 1 + listOf(quickActions.isNotEmpty(), isReferral, spotlight.size >= 3).count { it }
+    ScrollToArticle(scrollTo, items, headerRows, listState, onScrolled)
+
     LazyColumn(
+        state = listState,
         contentPadding = PaddingValues(top = topContentPadding + 12.dp, bottom = bottomContentPadding),
         modifier = Modifier.fillMaxSize()
     ) {
@@ -416,6 +428,31 @@ internal fun RadarFeedList(
     }
 }
 
+/** Menggulir sekali ke artikel terakhir yang dibaca; langsung, tanpa menyusun semua kartu di antaranya. */
+@Composable
+private fun ScrollToArticle(
+    targets: List<String>,
+    items: List<PromoItem>,
+    headerRows: Int,
+    listState: LazyListState,
+    onScrolled: () -> Unit
+) {
+    LaunchedEffect(targets) {
+        if (targets.isEmpty()) return@LaunchedEffect
+        val positions = items.withIndex().associate { (i, item) -> item.id to i }
+        targets.firstNotNullOfOrNull { positions[it] }?.let { listState.scrollToItem(headerRows + it) }
+        onScrolled()
+    }
+}
+
+/** Posisi gulir tiap tab disimpan terpisah, dan bertahan saat layar diputar. */
+internal val TabListStatesSaver: Saver<MutableMap<String, LazyListState>, Any> = listSaver(
+    save = { map -> map.flatMap { (key, s) -> listOf<Any>(key, s.firstVisibleItemIndex, s.firstVisibleItemScrollOffset) } },
+    restore = { flat ->
+        flat.chunked(3).associateTo(mutableMapOf()) { (key, index, offset) -> key as String to LazyListState(index as Int, offset as Int) }
+    }
+)
+
 @Composable
 internal fun SavedSummaryList(
     items: List<PromoItem>,
@@ -426,7 +463,10 @@ internal fun SavedSummaryList(
     onDeleteSaved: (PromoItem) -> Unit,
     onUpdateStock: (PromoItem, StockStatus) -> Unit,
     onOpenSource: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
+    scrollTo: List<String> = emptyList(),
+    onScrolled: () -> Unit = {}
 ) {
     if (items.isEmpty()) {
         EmptyStateView(
@@ -446,7 +486,10 @@ internal fun SavedSummaryList(
 
     val seenIds = remember { mutableSetOf<String>() }
 
+    ScrollToArticle(scrollTo, items, headerRows = 1, listState, onScrolled)
+
     LazyColumn(
+        state = listState,
         contentPadding = PaddingValues(top = topContentPadding, bottom = bottomContentPadding),
         modifier = modifier.fillMaxSize()
     ) {

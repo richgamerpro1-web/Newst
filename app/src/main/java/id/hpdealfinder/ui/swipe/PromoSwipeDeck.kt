@@ -99,7 +99,13 @@ fun PromoSwipeDeckScreen(
 ) {
     BackHandler(onBack = onClose)
     var filter by rememberSaveable { mutableStateOf(if (SwipeDeckMath.filter(items, initialFilter).isEmpty()) DeckFilter.ALL else initialFilter) }
-    val deck = remember(items, filter) { SwipeDeckMath.filter(items, filter) }
+    // Urutan dikunci saat dek dibuka: sinkron otomatis tidak boleh mengganti kartu yang sedang dilihat.
+    var opened by remember { mutableStateOf(items) }
+    LaunchedEffect(items) { if (opened.isEmpty()) opened = items }
+    val deck = remember(opened, items, filter) {
+        val live = items.associateBy { it.id }
+        SwipeDeckMath.filter(opened, filter).map { live[it.id] ?: it }
+    }
     var index by rememberSaveable(filter) { mutableIntStateOf(0) }
     val history = remember(filter) { mutableStateListOf<Int>() }
     var burstKey by remember { mutableIntStateOf(0) }
@@ -118,6 +124,8 @@ fun PromoSwipeDeckScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            // Tanpa ini sentuhan di area kosong menembus ke kartu feed di belakang.
+            .pointerInput(Unit) {}
             .background(Brush.verticalGradient(listOf(Color(0xFF0E1020), Color(0xFF1B1340), Color(0xFF0E1020))))
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .testTag("swipe_deck_screen")
@@ -164,7 +172,7 @@ fun PromoSwipeDeckScreen(
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp)
             ) {
                 if (index >= deck.size) {
-                    EmptyDeck(filter = filter, onRestart = { index = 0; history.clear(); emergeIndex = -1 })
+                    EmptyDeck(filter = filter, onRestart = { opened = items; index = 0; history.clear(); emergeIndex = -1 })
                 } else {
                     SwipeStack(
                         deck = deck,
