@@ -1,11 +1,5 @@
 package id.hpdealfinder.ui.motion
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
@@ -29,20 +23,10 @@ fun AuroraBackdrop(modifier: Modifier = Modifier) {
     val reduceMotion = rememberReduceMotion()
     val dark = isSystemInDarkTheme()
     val alpha = if (dark) 0.30f else 0.20f
-    val t = if (reduceMotion) {
-        0.2f
-    } else {
-        val transition = rememberInfiniteTransition(label = "aurora")
-        val v by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(16_000, easing = LinearEasing), RepeatMode.Restart),
-            label = "auroraPhase"
-        )
-        v
-    }
+    val phaseState = if (reduceMotion) null else rememberSteppedPhase(periodMs = 16_000, fps = AMBIENT_FPS)
     val blobs = listOf(Color(0xFF2997FF), Color(0xFF8B5CF6), Color(0xFF14B8A6))
     Canvas(modifier = modifier) {
+        val t = phaseState?.value ?: 0.2f
         val a = 2f * PI.toFloat() * t
         blobs.forEachIndexed { i, c ->
             val phase = a + i * 2.1f
@@ -64,16 +48,10 @@ fun AuroraBackdrop(modifier: Modifier = Modifier) {
 fun Modifier.holoSheen(enabled: Boolean = true): Modifier = composed {
     val reduceMotion = rememberReduceMotion()
     if (!enabled || reduceMotion) return@composed this
-    val transition = rememberInfiniteTransition(label = "holo")
-    val x by transition.animateFloat(
-        initialValue = -1f,
-        targetValue = 2f,
-        animationSpec = infiniteRepeatable(tween(2_600, easing = LinearEasing), RepeatMode.Restart),
-        label = "holoX"
-    )
+    val phase by rememberSteppedPhase(periodMs = 2_600, fps = ACCENT_FPS)
     this.drawWithContent {
         drawContent()
-        val bandStart = size.width * x
+        val bandStart = size.width * (-1f + 3f * phase)
         drawRect(
             brush = Brush.linearGradient(
                 colors = listOf(
