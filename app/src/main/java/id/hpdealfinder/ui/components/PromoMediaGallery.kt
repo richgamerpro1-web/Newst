@@ -30,7 +30,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -106,6 +108,8 @@ fun PromoMediaPreview(
     promoId: String,
     mediaHeight: Dp = 210.dp,
     allowInlineVideoToggle: Boolean = true,
+    /** Ketuk foto membuka foto layar penuh yang bisa diperbesar. */
+    zoomable: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     if (imageUrls.isEmpty() && videoUrl.isNullOrBlank()) return
@@ -114,6 +118,12 @@ fun PromoMediaPreview(
         mutableStateOf(!allowInlineVideoToggle && !videoUrl.isNullOrBlank())
     }
     val semantic = LocalMallHuntColors.current
+    var zoomIndex by rememberSaveable(promoId) { mutableIntStateOf(-1) }
+    fun photoTap(index: Int): Modifier =
+        if (zoomable) Modifier.clickable(onClickLabel = "Perbesar foto") { zoomIndex = index }.testTag("photo_${promoId}_$index") else Modifier
+    if (zoomIndex in imageUrls.indices) {
+        PhotoZoomViewer(urls = imageUrls, startIndex = zoomIndex, onDismiss = { zoomIndex = -1 })
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -241,7 +251,7 @@ fun PromoMediaPreview(
                 ThreadsAsyncImage(
                     url = displayImages.first(),
                     contentDescription = "Gambar postingan Threads",
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize().then(photoTap(0))
                 )
             }
         } else if (displayImages.size > 1) {
@@ -268,7 +278,7 @@ fun PromoMediaPreview(
                             ThreadsAsyncImage(
                                 url = imgUrl,
                                 contentDescription = "Gambar ${idx + 1} dari ${displayImages.size}",
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier.fillMaxSize().then(photoTap(idx))
                             )
                             Surface(
                                 shape = RoundedCornerShape(999.dp),

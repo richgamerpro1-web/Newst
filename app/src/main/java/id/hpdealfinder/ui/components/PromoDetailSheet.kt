@@ -154,7 +154,8 @@ internal fun PromoDetailBody(
                 videoUrl = item.videoUrl,
                 promoId = "detail_${item.id}",
                 mediaHeight = 230.dp,
-                allowInlineVideoToggle = false
+                allowInlineVideoToggle = false,
+                zoomable = true
             )
         }
 

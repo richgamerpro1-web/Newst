@@ -66,6 +66,8 @@ android {
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11
     targetCompatibility = JavaVersion.VERSION_11
+    // Kalender memakai java.time, yang baru ada di Android 8; ini membuatnya jalan di minSdk 24.
+    isCoreLibraryDesugaringEnabled = true
   }
   buildFeatures {
     compose = true
@@ -149,6 +151,10 @@ dependencies {
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)
   implementation(libs.coil.compose)
+  // Versi dipilih yang cocok dengan Compose 1.7; versi lebih baru memaksa Compose ikut naik.
+  implementation(libs.zoomable)
+  implementation(libs.calendar.compose)
+  coreLibraryDesugaring(libs.desugar.jdk.libs)
   // implementation(libs.converter.moshi)
   implementation(libs.firebase.ai)
   // Uncomment to use Firestore:
@@ -197,6 +203,8 @@ dependencies {
   androidTestImplementation(libs.androidx.runner)
   debugImplementation(libs.androidx.compose.ui.test.manifest)
   debugImplementation(libs.androidx.compose.ui.tooling)
+  // Pencari kebocoran memori: hanya di APK debug, tidak ikut ke APK cepat / rilis.
+  debugImplementation(libs.leakcanary.android)
   "ksp"(libs.androidx.room.compiler)
   // "ksp"(libs.moshi.kotlin.codegen)
 }

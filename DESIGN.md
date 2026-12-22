@@ -40,3 +40,7 @@ MallHunt AI merges three design languages from `awesome-design-md` with **Glasmi
 - **Layar baca** (`ui/reader/ArticleReader.kt`): artikel dibuka sebagai tumpukan kartu 3D. Geser kiri = berikutnya, kanan = sebelumnya.
   Urutan dikunci saat dibuka. Feed di belakang beku, tidak digambar, dan animasinya berhenti (`LocalAmbientPaused`);
   posisinya baru pindah ke artikel terakhir saat pengguna kembali. Layar penuh lain yang menutup feed harus mengikuti pola ini.
+- **Foto** (`ui/components/PhotoZoomViewer.kt`): ketuk foto di artikel untuk layar penuh; cubit / ketuk dua kali untuk memperbesar.
+  Memakai jendela sendiri supaya tidak bentrok dengan geser kartu.
+- **Kalender promo** (`ui/calendar/`): titik merah = berakhir, hijau = mulai. Tanggal mulai yang sama dengan tanggal posting
+  tidak ditampilkan, karena itu isian otomatis dan bukan jadwal promo.

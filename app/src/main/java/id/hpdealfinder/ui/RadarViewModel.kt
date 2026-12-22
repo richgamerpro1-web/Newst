@@ -193,6 +193,12 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
 
     private val feedFlow = repository.observeActiveFeed()
     private val savedFlow = repository.observeSavedPromos()
+
+    /** Semua promo tanpa filter tab, untuk kalender. Hanya aktif selama kalender terbuka. */
+    val calendarPromos: StateFlow<List<PromoItem>> = combine(feedFlow, savedFlow) { feed, saved ->
+        (feed + saved).distinctBy { it.id }
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     private val prefsFlow = repository.userPrefsFlow
 
     private val filterBundle = combine(

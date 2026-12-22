@@ -90,6 +90,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import id.hpdealfinder.ui.motion.LocalAmbientPaused
 import id.hpdealfinder.ui.reader.ArticleReader
+import id.hpdealfinder.ui.calendar.PromoCalendarScreen
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableIntStateOf
@@ -195,6 +196,9 @@ fun MallHuntApp(viewModel: RadarViewModel) {
     var showPixelWorlds by rememberSaveable { mutableStateOf(false) }
     var showMusic by rememberSaveable { mutableStateOf(false) }
     var showSwipeDeck by rememberSaveable { mutableStateOf(false) }
+    var showCalendar by rememberSaveable { mutableStateOf(false) }
+    // Promo di tanggal yang sama dengan artikel yang dibuka dari kalender; null = dibuka dari feed.
+    var calendarNeighbors by remember { mutableStateOf<List<PromoItem>?>(null) }
     val musicState by MusicPlayer.state.collectAsStateWithLifecycle()
     val musicContext = LocalContext.current
     // Sambungkan lagi ke sesi musik bila pengguna pernah memutar lagu, supaya mini player langsung muncul.
@@ -298,10 +302,11 @@ fun MallHuntApp(viewModel: RadarViewModel) {
 
     val quickActions = remember {
         listOf(
-            QuickAction("Swipe 3D", MhIcons.LocalFireDepartmentFilled, CategoryStyles.Promo, "quick_swipe") { showSwipeDeck = true },
+            QuickAction("Swipe", MhIcons.LocalFireDepartmentFilled, CategoryStyles.Promo, "quick_swipe") { showSwipeDeck = true },
+            QuickAction("Kalender", MhIcons.CalendarMonth, CategoryStyles.Gratis, "quick_calendar") { showCalendar = true },
             QuickAction("Musik", MhIcons.MusicNote, CategoryStyles.Ai, "quick_music") { showMusic = true },
             QuickAction("Radar", MhIcons.Public, CategoryStyles.Mall, "quick_radar") { showGlobalRadar = true },
-            QuickAction("Pixel Worlds", MhIcons.AutoAwesome, CategoryStyles.Saved, "quick_pixel") { showPixelWorlds = true }
+            QuickAction("Pixel", MhIcons.AutoAwesome, CategoryStyles.Saved, "quick_pixel") { showPixelWorlds = true }
         )
     }
 
@@ -331,7 +336,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
     // Tab Tersimpan muncul dengan pudar; feed yang memudar tetap memakai isi terakhirnya, bukan daftar kosong.
     val lastFeed = remember { arrayOf(state) }
     if (state.activeTab != AppTab.SAVED) lastFeed[0] = state
-    val covered = readerCovers || showSwipeDeck
+    val covered = readerCovers || showSwipeDeck || showCalendar
     val navBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     // Panggung hero di feed ikut bereaksi pada kejadian feed (lihat HeroStageController).
@@ -873,20 +878,37 @@ fun MallHuntApp(viewModel: RadarViewModel) {
     }
     }
 
+    if (showCalendar) {
+        val promos by viewModel.calendarPromos.collectAsStateWithLifecycle()
+        PromoCalendarScreen(
+            items = promos,
+            nowMillis = state.nowMillis,
+            onClose = { showCalendar = false },
+            onOpen = { item, sameDay ->
+                calendarNeighbors = sameDay
+                viewModel.openDetail(item)
+            },
+            modifier = if (readerCovers) Modifier.clearAndSetSemantics { } else Modifier
+        )
+    }
+
     selectedPromo?.let { promo ->
         key(promo.id) {
             ArticleReader(
                 initial = promo,
-                items = if (liveState.activeTab == AppTab.SAVED) liveState.filteredSaved else liveState.filteredFeed,
+                items = calendarNeighbors ?: if (liveState.activeTab == AppTab.SAVED) liveState.filteredSaved else liveState.filteredFeed,
                 onCoverChange = { readerCovers = it },
                 onClosing = { targets ->
                     readerClosing = true
-                    if (targets.isNotEmpty()) {
+                    if (targets.isNotEmpty() && calendarNeighbors == null) {
                         headerOffsetPx = 0f
                         scrollTargets = targets
                     }
                 },
-                onClosed = viewModel::closeDetail,
+                onClosed = {
+                    viewModel.closeDetail()
+                    calendarNeighbors = null
+                },
                 onToggleSave = viewModel::toggleSave,
                 onDeleteSaved = viewModel::deleteSaved,
                 onUpdateStock = viewModel::updateStockStatus,
