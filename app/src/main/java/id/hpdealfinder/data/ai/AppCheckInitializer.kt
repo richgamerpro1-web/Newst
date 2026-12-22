@@ -16,6 +16,8 @@ private const val DEBUG_STORE_PREFIX = "com.google.firebase.appcheck.debug.store
 private const val DEBUG_SECRET_KEY = "com.google.firebase.appcheck.debug.DEBUG_SECRET"
 private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 
+internal fun usesDebugAppCheck(buildType: String): Boolean = buildType != "release"
+
 /**
  * Token App Check TIDAK diperbarui otomatis di latar belakang: token (dan penilaian reCAPTCHA di
  * build rilis) hanya diminta saat jalur Gemini via Firebase benar-benar dipakai, dan jalur itu
@@ -27,7 +29,9 @@ fun configureAppCheck(context: Context, intent: Intent?) {
             FirebaseApp.initializeApp(context)
         }
 
-        if (BuildConfig.DEBUG) {
+        // APK "cepat" memakai jalur yang sama dengan APK debug: hanya APK rilis yang boleh meminta penilaian
+        // reCAPTCHA, karena penilaian di atas kuota gratis bisa ditagih (docs/AUDIT_BIAYA.md).
+        if (usesDebugAppCheck(BuildConfig.BUILD_TYPE)) {
             val debugToken = intent?.getStringExtra(DEBUG_TOKEN_EXTRA)
             if (!debugToken.isNullOrEmpty()) {
                 val persistenceKey = FirebaseApp.getInstance().persistenceKey

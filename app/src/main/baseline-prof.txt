@@ -1,0 +1,11 @@
+# Kode Newst yang dikompilasi ke kode mesin saat APK dipasang (ART baseline profile), bukan diterjemahkan sambil jalan.
+# Hanya berlaku di APK yang tidak debuggable (build "cepat" / "release"). Compose & AndroidX membawa profilnya sendiri.
+HSPLid/hpdealfinder/MainActivity;->**(**)**
+HSPLid/hpdealfinder/ui/**->**(**)**
+HSPLid/hpdealfinder/core/**->**(**)**
+HSPLid/hpdealfinder/data/local/**->**(**)**
+HSPLid/hpdealfinder/data/MallHuntConstants;->**(**)**
+HSPLid/hpdealfinder/data/PromoDateParser;->**(**)**
+Lid/hpdealfinder/ui/**;
+Lid/hpdealfinder/core/**;
+Lid/hpdealfinder/data/local/**;

@@ -156,6 +156,16 @@ fun GlasmioBackdropHost(
 }
 
 /**
+ * Isi sebuah panel kaca. Kontrol kaca di dalamnya (tombol, kolom cari) cukup digambar sebagai lapisan bening di atas
+ * panel, karena feed di belakangnya sudah diburamkan oleh panel itu. Tanpa ini setiap kontrol menggambar dan
+ * memburamkan feed sekali lagi di setiap frame scroll.
+ */
+@Composable
+fun GlassPanelContent(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalGlasmioBackdrop provides null, content = content)
+}
+
+/**
  * AGSL Liquid Glass lens refraction + subtle edge chromatic dispersion shader (API 33+).
  * Ported in spirit from Glasmio's NativeGlassRefraction & GlassSdf formulas.
  */

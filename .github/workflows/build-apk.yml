@@ -165,6 +165,22 @@ jobs:
           set -o pipefail
           gradle --no-daemon assembleDebug 2>&1 | tee build-apk.log
 
+      # APK untuk dipakai sehari-hari: tidak debuggable, jadi tampilan jauh lebih lancar.
+      - name: Build fast APK
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleCepat 2>&1 | tee build-apk-cepat.log
+          apk=app/build/outputs/apk/cepat/app-cepat.apk
+          # Jangan sampai diam-diam kembali jadi APK debug atau kehilangan profil / pustaka Rust.
+          aapt2=$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$aapt2" dump badging "$apk" > badging.txt
+          unzip -l "$apk" > isi-apk.txt
+          if grep -q application-debuggable badging.txt; then echo "Error: APK cepat masih debuggable"; exit 1; fi
+          grep -q 'assets/dexopt/baseline.prof$' isi-apk.txt || { echo "Error: baseline profile tidak ada di APK cepat"; exit 1; }
+          grep -q 'lib/arm64-v8a/libnewst.so$' isi-apk.txt || { echo "Error: libnewst.so tidak ada di APK cepat"; exit 1; }
+          echo "::notice title=APK cepat::tidak debuggable, baseline profile dan libnewst.so ada"
+
       # Tampilkan error kompilasi/test/lint sebagai anotasi supaya terbaca langsung di ringkasan run.
       - name: Report build errors
         if: failure()
@@ -201,6 +217,13 @@ jobs:
             app/build/reports/lint-results-debug.html
             app/build/reports/lint-results-debug.xml
           if-no-files-found: ignore
+
+      - name: Upload fast APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MallHunt-AI-cepat
+          path: app/build/outputs/apk/cepat/app-cepat.apk
+          if-no-files-found: error
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

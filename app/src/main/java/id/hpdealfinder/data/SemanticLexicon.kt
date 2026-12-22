@@ -191,17 +191,48 @@ object MallHuntConstants {
         return expanded.toList()
     }
 
-    fun formatClockWib(timestampMillis: Long): String {
-        val fmt = SimpleDateFormat("HH:mm:ss", Locale("id", "ID")).apply {
+    /** WIB selalu UTC+7 tanpa jam musim panas, jadi jam cukup dihitung, tidak perlu SimpleDateFormat. */
+    private const val WIB_OFFSET_MILLIS = 7L * MILLIS_PER_HOUR
+
+    /**
+     * Membuat SimpleDateFormat itu mahal dan dulu terjadi berkali-kali per kartu di UI thread saat feed digulir.
+     * Satu per thread karena SimpleDateFormat tidak aman dipakai bersama.
+     */
+    private class CachedFormat(private val pattern: String, private val locale: Locale) : ThreadLocal<SimpleDateFormat>() {
+        override fun initialValue() = SimpleDateFormat(pattern, locale).apply {
             timeZone = WIB_TIME_ZONE
+            isLenient = false
         }
-        return fmt.format(Date(timestampMillis))
     }
 
+    private val dayMonthFormat = CachedFormat("dd MMM", Locale("id", "ID"))
+    private val isoDateFormat = CachedFormat("yyyy-MM-dd", Locale.US)
+
+    private fun dayMonthWib(timestampMillis: Long): String = dayMonthFormat.get()!!.format(Date(timestampMillis))
+
+    /** "HH:mm" atau "HH:mm:ss" dalam WIB. */
+    private fun clockWib(timestampMillis: Long, withSeconds: Boolean): String {
+        val secondOfDay = ((timestampMillis + WIB_OFFSET_MILLIS).mod(MILLIS_PER_DAY) / MILLIS_PER_SECOND).toInt()
+        return buildString(8) {
+            appendTwoDigits(secondOfDay / 3_600)
+            append(':')
+            appendTwoDigits(secondOfDay / 60 % 60)
+            if (withSeconds) {
+                append(':')
+                appendTwoDigits(secondOfDay % 60)
+            }
+        }
+    }
+
+    private fun StringBuilder.appendTwoDigits(value: Int) {
+        append('0' + value / 10)
+        append('0' + value % 10)
+    }
+
+    fun formatClockWib(timestampMillis: Long): String = clockWib(timestampMillis, withSeconds = true)
+
     fun formatExactAppearanceWib(timestampMillis: Long, nowMillis: Long = System.currentTimeMillis()): String {
-        val dateClock = SimpleDateFormat("dd MMM · HH:mm:ss", Locale("id", "ID")).apply {
-            timeZone = WIB_TIME_ZONE
-        }.format(Date(timestampMillis))
+        val dateClock = "${dayMonthWib(timestampMillis)} · ${clockWib(timestampMillis, withSeconds = true)}"
         val diff = (nowMillis - timestampMillis).coerceAtLeast(0L)
         val rel = when {
             diff < MILLIS_PER_MINUTE -> "${(diff / MILLIS_PER_SECOND).coerceAtLeast(1L)} dtk lalu"
@@ -214,21 +245,11 @@ object MallHuntConstants {
 
     fun formatRelativeTimeWib(timestampMillis: Long, nowMillis: Long = System.currentTimeMillis()): String {
         val diff = (nowMillis - timestampMillis).coerceAtLeast(0L)
-        val timeFmt = SimpleDateFormat("HH:mm", Locale("id", "ID")).apply {
-            timeZone = WIB_TIME_ZONE
-        }
-        val secTimeFmt = SimpleDateFormat("HH:mm:ss", Locale("id", "ID")).apply {
-            timeZone = WIB_TIME_ZONE
-        }
-        val dateTimeFmt = SimpleDateFormat("dd MMM HH:mm", Locale("id", "ID")).apply {
-            timeZone = WIB_TIME_ZONE
-        }
-        val clock = timeFmt.format(Date(timestampMillis))
+        val clock = clockWib(timestampMillis, withSeconds = diff < MILLIS_PER_MINUTE)
         return when {
             diff < MILLIS_PER_MINUTE -> {
                 val secs = (diff / MILLIS_PER_SECOND).coerceAtLeast(1L)
-                val secClock = secTimeFmt.format(Date(timestampMillis))
-                if (secs <= 5L) "Baru saja · $secClock WIB" else "$secs detik lalu · $secClock WIB"
+                if (secs <= 5L) "Baru saja · $clock WIB" else "$secs detik lalu · $clock WIB"
             }
             diff < MILLIS_PER_HOUR -> {
                 val mins = (diff / MILLIS_PER_MINUTE).coerceAtLeast(1L)
@@ -240,16 +261,13 @@ object MallHuntConstants {
             }
             else -> {
                 val days = (diff / MILLIS_PER_DAY).coerceAtLeast(1L)
-                "$days hari lalu · ${dateTimeFmt.format(Date(timestampMillis))}"
+                "$days hari lalu · ${dayMonthWib(timestampMillis)} $clock"
             }
         }
     }
 
-    fun currentWibDateIso(nowMillis: Long = System.currentTimeMillis()): String {
-        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        fmt.timeZone = WIB_TIME_ZONE
-        return fmt.format(Date(nowMillis))
-    }
+    fun currentWibDateIso(nowMillis: Long = System.currentTimeMillis()): String =
+        isoDateFormat.get()!!.format(Date(nowMillis))
 
     fun wibDateIsoOffsetDays(daysOffset: Int, nowMillis: Long = System.currentTimeMillis()): String {
         return currentWibDateIso(nowMillis + daysOffset * MILLIS_PER_DAY)
@@ -259,10 +277,7 @@ object MallHuntConstants {
         if (isoDate.isNullOrBlank()) return null
         return try {
             val clean = isoDate.trim().take(10)
-            val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-            fmt.timeZone = WIB_TIME_ZONE
-            fmt.isLenient = false
-            fmt.parse(clean)?.time
+            isoDateFormat.get()!!.parse(clean)?.time
         } catch (_: Exception) {
             null
         }

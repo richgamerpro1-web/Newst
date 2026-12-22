@@ -119,11 +119,18 @@ Logika inti (tanggal promo, deteksi stok habis, dedup, pengelompokan berita Rada
 
 ## Build APK
 
-GitHub Actions membangun APK debug setiap push ke branch `main`, setiap pull request, atau saat workflow dijalankan manual:
+GitHub Actions membangun APK setiap push ke branch `main`, setiap pull request, atau saat workflow dijalankan manual:
 
 1. Buka tab **Actions**.
 2. Pilih workflow **Build MallHunt AI APK**.
-3. Unduh artifact **MallHunt-AI-debug**.
+3. Unduh artifact **MallHunt-AI-cepat**.
+
+| Artifact | Untuk apa |
+| --- | --- |
+| **MallHunt-AI-cepat** | Dipakai sehari-hari. Tidak debuggable dan membawa baseline profile, jadi scroll dan animasi lebih lancar. |
+| **MallHunt-AI-debug** | Mencari bug. Android menjalankan Compose jauh lebih lambat di APK debug. |
+
+Keduanya memakai kunci yang sama, jadi bisa saling memperbarui selama [kunci APK tetap](#kunci-apk-tetap) sudah dipasang.
 
 Workflow juga menjalankan `testDebugUnitTest` dan `lintDebug` sebelum membangun APK. Laporan test dan lint diunggah sebagai artifact **MallHunt-AI-reports**.
 
@@ -142,12 +149,12 @@ harus dihapus dulu.
 Prasyarat: JDK 21 dan Android SDK 36.
 
 ```bash
-./gradlew testDebugUnitTest lintDebug assembleDebug
+./gradlew testDebugUnitTest lintDebug assembleCepat   # atau assembleDebug
 ```
 
 Opsional:
 - `GOOGLE_SERVICES_JSON` / `app/google-services.json` untuk Firebase AI & App Check. Pakai proyek Firebase paket **Spark** (tanpa billing); di paket Blaze Gemini bisa ditagih, karena itu AI-9 terkunci di aplikasi sampai dikonfirmasi.
-- `debug.keystore` untuk signing debug (di CI diambil dari secret, lihat [Kunci APK tetap](#kunci-apk-tetap)).
+- `debug.keystore` untuk signing APK cepat dan debug (di CI diambil dari secret, lihat [Kunci APK tetap](#kunci-apk-tetap)).
 - `.env` mengikuti `.env.example`; tidak ada API key client-side yang wajib.
 
 ### Test integrasi live
@@ -165,7 +172,7 @@ RUN_LIVE_SCRAPER_TESTS=true ./gradlew testDebugUnitTest --tests "id.hpdealfinder
 - AI tanpa akun dapat terkena rate limit; penyedia diistirahatkan sebentar dan aplikasi memakai AI Offline sambil menunggu — tidak pernah beralih ke layanan berbayar.
 - Klaim "bebas biaya" belum dibuat: paket billing proyek Firebase tidak bisa diperiksa dari repo/aplikasi. Lihat daftar yang perlu dipastikan di [`docs/AUDIT_BIAYA.md`](docs/AUDIT_BIAYA.md).
 - Feed aktif disimpan 7 hari dan item Tersimpan otomatis dihapus setelah 14 hari.
-- APK debug cocok untuk uji coba pribadi; belum ditandatangani untuk rilis Play Store.
+- APK cepat dan debug cocok untuk pemakaian pribadi; belum ditandatangani untuk rilis Play Store.
 - Musik online hanya pratinjau ±30 detik dari Deezer/iTunes; ketersediaan, isi, dan masa berlaku pratinjau diatur penyedia. Proyek ini tidak berafiliasi dengan Deezer atau Apple.
 - Proyek ini tidak berafiliasi dengan Meta/Threads, Firebase, atau merek yang muncul di konten promo.
 
