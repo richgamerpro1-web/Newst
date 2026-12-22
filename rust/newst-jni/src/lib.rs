@@ -221,8 +221,9 @@ pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeDedupPosts<'loc
     texts: JObjectArray<'local>,
     authors: JIntArray<'local>,
     images: JIntArray<'local>,
+    referrals: JIntArray<'local>,
 ) -> jintArray {
-    let Some(posts) = read_posts(&mut env, &texts, &authors, &images) else {
+    let Some(posts) = read_posts(&mut env, &texts, &authors, &images, &referrals) else {
         return std::ptr::null_mut();
     };
     let kept: Option<Vec<jint>> = guarded!(env, "dedupPosts", None, {
@@ -250,12 +251,16 @@ fn read_posts<'local>(
     texts: &JObjectArray<'local>,
     authors: &JIntArray<'local>,
     images: &JIntArray<'local>,
+    referrals: &JIntArray<'local>,
 ) -> Option<Vec<PostKey>> {
     let count = env.get_array_length(texts).ok()?;
     let mut author_ids = vec![0; count as usize];
     let mut image_ids = vec![0; count as usize];
+    let mut referral_ids = vec![0; count as usize];
     env.get_int_array_region(authors, 0, &mut author_ids).ok()?;
     env.get_int_array_region(images, 0, &mut image_ids).ok()?;
+    env.get_int_array_region(referrals, 0, &mut referral_ids)
+        .ok()?;
     let mut posts = Vec::with_capacity(count as usize);
     for i in 0..count {
         let text = JString::from(env.get_object_array_element(texts, i).ok()?);
@@ -266,6 +271,7 @@ fn read_posts<'local>(
             text: value,
             author: author_ids[i as usize],
             image: image_ids[i as usize],
+            referral: referral_ids[i as usize],
         });
     }
     Some(posts)

@@ -33,12 +33,15 @@ object SwipeDeckMath {
     /** Jarak tiap kartu belakang menyembul di bawah kartu atas. */
     const val STACK_STEP_DP = 26f
 
+    /** Bila daftar ini berubah, ubah juga `FOOD_WORDS` di rust/newst-core/src/promos.rs (dijaga RustParityTest). */
     internal val FOOD_WORDS = listOf(
         "makan", "makanan", "minum", "minuman", "kopi", "coffee", "kafe", "cafe", "resto", "restoran", "food",
         "burger", "pizza", "ayam", "chicken", "boba", "teh", "tea", "es krim", "ice cream", "donat", "donut",
         "roti", "bakery", "mie", "ramen", "sushi", "nasi", "bakso", "sate", "martabak", "snack", "jajan",
         "dessert", "cake", "kue", "matcha", "latte", "mcd", "kfc", "starbucks", "janji jiwa", "kopi kenangan",
-        "mixue", "chatime", "hokben", "solaria", "pempek", "seblak", "dimsum", "steak", "breakfast", "lunch", "dinner"
+        "mixue", "chatime", "hokben", "solaria", "pempek", "seblak", "dimsum", "steak", "breakfast", "lunch", "dinner",
+        "kuliner", "buffet", "all you can eat", "bubble tea", "seafood", "soto", "geprek", "richeese", "burger king",
+        "pizza hut", "domino", "fore coffee", "tomoro", "tealive", "kopi susu", "gofood", "grabfood", "shopeefood"
     )
 
     fun isFoodPromo(item: PromoItem): Boolean {
@@ -50,13 +53,16 @@ object SwipeDeckMath {
         )
     }
 
-    /** Dikompilasi sekali: filter ini dihitung di thread UI untuk setiap kartu. */
+    /** Satu pola gabungan: dipakai untuk seluruh feed tiap kali daftar disusun ulang bila Rust tidak ada. */
     private val FOOD_REGEX by lazy {
-        Regex("(^|[^\\p{L}])(${FOOD_WORDS.joinToString("|") { Regex.escape(it) }})([^\\p{L}]|$)")
+        Regex("(?<!\\p{L})(?:${FOOD_WORDS.joinToString("|") { Regex.escape(it) }})(?!\\p{L})")
     }
 
     /** Implementasi Kotlin (cadangan & acuan uji kesetaraan untuk versi Rust). [lower] sudah huruf kecil. */
     internal fun kotlinIsFoodText(lower: String): Boolean = FOOD_REGEX.containsMatchIn(lower)
+
+    /** Isi tab Makan: makanan/minuman yang benar-benar ada promonya, bukan sekadar obrolan soal makan. */
+    fun isFoodDeal(item: PromoItem): Boolean = item.cachedSection !in setOf("AI", "SOSIAL") && isFoodPromo(item)
 
     fun filter(items: List<PromoItem>, filter: DeckFilter): List<PromoItem> = when (filter) {
         DeckFilter.ALL -> items

@@ -284,17 +284,23 @@ class RustParityTest {
         val scraper = ThreadsScraperService()
         val words = "gratis kopi susu mall kokas promo hari ini diskon tiket nonton bandung".split(' ')
         var dropped = 0
+        var referralsKept = 0
         for (seed in 0L until 60L) {
             val rnd = Random(seed)
             val posts = List(rnd.nextInt(80)) { i ->
-                val text = if (rnd.nextInt(8) == 0) "" else List(1 + rnd.nextInt(8)) { words[rnd.nextInt(words.size)] }.joinToString(" ")
+                val caption = if (rnd.nextInt(8) == 0) "" else List(1 + rnd.nextInt(8)) { words[rnd.nextInt(words.size)] }.joinToString(" ")
+                // Sebagian postingan membawa satu atau dua kode referral, urutannya acak.
+                val codes = if (rnd.nextInt(4) == 0) List(1 + rnd.nextInt(2)) { "claude.ai/referral/KODE${rnd.nextInt(4)}" } else emptyList()
+                val text = (listOf(caption) + codes).joinToString(" ")
                 RawThreadPost("$i", listOf("@a", "@A", "@b", "@c")[rnd.nextInt(4)], text, "https://t/$i", "", "TEST")
             }
             val images = posts.map { if (rnd.nextBoolean()) null else "gambar${rnd.nextInt(6)}.jpg" }
             val expected = scraper.kotlinDropReposts(posts, images).map { it.postId }
             assertEquals("seed $seed", expected, scraper.rustDropReposts(posts, images).map { it.postId })
             dropped += posts.size - expected.size
+            referralsKept += posts.count { it.postId in expected && "referral" in it.text }
         }
         assertTrue("data uji harus memuat repost", dropped > 100)
+        assertTrue("data uji harus memuat referral", referralsKept > 100)
     }
 }

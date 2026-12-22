@@ -3,8 +3,12 @@ package id.hpdealfinder.ui.motion
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.delay
+
+/** Benar saat isi tertutup layar lain: hiasan yang tidak terlihat berhenti meminta frame. */
+internal val LocalAmbientPaused = compositionLocalOf { false }
 
 /** Aurora sangat lembut & lambat: 12 fps tidak terlihat beda, tetapi feed + blur kaca tidak digambar tiap vsync. */
 internal const val AMBIENT_FPS = 12
@@ -20,8 +24,10 @@ internal const val ACCENT_FPS = 24
  * graphicsLayer supaya tidak memicu recomposition.
  */
 @Composable
-internal fun rememberSteppedPhase(periodMs: Int, fps: Int): State<Float> =
-    produceState(initialValue = 0f, periodMs, fps) {
+internal fun rememberSteppedPhase(periodMs: Int, fps: Int): State<Float> {
+    val paused = LocalAmbientPaused.current
+    return produceState(initialValue = 0f, periodMs, fps, paused) {
+        if (paused) return@produceState
         val stepMs = 1000L / fps
         while (true) {
             val now = withInfiniteAnimationFrameMillis { it }
@@ -29,6 +35,7 @@ internal fun rememberSteppedPhase(periodMs: Int, fps: Int): State<Float> =
             delay(msToNextStep(now, stepMs))
         }
     }
+}
 
 internal fun loopPhase(nowMs: Long, periodMs: Int): Float = (nowMs % periodMs) / periodMs.toFloat()
 

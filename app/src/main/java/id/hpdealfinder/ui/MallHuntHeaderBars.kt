@@ -102,7 +102,6 @@ import id.hpdealfinder.ui.components.AiChatbotSheet
 import id.hpdealfinder.ui.components.AiSettingsSheet
 import id.hpdealfinder.ui.components.AssemblePixelStageOverlay
 import id.hpdealfinder.ui.components.PromoCard
-import id.hpdealfinder.ui.components.PromoDetailSheet
 import id.hpdealfinder.ui.components.SourceCodeExportDialog
 import id.hpdealfinder.ui.components.ThreadsInAppBrowserDialog
 import id.hpdealfinder.ui.glasmio.GlasmioBackdropHost
@@ -153,8 +152,9 @@ internal fun ThreadsHeaderBar(
         AppTab.ALL -> "Media Sosial"
         AppTab.MALL -> "Event Mall"
         AppTab.PROMO -> "Promo"
+        AppTab.MAKAN -> "Makan Hemat"
         AppTab.GRATISAN -> "Gratisan"
-        AppTab.AI -> "Info AI"
+        AppTab.AI -> if (state.aiMode == AiMode.REFERRAL) "Referral Claude" else "News AI"
         AppTab.SAVED -> "Tersimpan"
     }
 

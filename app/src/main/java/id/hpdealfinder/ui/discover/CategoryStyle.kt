@@ -32,6 +32,7 @@ object CategoryStyles {
     val All = CategoryStyle("Semua", Color(0xFFC92A3E), Color(0xFFC54C0B), Color(0xFFFF7A45), MhIcons.PublicFilled)
     val Mall = CategoryStyle("Mall", Color(0xFF1F4FD8), Color(0xFF1C77C9), Color(0xFF3FA2FF), MhIcons.StorefrontFilled)
     val Promo = CategoryStyle("Promo", Color(0xFFC2261B), Color(0xFFC84C0A), Color(0xFFFF8A1F), MhIcons.LocalOfferFilled)
+    val Makan = CategoryStyle("Makan", Color(0xFF9E1B4F), Color(0xFFC92F5C), Color(0xFFFF6B93), MhIcons.RestaurantFilled)
     val Gratis = CategoryStyle("Gratis", Color(0xFF04603F), Color(0xFF12824C), Color(0xFF35D07F), MhIcons.CardGiftcardFilled)
     val Ai = CategoryStyle("AI", Color(0xFF4B2FD0), Color(0xFF9A2FC4), Color(0xFFA36BFF), MhIcons.AutoAwesomeFilled)
     val Sosial = CategoryStyle("Sosial", Color(0xFF2E3A59), Color(0xFF46597F), Color(0xFF7C93C8), MhIcons.PublicFilled)
@@ -41,6 +42,7 @@ object CategoryStyles {
         AppTab.ALL -> All
         AppTab.MALL -> Mall
         AppTab.PROMO -> Promo
+        AppTab.MAKAN -> Makan
         AppTab.GRATISAN -> Gratis
         AppTab.AI -> Ai
         AppTab.SAVED -> Saved

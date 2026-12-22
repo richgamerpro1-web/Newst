@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import id.hpdealfinder.ui.motion.LocalAmbientPaused
 import kotlinx.coroutines.delay
 import kotlin.math.min
 
@@ -113,7 +114,9 @@ fun GlasmioBackdropHost(
             }
         }
     }
-    LaunchedEffect(backdropState) {
+    val paused = LocalAmbientPaused.current
+    LaunchedEffect(backdropState, paused) {
+        if (paused) return@LaunchedEffect
         while (true) {
             withInfiniteAnimationFrameMillis { }
             backdropState.requestGlassRefresh()

@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.IntSize
 import id.hpdealfinder.pixelengine.data.AvengersFxSheet
 import id.hpdealfinder.pixelengine.data.AvengersSheetLoader
 import androidx.compose.ui.graphics.graphicsLayer
+import id.hpdealfinder.ui.motion.LocalAmbientPaused
 import id.hpdealfinder.ui.motion.msToNextStep
 import id.hpdealfinder.ui.motion.rememberReduceMotion
 import kotlinx.coroutines.delay
@@ -62,8 +63,10 @@ fun PixelFx(
     var frameIndex by remember(id, playKey) { mutableIntStateOf(0) }
     var done by remember(id, playKey) { mutableStateOf(false) }
 
-    LaunchedEffect(sheet, playKey, reduceMotion) {
+    val paused = LocalAmbientPaused.current
+    LaunchedEffect(sheet, playKey, reduceMotion, paused) {
         val s = sheet ?: return@LaunchedEffect
+        if (paused && s.loop) return@LaunchedEffect
         if (reduceMotion) {
             if (s.loop) frameIndex = s.frames.size / 2 else { done = true; finished() }
             return@LaunchedEffect

@@ -46,7 +46,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.hpdealfinder.data.EffortLevel
+import id.hpdealfinder.data.ClaudeReferral
 import id.hpdealfinder.data.KategoriPromo
+import id.hpdealfinder.ui.discover.ReferralActions
 import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.PromoValidityStatus
 import id.hpdealfinder.data.StockStatus
@@ -94,6 +96,7 @@ fun PromoCard(
     val isPersonalChannel = item.sourceChannel in PERSONAL_CHANNELS
     val isAiCard = item.kategori == KategoriPromo.AI || item.cachedSection == "AI"
     val isGeneralSocialCard = item.kategori == KategoriPromo.SOSIAL || item.cachedSection == "SOSIAL"
+    val referralUrl = remember(item) { ClaudeReferral.linksOf(item).firstOrNull() }
     val tapHaptic = rememberTapHaptic()
 
     val categoryStyle = remember(item) { CategoryStyles.of(item) }
@@ -243,12 +246,16 @@ fun PromoCard(
                     benefit = item.freeItem,
                     style = categoryStyle,
                     caption = when {
+                        referralUrl != null -> "Coba Claude Pro 7 hari"
                         isAiCard -> "Info AI"
                         isGeneralSocialCard -> "Sorotan"
                         else -> "Yang kamu dapat"
                     },
                     deadline = remember(item.tanggalBerakhir) { deadlineLabel(item) }
                 )
+                if (referralUrl != null) {
+                    ReferralActions(url = referralUrl, onOpen = onOpenSource)
+                }
 
                 // 4. Threads Media (Photo / Carousel / Video Player)
                 if (item.imageUrls.isNotEmpty() || !item.videoUrl.isNullOrBlank()) {
@@ -304,7 +311,7 @@ fun PromoCard(
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     DealTemperatureBadge(item = item)
-                    EffortBadge(item.effortLevel)
+                    if (referralUrl == null) EffortBadge(item.effortLevel)
                     StockBadge(item.statusStok)
                 }
 
@@ -377,7 +384,7 @@ fun PromoCard(
                                 testTag = "btn_maps_${item.id}"
                             )
                         }
-                        val primaryUrl = item.sourceLinks.firstOrNull()?.url
+                        val primaryUrl = item.sourceLinks.firstOrNull { it.url != referralUrl }?.url
                         if (!primaryUrl.isNullOrBlank()) {
                             val platformText = when {
                                 primaryUrl.contains("x.com/") || primaryUrl.contains("twitter.com/") -> "X"

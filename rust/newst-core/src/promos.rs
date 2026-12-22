@@ -60,9 +60,27 @@ const FOOD_WORDS: &[&str] = &[
     "breakfast",
     "lunch",
     "dinner",
+    "kuliner",
+    "buffet",
+    "all you can eat",
+    "bubble tea",
+    "seafood",
+    "soto",
+    "geprek",
+    "richeese",
+    "burger king",
+    "pizza hut",
+    "domino",
+    "fore coffee",
+    "tomoro",
+    "tealive",
+    "kopi susu",
+    "gofood",
+    "grabfood",
+    "shopeefood",
 ];
 
-/// Teks (sudah huruf kecil) memuat kata makanan utuh: `(^|[^\p{L}])kata([^\p{L}]|$)`.
+/// Teks (sudah huruf kecil) memuat kata makanan utuh: `(?<!\p{L})kata(?!\p{L})`.
 pub fn is_food_text(lower: &str) -> bool {
     let mut prev_is_letter = false;
     for (pos, c) in lower.char_indices() {
@@ -88,6 +106,8 @@ pub struct PostKey {
     pub author: i32,
     /// Nomor gambar pertama; negatif = tidak ada gambar.
     pub image: i32,
+    /// Nomor kumpulan kode referral Claude; negatif = tidak memuat link referral.
+    pub referral: i32,
 }
 
 /// Indeks postingan yang dipertahankan, dalam urutan masukan.
@@ -107,6 +127,10 @@ pub fn dedup_posts(posts: &[PostKey]) -> Vec<usize> {
 
         let duplicate = accepted.iter().any(|(kept, kept_tokens)| {
             let kept = &posts[*kept];
+            // Kalimat referral sering sama persis: yang membedakan hanya kodenya.
+            if post.referral >= 0 || kept.referral >= 0 {
+                return post.referral == kept.referral;
+            }
             let same_image = post.image >= 0 && post.image == kept.image;
             if tokens.is_empty() || kept_tokens.is_empty() {
                 return same_image;
@@ -144,6 +168,7 @@ mod tests {
             text: text.into(),
             author,
             image,
+            referral: -1,
         };
         let posts = [
             post("gratis kopi susu di mall kota kasablanka hari ini", 0, 0),
@@ -154,5 +179,23 @@ mod tests {
         ];
         assert_eq!(dedup_posts(&posts), vec![0, 2, 4]);
         assert!(dedup_posts(&[]).is_empty());
+    }
+
+    #[test]
+    fn referral_posts_are_compared_by_code_only() {
+        let post = |text: &str, referral| PostKey {
+            text: text.into(),
+            author: 0,
+            image: 0,
+            referral,
+        };
+        let posts = [
+            post("gratis claude seminggu", 0),
+            post("gratis claude seminggu", 1),
+            post("kalimat lain sama sekali", 0),
+            post("gratis claude seminggu", -1),
+            post("gratis claude seminggu", -1),
+        ];
+        assert_eq!(dedup_posts(&posts), vec![0, 1, 3]);
     }
 }

@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import id.hpdealfinder.ui.motion.ACCENT_FPS
+import id.hpdealfinder.ui.motion.LocalAmbientPaused
 import id.hpdealfinder.ui.motion.msToNextStep
 import id.hpdealfinder.ui.motion.rememberReduceMotion
 import kotlinx.coroutines.delay
@@ -70,7 +71,7 @@ half4 main(float2 fragCoord) {
 @Composable
 private fun rememberMeshTime(running: Boolean): State<Float> {
     val time = remember { mutableFloatStateOf(0f) }
-    val active = running && !rememberReduceMotion()
+    val active = running && !rememberReduceMotion() && !LocalAmbientPaused.current
     LaunchedEffect(active) {
         if (!active) return@LaunchedEffect
         var last = withFrameMillis { it }

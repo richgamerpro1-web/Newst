@@ -79,6 +79,10 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -107,7 +111,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.hpdealfinder.data.EffortLevel
 import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.SortMode
+import id.hpdealfinder.data.ClaudeReferral
 import id.hpdealfinder.data.StockStatus
+import id.hpdealfinder.ui.discover.ReferralNotice
 import id.hpdealfinder.data.ai.AiProviderId
 import id.hpdealfinder.data.ai.LocalModelStatus
 import id.hpdealfinder.data.local.PromoItem
@@ -119,7 +125,6 @@ import id.hpdealfinder.ui.components.AiSettingsSheet
 import id.hpdealfinder.ui.components.AssemblePixelStageOverlay
 import id.hpdealfinder.ui.components.FeedCardRegistry
 import id.hpdealfinder.ui.components.PromoCard
-import id.hpdealfinder.ui.components.PromoDetailSheet
 import id.hpdealfinder.ui.components.SourceCodeExportDialog
 import id.hpdealfinder.ui.components.ThreadsInAppBrowserDialog
 import id.hpdealfinder.ui.glasmio.GlasmioBackdropHost
@@ -241,15 +246,24 @@ internal fun RadarFeedList(
     /** Pintasan fitur di puncak feed; kosong = tidak ditampilkan. */
     quickActions: List<QuickAction> = emptyList(),
     /** Korsel "Paling panas"; dimatikan saat mencari supaya hasil langsung terlihat. */
-    showSpotlight: Boolean = false
+    showSpotlight: Boolean = false,
+    aiMode: AiMode = AiMode.NEWS,
+    listState: LazyListState = rememberLazyListState(),
+    /** Id tujuan gulir sekali jalan (yang pertama ditemukan dipakai); kosong = tidak ada. */
+    scrollTo: List<String> = emptyList(),
+    onScrolled: () -> Unit = {}
 ) {
+    val isReferral = activeTab == AppTab.AI && aiMode == AiMode.REFERRAL
     val semantic = LocalMallHuntColors.current
     val emptyTitle = when (activeTab) {
         AppTab.ALL -> if (isSyncing) "Mengambil semua postingan media sosial..." else "Belum ada postingan media sosial"
         AppTab.MALL -> if (isSyncing) "Mengambil event mall terbaru..." else "Belum ada Event Mall aktif"
         AppTab.PROMO -> if (isSyncing) "Mengambil promo & diskon..." else "Belum ada Promo & Diskon aktif"
         AppTab.GRATISAN -> if (isSyncing) "Mengambil gratisan & giveaway..." else "Belum ada info Gratisan aktif"
-        AppTab.AI -> if (isSyncing) "Mencari info AI yang muncul saat ini..." else "Belum ada update AI terdeteksi"
+        AppTab.MAKAN -> if (isSyncing) "Mengambil promo makanan..." else "Belum ada promo makanan"
+        AppTab.AI -> if (isReferral) {
+            if (isSyncing) "Mencari link referral Claude..." else "Belum ada link referral Claude"
+        } else if (isSyncing) "Mencari info AI yang muncul saat ini..." else "Belum ada update AI terdeteksi"
         AppTab.SAVED -> "Belum ada ringkasan tersimpan"
     }
 
@@ -272,11 +286,24 @@ internal fun RadarFeedList(
     if (items.isEmpty()) {
         EmptyStateView(
             title = emptyTitle,
-            subtitle = "Tarik ke bawah untuk refresh atau tekan Sync guna menyinkronkan semua postingan media sosial (Threads, X, Instagram, TikTok) & update AI terbaru.",
-            actionLabel = if (!isSyncing) "Sync Sosial & AI Sekarang" else null,
-            secondaryActionLabel = if (!isSyncing) "Hubungkan Akun Threads" else null,
+            subtitle = when {
+                isReferral -> "Tekan Cari Referral, atau tempel link claude.ai/referral lewat tombol + di bawah."
+                activeTab == AppTab.MAKAN -> "Tekan Cari Promo Makan untuk mengambil diskon makanan dan minuman terbaru."
+                else -> "Tarik ke bawah untuk refresh atau tekan Sync guna menyinkronkan semua postingan media sosial (Threads, X, Instagram, TikTok) & update AI terbaru."
+            },
+            actionLabel = when {
+                isSyncing -> null
+                isReferral -> "Cari Referral"
+                activeTab == AppTab.MAKAN -> "Cari Promo Makan"
+                else -> "Sync Sosial & AI Sekarang"
+            },
+            secondaryActionLabel = when {
+                isSyncing -> null
+                isReferral -> "Lihat di Threads"
+                else -> "Hubungkan Akun Threads"
+            },
             onActionClick = onSyncClick,
-            onSecondaryActionClick = onThreadsLoginClick,
+            onSecondaryActionClick = { if (isReferral) onOpenSource(ClaudeReferral.SEARCH_URL) else onThreadsLoginClick() },
             topPadding = topContentPadding,
             bottomPadding = bottomContentPadding,
             modifier = Modifier.fillMaxSize(),
@@ -289,13 +316,23 @@ internal fun RadarFeedList(
     val seenIds = remember { mutableSetOf<String>() }
     val spotlight = remember(items, showSpotlight) { if (showSpotlight) pickSpotlight(items) else emptyList() }
 
+    // Baris sebelum kartu pertama: pintasan, info referral, korsel, dan ringkasan urutan.
+    val headerRows = 1 + listOf(quickActions.isNotEmpty(), isReferral, spotlight.size >= 3).count { it }
+    ScrollToArticle(scrollTo, items, headerRows, listState, onScrolled)
+
     LazyColumn(
+        state = listState,
         contentPadding = PaddingValues(top = topContentPadding + 12.dp, bottom = bottomContentPadding),
         modifier = Modifier.fillMaxSize()
     ) {
         if (quickActions.isNotEmpty()) {
             item(key = "quick_actions", contentType = "quick_actions") {
                 QuickActionRow(quickActions, modifier = Modifier.padding(bottom = 18.dp))
+            }
+        }
+        if (isReferral) {
+            item(key = "referral_notice", contentType = "referral_notice") {
+                ReferralNotice(modifier = Modifier.padding(bottom = 8.dp))
             }
         }
         // Satu-dua promo tidak perlu disorot dua kali; korsel baru berguna saat daftarnya panjang.
@@ -315,7 +352,9 @@ internal fun RadarFeedList(
                 sortMode == SortMode.NEWEST -> MaterialTheme.colorScheme.onSurface
                 else -> semantic.likeRed
             }
-            val headerLabel = if (activeTab == AppTab.AI) {
+            val headerLabel = if (isReferral) {
+                "${sortMode.label} •"
+            } else if (activeTab == AppTab.AI) {
                 "AI Muncul di Waktu Ini · ${MallHuntConstants.formatClockWib(nowMillis)} WIB ·"
             } else {
                 "${sortMode.label} •"
@@ -340,7 +379,12 @@ internal fun RadarFeedList(
                 )
                 AnimatedCount(
                     value = items.size,
-                    suffix = if (activeTab == AppTab.AI) " info AI" else " postingan media sosial",
+                    suffix = when {
+                        isReferral -> " link referral"
+                        activeTab == AppTab.AI -> " info AI"
+                        activeTab == AppTab.MAKAN -> " promo makan"
+                        else -> " postingan media sosial"
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -384,6 +428,31 @@ internal fun RadarFeedList(
     }
 }
 
+/** Menggulir sekali ke artikel terakhir yang dibaca; langsung, tanpa menyusun semua kartu di antaranya. */
+@Composable
+private fun ScrollToArticle(
+    targets: List<String>,
+    items: List<PromoItem>,
+    headerRows: Int,
+    listState: LazyListState,
+    onScrolled: () -> Unit
+) {
+    LaunchedEffect(targets) {
+        if (targets.isEmpty()) return@LaunchedEffect
+        val positions = items.withIndex().associate { (i, item) -> item.id to i }
+        targets.firstNotNullOfOrNull { positions[it] }?.let { listState.scrollToItem(headerRows + it) }
+        onScrolled()
+    }
+}
+
+/** Posisi gulir tiap tab disimpan terpisah, dan bertahan saat layar diputar. */
+internal val TabListStatesSaver: Saver<MutableMap<String, LazyListState>, Any> = listSaver(
+    save = { map -> map.flatMap { (key, s) -> listOf<Any>(key, s.firstVisibleItemIndex, s.firstVisibleItemScrollOffset) } },
+    restore = { flat ->
+        flat.chunked(3).associateTo(mutableMapOf()) { (key, index, offset) -> key as String to LazyListState(index as Int, offset as Int) }
+    }
+)
+
 @Composable
 internal fun SavedSummaryList(
     items: List<PromoItem>,
@@ -394,7 +463,10 @@ internal fun SavedSummaryList(
     onDeleteSaved: (PromoItem) -> Unit,
     onUpdateStock: (PromoItem, StockStatus) -> Unit,
     onOpenSource: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
+    scrollTo: List<String> = emptyList(),
+    onScrolled: () -> Unit = {}
 ) {
     if (items.isEmpty()) {
         EmptyStateView(
@@ -414,7 +486,10 @@ internal fun SavedSummaryList(
 
     val seenIds = remember { mutableSetOf<String>() }
 
+    ScrollToArticle(scrollTo, items, headerRows = 1, listState, onScrolled)
+
     LazyColumn(
+        state = listState,
         contentPadding = PaddingValues(top = topContentPadding, bottom = bottomContentPadding),
         modifier = modifier.fillMaxSize()
     ) {
