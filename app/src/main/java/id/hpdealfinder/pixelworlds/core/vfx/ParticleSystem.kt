@@ -11,11 +11,13 @@ import kotlin.math.sin
  */
 class ParticleSystem(val pool: ParticlePool = ParticlePool(256)) {
 
+    /** [mirror] = efek mengarah ke kiri (untuk figur yang menghadap kiri). */
     fun spawn(
         definition: EffectDefinition,
         originX: Float,
         originY: Float,
-        quality: String
+        quality: String,
+        mirror: Boolean = false
     ) {
         val cap = definition.qualityDensityCap[quality] ?: definition.densityBase
         val requested = (definition.densityBase * definition.knobs.particleDensity)
@@ -33,6 +35,11 @@ class ParticleSystem(val pool: ParticlePool = ParticlePool(256)) {
                 originY = originY,
                 random = random
             )
+            if (mirror) {
+                particle.x = 2f * originX - particle.x
+                particle.vx = -particle.vx
+                particle.ax = -particle.ax
+            }
         }
     }
 
