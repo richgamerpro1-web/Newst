@@ -6,6 +6,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 
 /**
  * Satu clock terpusat untuk seluruh scene 13 karakter, berhenti saat app di background.
@@ -27,7 +28,11 @@ fun SceneClock(
             while (true) {
                 val now = withFrameNanos { it }
                 val deltaNs = now - prev
-                if (deltaNs < minStepNs) continue
+                if (deltaNs < minStepNs) {
+                    // Tidur sampai langkah berikutnya, bukan meminta frame di setiap vsync.
+                    delay(((minStepNs - deltaNs) / 1_000_000L).coerceAtLeast(1L))
+                    continue
+                }
                 val dtMs = (deltaNs / 1_000_000f).coerceIn(0f, 100f)
                 prev = now
                 for (i in states.indices) {

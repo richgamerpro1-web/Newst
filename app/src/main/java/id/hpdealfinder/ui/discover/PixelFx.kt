@@ -18,7 +18,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import id.hpdealfinder.pixelengine.data.AvengersFxSheet
 import id.hpdealfinder.pixelengine.data.AvengersSheetLoader
+import androidx.compose.ui.graphics.graphicsLayer
+import id.hpdealfinder.ui.motion.msToNextStep
 import id.hpdealfinder.ui.motion.rememberReduceMotion
+import kotlinx.coroutines.delay
 import java.lang.ref.SoftReference
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.min
@@ -78,10 +81,12 @@ fun PixelFx(
             } else {
                 frameIndex = raw
             }
+            // Tidur sampai frame sprite berikutnya, bukan meminta frame di setiap vsync.
+            delay(msToNextStep(elapsed, (1000L / s.fps).coerceAtLeast(1L)))
         }
     }
 
-    Canvas(modifier) {
+    Canvas(modifier.graphicsLayer()) {
         val s = sheet ?: return@Canvas
         if (done) return@Canvas
         val f = s.frames[frameIndex.coerceIn(0, s.frames.lastIndex)]

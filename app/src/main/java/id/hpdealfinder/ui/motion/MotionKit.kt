@@ -302,15 +302,9 @@ fun Modifier.tabSlideIn(tabIndex: Int): Modifier = composed {
 fun Modifier.attentionPulse(enabled: Boolean = true): Modifier = composed {
     val reduceMotion = rememberReduceMotion()
     if (!enabled || reduceMotion) return@composed this
-    val transition = rememberInfiniteTransition(label = "attentionPulse")
-    val t by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "pulse"
-    )
+    val phase by rememberSteppedPhase(periodMs = 2 * 1100, fps = ACCENT_FPS)
     this.graphicsLayer {
-        val s = 1f + 0.08f * t
+        val s = 1f + 0.08f * FastOutSlowInEasing.transform(pingPong(phase))
         scaleX = s
         scaleY = s
     }
@@ -320,20 +314,11 @@ fun Modifier.attentionPulse(enabled: Boolean = true): Modifier = composed {
 fun Modifier.flameFlicker(enabled: Boolean = true): Modifier = composed {
     val reduceMotion = rememberReduceMotion()
     if (!enabled || reduceMotion) return@composed this
-    val transition = rememberInfiniteTransition(label = "flame")
-    val scale by transition.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.14f,
-        animationSpec = infiniteRepeatable(tween(420, easing = LinearEasing), RepeatMode.Reverse),
-        label = "flameScale"
-    )
-    val tilt by transition.animateFloat(
-        initialValue = -7f,
-        targetValue = 7f,
-        animationSpec = infiniteRepeatable(tween(650, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "flameTilt"
-    )
+    val scalePhase by rememberSteppedPhase(periodMs = 2 * 420, fps = ACCENT_FPS)
+    val tiltPhase by rememberSteppedPhase(periodMs = 2 * 650, fps = ACCENT_FPS)
     this.graphicsLayer {
+        val scale = 0.88f + 0.26f * pingPong(scalePhase)
+        val tilt = -7f + 14f * FastOutSlowInEasing.transform(pingPong(tiltPhase))
         scaleX = scale
         scaleY = scale
         rotationZ = tilt

@@ -32,6 +32,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
@@ -420,6 +421,8 @@ fun AssemblePixelStageOverlay(
                 modifier = Modifier
                     .fillMaxSize()
                     .clipToBounds()
+                    // Layer sendiri: frame hero tidak merekam ulang header & tombol kaca.
+                    .graphicsLayer()
                     .testTag("assemble_pixel_stage_canvas"),
                 showAnchors = false,
                 extraOffsetOf = { id -> offsets.getOrElse(id - 1) { IntOffset.Zero } },
@@ -429,6 +432,7 @@ fun AssemblePixelStageOverlay(
                 modifier = Modifier
                     .fillMaxSize()
                     .clipToBounds()
+                    .graphicsLayer()
             ) {
                 // Malam: lapisan biru gelap tipis di atas hero.
                 if (night) drawRect(color = Color(0x3D000A1E))

@@ -16,7 +16,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
+import id.hpdealfinder.ui.motion.ACCENT_FPS
+import id.hpdealfinder.ui.motion.msToNextStep
 import id.hpdealfinder.ui.motion.rememberReduceMotion
+import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -74,6 +78,8 @@ private fun rememberMeshTime(running: Boolean): State<Float> {
             val now = withFrameMillis { it }
             time.floatValue += (now - last) / 1000f
             last = now
+            // Gerakannya lambat: 24 fps cukup, tidak perlu menggambar di setiap vsync.
+            delay(msToNextStep(now, 1000L / ACCENT_FPS))
         }
     }
     return time
@@ -97,7 +103,8 @@ fun MeshBackdrop(
             null
         }
     }
-    Canvas(modifier) {
+    // Layer sendiri: gerak latar tidak merekam ulang kartu & feed.
+    Canvas(modifier.graphicsLayer()) {
         val t = time.value * speed
         if (mesh != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             drawRect(mesh.brush(size.width, size.height, t, colors))
