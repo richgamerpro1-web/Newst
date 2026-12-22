@@ -1,9 +1,6 @@
 package id.hpdealfinder.ui.components
 
 import android.os.SystemClock
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -11,36 +8,45 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.launch
+import java.util.EnumMap
 
 /** Kejadian di feed yang membuat hero di panggung bereaksi. */
 sealed interface HeroStageEvent {
     /** Feed dilempar (fling); hero yang melayang ikut terbang bila cukup cepat. */
     data class FastScroll(val velocityPxPerS: Float) : HeroStageEvent
 
-    /** Promo disimpan: Captain America beraksi. */
-    data object PromoSaved : HeroStageEvent
+    /** Promo disimpan: Captain America berlari ke ikon Simpan. [position] = letak ikon itu di bar (0 kiri .. 1 kanan). */
+    data class PromoSaved(val position: Float) : HeroStageEvent
 
     /** Item baru masuk setelah sinkronisasi: Vision menyorot (≥5 item: Spider-Man ikut). */
     data class NewItems(val count: Int) : HeroStageEvent
 
-    /** Tab feed berganti: penjaga tab itu beraksi. */
-    data class TabChanged(val tabName: String) : HeroStageEvent
+    /** Tab feed berganti: penjaga tab itu berlari ke ikonnya. [position] = letak ikon di bar (0 kiri .. 1 kanan). */
+    data class TabChanged(val tabName: String, val position: Float) : HeroStageEvent
 
     /** Sinkronisasi manual dimulai: Thor menyambar. */
     data object SyncStarted : HeroStageEvent
 }
 
-/** Posisi kartu feed di layar (koordinat root), supaya hero yang dibawa keluar panggung tahu kartu di bawah jari. */
+/** Posisi kartu feed di layar (koordinat root), supaya hero bisa berdiri di kartu dan Black Widow bisa memindainya. */
 class FeedCardRegistry {
     private val rects = LinkedHashMap<String, Rect>()
 
@@ -55,16 +61,24 @@ class FeedCardRegistry {
     /** Kartu di bawah titik [root] (koordinat root), atau null. */
     fun hit(root: Offset): Pair<String, Rect>? =
         rects.entries.firstOrNull { it.value.contains(root) }?.let { it.key to it.value }
+
+    fun forEach(block: (id: String, rect: Rect) -> Unit) {
+        for ((id, rect) in rects) block(id, rect)
+    }
 }
 
 /** Denyut Widow's Bite di atas kartu yang sedang dipindai. */
 data class HeroScan(val rect: Rect, val startedAtMs: Long)
 
+/** Elemen UI asli yang dikenal panggung hero: tempat berpijak, atau sekadar bagian yang sentuhannya selalu diutamakan. */
+enum class HeroSpot { BAR, ADD, CHAT, PLAYER, HEADER, RAIL, TOOLS, MENU, SNACKBAR }
+
 /**
  * Penghubung feed -> panggung hero. Feed mengirim event lewat [emit]; [scrollConnection] dipasang sebagai
  * nestedScroll di wadah feed sehingga lemparan feed terbaca tanpa mengubah kode list. Tidak menyimpan apa pun.
- * Black Widow bisa dibawa keluar panggung ke kartu feed: [carry] = posisi jari (root) selama dibawa,
- * [scan] = denyut di kartu, [scanRequests] = id kartu yang dipindai (lalu detailnya dibuka).
+ * [spots] = posisi elemen UI asli (lihat [heroSpot]); sengaja bukan state Compose karena hanya dibaca di tick panggung.
+ * [touch] = penerima sentuhan selama panggung aktif (lihat [heroStageTouch]).
+ * [scan] = denyut di kartu, [scanRequests] = id kartu yang dipindai Black Widow (lalu detailnya dibuka).
  */
 class HeroStageController {
     private val _events = MutableSharedFlow<HeroStageEvent>(
@@ -74,9 +88,10 @@ class HeroStageController {
     val events: SharedFlow<HeroStageEvent> = _events.asSharedFlow()
 
     val cards = FeedCardRegistry()
+    val spots: MutableMap<HeroSpot, Rect> = EnumMap(HeroSpot::class.java)
 
-    var carry by mutableStateOf<Offset?>(null)
-    var scan by mutableStateOf<HeroScan?>(null)
+    var touch: HeroStageTouchHandler? = null
+    var scan: HeroScan? = null
 
     private val _scanRequests = MutableSharedFlow<String>(
         extraBufferCapacity = 4,
@@ -102,103 +117,162 @@ class HeroStageController {
     }
 }
 
-/** Sentuhan di panggung hero. Posisi dalam px panggung; [bounds] = ukuran panggung. */
-interface HeroStageTouchHandler {
-    /** Tap singkat. Kembalikan true bila mengenai hero (kartu di bawahnya tidak ikut terbuka). */
-    fun tap(position: Offset, bounds: IntSize): Boolean
+/** Melaporkan posisi elemen ini ke panggung hero selama tampil di layar. */
+fun Modifier.heroSpot(controller: HeroStageController, spot: HeroSpot): Modifier =
+    this then HeroSpotElement(controller, spot)
 
-    /** Tahan lalu geser. Kembalikan true bila hero terangkat (feed tidak ikut tergulir selama dipegang). */
-    fun pickUp(position: Offset, bounds: IntSize): Boolean
+private data class HeroSpotElement(val controller: HeroStageController, val spot: HeroSpot) :
+    ModifierNodeElement<HeroSpotNode>() {
+    override fun create() = HeroSpotNode(controller, spot)
 
-    fun drag(position: Offset, bounds: IntSize)
-
-    /** Jari dilepas: [velocityPxPerMs] = kecepatan lemparan (px layar / ms). */
-    fun release(velocityPxPerMs: Offset, bounds: IntSize)
-}
-
-/**
- * Sentuhan panggung yang tetap meneruskan sentuhan ke feed di bawahnya (geser/scroll feed seperti biasa).
- * Hanya tap yang mengenai hero dan hero yang sedang dipegang yang tidak diteruskan.
- */
-internal fun Modifier.heroStageTouch(handler: HeroStageTouchHandler): Modifier = this then HeroTouchElement(handler)
-
-private data class HeroTouchElement(val handler: HeroStageTouchHandler) : ModifierNodeElement<HeroTouchNode>() {
-    override fun create(): HeroTouchNode = HeroTouchNode(handler)
-
-    override fun update(node: HeroTouchNode) {
-        node.handler = handler
+    override fun update(node: HeroSpotNode) {
+        if (node.spot != spot || node.controller !== controller) node.controller.spots.remove(node.spot)
+        node.controller = controller
+        node.spot = spot
     }
 }
 
-private class HeroTouchNode(var handler: HeroStageTouchHandler) : Modifier.Node(), PointerInputModifierNode {
+private class HeroSpotNode(var controller: HeroStageController, var spot: HeroSpot) :
+    Modifier.Node(), GlobalPositionAwareModifierNode {
+    override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+        controller.spots[spot] = coordinates.boundsInRoot()
+    }
+
+    override fun onDetach() {
+        controller.spots.remove(spot)
+    }
+}
+
+/** Sentuhan pada hero. Posisi dalam koordinat root. */
+interface HeroStageTouchHandler {
+    /** Jari baru menyentuh layar. Kembalikan true bila sentuhan ini hanya untuk menutup menu toolbar. */
+    fun press(position: Offset): Boolean
+
+    /** Tap singkat. Kembalikan true bila mengenai hero (kartu di bawahnya tidak ikut terbuka). */
+    fun tap(position: Offset): Boolean
+
+    /** Ditahan di tempat. Kembalikan true bila hero terangkat (feed tidak ikut tergulir selama dipegang). */
+    fun pickUp(position: Offset): Boolean
+
+    fun drag(position: Offset)
+
+    /** Jari dilepas: [velocityPxPerMs] = kecepatan lemparan (px layar / ms). */
+    fun release(velocityPxPerMs: Offset)
+}
+
+/**
+ * Dipasang di wadah terluar aplikasi. Setiap sentuhan dilihat sebelum sampai ke feed dan tombol, tetapi hanya diambil
+ * bila mengenai hero ([HeroStageController.touch]); selebihnya scroll, tab, dan tombol bekerja seperti biasa.
+ * Lapisan hero sendiri tidak menerima sentuhan, karena lapisan selebar layar akan menghalangi feed di bawahnya.
+ */
+fun Modifier.heroStageTouch(controller: HeroStageController): Modifier = this then HeroTouchElement(controller)
+
+private data class HeroTouchElement(val controller: HeroStageController) : ModifierNodeElement<HeroTouchNode>() {
+    override fun create(): HeroTouchNode = HeroTouchNode(controller)
+
+    override fun update(node: HeroTouchNode) {
+        node.controller = controller
+    }
+}
+
+private class HeroTouchNode(var controller: HeroStageController) :
+    Modifier.Node(), PointerInputModifierNode, GlobalPositionAwareModifierNode {
+    private var origin = Offset.Zero
+    private var handler: HeroStageTouchHandler? = null
     private var downId: PointerId? = null
     private var downPos = Offset.Zero
     private var downTime = 0L
     private var moved = false
     private var holding = false
+    private var swallowing = false
+    private var holdTimer: Job? = null
     private var lastPos = Offset.Zero
     private var lastTime = 0L
     private var velocity = Offset.Zero
-    private var lastBounds = IntSize.Zero
+
+    override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+        origin = coordinates.positionInRoot()
+    }
 
     override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
-        // Main: tombol di dalam panggung (Pixel Worlds, label) sudah lebih dulu menangani sentuhannya.
-        if (pass != PointerEventPass.Main) return
-        val change = pointerEvent.changes.firstOrNull() ?: return
-        lastBounds = bounds
-        if (change.changedToDownIgnoreConsumed()) {
-            downId = change.id
-            downPos = change.position
-            downTime = change.uptimeMillis
-            lastPos = change.position
-            lastTime = change.uptimeMillis
-            velocity = Offset.Zero
-            moved = false
-            holding = false
+        if (pass != PointerEventPass.Initial) return
+        val id = downId
+        if (id == null) {
+            pointerEvent.changes.firstOrNull { it.changedToDownIgnoreConsumed() }?.let(::begin)
             return
         }
-        if (change.id != downId) return
-        val slop = 10f * requireDensity().density
+        val change = pointerEvent.changes.firstOrNull { it.id == id } ?: return
+        val at = change.position + origin
+        if (holding || swallowing) pointerEvent.changes.forEach { it.consume() }
+        if (swallowing) {
+            if (!change.pressed) finish()
+            return
+        }
         if (change.pressed) {
             val dt = (change.uptimeMillis - lastTime).coerceAtLeast(1L).toFloat()
-            velocity = velocity * 0.5f + ((change.position - lastPos) / dt) * 0.5f
-            lastPos = change.position
+            velocity = velocity * 0.5f + ((at - lastPos) / dt) * 0.5f
+            lastPos = at
             lastTime = change.uptimeMillis
             if (holding) {
-                change.consume()
-                handler.drag(change.position, bounds)
-                return
-            }
-            if (!moved) {
-                val dist = (change.position - downPos).getDistance()
-                val held = change.uptimeMillis - downTime >= HeroStageMath.LONG_PRESS_MS
-                if (held && dist <= slop * 2f && !change.isConsumed && handler.pickUp(downPos, bounds)) {
-                    holding = true
-                    change.consume()
-                    handler.drag(change.position, bounds)
-                } else if (dist > slop) {
-                    moved = true
-                }
+                handler?.drag(at)
+            } else if (!moved) {
+                // Menggeser atau memakai dua jari = urusan feed.
+                moved = (at - downPos).getDistance() > SLOP_DP * requireDensity().density || pointerEvent.changes.size > 1
+                if (moved) holdTimer?.cancel()
             }
             return
         }
         if (holding) {
-            change.consume()
-            handler.release(velocity, bounds)
+            // Jari yang sudah berhenti sebelum dilepas tidak melempar hero.
+            handler?.release(if (change.uptimeMillis - lastTime > STILL_MS) Offset.Zero else velocity)
             holding = false
-            downId = null
+        } else {
+            // Hero yang kebetulan lewat di bawah jari saat tombol sedang ditekan lama tidak merebut kliknya.
+            val quick = change.uptimeMillis - downTime <= TAP_MS
+            if (!moved && quick && handler?.tap(at) == true) change.consume()
+        }
+        finish()
+    }
+
+    private fun begin(down: PointerInputChange) {
+        val target = controller.touch ?: return
+        handler = target
+        downId = down.id
+        downPos = down.position + origin
+        downTime = down.uptimeMillis
+        lastPos = downPos
+        lastTime = downTime
+        velocity = Offset.Zero
+        moved = false
+        if (target.press(downPos)) {
+            swallowing = true
+            down.consume()
             return
         }
-        val quick = change.uptimeMillis - downTime <= 450L
-        if (!moved && quick && !change.isConsumed && handler.tap(change.position, bounds)) change.consume()
-        downId = null
+        // Hero terangkat setelah ditahan sebentar, tanpa perlu menggeser jari dulu.
+        holdTimer = coroutineScope.launch {
+            delay(HeroStageMath.LONG_PRESS_MS)
+            if (downId != null && !moved) holding = target.pickUp(downPos)
+        }
     }
 
-    override fun onCancelPointerInput() {
-        if (holding) handler.release(Offset.Zero, lastBounds)
+    private fun finish() {
+        holdTimer?.cancel()
+        holdTimer = null
+        if (holding) handler?.release(Offset.Zero)
         holding = false
+        swallowing = false
+        handler = null
         downId = null
     }
 
-    override fun sharePointerInputWithSiblings(): Boolean = true
+    override fun onCancelPointerInput() = finish()
+
+    override fun onDetach() = finish()
+
+    private companion object {
+        const val SLOP_DP = 10f
+        const val TAP_MS = 450L
+        const val STILL_MS = 80L
+    }
 }
