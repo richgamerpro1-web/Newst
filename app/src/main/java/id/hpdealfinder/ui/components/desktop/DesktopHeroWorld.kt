@@ -8,6 +8,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -51,8 +52,11 @@ enum class DesktopMode(val label: String) {
 
 enum class BodyPhase { STAND, WALK, HOP, FLY, HELD, AIR }
 
-/** Cara melangkah satu hero, dalam px sprite: [speed] per detik, [cycle] = jarak satu putaran sheet jalan. */
-data class Gait(val speed: Float, val cycle: Float)
+/**
+ * Cara melangkah satu hero, dalam px sprite: [speed] per detik, [cycle] = jarak satu putaran sheet jalan (dua langkah),
+ * [lift] = tinggi badan terangkat di tengah langkah; hero berat lebih rendah.
+ */
+data class Gait(val speed: Float, val cycle: Float, val lift: Float = 3f)
 
 /** Tubuh satu hero. x,y = titik pijak (hero berdiri) atau pusat badan (hero terbang), dalam px layar. */
 class HeroBody(val flyer: Boolean, val gait: Gait) {
@@ -66,8 +70,35 @@ class HeroBody(val flyer: Boolean, val gait: Gait) {
     var running = false
     var targetX = 0f
 
-    /** Jarak yang sudah ditempuh (px sprite). Frame langkah diambil dari sini, jadi kaki tidak meluncur. */
+    /** Jarak yang sudah ditempuh (px sprite). */
     var walked = 0f
+
+    /**
+     * Langkah yang sedang diambil. [x] bergerak rata, sedangkan gambarnya ([footX]) diam di [stepFrom] selama telapak
+     * menapak dan baru pindah ke [stepTo] saat kakinya terangkat. Telapak di sheet tidak pernah maju-mundur, jadi
+     * hanya dengan cara ini kaki tidak meluncur di lantai.
+     */
+    private var drawX = 0f
+    var lift = 0f
+    var stepFrom = 0f
+    var stepTo = 0f
+    var stepLen = 0f
+    var stepAt = 0f
+    var stepAim = 0f
+
+    /** Banyaknya langkah yang sudah mendarat; genap dan ganjil = kaki yang berbeda. */
+    var steps = 0
+
+    /** Selisih gambar dari [x] (px layar); sisanya dihaluskan bila langkahnya terpotong. */
+    var slip = 0f
+
+    /** Titik pijak tempat gambarnya berdiri. */
+    val footX: Float get() = if (phase == BodyPhase.WALK && stepLen > 0f) drawX else x + slip
+
+    fun drawAt(px: Float) {
+        drawX = px
+        slip = px - x
+    }
     var waitMs = 0f
 
     /** Tombol yang akan dinaiki setelah sampai di titik ancang-ancang. */
@@ -283,6 +314,7 @@ class DesktopHeroWorld(
             b.phase = BodyPhase.STAND
             b.ledge = floor.id
             b.x = slotX(n, walkers.size)
+            b.slip = 0f
             b.y = floor.topAt(b.x)
             b.facingLeft = n % 2 == 1
             b.waitMs = 200f + n * 160f
@@ -351,6 +383,7 @@ class DesktopHeroWorld(
             BodyPhase.AIR -> dropStep(i, dtMs / 1000f)
             BodyPhase.HELD, BodyPhase.FLY -> Unit
         }
+        if (b.phase != BodyPhase.WALK) endStep(b, dtMs / 1000f)
     }
 
     /** Ikut naik-turun bersama pijakannya. Pijakan yang berpindah jauh membuat hero meloncat menyusul atau jatuh. */
@@ -369,14 +402,18 @@ class DesktopHeroWorld(
 
     private fun walkStep(i: Int, l: Ledge, dt: Float) {
         val b = bodies[i]
-        val gap = clampOn(l, b.targetX) - b.x
+        val aim = clampOn(l, b.targetX)
+        val gap = aim - b.x
+        if (b.stepLen <= 0f || abs(aim - b.stepAim) > unit || (gap < 0f) != b.facingLeft) startStep(b, aim)
         val top = b.gait.speed * (if (b.running) RUN else 1f) * unit
         b.vx += (top * sign(gap) - b.vx) * min(1f, dt * 10f)
         val move = b.vx * dt
         if (abs(gap) <= max(abs(move), 0.4f * unit)) {
+            val at = b.footX
             b.x += gap
             b.y = l.topAt(b.x)
             b.walked += abs(gap) / unit
+            b.drawAt(at)
             arrive(i)
             return
         }
@@ -384,6 +421,44 @@ class DesktopHeroWorld(
         b.x += move
         b.y = l.topAt(b.x)
         b.walked += abs(move) / unit
+        b.stepAt += (if (b.facingLeft) -move else move) / unit
+        if (b.stepAt >= b.stepLen) {
+            b.steps++
+            b.drawAt(b.stepTo)
+            startStep(b, aim)
+        }
+        val f = airborne(b)
+        b.drawAt(b.stepFrom + (b.stepTo - b.stepFrom) * f)
+        b.lift = 4f * f * (1f - f) * b.gait.lift * (if (b.running) RUN_LIFT else 1f) * min(1f, b.stepLen * 2f / b.gait.cycle)
+    }
+
+    /** Langkah baru dari tempat gambarnya sekarang. Sisa jarak dibagi rata, jadi langkah terakhir mendarat tepat di tujuan. */
+    private fun startStep(b: HeroBody, aim: Float) {
+        val from = b.footX
+        val left = abs(aim - b.x) / unit
+        val ideal = b.gait.cycle / 2f * (if (b.running) RUN_STRIDE else 1f)
+        b.facingLeft = aim < b.x
+        b.stepLen = left / max(1, (left / ideal).roundToInt())
+        b.stepAt = 0f
+        b.stepAim = aim
+        b.stepFrom = from
+        b.stepTo = b.x + (if (b.facingLeft) -b.stepLen else b.stepLen) * unit
+        b.drawAt(from)
+    }
+
+    /** Berhenti melangkah: gambar kembali ke titik pijaknya; sisa langkah yang terpotong dihaluskan sebentar. */
+    private fun endStep(b: HeroBody, dt: Float) {
+        b.stepLen = 0f
+        b.stepAt = 0f
+        b.lift = 0f
+        b.slip = if (b.phase == BodyPhase.STAND && abs(b.slip) >= 0.5f) b.slip * max(0f, 1f - dt * 14f) else 0f
+    }
+
+    /** 0 selama telapak menapak, lalu 0..1 selama kakinya terangkat. */
+    private fun airborne(b: HeroBody): Float {
+        if (b.stepLen <= 0f) return 0f
+        val plant = if (b.running) RUN_PLANT else PLANT
+        return (((b.stepAt / b.stepLen).coerceIn(0f, 1f) - plant) / (1f - plant)).coerceAtLeast(0f)
     }
 
     private fun arrive(i: Int) {
@@ -984,14 +1059,18 @@ class DesktopHeroWorld(
 
     // ------------------------------------------------------------------ tampilan
 
-    /** Frame sheet jalan dari jarak yang sudah ditempuh. */
+    /** Frame sheet jalan untuk langkah sekarang: menapak, mendorong, terangkat, turun; kaki kiri dan kanan bergantian. */
     fun walkFrame(i: Int, frames: Int): Int {
         val b = bodies[i]
-        return (b.walked / b.gait.cycle * frames).toInt().mod(frames)
+        val f = airborne(b)
+        val pose = when {
+            f > 0.72f -> 3
+            f > 0f -> 2
+            b.stepAt > b.stepLen * PUSH -> 1
+            else -> 0
+        }
+        return (if (frames >= 8) STRIP_POSES else ROW_POSES)[b.steps % 2 * 4 + pose]
     }
-
-    /** Fase langkah 0..1 dalam satu putaran sheet jalan. */
-    fun stride(i: Int): Float = (bodies[i].walked / bodies[i].gait.cycle).mod(1f)
 
     /** Naik-turun halus hero terbang (px layar). */
     fun bob(i: Int): Float {
@@ -1016,6 +1095,19 @@ class DesktopHeroWorld(
         /** Jarak pusat hero terbang dari tepi layar, supaya sayap dan jaringnya tidak terpotong. */
         const val FLY_EDGE = 32f
         const val RUN = 2.3f
+
+        /** Lari: langkah lebih panjang, lebih tinggi, dan menapak lebih singkat. */
+        const val RUN_STRIDE = 1.6f
+        const val RUN_LIFT = 1.5f
+        const val RUN_PLANT = 0.24f
+
+        /** Bagian langkah saat telapak menapak, dan saat tumit mulai mendorong. */
+        const val PLANT = 0.4f
+        const val PUSH = 0.16f
+
+        /** Urutan frame dua langkah: strip jalan 8 frame, dan baris MOVEMENT atlas (frame 1 dan 4 = menapak). */
+        private val STRIP_POSES = intArrayOf(0, 1, 2, 3, 4, 5, 6, 7)
+        private val ROW_POSES = intArrayOf(1, 1, 2, 3, 4, 4, 5, 0)
         const val GRAVITY = 1_150f
         const val MAX_THROW = 900f
         const val TUMBLE_SPEED = 300f
@@ -1037,9 +1129,9 @@ class DesktopHeroWorld(
         private val LANES = floatArrayOf(0.15f, 0.9f, 0.4f, 1f, 0f)
 
         private fun gaitOf(id: Int): Gait = when (id) {
-            HeroStageMath.ID_HULK -> Gait(speed = 24f, cycle = 30f)
-            HeroStageMath.ID_THOR -> Gait(speed = 22f, cycle = 24f)
-            HeroStageMath.ID_BLACK_PANTHER -> Gait(speed = 34f, cycle = 27f)
+            HeroStageMath.ID_HULK -> Gait(speed = 24f, cycle = 30f, lift = 2f)
+            HeroStageMath.ID_THOR -> Gait(speed = 22f, cycle = 24f, lift = 2f)
+            HeroStageMath.ID_BLACK_PANTHER -> Gait(speed = 34f, cycle = 27f, lift = 2f)
             HeroStageMath.ID_HAWKEYE -> Gait(speed = 28f, cycle = 25f)
             HeroStageMath.ID_BLACK_WIDOW -> Gait(speed = 30f, cycle = 24f)
             HeroStageMath.ID_SPIDER_MAN -> Gait(speed = 56f, cycle = 30f)

@@ -99,19 +99,46 @@ class DesktopHeroWorldTest {
         assertTrue("langkah terukur: $steps", steps > 2_000)
     }
 
+    /** Telapak di sheet jalan tidak pernah maju-mundur, jadi gambarnya harus diam total selama telapak menapak. */
     @Test
-    fun walkFramesFollowTheDistanceSoFeetDoNotSlide() {
+    fun feetNeverSlideBecauseTheBodyOnlyMovesWhileAFootIsUp() {
         val world = world()
         world.mode = DesktopMode.WALK
-        val i = idx(HeroStageMath.ID_CAPTAIN_AMERICA)
-        val cycle = world.bodies[i].gait.cycle
-        val seen = mutableSetOf<Int>()
-        world.run(20_000) {
-            val f = world.walkFrame(i, 8)
-            assertEquals((world.bodies[i].walked / cycle * 8).toInt() % 8, f)
-            seen += f
+        val drawn = FloatArray(13)
+        val steps = IntArray(13)
+        val planted = BooleanArray(13)
+        val walking = BooleanArray(13)
+        val frames = walkers.associateWith { mutableSetOf<Int>() }
+        var still = 0
+        var moved = 0
+        // 16 ms = satu sub-langkah dunia, jadi tidak ada pendaratan yang terlewat di antara dua pemeriksaan.
+        world.run(120_000, step = 16) {
+            for (i in walkers) {
+                val b = world.bodies[i]
+                val name = world.states[i].def.name
+                val walks = b.phase == BodyPhase.WALK
+                val down = walks && b.lift == 0f
+                if (down && planted[i] && b.steps == steps[i]) {
+                    still++
+                    assertEquals("$name meluncur saat menapak", drawn[i], b.footX, 0f)
+                }
+                if (walks && b.footX != drawn[i] && walking[i] && b.steps == steps[i]) {
+                    moved++
+                    assertTrue("$name pindah tanpa mengangkat kaki", b.lift > 0f)
+                }
+                if (walks) {
+                    frames.getValue(i) += world.walkFrame(i, 8)
+                    assertTrue("$name tertinggal dari posisinya", abs(b.footX - b.x) <= b.gait.cycle * u)
+                }
+                if (walking[i] && b.phase == BodyPhase.STAND) assertEquals("$name berhenti tepat di tujuan", b.x, b.footX, 2f * u)
+                drawn[i] = b.footX
+                steps[i] = b.steps
+                planted[i] = down
+                walking[i] = walks
+            }
         }
-        assertEquals("semua frame sheet jalan terpakai", 8, seen.size)
+        assertTrue("menapak: $still, melangkah: $moved", still > 2_000 && moved > 2_000)
+        for ((i, seen) in frames) assertEquals("${world.states[i].def.name}: semua frame jalan terpakai", 8, seen.size)
     }
 
     @Test

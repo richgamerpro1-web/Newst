@@ -21,12 +21,10 @@ import id.hpdealfinder.ui.components.HeroSpot
 import id.hpdealfinder.ui.components.HeroStageController
 import id.hpdealfinder.ui.components.HeroStageMath
 import id.hpdealfinder.ui.components.HeroStageTouchHandler
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /** Potongan gambar satu hero pada satu tick dan letaknya di layar. */
 internal class HeroPose {
@@ -216,6 +214,7 @@ internal class HeroStageEngine(
                 val f = anim.frames[st.frameIndex]
                 p.strip = null
                 p.sheet = anim.takeIf { it.atlasKey != st.def.idle.atlasKey }
+                if (p.sheet != null) p.flip = b.facingLeft
                 p.col = f.col
                 p.row = f.row
                 ox = if (p.flip) -st.travel.x else st.travel.x
@@ -231,7 +230,7 @@ internal class HeroStageEngine(
                     walk != null -> world.walkFrame(i, walk.frames)
                     else -> world.walkFrame(i, AtlasLayout.FRAMES_MOVEMENT)
                 }
-                if (b.phase == BodyPhase.WALK) oy = -walkLift(i, b, look.walkStyle)
+                if (b.phase == BodyPhase.WALK) oy = -walkLift(b, look.walkStyle)
             }
             b.landMs > 0f && look.land != null -> still(p, look.land, i)
             look.idle != null -> still(p, look.idle, i)
@@ -242,7 +241,8 @@ internal class HeroStageEngine(
             }
         }
         val foot = if (b.flyer) AtlasLayout.CELL / 2 else FOOT_Y
-        p.x = b.x.roundToInt() - AtlasLayout.CELL / 2 * u + ox * u
+        val at = if (b.flyer || look.walkStyle == WalkStyle.GLIDE) b.x else b.footX
+        p.x = at.roundToInt() - AtlasLayout.CELL / 2 * u + ox * u
         p.y = (b.y + world.bob(i)).roundToInt() - foot * u + oy * u
     }
 
@@ -252,10 +252,9 @@ internal class HeroStageEngine(
         p.col = ((world.nowMs + i * 173f) / DesktopHeroLooks.IDLE_FRAME_MS).toInt() % strip.frames
     }
 
-    /** Tinggi badan di atas lantai (px sprite) untuk hero tanpa sheet langkah. */
-    private fun walkLift(i: Int, b: HeroBody, style: WalkStyle): Int = when (style) {
-        WalkStyle.STEP -> 0
-        WalkStyle.SKIP -> (abs(sin(world.stride(i) * 2f * PI.toFloat())) * 3f).roundToInt()
+    /** Tinggi badan di atas lantai (px sprite). */
+    private fun walkLift(b: HeroBody, style: WalkStyle): Int = when (style) {
+        WalkStyle.STEP -> b.lift.roundToInt()
         WalkStyle.GLIDE -> (min(1f, abs(b.vx) / (b.gait.speed * world.unit)) * 4f).roundToInt()
     }
 
@@ -276,9 +275,8 @@ internal class HeroStageEngine(
         for (i in world.roster) {
             val b = world.bodies[i]
             if (b.flyer) continue
-            val step = (b.walked / b.gait.cycle * 2f).toInt()
-            if (step != lastStep[i]) {
-                lastStep[i] = step
+            if (b.steps != lastStep[i]) {
+                lastStep[i] = b.steps
                 if (b.phase == BodyPhase.WALK && b.running) puff(i, 2)
             }
         }

@@ -11,6 +11,7 @@ import id.hpdealfinder.pixelengine.data.HeroActionSheets
 import id.hpdealfinder.pixelengine.engine.AnimType
 import id.hpdealfinder.pixelengine.engine.AtlasLoader
 import id.hpdealfinder.pixelengine.engine.SpriteAnimation
+import id.hpdealfinder.ui.components.desktop.DesktopHeroLooks
 import id.hpdealfinder.ui.components.HeroSpot
 import id.hpdealfinder.ui.components.HeroStageController
 import id.hpdealfinder.ui.components.HeroStageMath
@@ -108,6 +109,34 @@ class HeroActionSheetsTest {
             assertTrue("hero $id ${anim.type} ${anim.cycleMs} ms", anim.cycleMs in limit)
             assertTrue("hero $id ${anim.type}", anim.frames.first().holdTicks >= 2)
             assertFalse(anim.loop)
+        }
+    }
+
+    /** Strip Thor digambar menghadap kiri, sheet aksinya menghadap kanan: di panggung keduanya harus searah. */
+    @Test
+    fun heroesFaceTheSameWayWhileWalkingAndActing() {
+        val controller = HeroStageController()
+        controller.spots[HeroSpot.BAR] = Rect(20f, 1_500f, 780f, 1_620f)
+        val engine = HeroStageEngine(controller, heroOfDay = 0, seed = 7).apply {
+            size = IntSize(800, 1_700)
+            density = 2f
+        }
+        engine.tick(16f)
+        assertTrue(DesktopHeroLooks.of(HeroStageMath.ID_THOR).facesLeft)
+        for (id in heroes) for (left in listOf(false, true)) {
+            val i = id - 1
+            val b = engine.world.bodies[i]
+            b.halt()
+            b.phase = BodyPhase.STAND
+            b.facingLeft = left
+            engine.pose()
+            assertEquals("diam $id", left != DesktopHeroLooks.of(id).facesLeft, engine.poses[i].flip)
+            for (type in actions) {
+                engine.world.act(i, type, aim = false)
+                engine.pose()
+                assertEquals("$id $type", left, engine.poses[i].flip)
+                engine.states[i].resetToIdle()
+            }
         }
     }
 
