@@ -8,6 +8,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -46,6 +48,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -53,6 +58,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import kotlinx.coroutines.delay
 import kotlin.math.min
 
 /**
@@ -66,7 +72,26 @@ class GlasmioBackdropState(
 ) {
     var rootOrigin by mutableStateOf(Offset.Zero)
     var sourceRevision by mutableLongStateOf(0L)
+        private set
+
+    private var revisionCounter = 0L
+
+    /**
+     * Minta permukaan kaca mengambil ulang isi feed. Aman dipanggil dari fase draw: state hanya DITULIS,
+     * tidak dibaca. `sourceRevision++` di draw juga membaca state itu, sehingga feed membatalkan
+     * gambarnya sendiri dan blur dihitung ulang di setiap frame tanpa henti.
+     */
+    fun requestGlassRefresh() {
+        revisionCounter++
+        sourceRevision = revisionCounter
+    }
 }
+
+/**
+ * Isi feed (item LazyColumn, gambar) punya layer sendiri, jadi bisa berubah tanpa menggambar ulang wadahnya.
+ * Jeda ini membuat kaca tetap menyusul perubahan seperti itu, juga saat "Hapus animasi" aktif.
+ */
+private const val GLASS_HEARTBEAT_MS = 500L
 
 val LocalGlasmioBackdrop = staticCompositionLocalOf<GlasmioBackdropState?> { null }
 
@@ -79,6 +104,23 @@ fun GlasmioBackdropHost(
     val sharedLayer = rememberGraphicsLayer()
     val backdropState = remember(sharedLayer) { GlasmioBackdropState(sharedLayer) }
 
+    // Feed bergulir: kaca ikut disegarkan di frame yang sama.
+    val refreshOnScroll = remember(backdropState) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (consumed != Offset.Zero) backdropState.requestGlassRefresh()
+                return Offset.Zero
+            }
+        }
+    }
+    LaunchedEffect(backdropState) {
+        while (true) {
+            withInfiniteAnimationFrameMillis { }
+            backdropState.requestGlassRefresh()
+            delay(GLASS_HEARTBEAT_MS)
+        }
+    }
+
     CompositionLocalProvider(LocalGlasmioBackdrop provides backdropState) {
         Box(modifier = modifier) {
             Box(
@@ -90,18 +132,23 @@ fun GlasmioBackdropHost(
                             backdropState.rootOrigin = pos
                         }
                     }
+                    .nestedScroll(refreshOnScroll)
+                    // Layer terpisah untuk feed & overlay: menggambar ulang kaca tidak ikut merekam ulang feed.
+                    .graphicsLayer()
                     .drawWithContent {
                         sharedLayer.record {
                             this@drawWithContent.drawContent()
                         }
                         drawLayer(sharedLayer)
-                        backdropState.sourceRevision++
+                        backdropState.requestGlassRefresh()
                     },
                 content = sampledContent
             )
 
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer(),
                 content = overlayContent
             )
         }
