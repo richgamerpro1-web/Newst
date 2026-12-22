@@ -15,9 +15,14 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.dp
+import id.hpdealfinder.ui.glasmio.GlassPanelContent
 import id.hpdealfinder.ui.glasmio.GlasmioBackdropHost
+import id.hpdealfinder.ui.glasmio.GlasmioBackdropState
+import id.hpdealfinder.ui.glasmio.LocalGlasmioBackdrop
 import id.hpdealfinder.ui.glasmio.glasmioGlassSurface
 import id.hpdealfinder.ui.theme.MallHuntTheme
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -102,5 +107,27 @@ class GlassRedrawTest {
         run(64)
         println("REDRAW setelah feed berubah: kaca=$glassDraws")
         assertTrue("kaca tidak menyusul perubahan feed", glassDraws >= 1)
+    }
+
+    /** Tombol di dalam header kaca tidak boleh merender & memburamkan feed untuk kedua kalinya. */
+    @Test
+    fun controlsInsideGlassPanelDoNotResampleFeed() {
+        var inPanel: GlasmioBackdropState? = null
+        var outside: GlasmioBackdropState? = null
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        activity.setContent {
+            MallHuntTheme {
+                GlasmioBackdropHost(
+                    sampledContent = {},
+                    overlayContent = {
+                        outside = LocalGlasmioBackdrop.current
+                        GlassPanelContent { inPanel = LocalGlasmioBackdrop.current }
+                    }
+                )
+            }
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNotNull("panel utama harus tetap memburamkan feed", outside)
+        assertNull("kontrol di dalam panel masih mengambil ulang feed", inPanel)
     }
 }

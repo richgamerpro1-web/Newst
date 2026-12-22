@@ -85,37 +85,26 @@ fn is_ascii_ws(c: char) -> bool {
 
 /// `https?://\S+` -> " "
 fn strip_urls(s: &str) -> String {
-    let chars: Vec<char> = s.chars().collect();
     let mut out = String::with_capacity(s.len());
-    let mut i = 0;
-    while i < chars.len() {
-        let prefix_len = if starts_chars(&chars, i, "https://") {
-            Some(8)
-        } else if starts_chars(&chars, i, "http://") {
-            Some(7)
-        } else {
-            None
-        };
-        if let Some(p) = prefix_len {
-            let mut j = i + p;
-            while j < chars.len() && !is_ascii_ws(chars[j]) {
-                j += 1;
-            }
-            if j > i + p {
+    let mut rest = s;
+    while let Some(pos) = rest.find("http") {
+        let after = &rest[pos + 4..];
+        let url = after.strip_prefix('s').unwrap_or(after).strip_prefix("://");
+        let tail = url.map(|u| u.trim_start_matches(|c| !is_ascii_ws(c)));
+        out.push_str(&rest[..pos]);
+        match (url, tail) {
+            (Some(u), Some(t)) if t.len() < u.len() => {
                 out.push(' ');
-                i = j;
-                continue;
+                rest = t;
+            }
+            _ => {
+                out.push_str("http");
+                rest = after;
             }
         }
-        out.push(chars[i]);
-        i += 1;
     }
+    out.push_str(rest);
     out
-}
-
-fn starts_chars(chars: &[char], pos: usize, lit: &str) -> bool {
-    let lit: Vec<char> = lit.chars().collect();
-    pos + lit.len() <= chars.len() && chars[pos..pos + lit.len()] == lit[..]
 }
 
 fn is_handle_char(c: char) -> bool {
@@ -124,25 +113,20 @@ fn is_handle_char(c: char) -> bool {
 
 /// `[@#][a-z0-9._]+` -> replacement
 fn strip_handles(s: &str, replacement: &str) -> String {
-    let chars: Vec<char> = s.chars().collect();
     let mut out = String::with_capacity(s.len());
-    let mut i = 0;
-    while i < chars.len() {
-        if (chars[i] == '@' || chars[i] == '#')
-            && i + 1 < chars.len()
-            && is_handle_char(chars[i + 1])
-        {
-            let mut j = i + 1;
-            while j < chars.len() && is_handle_char(chars[j]) {
-                j += 1;
-            }
+    let mut rest = s;
+    while let Some(pos) = rest.find(['@', '#']) {
+        let after = &rest[pos + 1..];
+        let tail = after.trim_start_matches(is_handle_char);
+        if tail.len() < after.len() {
+            out.push_str(&rest[..pos]);
             out.push_str(replacement);
-            i = j;
-            continue;
+        } else {
+            out.push_str(&rest[..pos + 1]);
         }
-        out.push(chars[i]);
-        i += 1;
+        rest = tail;
     }
+    out.push_str(rest);
     out
 }
 
@@ -257,6 +241,15 @@ mod tests {
     fn tokens_strip_urls_handles_and_symbols() {
         let t = normalize_tokens("Promo GRATIS @kopi.kenangan https://x.co/a #diskon 50%! a 1");
         assert_eq!(t, vec!["promo", "gratis", "50", "1"]);
+    }
+
+    #[test]
+    fn url_and_handle_edges() {
+        assert_eq!(
+            strip_urls("a http://x b https:// c httphttps://y"),
+            "a   b https:// c http "
+        );
+        assert_eq!(strip_handles("@@a.b# #é #x", "-"), "@-# #é -");
     }
 
     #[test]

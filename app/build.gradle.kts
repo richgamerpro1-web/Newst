@@ -56,6 +56,12 @@ android {
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
     }
+    // APK untuk dipakai sehari-hari. Android menjalankan Compose jauh lebih lambat di APK debug, jadi yang ini
+    // tidak debuggable. Kuncinya sama dengan APK debug supaya bisa saling memperbarui tanpa hapus data.
+    create("cepat") {
+      initWith(getByName("release"))
+      signingConfig = signingConfigs.getByName("debugConfig")
+    }
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11

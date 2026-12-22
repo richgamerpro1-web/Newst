@@ -17,6 +17,7 @@ import id.hpdealfinder.data.ai.LocalClassificationResult
 import id.hpdealfinder.data.ai.NoFreeAiAvailableException
 import id.hpdealfinder.data.ai.PollinationsCatalog
 import id.hpdealfinder.data.ai.costRoute
+import id.hpdealfinder.data.ai.usesDebugAppCheck
 import id.hpdealfinder.data.scraper.RawThreadPost
 import id.hpdealfinder.ui.components.ProviderBadge
 import id.hpdealfinder.ui.components.providerBadge
@@ -47,6 +48,14 @@ class FreeAiPolicyTest {
         assertEquals(8, keyless.size)
         assertNull(AiProviderId.AUTO.costRoute)
         assertNull(AiProviderId.AI_OFFLINE.costRoute)
+    }
+
+    /** Penilaian reCAPTCHA bisa ditagih di atas kuota, jadi APK harian ("cepat") tidak boleh memintanya. */
+    @Test
+    fun onlyReleaseBuildMayUseRecaptchaAppCheck() {
+        assertTrue(usesDebugAppCheck("debug"))
+        assertTrue(usesDebugAppCheck("cepat"))
+        assertFalse(usesDebugAppCheck("release"))
     }
 
     @Test

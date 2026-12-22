@@ -136,6 +136,7 @@ import id.hpdealfinder.ui.components.ThreadsInAppBrowserDialog
 import id.hpdealfinder.ui.components.desktop.DesktopHeroStage
 import id.hpdealfinder.ui.components.heroSpot
 import id.hpdealfinder.ui.components.heroStageTouch
+import id.hpdealfinder.ui.glasmio.GlassPanelContent
 import id.hpdealfinder.ui.glasmio.GlasmioBackdropHost
 import id.hpdealfinder.ui.glasmio.GlasmioFloatingBottomBar
 import id.hpdealfinder.ui.glasmio.GlasmioNavItem
@@ -591,38 +592,42 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                 .windowInsetsPadding(WindowInsets.statusBars)
                                 .padding(bottom = 6.dp)
                         ) {
-                            ThreadsHeaderBar(
-                                state = state,
-                                isSyncing = syncState is OperationUiState.Loading,
-                                onCitySelected = viewModel::selectCity,
-                                onAiProviderSelected = viewModel::selectAiProvider,
-                                onOpenThreadsLogin = viewModel::openThreadsLogin,
-                                onAddSecondAccount = viewModel::openThreadsAddSecondAccount,
-                                onSwitchAccount = viewModel::switchThreadsAccount,
-                                onRemoveAccount = viewModel::removeThreadsAccount,
-                                onOpenSettings = viewModel::openSettingsSheet,
-                                onOpenCodeExport = viewModel::openCodeExportDialog,
-                                onSyncClick = {
-                                    val customQuery = state.searchQuery.takeIf { it.isNotBlank() }
-                                    viewModel.triggerSync(customKeyword = customQuery)
-                                },
-                                onOpenGlobalRadar = { showGlobalRadar = true },
-                                onOpenPixelWorlds = { showPixelWorlds = true },
-                                onOpenMusic = { showMusic = true },
-                                onOpenSwipeDeck = { showSwipeDeck = true }
-                            )
+                            GlassPanelContent {
+                                ThreadsHeaderBar(
+                                    state = state,
+                                    isSyncing = syncState is OperationUiState.Loading,
+                                    onCitySelected = viewModel::selectCity,
+                                    onAiProviderSelected = viewModel::selectAiProvider,
+                                    onOpenThreadsLogin = viewModel::openThreadsLogin,
+                                    onAddSecondAccount = viewModel::openThreadsAddSecondAccount,
+                                    onSwitchAccount = viewModel::switchThreadsAccount,
+                                    onRemoveAccount = viewModel::removeThreadsAccount,
+                                    onOpenSettings = viewModel::openSettingsSheet,
+                                    onOpenCodeExport = viewModel::openCodeExportDialog,
+                                    onSyncClick = {
+                                        val customQuery = state.searchQuery.takeIf { it.isNotBlank() }
+                                        viewModel.triggerSync(customKeyword = customQuery)
+                                    },
+                                    onOpenGlobalRadar = { showGlobalRadar = true },
+                                    onOpenPixelWorlds = { showPixelWorlds = true },
+                                    onOpenMusic = { showMusic = true },
+                                    onOpenSwipeDeck = { showSwipeDeck = true }
+                                )
+                            }
 
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier.padding(horizontal = 16.dp)
                             ) {
-                                GlasmioSearchBar(
-                                    query = state.searchQuery,
-                                    onQueryChange = viewModel::updateSearchQuery,
-                                    placeholder = "Cari promo, mall, @akun",
-                                    modifier = Modifier.weight(1f)
-                                )
+                                GlassPanelContent {
+                                    GlasmioSearchBar(
+                                        query = state.searchQuery,
+                                        onQueryChange = viewModel::updateSearchQuery,
+                                        placeholder = "Cari promo, mall, @akun",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                                 if (state.activeTab != AppTab.SAVED) {
                                     FilterToggleButton(
                                         expanded = filtersOpen,

@@ -129,17 +129,18 @@ class IntelCollector(
         if (sources.isEmpty()) return SyncSummary(0, 0, 0, 0, 0, 0)
         val clusterConfig = ClusterConfig(titleThreshold = settings.dedupThreshold.toDouble())
         val now = System.currentTimeMillis()
-        val candidates = dao.recentEvents(now - EVENT_LOOKBACK_MS, 1_500)
-            .map { event -> event to eventSignature(event) }
-            .toMutableList()
+        val recent = dao.recentEvents(now - EVENT_LOOKBACK_MS, 1_500).map { event -> event to eventSignature(event) }
         val semaphore = Semaphore(MAX_CONCURRENT_SOURCES)
 
-        val results = coroutineScope {
-            sources.map { source ->
-                async(Dispatchers.IO) {
-                    semaphore.withPermit { syncSingle(source, settings, trigger, clusterConfig, candidates) }
-                }
-            }.awaitAll()
+        // coroutineScope menunggu semua sumber selesai (juga saat dibatalkan) sebelum matcher ditutup.
+        val results = EventMatcher(recent).use { candidates ->
+            coroutineScope {
+                sources.map { source ->
+                    async(Dispatchers.IO) {
+                        semaphore.withPermit { syncSingle(source, settings, trigger, clusterConfig, candidates) }
+                    }
+                }.awaitAll()
+            }
         }
         return SyncSummary(
             checked = results.size,
@@ -158,7 +159,7 @@ class IntelCollector(
         settings: IntelSettings,
         trigger: String,
         clusterConfig: ClusterConfig,
-        candidates: MutableList<Pair<IntelEvent, EventSignature>>
+        candidates: EventMatcher
     ): IntelSyncLog {
         val started = System.currentTimeMillis()
         val result = try {
@@ -498,15 +499,11 @@ class IntelCollector(
 
     // ------------------------------------------------------------------ penyimpanan & event
 
-    private fun eventSignature(event: IntelEvent): EventSignature {
-        val entities = event.entityKeys.split(' ').filter { it.isNotBlank() }.toSet()
-        return EventSignature(
-            tokens = event.titleTokens.split(' ').filter { it.isNotBlank() }.toSet(),
-            entities = entities,
-            strongKeys = entities.filter { it.startsWith("cve:") || it.startsWith("ghsa:") || it.startsWith("rel:") }.toSet(),
-            publishedMillis = event.lastUpdatedMillis
-        )
-    }
+    private fun eventSignature(event: IntelEvent): EventSignature = EventClusterer.signatureOf(
+        tokens = EventClusterer.splitKeys(event.titleTokens),
+        entities = EventClusterer.splitKeys(event.entityKeys),
+        publishedMillis = event.lastUpdatedMillis
+    )
 
     /** @return (baru, diperbarui, duplikat URL) */
     private suspend fun ingest(
@@ -514,7 +511,7 @@ class IntelCollector(
         items: List<ParsedItem>,
         settings: IntelSettings,
         config: ClusterConfig,
-        candidates: MutableList<Pair<IntelEvent, EventSignature>>
+        candidates: EventMatcher
     ): Triple<Int, Int, Int> {
         val now = System.currentTimeMillis()
         val oldest = now - settings.retentionDays * MallHuntConstants.MILLIS_PER_DAY
@@ -555,7 +552,7 @@ class IntelCollector(
 
                 val category = if (isReddit) sourceCategory else TopicClassifier.refine(sourceCategory, item.title, item.summary)
                 val signature = EventClusterer.signature(item.title, item.link, published, item.extraKeys)
-                val match = candidates.indexOfFirst { (_, sig) -> EventClusterer.isSameEvent(signature, sig, config) }
+                val match = candidates.find(signature, config)
                 val eventId: String
                 if (match >= 0) {
                     val (event, sig) = candidates[match]
@@ -575,7 +572,7 @@ class IntelCollector(
                     )
                     eventId = event.id
                     dao.upsertEvent(updatedEvent)
-                    candidates[match] = updatedEvent to eventSignature(updatedEvent)
+                    candidates.replace(match, updatedEvent, eventSignature(updatedEvent))
                 } else {
                     val newEvent = IntelEvent(
                         id = "e_" + id.removePrefix("a_"),
@@ -589,9 +586,10 @@ class IntelCollector(
                     )
                     eventId = newEvent.id
                     dao.upsertEvent(newEvent)
-                    candidates.add(0, newEvent to eventSignature(newEvent))
+                    candidates.addFirst(newEvent, eventSignature(newEvent))
                 }
 
+                val isIndonesian = looksIndonesian("${item.title} ${item.summary}")
                 val inserted = dao.insertArticle(
                     IntelArticle(
                         id = id,
@@ -603,8 +601,8 @@ class IntelCollector(
                         canonicalUrl = canonical,
                         titleOriginal = item.title,
                         summaryOriginal = item.summary,
-                        language = if (looksIndonesian("${item.title} ${item.summary}")) "id" else null,
-                        translationState = if (looksIndonesian("${item.title} ${item.summary}")) {
+                        language = if (isIndonesian) "id" else null,
+                        translationState = if (isIndonesian) {
                             TranslationState.NOT_NEEDED.name
                         } else {
                             TranslationState.PENDING.name

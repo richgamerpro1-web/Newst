@@ -1,5 +1,6 @@
 package id.hpdealfinder.intel
 
+import id.hpdealfinder.core.NewstCore
 import java.util.Locale
 import kotlin.math.abs
 
@@ -188,15 +189,27 @@ object EventClusterer {
         return out
     }
 
-    fun signature(title: String, url: String, publishedMillis: Long, extraKeys: Set<String> = emptySet()): EventSignature {
-        val entities = entities(title, url, extraKeys)
-        return EventSignature(
-            tokens = tokens(title),
-            entities = entities,
-            strongKeys = entities.filter { it.startsWith("cve:") || it.startsWith("ghsa:") || it.startsWith("rel:") }.toSet(),
-            publishedMillis = publishedMillis
+    fun signature(title: String, url: String, publishedMillis: Long, extraKeys: Set<String> = emptySet()): EventSignature =
+        NewstCore.viaRust(
+            native = {
+                val (tokens, entities) = (NewstCore.nativeTitleSignature(title, url) ?: error("null")).split('\n')
+                signatureOf(splitKeys(tokens), splitKeys(entities) + extraKeys, publishedMillis)
+            },
+            kotlin = { kotlinSignature(title, url, publishedMillis, extraKeys) }
         )
-    }
+
+    /** Implementasi Kotlin (cadangan & acuan uji kesetaraan untuk versi Rust). */
+    internal fun kotlinSignature(title: String, url: String, publishedMillis: Long, extraKeys: Set<String>): EventSignature =
+        signatureOf(tokens(title), entities(title, url, extraKeys), publishedMillis)
+
+    fun splitKeys(joined: String): Set<String> = joined.split(' ').filter { it.isNotBlank() }.toSet()
+
+    fun signatureOf(tokens: Set<String>, entities: Set<String>, publishedMillis: Long) = EventSignature(
+        tokens = tokens,
+        entities = entities,
+        strongKeys = entities.filter { it.startsWith("cve:") || it.startsWith("ghsa:") || it.startsWith("rel:") }.toSet(),
+        publishedMillis = publishedMillis
+    )
 
     fun jaccard(a: Set<String>, b: Set<String>): Double {
         if (a.isEmpty() || b.isEmpty()) return 0.0
@@ -237,5 +250,75 @@ object EventClusterer {
         if (candidateReliability.rank != currentReliability.rank) return candidateReliability.rank > currentReliability.rank
         if (abs(candidateSummaryLength - currentSummaryLength) > 80) return candidateSummaryLength > currentSummaryLength
         return candidatePublished < currentPublished
+    }
+}
+
+/**
+ * Daftar peristiwa kandidat saat sinkronisasi, terbaru di depan. Pencarian berjalan di Rust
+ * (`rust/newst-core/src/events.rs`); bila Rust tidak tersedia atau gagal, daftar Kotlin yang sama dipindai.
+ * Tidak aman dipakai dari beberapa thread sekaligus: `IntelCollector` memakainya di dalam `ingestLock`.
+ */
+internal class EventMatcher(
+    initial: List<Pair<IntelEvent, EventSignature>>,
+    useRust: Boolean = NewstCore.isLoaded
+) : AutoCloseable {
+    private val candidates = initial.toMutableList()
+    private var handle = 0L
+
+    init {
+        if (useRust) {
+            handle = runCatching { NewstCore.nativeEventIndexNew() }.getOrDefault(0L)
+            native { h -> initial.asReversed().forEach { (_, sig) -> pushFront(h, sig) } }
+        }
+    }
+
+    val usesRust: Boolean get() = handle != 0L
+
+    operator fun get(index: Int): Pair<IntelEvent, EventSignature> = candidates[index]
+
+    /** Indeks peristiwa pertama yang sama dengan [signature], atau -1. */
+    fun find(signature: EventSignature, config: ClusterConfig): Int =
+        native { h ->
+            NewstCore.nativeEventIndexFind(
+                h, signature.tokens.joinToString("\n"), signature.entities.joinToString("\n"),
+                signature.publishedMillis, config.titleThreshold, config.windowMillis
+            )
+        } ?: candidates.indexOfFirst { (_, sig) -> EventClusterer.isSameEvent(signature, sig, config) }
+
+    fun addFirst(event: IntelEvent, signature: EventSignature) {
+        candidates.add(0, event to signature)
+        native { h -> pushFront(h, signature) }
+    }
+
+    fun replace(index: Int, event: IntelEvent, signature: EventSignature) {
+        candidates[index] = event to signature
+        native { h ->
+            check(
+                NewstCore.nativeEventIndexReplace(
+                    h, index, signature.tokens.joinToString("\n"), signature.entities.joinToString("\n"), signature.publishedMillis
+                )
+            )
+        }
+    }
+
+    override fun close() {
+        val h = handle
+        handle = 0L
+        if (h != 0L) NewstCore.nativeEventIndexFree(h)
+    }
+
+    private fun pushFront(h: Long, signature: EventSignature) = NewstCore.nativeEventIndexPushFront(
+        h, signature.tokens.joinToString("\n"), signature.entities.joinToString("\n"), signature.publishedMillis
+    )
+
+    /** Sekali Rust gagal, isinya bisa berbeda dari [candidates]; jadi dilepas dan sisanya memakai Kotlin. */
+    private inline fun <T : Any> native(block: (Long) -> T): T? {
+        if (handle == 0L) return null
+        return try {
+            block(handle)
+        } catch (t: Throwable) {
+            close()
+            null
+        }
     }
 }
