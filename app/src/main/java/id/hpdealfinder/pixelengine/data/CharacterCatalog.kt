@@ -76,7 +76,7 @@ object CharacterCatalog {
                         key, pivot, spec.specialMode, spec.specialPx
                     ),
                     AnimType.ULTIMATE to ultimateAnim(key, pivot, spec.ultTick),
-                ),
+                ) + HeroActionSheets.of(spec.id),
             )
         }
     }

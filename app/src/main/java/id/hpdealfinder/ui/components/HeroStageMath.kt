@@ -59,7 +59,10 @@ object HeroStageMath {
         abs(velocityPxPerS) / density.coerceAtLeast(0.5f) >= FAST_SCROLL_DP_PER_S
 
     // ------------------------------------------------------------------ duet antar-hero
-    /** Dua hero beraksi berurutan: [leadId] dulu, [partnerId] menyusul [delayMs] kemudian. */
+    /**
+     * Dua hero beraksi berurutan: [leadId] dulu, [partnerId] menyusul [delayMs] kemudian.
+     * [gap] = jarak masing-masing dari titik tengah (px sprite).
+     */
     data class Duet(
         val leadId: Int,
         val leadAnim: AnimType,
@@ -67,10 +70,12 @@ object HeroStageMath {
         val partnerAnim: AnimType,
         val delayMs: Int,
         val label: String,
+        val gap: Int = 21,
     )
 
     val DUETS: List<Duet> = listOf(
-        Duet(ID_CAPTAIN_AMERICA, AnimType.ATTACK, ID_THOR, AnimType.SPECIAL, 320, "Perisai Cap memantul ke palu Thor"),
+        // Thor berdiri tepat di ujung lemparan perisai, dan menjawab begitu perisainya kena.
+        Duet(ID_CAPTAIN_AMERICA, AnimType.ATTACK, ID_THOR, AnimType.SPECIAL, 380, "Perisai Cap memantul ke palu Thor", gap = 42),
         Duet(ID_HAWKEYE, AnimType.ATTACK, ID_BLACK_PANTHER, AnimType.SPECIAL, 260, "Panah Hawkeye ditangkap Black Panther"),
         Duet(ID_IRON_MAN, AnimType.ATTACK, ID_WAR_MACHINE, AnimType.ATTACK, 120, "Repulsor Iron Man & War Machine"),
         Duet(ID_SCARLET_WITCH, AnimType.SPECIAL, ID_VISION, AnimType.SPECIAL, 220, "Energi Wanda & Mind Stone Vision"),

@@ -1,0 +1,192 @@
+{
+ "character": "captain_america",
+ "animation": "ultimate",
+ "source": "gambar gerakan dari pemilik repo",
+ "image": "captain_america_ultimate_sheet_1x.png",
+ "image_4x": "captain_america_ultimate_sheet_4x.png",
+ "frame_width": 102,
+ "frame_height": 92,
+ "columns": 6,
+ "rows": 3,
+ "frame_count": 16,
+ "foot_x": 50,
+ "foot_y": 85,
+ "loop": false,
+ "filter": "nearest",
+ "play": [
+  {
+   "frame": 1,
+   "ms": 150
+  },
+  {
+   "frame": 2,
+   "ms": 50
+  },
+  {
+   "frame": 3,
+   "ms": 100
+  },
+  {
+   "frame": 4,
+   "ms": 100
+  },
+  {
+   "frame": 5,
+   "ms": 150
+  },
+  {
+   "frame": 6,
+   "ms": 100
+  },
+  {
+   "frame": 7,
+   "ms": 100
+  },
+  {
+   "frame": 8,
+   "ms": 150
+  },
+  {
+   "frame": 9,
+   "ms": 150
+  },
+  {
+   "frame": 10,
+   "ms": 100
+  },
+  {
+   "frame": 11,
+   "ms": 100
+  },
+  {
+   "frame": 12,
+   "ms": 100
+  },
+  {
+   "frame": 13,
+   "ms": 200
+  },
+  {
+   "frame": 14,
+   "ms": 200
+  },
+  {
+   "frame": 15,
+   "ms": 100
+  }
+ ],
+ "frames": [
+  {
+   "index": 0,
+   "x": 0,
+   "y": 0,
+   "w": 102,
+   "h": 92
+  },
+  {
+   "index": 1,
+   "x": 102,
+   "y": 0,
+   "w": 102,
+   "h": 92
+  },
+  {
+   "index": 2,
+   "x": 204,
+   "y": 0,
+   "w": 102,
+   "h": 92
+  },
+  {
+   "index": 3,
+   "x": 306,
+   "y": 0,
+   "w": 102,
+   "h": 92
+  },
+  {
+   "index": 4,
+   "x": 408,
+   "y": 0,
+   "w": 102,
+   "h": 92
+  },
+  {
+   "index": 5,
+   "x": 510,
+   "y": 0,
+   "w": 102,
+   "h": 92
+  },
+  {
+   "index": 6,
+   "x": 0,
+   "y": 92,
+   "w": 102,
+   "h": 92
+  },
+  {
+   "index": 7,
+   "x": 102,
+   "y": 92,
+   "w": 102,
+   "h": 92
+  },
+  {
+   "index": 8,
+   "x": 204,
+   "y": 92,
+   "w": 102,
+   "h": 92
+  },
+  {
+   "index": 9,
+   "x": 306,
+   "y": 92,
+   "w": 102,
+   "h": 92
+  },
+  {
+   "index": 10,
+   "x": 408,
+   "y": 92,
+   "w": 102,
+   "h": 92
+  },
+  {
+   "index": 11,
+   "x": 510,
+   "y": 92,
+   "w": 102,
+   "h": 92
+  },
+  {
+   "index": 12,
+   "x": 0,
+   "y": 184,
+   "w": 102,
+   "h": 92
+  },
+  {
+   "index": 13,
+   "x": 102,
+   "y": 184,
+   "w": 102,
+   "h": 92
+  },
+  {
+   "index": 14,
+   "x": 204,
+   "y": 184,
+   "w": 102,
+   "h": 92
+  },
+  {
+   "index": 15,
+   "x": 306,
+   "y": 184,
+   "w": 102,
+   "h": 92
+  }
+ ]
+}

@@ -91,6 +91,8 @@ belakang mereka.
 
 ![Hulk diangkat, dibawa, lalu dijatuhkan ke tombol +](avengers-13/anim/preview/hero_desktop_angkat.gif)
 
+![Serangan, spesial, dan ultimate Captain America, Iron Man, dan Thor di mode terang dan gelap](avengers-13/anim/preview/hero_aksi_baru.gif)
+
 | Kejadian | Reaksi |
 |---|---|
 | Tidak disentuh | Hero berdiri berjalan, berlari, berbalik, berhenti, dan meloncat naik-turun ke tombol. Hero terbang melayang dan sesekali memutari layar. |
@@ -119,6 +121,7 @@ Keterangan:
 - **"Hapus animasi" aktif:** gerak awalnya Santai, dan reaksi otomatis mati.
 - **File gambar hero tidak diubah.** Semua piksel berasal dari `assets/atlas/` dan sheet di [`avengers-13/anim/`](avengers-13/anim/README.md), diperbesar dengan kelipatan bulat tanpa penghalusan.
 - **Frame serangan utuh.** Di atlas, badan hero pada 83 frame serangan dan spesial terpotong atau melar. Aplikasi menampilkan versi utuhnya dari `assets/atlas/utuh/`, yang disusun ulang dari sprite asli hero yang sama ([sebelum dan sesudah](avengers-13/anim/preview/frame_utuh.png)).
+- **Serangan baru Captain America, Iron Man, dan Thor.** Serangan, spesial, dan ultimate ketiganya memakai 111 frame dari gambar gerakan pemilik repo (`assets/atlas/aksi/`): perisai terlempar lalu kembali, sinar dan misil Iron Man, kapak dan petir Thor. Efeknya menjangkau jauh, jadi di dekat tepi layar hero berbalik ke sisi yang lapang.
 - **GIF di atas** direkam dari tampilan aplikasi yang dirender di komputer (Robolectric), bukan dari HP.
 - **Kode:** `ui/components/desktop/` (gerak di `DesktopHeroWorld.kt`, gambar di `DesktopHeroStage.kt`, toolbar di `HeroDock.kt`) dan `ui/components/HeroStageInteraction.kt`. Tesnya `DesktopHeroWorldTest`, `HeroStageTouchTest`, dan `DesktopHeroStageUiTest`.
 

@@ -757,8 +757,9 @@ class DesktopHeroWorld(
     /**
      * Mainkan satu aksi atlas di tempat hero berada sekarang. MOVEMENT = benar-benar bergerak:
      * hero terbang keliling layar, hero berdiri meloncat di tempat.
+     * [aim] = boleh berbalik supaya aksi yang menjangkau jauh tidak keluar layar.
      */
-    fun act(i: Int, type: AnimType) {
+    fun act(i: Int, type: AnimType, aim: Boolean = true) {
         if (i !in roster || i == held) return
         val b = bodies[i]
         if (b.phase == BodyPhase.HOP || b.phase == BodyPhase.AIR) return
@@ -771,7 +772,17 @@ class DesktopHeroWorld(
             return
         }
         states[i].play(type, force = true)
+        if (aim) faceOpenSide(i)
         onAct(i, type)
+    }
+
+    /** Aksi dengan sheet sendiri menjangkau jauh ke depan: hero dekat tepi layar menghadap ke sisi yang lapang. */
+    private fun faceOpenSide(i: Int) {
+        val anim = states[i].current
+        if (anim.atlasKey == states[i].def.idle.atlasKey) return
+        val b = bodies[i]
+        val ahead = if (b.facingLeft) b.x else width - b.x
+        if (ahead < (anim.frameWidth - anim.pivotX) * unit && ahead < width / 2f) b.facingLeft = !b.facingLeft
     }
 
     // ------------------------------------------------------------------ sutradara: ultimate, duet, kumpul
@@ -824,7 +835,7 @@ class DesktopHeroWorld(
         duet = d
         duetPartnerAtMs = -1f
         duetDeadlineMs = nowMs + 5_000f
-        val gap = DUET_GAP * unit
+        val gap = d.gap * unit
         val low = restLeft + gap
         val mid = ((a.x + b.x) / 2f).coerceIn(low, max(low, restRight - gap))
         val side = if (a.x <= b.x) -1f else 1f
@@ -846,10 +857,10 @@ class DesktopHeroWorld(
             if (nowMs <= duetDeadlineMs && !(settled(lead) && settled(partner))) return
             a.facingLeft = b.x < a.x
             b.facingLeft = a.x < b.x
-            act(lead, d.leadAnim)
+            act(lead, d.leadAnim, aim = false)
             duetPartnerAtMs = nowMs + d.delayMs
         } else if (nowMs >= duetPartnerAtMs) {
-            act(partner, d.partnerAnim)
+            act(partner, d.partnerAnim, aim = false)
             duet = null
         }
     }
@@ -1016,7 +1027,6 @@ class DesktopHeroWorld(
         /** Selisih tinggi terbesar yang bisa diloncati sekali jalan. */
         const val MAX_CLIMB = 84f
         const val TAKEOFF = 38f
-        const val DUET_GAP = 21f
         const val LANE_LOW = 84f
         const val LANE_HIGH = 150f
         const val SWOOP = 150f

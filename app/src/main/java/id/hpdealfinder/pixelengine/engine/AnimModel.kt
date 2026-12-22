@@ -3,6 +3,7 @@ package id.hpdealfinder.pixelengine.engine
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 
 /** Lima kategori animasi wajib per karakter. */
 enum class AnimType { IDLE, MOVEMENT, ATTACK, SPECIAL, ULTIMATE }
@@ -60,6 +61,10 @@ data class SpriteAnimation(
     }
 
     val cycleMs: Int get() = frames.sumOf { it.holdTicks } * tickMs
+
+    /** Titik pijak (atau pusat badan hero terbang) di dalam frame, dalam px sprite. */
+    val pivotX: Int get() = (pivot.x * frameWidth).roundToInt()
+    val pivotY: Int get() = (pivot.y * frameHeight).roundToInt()
 }
 
 @Immutable

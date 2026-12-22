@@ -267,13 +267,14 @@ class DesktopHeroWorldTest {
     @Test
     fun duetHeroesMeetFaceToFace() {
         val world = world()
+        val gap = HeroStageMath.DUETS.first().gap
         var met = false
         world.run(16_000) {
             val cap = world.bodies[idx(HeroStageMath.ID_CAPTAIN_AMERICA)]
             val thor = world.bodies[idx(HeroStageMath.ID_THOR)]
             if (world.states[idx(HeroStageMath.ID_CAPTAIN_AMERICA)].current.type == AnimType.ATTACK &&
                 world.states[idx(HeroStageMath.ID_THOR)].current.type == AnimType.SPECIAL &&
-                abs(abs(cap.x - thor.x) - 2 * DesktopHeroWorld.DUET_GAP * u) < 6f * u
+                abs(abs(cap.x - thor.x) - 2 * gap * u) < 6f * u
             ) {
                 met = true
                 assertEquals(thor.x < cap.x, cap.facingLeft)
@@ -281,6 +282,28 @@ class DesktopHeroWorldTest {
             }
         }
         assertTrue("duet Cap & Thor berhadapan", met)
+    }
+
+    /** Lemparan perisai menjangkau 82 px sprite ke depan: di dekat tepi layar Cap berbalik supaya tetap terlihat. */
+    @Test
+    fun farReachingAttacksFaceTheOpenSideOfTheScreen() {
+        val world = world()
+        val cap = idx(HeroStageMath.ID_CAPTAIN_AMERICA)
+        val hulk = idx(HeroStageMath.ID_HULK)
+        fun attackFrom(i: Int, x: Float, facingLeft: Boolean): Boolean {
+            val b = world.bodies[i]
+            b.halt()
+            b.phase = BodyPhase.STAND
+            b.x = x
+            b.facingLeft = facingLeft
+            world.act(i, AnimType.ATTACK)
+            return b.facingLeft
+        }
+        assertTrue("dekat tepi kanan: berbalik ke kiri", attackFrom(cap, w - dp(30f), facingLeft = false))
+        assertFalse("dekat tepi kiri: berbalik ke kanan", attackFrom(cap, dp(30f), facingLeft = true))
+        assertFalse("cukup ruang: arah tetap", attackFrom(cap, w / 2f, facingLeft = false))
+        assertTrue("cukup ruang: arah tetap", attackFrom(cap, w / 2f, facingLeft = true))
+        assertFalse("serangan pendek tidak perlu berbalik", attackFrom(hulk, w - dp(30f), facingLeft = false))
     }
 
     @Test

@@ -13,6 +13,7 @@ import id.hpdealfinder.pixelengine.data.AtlasLayout
 import id.hpdealfinder.pixelengine.data.CharacterCatalog
 import id.hpdealfinder.pixelengine.engine.AnimType
 import id.hpdealfinder.pixelengine.engine.CharacterAnimState
+import id.hpdealfinder.pixelengine.engine.SpriteAnimation
 import id.hpdealfinder.pixelworlds.content.vfx.Effects
 import id.hpdealfinder.pixelworlds.core.vfx.ParticlePool
 import id.hpdealfinder.pixelworlds.core.vfx.ParticleSystem
@@ -22,14 +23,16 @@ import id.hpdealfinder.ui.components.HeroStageMath
 import id.hpdealfinder.ui.components.HeroStageTouchHandler
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Potongan gambar satu hero pada satu tick dan letaknya di layar. */
 internal class HeroPose {
-    /** Strip yang dipakai; null = atlas hero. */
+    /** Strip atau sheet aksi yang dipakai; keduanya null = atlas hero. */
     var strip: HeroStrip? = null
+    var sheet: SpriteAnimation? = null
     var col = 0
     var row = 0
 
@@ -44,8 +47,14 @@ internal class HeroPose {
     /** Digambar di kanvas langit (di luar jalur bawah). */
     var inSky = false
 
+    /** Ukuran frame dan letaknya terhadap sel 80x80 (px sprite). Titik pijak sheet aksi jatuh tepat di titik pijak sel. */
+    val width: Int get() = strip?.frameWidth ?: sheet?.frameWidth ?: AtlasLayout.CELL
+    val height: Int get() = strip?.frameHeight ?: sheet?.frameHeight ?: AtlasLayout.CELL
+    val dx: Int get() = strip?.dx ?: sheet?.let { AtlasLayout.CELL / 2 - it.pivotX } ?: 0
+    val dy: Int get() = strip?.dy ?: sheet?.let { HeroStageEngine.FOOT_Y - it.pivotY } ?: 0
+
     fun signature(): Int {
-        var h = strip?.res ?: 0
+        var h = strip?.res ?: sheet?.atlasKey.hashCode()
         h = h * 31 + col
         h = h * 31 + row
         h = h * 31 + x
@@ -169,7 +178,9 @@ internal class HeroStageEngine(
         for (i in order) {
             val p = poses[i]
             poseHero(i, p, u)
-            p.inSky = i == world.held || p.turn != 0 || p.y < band.top || p.y + AtlasLayout.CELL * u > band.bottom
+            val above = min(0, p.dy)
+            val below = max(AtlasLayout.CELL, p.dy + p.height)
+            p.inSky = i == world.held || p.turn != 0 || p.y + above * u < band.top || p.y + below * u > band.bottom
             if (p.inSky) sky = sky * 31 + p.signature() else lane = lane * 31 + p.signature()
         }
         particles.pool.forEachActive { p ->
@@ -199,10 +210,12 @@ internal class HeroStageEngine(
         var oy = 0
         p.flip = b.facingLeft != look.facesLeft
         p.turn = world.tumble(i)
+        p.sheet = null
         when {
             anim.type != AnimType.IDLE -> {
                 val f = anim.frames[st.frameIndex]
                 p.strip = null
+                p.sheet = anim.takeIf { it.atlasKey != st.def.idle.atlasKey }
                 p.col = f.col
                 p.row = f.row
                 ox = if (p.flip) -st.travel.x else st.travel.x
