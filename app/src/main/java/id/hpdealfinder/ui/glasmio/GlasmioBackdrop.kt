@@ -115,8 +115,10 @@ fun GlasmioBackdropHost(
         }
     }
     val paused = LocalAmbientPaused.current
-    LaunchedEffect(backdropState, paused) {
-        if (paused) return@LaunchedEffect
+    val appearance = GlasmioTheme.appearance
+    val sampled = appearance.usesBackdrop
+    LaunchedEffect(backdropState, paused, sampled) {
+        if (paused || !sampled) return@LaunchedEffect
         while (true) {
             withInfiniteAnimationFrameMillis { }
             backdropState.requestGlassRefresh()
@@ -139,14 +141,22 @@ fun GlasmioBackdropHost(
                     // Layer terpisah untuk feed & overlay: menggambar ulang kaca tidak ikut merekam ulang feed.
                     .graphicsLayer()
                     .drawWithContent {
+                        if (!sampled) {
+                            // Tidak ada kaca yang mengambil isi feed: gambar langsung tanpa salinan.
+                            drawContent()
+                            return@drawWithContent
+                        }
                         sharedLayer.record {
                             this@drawWithContent.drawContent()
                         }
                         drawLayer(sharedLayer)
                         backdropState.requestGlassRefresh()
-                    },
-                content = sampledContent
-            )
+                    }
+            ) {
+                CompositionLocalProvider(LocalAmbientPaused provides (paused || appearance.liteMode)) {
+                    sampledContent()
+                }
+            }
 
             Box(
                 modifier = Modifier
@@ -286,7 +296,7 @@ fun Modifier.glasmioGlassSurface(
     }
 
     val effectiveAlpha = when {
-        appearance.reduceTransparency -> if (prominent) 0.96f else 0.98f
+        appearance.isSolid -> if (prominent) 0.96f else 0.98f
         prominent -> lerp(0.72f, 0.92f, diffusion)
         colors.isDark -> lerp(0.36f, 0.78f, diffusion)
         else -> lerp(0.46f, 0.86f, diffusion)

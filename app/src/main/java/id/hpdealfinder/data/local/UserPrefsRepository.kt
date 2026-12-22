@@ -65,6 +65,7 @@ data class UserPrefs(
     val activeAccountId: String? = null,
     val liquidGlassEnabled: Boolean = true,
     val reduceTransparency: Boolean = false,
+    val autoLiteMode: Boolean = true,
     val glassDiffusion: Float = 0.5f,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     /** Token Threads Graph API resmi (opsional, izin threads_keyword_search). */
@@ -141,6 +142,7 @@ class UserPrefsRepository(private val context: Context) : FreeAiGuardStore {
         val ACTIVE_ACCOUNT_ID = stringPreferencesKey("active_threads_account_id")
         val LIQUID_GLASS_ENABLED = booleanPreferencesKey("liquid_glass_enabled")
         val REDUCE_TRANSPARENCY = booleanPreferencesKey("reduce_transparency")
+        val AUTO_LITE_MODE = booleanPreferencesKey("auto_lite_mode")
         val GLASS_DIFFUSION = floatPreferencesKey("glass_diffusion")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val THREADS_API_TOKEN = stringPreferencesKey("threads_api_token")
@@ -185,6 +187,7 @@ class UserPrefsRepository(private val context: Context) : FreeAiGuardStore {
             activeAccountId = prefs[Keys.ACTIVE_ACCOUNT_ID],
             liquidGlassEnabled = prefs[Keys.LIQUID_GLASS_ENABLED] ?: true,
             reduceTransparency = prefs[Keys.REDUCE_TRANSPARENCY] ?: false,
+            autoLiteMode = prefs[Keys.AUTO_LITE_MODE] ?: true,
             glassDiffusion = (prefs[Keys.GLASS_DIFFUSION] ?: 0.5f).coerceIn(0f, 1f),
             themeMode = AppThemeMode.fromName(prefs[Keys.THEME_MODE]),
             threadsApiToken = prefs[Keys.THREADS_API_TOKEN].orEmpty(),
@@ -310,6 +313,7 @@ class UserPrefsRepository(private val context: Context) : FreeAiGuardStore {
             it[Keys.AI_SORT_MODE] = updated.aiSortMode.name
             it[Keys.LIQUID_GLASS_ENABLED] = updated.liquidGlassEnabled
             it[Keys.REDUCE_TRANSPARENCY] = updated.reduceTransparency
+            it[Keys.AUTO_LITE_MODE] = updated.autoLiteMode
             it[Keys.GLASS_DIFFUSION] = updated.glassDiffusion.coerceIn(0f, 1f)
             it[Keys.THEME_MODE] = updated.themeMode.name
             it[Keys.THREADS_API_TOKEN] = updated.threadsApiToken.trim()

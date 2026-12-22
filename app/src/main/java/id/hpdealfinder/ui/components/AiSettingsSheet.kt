@@ -98,6 +98,7 @@ fun AiSettingsSheet(
     // Glasmio Liquid Glass & DESIGN.md appearance controls
     var liquidGlassEnabled by remember(editablePrefs) { mutableStateOf(currentPrefs.liquidGlassEnabled) }
     var reduceTransparency by remember(editablePrefs) { mutableStateOf(currentPrefs.reduceTransparency) }
+    var autoLiteMode by remember(editablePrefs) { mutableStateOf(currentPrefs.autoLiteMode) }
     var glassDiffusion by remember(editablePrefs) { mutableFloatStateOf(currentPrefs.glassDiffusion) }
     var themeMode by remember(editablePrefs) { mutableStateOf(currentPrefs.themeMode) }
 
@@ -168,6 +169,14 @@ fun AiSettingsSheet(
                     checked = reduceTransparency,
                     onCheckedChange = { reduceTransparency = it },
                     switchTag = "switch_reduce_transparency"
+                )
+                GlasmioSectionDivider()
+                GlasmioSwitchRow(
+                    title = "Mode Ringan Otomatis",
+                    subtitle = "Matikan blur dan hiasan feed bila HP ini terukur tersendat",
+                    checked = autoLiteMode,
+                    onCheckedChange = { autoLiteMode = it },
+                    switchTag = "switch_auto_lite"
                 )
                 GlasmioSectionDivider()
                 Column(
@@ -560,6 +569,7 @@ fun AiSettingsSheet(
                             aiSortMode = aiSortMode,
                             liquidGlassEnabled = liquidGlassEnabled,
                             reduceTransparency = reduceTransparency,
+                            autoLiteMode = autoLiteMode,
                             glassDiffusion = glassDiffusion,
                             themeMode = themeMode,
                             threadsApiToken = threadsApiToken.trim(),

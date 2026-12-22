@@ -15,6 +15,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.dp
+import id.hpdealfinder.ui.glasmio.GlassAppearance
 import id.hpdealfinder.ui.glasmio.GlassPanelContent
 import id.hpdealfinder.ui.glasmio.GlasmioBackdropHost
 import id.hpdealfinder.ui.glasmio.GlasmioBackdropState
@@ -44,10 +45,10 @@ class GlassRedrawTest {
     private var glassDraws = 0
     private val feedVersion = mutableIntStateOf(0)
 
-    private fun start() {
+    private fun start(appearance: GlassAppearance = GlassAppearance()) {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         activity.setContent {
-            MallHuntTheme {
+            MallHuntTheme(glassAppearance = appearance) {
                 GlasmioBackdropHost(
                     modifier = Modifier.fillMaxSize(),
                     sampledContent = {
@@ -129,5 +130,15 @@ class GlassRedrawTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertNotNull("panel utama harus tetap memburamkan feed", outside)
         assertNull("kontrol di dalam panel masih mengambil ulang feed", inPanel)
+    }
+
+    /** Mode ringan: feed tetap tampil dan kaca tidak disegarkan berkala sama sekali. */
+    @Test
+    fun liteModeStopsGlassRefresh() {
+        start(GlassAppearance(liteMode = true))
+        assertTrue("feed harus tetap digambar", feedDraws > 0)
+        glassDraws = 0
+        run(1_500)
+        assertTrue("kaca masih digambar ulang $glassDraws kali", glassDraws == 0)
     }
 }
