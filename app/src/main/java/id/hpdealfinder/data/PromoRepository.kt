@@ -15,6 +15,7 @@ import id.hpdealfinder.data.local.toDomain
 import id.hpdealfinder.data.local.toEntity
 import id.hpdealfinder.data.scraper.RawThreadPost
 import id.hpdealfinder.data.scraper.ThreadsScraperService
+import id.hpdealfinder.data.scraper.ThreadsSessionGuard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -276,7 +277,7 @@ class PromoRepository(
         val snap = prefs.getSnapshot()
         val modelOption = LocalModelOption.fromId(snap.localModelId)
         val urls = extractUrls(trimmed)
-        val threadsUrl = urls.firstOrNull { it.contains("threads.net") || it.contains("threads.com") }
+        val threadsUrl = urls.firstOrNull { ThreadsSessionGuard.isThreadsUrl(it) }
 
         val targetPost: RawThreadPost = if (threadsUrl != null && trimmed.length < threadsUrl.length + 30) {
             onProgress("Mengambil postingan dari tautan Threads publik...")
