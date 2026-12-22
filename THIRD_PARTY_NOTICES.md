@@ -65,3 +65,13 @@ These files are tooling for coding agents (Claude Code). They are **not** compil
 - NOTICE hulu: "This product includes shader algorithms derived from the "shaders" project by Paper Design
   (https://github.com/paper-design/shaders), licensed under the Apache License, Version 2.0."
 - Teks lisensi: http://www.apache.org/licenses/LICENSE-2.0
+
+## 11. Skill pixel art (`.claude/skills/`)
+
+Alat untuk agen pemrograman, tidak ikut masuk APK. Semuanya MIT, teks lisensi ada di folder masing-masing:
+
+- `codeart2d`: `0x0funky/agent-sprite-forge` commit `7c9266a`.
+- `pixel-art-studio`: `Gamezxz/pixel-art-studio` commit `f8c2466`.
+- `pixel-art-motion`: `AmeerBashaK/claude-skills` commit `17150bd` (lisensi ganda MIT/GPL-3.0, dipakai di bawah MIT).
+- `gamedev-2d-art-animation-frames`: `claude-dev-suite/claude-dev-suite` commit `522d405`.
+- `codixel`: `mankidev/codixel` commit `604a9dc`.
