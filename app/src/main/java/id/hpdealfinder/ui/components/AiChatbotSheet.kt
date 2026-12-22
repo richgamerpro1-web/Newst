@@ -56,7 +56,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import id.hpdealfinder.R
@@ -87,7 +93,10 @@ fun AiChatbotSheet(
     onSendMessage: (String) -> Unit,
     onResetChat: () -> Unit,
     onCancelWait: () -> Unit = {},
-    cloudStatus: CloudStatus? = null
+    cloudStatus: CloudStatus? = null,
+    showFreeAiOffer: Boolean = false,
+    onAcceptFreeAi: () -> Unit = {},
+    onDismissFreeAi: () -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val glassColors = GlasmioTheme.colors
@@ -206,10 +215,10 @@ fun AiChatbotSheet(
                 // label → prompt. "Ringkasan 30 Hari" = gaya skill last30days, tetap jalan offline.
                 val quickPrompts = listOf(
                     "📰 Ringkasan 30 Hari" to OfflineDigest.LAST30_PROMPT,
-                    "Ringkas semua hasil di APK" to "Ringkas semua hasil di APK",
-                    "AI apa yang muncul waktu itu?" to "AI apa yang muncul waktu itu?",
-                    "Promo & gratisan paling ramai" to "Promo & gratisan paling ramai",
-                    "Postingan media sosial terbaru" to "Postingan media sosial terbaru"
+                    "Yang terbaru hari ini" to "Ringkas yang terbaru hari ini",
+                    "Segera berakhir" to "Promo apa yang segera berakhir?",
+                    "Promo makan" to "Promo makanan apa yang masih berlaku?",
+                    "Berita AI" to "Apa berita AI terbaru?"
                 )
                 quickPrompts.forEachIndexed { idx, (label, prompt) ->
                     AssistChip(
@@ -278,13 +287,17 @@ fun AiChatbotSheet(
                                     color = glassColors.content
                                 )
                                 Text(
-                                    text = "Chatbot hanya memakai AI cloud gratis (model tanpa akun, atau Gemini via Firebase jika kamu sudah memastikan paket Spark tanpa billing) dan hanya meringkas/menjawab berdasarkan $totalApkItems postingan media sosial, AI, promo, mall, gratisan, dan simpanan di APK. Jika semua AI gratis penuh, chatbot menunggu, bukan membayar.",
+                                    text = "Jawabannya hanya dari $totalApkItems postingan di aplikasi, dan yang sudah lewat tidak direkomendasikan. Kalau yang kamu tanyakan belum ada, dicari dulu di Threads. Yang dipakai hanya AI gratis; kalau semuanya penuh, chatbot menunggu, bukan membayar.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = glassColors.secondaryContent
                                 )
                             }
                         }
                     }
+                }
+
+                if (showFreeAiOffer) {
+                    item(key = "chat_free_ai_offer") { FreeAiOfferCard(onAcceptFreeAi, onDismissFreeAi) }
                 }
 
                 items(items = messages, key = { it.id }) { msg ->
@@ -318,7 +331,7 @@ fun AiChatbotSheet(
                                 )
                             }
                             Text(
-                                text = "Mencari AI gratis yang siap untuk $totalApkItems hasil APK...",
+                                text = chatState.step.ifBlank { "Memilih postingan yang cocok, lalu menyusun jawaban..." },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = glassColors.secondaryContent
                             )
@@ -505,6 +518,24 @@ internal fun FreeAiWaitingCard(
     }
 }
 
+private val CHAT_LINK = Regex("https?://[^\\s<>\"']+")
+private val THREADS_AUTHOR = Regex("threads\\.(?:com|net)/(@[A-Za-z0-9._]+)/post/")
+
+/** Alamat panjang di jawaban diganti "Buka postingan @akun" yang bisa diketuk. */
+internal fun withTappableLinks(text: String, linkColor: Color): AnnotatedString = buildAnnotatedString {
+    val style = TextLinkStyles(SpanStyle(color = linkColor, fontWeight = FontWeight.SemiBold))
+    var from = 0
+    for (match in CHAT_LINK.findAll(text)) {
+        val url = match.value.trimEnd('.', ',', ';', ')')
+        append(text.substring(from, match.range.first))
+        withLink(LinkAnnotation.Url(url, style)) {
+            append(THREADS_AUTHOR.find(url)?.let { "Buka postingan ${it.groupValues[1]}" } ?: "Buka tautannya")
+        }
+        from = match.range.first + url.length
+    }
+    append(text.substring(from))
+}
+
 @Composable
 private fun ChatMessageBubble(
     message: ApkChatMessage,
@@ -535,8 +566,11 @@ private fun ChatMessageBubble(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                val linkColor = glassColors.accent
                 TypewriterText(
-                    text = message.text,
+                    text = remember(message.text, linkColor) {
+                        if (message.isUser) AnnotatedString(message.text) else withTappableLinks(message.text, linkColor)
+                    },
                     animate = typewriter,
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (message.isUser) MaterialTheme.colorScheme.onPrimary else glassColors.content

@@ -1,5 +1,9 @@
 package id.hpdealfinder.data.ai
 
+import id.hpdealfinder.data.MallHuntConstants
+import id.hpdealfinder.data.Places
+import id.hpdealfinder.data.PromoDateParser
+import id.hpdealfinder.data.PromoPeriod
 import id.hpdealfinder.data.local.PromoItem
 import java.util.Calendar
 import java.util.Locale
@@ -19,18 +23,12 @@ object OfflineDigest {
 
     private val LAST30_HINTS = listOf("30 hari", "last30", "last 30", "sebulan", "bulan terakhir", "30 days")
     private val SUMMARY_HINTS = listOf("ringkas", "rangkum", "rekap", "kesimpulan", "simpulkan", "summary", "tren")
-    private val STOPWORDS = setOf(
-        "yang", "di", "ke", "dan", "atau", "ada", "apa", "apakah", "ini", "itu", "untuk", "dengan", "dari",
-        "saya", "aku", "gue", "dong", "nih", "ya", "tolong", "cari", "carikan", "info", "hari", "mana", "berapa",
-        "the", "a", "of", "in", "is"
-    )
-
     fun isLast30DaysRequest(prompt: String): Boolean {
         val lower = prompt.lowercase(Locale.ROOT)
         return LAST30_HINTS.any { it in lower }
     }
 
-    private fun isSummaryRequest(prompt: String): Boolean {
+    fun isSummaryRequest(prompt: String): Boolean {
         val lower = prompt.lowercase(Locale.ROOT)
         return isLast30DaysRequest(prompt) || SUMMARY_HINTS.any { it in lower }
     }
@@ -49,13 +47,21 @@ object OfflineDigest {
         return String.format(Locale.ROOT, "%02d/%02d", cal.get(Calendar.DAY_OF_MONTH), cal.get(Calendar.MONTH) + 1)
     }
 
-    private fun line(item: PromoItem): String {
-        val place = listOf(item.namaMall, item.kotaLokasi).filter { it.isNotBlank() && it != "Belum disebutkan" }
-            .joinToString(", ")
-        val benefit = item.freeItem.takeIf { it.isNotBlank() && it != "Belum disebutkan" }?.let { " — $it" }.orEmpty()
+    private val NO_PLACE = setOf("", "Belum disebutkan", Places.UNKNOWN_MALL, Places.NATIONWIDE, "Threads")
+
+    private fun line(item: PromoItem, today: String): String {
+        val place = listOf(item.namaMall, item.kotaLokasi).filter { it !in NO_PLACE }.distinct().joinToString(", ")
+        val isOffer = item.cachedSection != "AI" && item.cachedSection != "SOSIAL"
+        val benefit = item.freeItem.takeIf { isOffer && it.isNotBlank() && it != "Belum disebutkan" }?.let { " — $it" }.orEmpty()
+        val until = when {
+            PromoPeriod.hasEnded(item, today) -> " · SUDAH LEWAT"
+            isOffer -> MallHuntConstants.parseIsoDateToWibStartMillis(item.tanggalBerakhir)?.let { " · sampai ${MallHuntConstants.formatDayWib(it)}" }.orEmpty()
+            else -> ""
+        }
+        val link = item.sourceLinks.firstOrNull { it.url.startsWith("https://") }?.url?.let { "\n${it.substringBefore('?')}" } ?: " · ${item.authorHandle}"
         return "• ${item.namaEvent.take(80)}$benefit" +
             (if (place.isNotBlank()) " ($place)" else "") +
-            " · ${item.authorHandle} · ${dateWib(item.eventTimestampMillis)} · ♥ ${item.likeCount}"
+            "$until · diposting ${dateWib(item.eventTimestampMillis)} · ♥ ${item.likeCount}$link"
     }
 
     /** Statistik + sorotan 30 hari terakhir. Deterministik, tanpa jaringan. */
@@ -66,12 +72,13 @@ object OfflineDigest {
             return "Belum ada postingan dalam $WINDOW_DAYS hari terakhir di HP ini. Tekan Sync saat internet tersedia."
         }
         val bySection = window.groupingBy { it.kategori.label }.eachCount().entries.sortedByDescending { it.value }
-        val active = window.filter { (it.expiresAtMillis ?: Long.MAX_VALUE) > nowMillis }
-        val soon = active.filter { it.expiresAtMillis != null && it.expiresAtMillis - nowMillis <= 3L * 24 * 60 * 60 * 1000 }
-        val places = window.map { it.namaMall }.filter { it.isNotBlank() && it != "Belum disebutkan" }
+        val today = MallHuntConstants.currentWibDateIso(nowMillis)
+        val active = window.filterNot { PromoPeriod.hasEnded(it, today) }
+        val soon = active.count { item -> PromoDateParser.daysUntil(item.tanggalBerakhir, nowMillis)?.let { it in 0..3 } == true }
+        val places = window.filter { it.cachedSection != "SOSIAL" && it.cachedSection != "AI" }.map { it.namaMall }.filter { it !in NO_PLACE }
             .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(3)
         val authors = window.groupingBy { it.authorHandle }.eachCount().entries.sortedByDescending { it.value }.take(3)
-        val top = window.sortedWith(compareByDescending<PromoItem> { it.likeCount + it.replyCount * 2 + it.repostCount * 3 }
+        val top = active.sortedWith(compareByDescending<PromoItem> { it.likeCount + it.replyCount * 2 + it.repostCount * 3 }
             .thenByDescending { it.eventTimestampMillis }).take(5)
         val enriched = window.count { isCloudEnriched(it) }
         val savedInWindow = window.count { it.isSaved }
@@ -81,38 +88,36 @@ object OfflineDigest {
             appendLine("Per kategori: " + bySection.joinToString(", ") { "${it.key} ${it.value}" } + ".")
             if (places.isNotEmpty()) appendLine("Lokasi tersering: " + places.joinToString(", ") { "${it.key} (${it.value})" } + ".")
             if (authors.isNotEmpty()) appendLine("Akun paling aktif: " + authors.joinToString(", ") { "${it.key} (${it.value})" } + ".")
-            if (soon.isNotEmpty()) appendLine("⏰ ${soon.size} segera berakhir (≤ 3 hari).")
+            if (soon > 0) appendLine("⏰ $soon segera berakhir (≤ 3 hari).")
             appendLine()
-            appendLine("Paling ramai:")
-            top.forEach { appendLine(line(it)) }
-            appendLine()
+            if (top.isNotEmpty()) {
+                appendLine("Paling ramai dan masih berlaku:")
+                top.forEach { appendLine().appendLine(line(it, today)) }
+                appendLine()
+            }
             append("$enriched dari ${window.size} sudah dirapikan AI cloud gratis; sisanya hasil AI Offline v1.0.")
         }.trim()
     }
 
-    /** Jawaban tanpa AI generatif: ringkasan (bila diminta) atau pencarian kata kunci di data HP. */
-    fun answer(prompt: String, feed: List<PromoItem>, saved: List<PromoItem>, nowMillis: Long): String {
-        if (isSummaryRequest(prompt)) return last30Days(feed, saved, nowMillis)
-        val terms = prompt.lowercase(Locale.ROOT).split(Regex("[^\\p{L}\\p{N}]+"))
-            .filter { it.length >= 3 && it !in STOPWORDS }
-            .distinct()
-        val all = (feed + saved).distinctBy { it.id }
-        if (terms.isEmpty()) return last30Days(feed, saved, nowMillis)
-        val scored = all.map { item ->
-            val hay = listOf(item.namaEvent, item.freeItem, item.ringkasan, item.namaMall, item.kotaLokasi,
-                item.kategori.label, item.authorHandle, item.tags.joinToString(" "))
-                .joinToString(" ").lowercase(Locale.ROOT)
-            item to terms.count { it in hay }
-        }.filter { it.second > 0 }
-            .sortedWith(compareByDescending<Pair<PromoItem, Int>> { it.second }.thenByDescending { it.first.eventTimestampMillis })
-            .take(5)
-        if (scored.isEmpty()) {
-            return "Tidak ada postingan di HP yang cocok dengan \"${prompt.take(60)}\". " +
+    /** Jawaban tanpa AI generatif: ringkasan (bila diminta) atau pencarian di data HP, yang masih berlaku dulu. */
+    fun answer(prompt: String, feed: List<PromoItem>, saved: List<PromoItem>, nowMillis: Long, history: List<ApkChatMessage> = emptyList()): String {
+        if (isLast30DaysRequest(prompt)) return last30Days(feed, saved, nowMillis)
+        val material = ChatContext.select(prompt, history, feed, saved, nowMillis, maxItems = 5, shareOutside = false)
+        val today = MallHuntConstants.currentWibDateIso(nowMillis)
+        return when {
+            material.kind == ChatContext.Kind.OVERVIEW -> last30Days(feed, saved, nowMillis)
+            material.items.isEmpty() -> "Tidak ada postingan di HP yang cocok dengan \"${prompt.take(60)}\". " +
                 "Coba kata kunci lain, atau tanyakan lagi saat AI cloud gratis pulih."
+            else -> buildString {
+                appendLine(
+                    when {
+                        material.kind == ChatContext.Kind.ENDING_SOON -> "⏰ ${material.items.size} promo di HP yang segera berakhir (cocok dengan pertanyaanmu):"
+                        material.isPartial -> "🔎 Tidak ada yang cocok dengan semua katanya. Ini ${material.items.size} yang mendekati:"
+                        else -> "🔎 ${material.items.size} postingan di HP yang cocok:"
+                    }
+                )
+                material.items.forEach { appendLine().appendLine(line(it, today)) }
+            }.trim()
         }
-        return buildString {
-            appendLine("🔎 ${scored.size} postingan di HP yang cocok:")
-            scored.forEach { appendLine(line(it.first)) }
-        }.trim()
     }
 }

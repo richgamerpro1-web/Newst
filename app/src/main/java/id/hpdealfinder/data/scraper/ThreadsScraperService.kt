@@ -6,34 +6,42 @@ import android.net.NetworkCapabilities
 import android.util.Log
 import id.hpdealfinder.core.NewstCore
 import id.hpdealfinder.core.TextCore
+import id.hpdealfinder.data.ClaudeReferral
 import id.hpdealfinder.data.MallHuntConstants
+import id.hpdealfinder.data.PlainText
+import id.hpdealfinder.data.PostJudge
+import id.hpdealfinder.data.SyncFocus
 import id.hpdealfinder.data.local.DEFAULT_THREADS_HANDLES_CSV
+import id.hpdealfinder.data.search.SearchQuery
+import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
 import org.jsoup.Jsoup
-import org.jsoup.parser.Parser
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
-import id.hpdealfinder.data.ClaudeReferral
-import id.hpdealfinder.data.SyncFocus
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 private const val TAG = "ThreadsScraper"
 
 /** Batas total satu kali sinkronisasi agar tombol Sync tidak menggantung lama. */
 private const val SYNC_DEADLINE_MS = 45_000L
+private const val LIGHT_DEADLINE_MS = 20_000L
+private const val MAX_OFFICIAL_API_QUERIES = 3
+private const val BRIDGE_METHOD = "threads-scraper"
 private const val PER_SOURCE_MAX_WAIT_MS = 12_000L
 private const val HTTP_MAX_ATTEMPTS = 2
 private const val MAX_BRIDGE_BYTES = 2L * 1024 * 1024
 private const val THREADS_GRAPH_BASE = "https://graph.threads.net/v1.0"
+private val POST_CODE = Regex("/(?:post|t)/([A-Za-z0-9_-]+)")
 private const val DESKTOP_UA =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
@@ -72,9 +80,15 @@ data class ScraperConfig(
 /**
  * Genuine automatic public + logged-in Threads scraper (NO fake or hardcoded sample posts).
  * Uses verified Chrome Sec-Fetch headers against threads.com (fast parallel pool),
- * active account cookies (Home / Following / My Profile), optional external scraper bridge, and Bing RSS.
+ * active account cookies (Home / Following / My Profile), optional external scraper bridge, and Google News RSS.
+ * Halaman mana yang dibuka ditentukan [SourcePlan].
  */
 class ThreadsScraperService(private val context: Context? = null) {
+
+    private companion object {
+        /** Dibagi semua pemanggil (layar dan worker) supaya giliran topik terus maju. Awalnya dari jam supaya tidak selalu mulai dari topik yang sama. */
+        val syncRound = AtomicLong(System.currentTimeMillis() / 60_000L)
+    }
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(6, TimeUnit.SECONDS)
@@ -87,11 +101,11 @@ class ThreadsScraperService(private val context: Context? = null) {
      * Jalankan request dengan 1x percobaan ulang untuk gangguan sementara
      * (timeout, koneksi putus, HTTP 429/5xx). Menghormati header Retry-After (maks 3 detik).
      */
-    private fun executeWithRetry(request: Request): Response {
+    private fun executeWithRetry(request: Request, http: OkHttpClient): Response {
         var lastError: java.io.IOException? = null
         for (attempt in 1..HTTP_MAX_ATTEMPTS) {
             try {
-                val resp = client.newCall(request).execute()
+                val resp = http.newCall(request).execute()
                 val transient = resp.code == 429 || resp.code in 500..599
                 if (!transient || attempt == HTTP_MAX_ATTEMPTS) return resp
                 val retryAfterMs = resp.header("Retry-After")?.trim()?.toLongOrNull()
@@ -116,9 +130,14 @@ class ThreadsScraperService(private val context: Context? = null) {
             cancel(true)
             return null
         }
-        return runCatching { get(remaining, TimeUnit.MILLISECONDS) }
-            .onFailure { cancel(true) }
-            .getOrNull()
+        return try {
+            get(remaining, TimeUnit.MILLISECONDS)
+        } catch (e: InterruptedException) {
+            throw e // Sinkronisasi dibatalkan: jangan ditelan, supaya langsung berhenti.
+        } catch (_: Exception) {
+            cancel(true)
+            null
+        }
     }
 
     fun isNetworkAvailable(): Boolean {
@@ -146,298 +165,146 @@ class ThreadsScraperService(private val context: Context? = null) {
         return cookie.contains("sessionid=") || cookie.contains("ds_user_id=")
     }
 
-    fun fetchPublicPosts(
-        config: ScraperConfig,
-        searchKeyword: String? = null,
-        focus: SyncFocus? = null
-    ): Result<ScrapeResult> {
+    /** Halaman yang dibuka sinkronisasi ini. Giliran topik dan akun maju satu setiap dipanggil. */
+    fun planSync(config: ScraperConfig, query: SearchQuery?, focus: SyncFocus?, depth: SyncDepth): SourcePlan {
+        if (query != null && !query.isEmpty) return SourcePlan.forKeyword(query, depth)
+        val handles = config.monitoredHandles
+            .ifEmpty { DEFAULT_THREADS_HANDLES_CSV.split(",") }
+            .mapNotNull { normalizeHandleInput(it) }
+            .distinct()
+        return SourcePlan.general(focus, depth, handles, syncRound.getAndIncrement(), System.currentTimeMillis())
+    }
+
+    /**
+     * Ambil postingan sesuai [plan]. Bisa dihentikan: interupsi thread memutus semua koneksi yang sedang berjalan,
+     * jadi pencarian baru tidak perlu menunggu sinkronisasi lama selesai.
+     */
+    fun fetchPublicPosts(config: ScraperConfig, plan: SourcePlan, query: SearchQuery? = null): Result<ScrapeResult> {
         if (!isNetworkAvailable()) {
             return Result.failure(
                 IllegalStateException("Koneksi internet tidak tersedia. Gagal mengambil postingan Threads.")
             )
         }
 
-        val collected = linkedMapOf<String, RawThreadPost>()
+        val sessionCookie = getThreadsSessionCookie(config.activeCookieHeader)
+        val loggedIn = isThreadsLoggedIn(sessionCookie)
+        val activeHandle = config.activeAccountHandle?.trim()?.removePrefix("@")?.takeIf { it.isNotBlank() }
+        val searchText = query?.raw?.takeIf { !query.isEmpty }
         val notes = mutableListOf<String>()
 
-        // 1. External threads-scraper bridge (optional user-hosted scraper)
-        val bridgeUrl = config.externalScraperBridgeUrl.trim()
-        if (bridgeUrl.isNotEmpty() && !bridgeUrl.startsWith("https://") && !isLocalBridge(bridgeUrl)) {
-            notes.add("Scraper Bridge dilewati: URL harus diawali https://")
-        } else if (bridgeUrl.isNotEmpty()) {
-            fetchFromScraperBridge(bridgeUrl, searchKeyword).onSuccess { list ->
-                list.forEach { collected[it.postId] = it }
-                notes.add("Scraper Bridge: ${list.size}")
-            }.onFailure { err ->
-                notes.add("Scraper Bridge gagal: ${err.localizedMessage}")
-            }
+        val http = client.newBuilder().dispatcher(Dispatcher()).build()
+        val pool = Executors.newFixedThreadPool(if (plan.depth == SyncDepth.FULL) 4 else 2)
+        val jobs = mutableListOf<SourceJob>()
+        fun submit(kind: SourceKind, fetch: () -> Result<List<RawThreadPost>>) {
+            jobs.add(SourceJob(kind, pool.submit(Callable(fetch))))
         }
+        fun submitPage(kind: SourceKind, url: String, author: String, channel: String) =
+            submit(kind) { fetchFromPublicThreadsUrl(url, author, sessionCookie, channel, http) }
 
-        // 2. Threads Graph API resmi (paling stabil; dipakai jika token diisi di Pengaturan)
-        val token = config.officialThreadsToken.trim()
-        if (token.isNotEmpty()) {
-            val keywords = if (!searchKeyword.isNullOrBlank()) {
-                listOf(searchKeyword.trim())
-            } else {
-                listOf("promo mall", "gratis", "diskon")
-            }
-            var apiCount = 0
-            var apiError: String? = null
-            val apiStartedAt = System.currentTimeMillis()
-            for (kw in keywords) {
-                if (System.currentTimeMillis() - apiStartedAt > 15_000L) break
-                for (searchType in listOf("RECENT", "TOP")) {
-                    fetchFromOfficialThreadsApi(token, kw, searchType).onSuccess { list ->
-                        list.forEach { collected[it.postId] = it }
-                        apiCount += list.size
-                    }.onFailure { err ->
-                        apiError = err.localizedMessage
-                    }
-                    if (apiError != null) break
-                }
-                if (apiError != null) break
-            }
-            if (apiCount > 0) notes.add("Threads API resmi: $apiCount")
-            apiError?.let { notes.add("Threads API gagal: $it") }
-        }
-
-        val sessionCookie = getThreadsSessionCookie(config.activeCookieHeader)
-        val hasPersonalSession = isThreadsLoggedIn(sessionCookie)
-        val activeHandle = config.activeAccountHandle?.trim()?.removePrefix("@")?.takeIf { it.isNotBlank() }
-
-        // Rotate through curated handles across refreshes (up to 10 per cycle) to avoid OOM on mobile heaps
-        val rawNormalizedHandles = config.monitoredHandles
-            .ifEmpty { DEFAULT_THREADS_HANDLES_CSV.split(",") }
-            .mapNotNull { normalizeHandleInput(it) }
-            .distinct()
-        val normalizedHandles = if (rawNormalizedHandles.size > 10) {
-            val offset = ((System.currentTimeMillis() / 60_000L) % rawNormalizedHandles.size).toInt()
-            (rawNormalizedHandles.drop(offset) + rawNormalizedHandles.take(offset)).take(10)
-        } else {
-            rawNormalizedHandles
-        }
-
-        val searchTags = buildList {
-            if (!searchKeyword.isNullOrBlank()) {
-                add(searchKeyword.trim())
-            }
-            addAll(
-                listOf(
-                    "promo", "gratis", "diskon", "mall",
-                    "ai", "gemini", "chatgpt", "viral", "indonesia"
-                )
-            )
-        }.distinct().take(8)
-
-        val deadline = System.currentTimeMillis() + SYNC_DEADLINE_MS
-        val pool = Executors.newFixedThreadPool(4)
+        val collected = linkedMapOf<String, RawThreadPost>()
         try {
-            // Topik khusus (Makan, Referral Claude) antre paling depan supaya tidak terpotong batas waktu.
-            val topicQueries = if (searchKeyword.isNullOrBlank()) {
-                SyncFocus.queriesFor(focus, System.currentTimeMillis())
-            } else {
-                emptyList()
+            // Dikerjakan sesuai urutan ini, jadi yang paling dicari pengguna tidak terpotong batas waktu.
+            val bridgeUrl = config.externalScraperBridgeUrl.trim()
+            if (bridgeUrl.isNotEmpty() && !bridgeUrl.startsWith("https://") && !isLocalBridge(bridgeUrl)) {
+                notes.add("Scraper Bridge dilewati: URL harus diawali https://")
+            } else if (bridgeUrl.isNotEmpty()) {
+                submit(SourceKind.BRIDGE) { fetchFromScraperBridge(bridgeUrl, searchText, http) }
             }
-            val topicFutures = topicQueries.map { q ->
-                pool.submit(Callable {
-                    q to fetchFromPublicThreadsUrl(
-                        url = "https://www.threads.com/search?q=${URLEncoder.encode(q, "UTF-8")}&serp_type=default&filter=recent",
-                        fallbackAuthor = "@threads",
-                        overrideCookie = sessionCookie,
-                        sourceChannel = "PUBLIC"
-                    )
-                })
+            val token = config.officialThreadsToken.trim()
+            if (token.isNotEmpty()) {
+                plan.searches.take(MAX_OFFICIAL_API_QUERIES).forEach { q ->
+                    submit(SourceKind.OFFICIAL_API) { fetchFromOfficialThreadsApi(token, q, "RECENT", http) }
+                }
             }
-
-            val personalFutures = if (hasPersonalSession) {
-                buildList {
-                    add(
-                        pool.submit(Callable {
-                            "PERSONAL_FEED" to fetchFromPublicThreadsUrl(
-                                url = "https://www.threads.com/",
-                                fallbackAuthor = activeHandle?.let { "@$it" } ?: "@threads",
-                                overrideCookie = sessionCookie,
-                                sourceChannel = "PERSONAL_FEED"
-                            )
-                        })
-                    )
-                    add(
-                        pool.submit(Callable {
-                            "FOLLOWING" to fetchFromPublicThreadsUrl(
-                                url = "https://www.threads.com/following",
-                                fallbackAuthor = "@following",
-                                overrideCookie = sessionCookie,
-                                sourceChannel = "FOLLOWING"
-                            )
-                        })
-                    )
-                    if (activeHandle != null) {
-                        add(
-                            pool.submit(Callable {
-                                "MY_PROFILE" to fetchFromPublicThreadsUrl(
-                                    url = "https://www.threads.com/@$activeHandle",
-                                    fallbackAuthor = "@$activeHandle",
-                                    overrideCookie = sessionCookie,
-                                    sourceChannel = "MY_PROFILE"
-                                )
-                            })
-                        )
+            plan.searches.forEach { q -> submitPage(SourceKind.SEARCH, searchUrl(q, loggedIn), "@threads", "PUBLIC") }
+            plan.handles.forEach { handle ->
+                val isMine = activeHandle != null && handle.equals(activeHandle, ignoreCase = true)
+                submitPage(SourceKind.ACCOUNT, "https://www.threads.com/@$handle", "@$handle", if (isMine) "MY_PROFILE" else "CURATED")
+            }
+            if (loggedIn) {
+                plan.personalPages.forEach { channel ->
+                    val page = when (channel) {
+                        "PERSONAL_FEED" -> "https://www.threads.com/"
+                        "FOLLOWING" -> "https://www.threads.com/following"
+                        else -> activeHandle?.let { "https://www.threads.com/@$it" }
                     }
+                    if (page != null) submitPage(SourceKind.PERSONAL, page, activeHandle?.let { "@$it" } ?: "@threads", channel)
                 }
-            } else {
-                emptyList()
             }
+            plan.news.forEach { q -> submit(SourceKind.NEWS) { fetchNews(q, query?.takeIf { !it.isEmpty }, http) } }
 
-            val profileFutures = normalizedHandles.map { handle ->
-                pool.submit(Callable {
-                    val url = "https://www.threads.com/@$handle"
-                    val channel = if (activeHandle != null && handle.equals(activeHandle, ignoreCase = true)) {
-                        "MY_PROFILE"
-                    } else {
-                        "CURATED"
+            val deadline = System.currentTimeMillis() + if (plan.depth == SyncDepth.FULL) SYNC_DEADLINE_MS else LIGHT_DEADLINE_MS
+            val counts = linkedMapOf<SourceKind, Int>()
+            for (job in jobs) {
+                val result = job.result.awaitWithin(deadline) ?: continue
+                result.onSuccess { list ->
+                    counts[job.kind] = (counts[job.kind] ?: 0) + list.size
+                    list.forEach { post ->
+                        // Halaman Threads-ku menang supaya postingannya tetap ditandai milik akun pengguna.
+                        if (job.kind == SourceKind.PERSONAL) collected[post.postId] = post else collected.putIfAbsent(post.postId, post)
                     }
-                    handle to fetchFromPublicThreadsUrl(
-                        url = url,
-                        fallbackAuthor = "@$handle",
-                        overrideCookie = sessionCookie,
-                        sourceChannel = channel
-                    )
-                })
-            }
-            val recentKeywords = if (!searchKeyword.isNullOrBlank()) {
-                listOf(searchKeyword.trim(), "promo", "ai", "indonesia")
-            } else {
-                listOf("promo", "gratis", "ai", "indonesia")
-            }.distinct()
-
-            val tagFutures = (
-                recentKeywords.map { tag ->
-                    val encoded = URLEncoder.encode(tag, "UTF-8")
-                    Triple(tag, "https://www.threads.com/search?q=$encoded&serp_type=default&filter=recent", tag == "ai")
-                } + searchTags.map { tag ->
-                    val encoded = URLEncoder.encode(tag, "UTF-8")
-                    Triple(tag, "https://www.threads.com/search?q=$encoded&serp_type=tags", tag in setOf("ai", "gemini", "chatgpt"))
-                }
-            ).distinctBy { it.second }.map { (tag, url, isAiTag) ->
-                pool.submit(Callable {
-                    tag to fetchFromPublicThreadsUrl(
-                        url = url,
-                        fallbackAuthor = "@threads",
-                        overrideCookie = sessionCookie,
-                        sourceChannel = if (isAiTag) "AI_FEED" else "PUBLIC"
-                    )
-                })
-            }
-
-            val bingSocialQueries = if (!searchKeyword.isNullOrBlank()) {
-                listOf(
-                    Triple("site:threads.com OR site:x.com OR site:instagram.com $searchKeyword", false, "Sosial Web"),
-                    Triple("site:threads.com OR site:x.com (AI OR Gemini OR ChatGPT OR Claude OR DeepSeek) $searchKeyword", true, "AI Sosial")
-                )
-            } else {
-                listOf(
-                    Triple("site:threads.com OR site:x.com OR site:instagram.com OR site:tiktok.com indonesia viral terbaru", false, "Sosial Web"),
-                    Triple("site:threads.com OR site:x.com (AI OR Gemini OR ChatGPT OR Claude OR DeepSeek OR OpenAI) terbaru", true, "AI Sosial"),
-                    Triple("site:threads.com promo gratis mall indonesia", false, "Indeks Threads")
-                ) + when (focus) {
-                    SyncFocus.FOOD -> listOf(Triple("site:threads.com OR site:instagram.com promo diskon makanan minuman indonesia", false, "Promo Makan"))
-                    SyncFocus.CLAUDE_REFERRAL -> listOf(Triple("site:threads.com OR site:x.com \"claude.ai/referral\"", true, "Referral Claude"))
-                    null -> emptyList()
-                }
-            }
-            val bingFutures = bingSocialQueries.map { (q, forceAi, label) ->
-                pool.submit(Callable {
-                    label to fetchBingRssSocialPosts(q, forceAiChannel = forceAi)
-                })
-            }
-
-            var personalCount = 0
-            for (future in personalFutures) {
-                val (_, res) = future.awaitWithin(deadline) ?: continue
-                res.onSuccess { list ->
-                    if (list.isNotEmpty()) {
-                        list.forEach { collected[it.postId] = it }
-                        personalCount += list.size
+                }.onFailure { err ->
+                    if (job.kind == SourceKind.BRIDGE || job.kind == SourceKind.OFFICIAL_API) {
+                        "${job.kind.label} gagal: ${err.localizedMessage}".let { if (it !in notes) notes.add(it) }
                     }
                 }
             }
-
-            var activeAccounts = 0
-            var profilePostCount = 0
-            for (future in profileFutures) {
-                val (_, res) = future.awaitWithin(deadline) ?: continue
-                res.onSuccess { list ->
-                    if (list.isNotEmpty()) {
-                        activeAccounts++
-                        list.forEach { collected.putIfAbsent(it.postId, it) }
-                        profilePostCount += list.size
-                    }
-                }
-            }
-
-            var tagPostCount = 0
-            for (future in topicFutures) {
-                val (_, res) = future.awaitWithin(deadline) ?: continue
-                res.onSuccess { list ->
-                    list.forEach { collected.putIfAbsent(it.postId, it) }
-                    tagPostCount += list.size
-                }
-            }
-            for (future in tagFutures) {
-                val (_, res) = future.awaitWithin(deadline) ?: continue
-                res.onSuccess { list ->
-                    if (list.isNotEmpty()) {
-                        list.forEach { collected.putIfAbsent(it.postId, it) }
-                        tagPostCount += list.size
-                    }
-                }
-            }
-
-            var socialBingCount = 0
-            for (future in bingFutures) {
-                val (_, posts) = future.awaitWithin(deadline) ?: continue
-                if (posts.isNotEmpty()) {
-                    posts.forEach { collected.putIfAbsent(it.postId, it) }
-                    socialBingCount += posts.size
-                }
-            }
-
-            if (personalCount > 0) {
-                notes.add("Threads-ku ($personalCount post)")
-            }
-            if (profilePostCount > 0) {
-                notes.add("$activeAccounts akun ($profilePostCount post)")
-            }
-            if (tagPostCount > 0) {
-                notes.add("Tag publik ($tagPostCount post)")
-            }
-            if (socialBingCount > 0) {
-                notes.add("Sosial & AI Web ($socialBingCount post)")
-            }
-            if (personalCount == 0 && profilePostCount == 0 && tagPostCount == 0 && socialBingCount == 0) {
-                notes.add("Threads & media sosial belum merespons postingan")
-            }
+            counts.filterValues { it > 0 }.forEach { (kind, count) -> notes.add("${kind.label} ($count)") }
         } finally {
             pool.shutdownNow()
+            http.dispatcher.cancelAll()
         }
 
-        if (collected.isEmpty()) {
-            val reason = if (notes.isNotEmpty()) {
-                "Belum ada postingan Threads publik yang berhasil diambil (${notes.joinToString("; ")}). Pastikan koneksi lancar atau tempel link Threads di + Ringkas."
-            } else {
-                "Tidak ada postingan Threads publik yang ditemukan saat ini."
-            }
-            return Result.failure(IllegalStateException(reason))
+        // Tanpa tanggal yang bisa dipastikan, postingan lama akan tampil seolah baru. Milik scraper pengguna dikecualikan.
+        val dated = collected.values.filter { it.takenAtMillis > 0L || it.sourceMethod == BRIDGE_METHOD }
+        if (dated.isEmpty()) {
+            val detail = if (notes.isEmpty()) "" else " (${notes.joinToString("; ")})"
+            return Result.failure(
+                IllegalStateException(
+                    "Belum ada postingan yang berhasil diambil$detail. Pastikan koneksi lancar atau tempel link Threads di + Ringkas."
+                )
+            )
         }
-
-        val deduplicated = deduplicatePosts(collected.values.toList())
-
+        val deduplicated = deduplicatePosts(dated)
         return Result.success(
             ScrapeResult(
                 posts = deduplicated,
-                diagnosticMessage = notes.joinToString(" · ").ifEmpty { "${deduplicated.size} postingan Threads" }
+                diagnosticMessage = notes.joinToString(" · ").ifEmpty { "${deduplicated.size} postingan" }
             )
         )
+    }
+
+    private enum class SourceKind(val label: String) {
+        BRIDGE("Scraper Bridge"),
+        OFFICIAL_API("Threads API"),
+        SEARCH("Pencarian Threads"),
+        ACCOUNT("Akun"),
+        PERSONAL("Threads-ku"),
+        NEWS("Berita")
+    }
+
+    private class SourceJob(val kind: SourceKind, val result: Future<Result<List<RawThreadPost>>>)
+
+    /** Urutan "terbaru" hanya dilayani Threads untuk pengguna yang masuk; tanpa akun parameternya diabaikan. */
+    private fun searchUrl(query: String, loggedIn: Boolean): String =
+        "https://www.threads.com/search?q=${URLEncoder.encode(query, "UTF-8")}&serp_type=default" + if (loggedIn) "&filter=recent" else ""
+
+    private fun fetchNews(newsQuery: String, query: SearchQuery?, http: OkHttpClient): Result<List<RawThreadPost>> = try {
+        val req = Request.Builder()
+            .url(NewsFeed.url(newsQuery))
+            .header("User-Agent", DESKTOP_UA)
+            .header("Accept", "application/rss+xml, application/xml, text/xml;q=0.9")
+            .build()
+        http.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) {
+                Result.failure(IllegalStateException("Berita HTTP ${resp.code}"))
+            } else {
+                Result.success(NewsFeed.parse(resp.body?.string().orEmpty(), query, System.currentTimeMillis(), ::parseRfcDateToMillis))
+            }
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "Umpan berita gagal: ${e.message}")
+        Result.failure(e)
     }
 
     fun fetchSinglePublicPostUrl(url: String): Result<List<RawThreadPost>> {
@@ -448,6 +315,14 @@ class ThreadsScraperService(private val context: Context? = null) {
         }
         val normalized = normalizeThreadsUrl(url)
         return fetchFromPublicThreadsUrl(normalized, fallbackAuthor = extractAuthorFromThreadsUrl(normalized))
+            .map { putLinkedPostFirst(it, normalized) }
+    }
+
+    /** Halaman satu postingan juga memuat balasan dan saran lain; yang diminta adalah yang kodenya ada di tautan. */
+    internal fun putLinkedPostFirst(posts: List<RawThreadPost>, url: String): List<RawThreadPost> {
+        val code = POST_CODE.find(url)?.groupValues?.get(1) ?: return posts
+        val (linked, others) = posts.partition { POST_CODE.find(it.postUrl)?.groupValues?.get(1) == code }
+        return linked + others
     }
 
     private fun normalizeHandleInput(raw: String): String? {
@@ -458,72 +333,6 @@ class ThreadsScraperService(private val context: Context? = null) {
             return match?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
         }
         return trimmed.removePrefix("@").trim().takeIf { it.isNotBlank() }
-    }
-
-    private fun fetchBingRssSocialPosts(query: String, forceAiChannel: Boolean = false): List<RawThreadPost> {
-        return try {
-            val url = "https://www.bing.com/search?q=${URLEncoder.encode(query, "UTF-8")}&format=rss"
-            val req = Request.Builder()
-                .url(url)
-                .header("User-Agent", DESKTOP_UA)
-                .header("Accept", "application/rss+xml, application/xml, text/xml;q=0.9")
-                .header("Accept-Language", "id-ID,id;q=0.9,en-US;q=0.8")
-                .build()
-
-            client.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return emptyList()
-                val xml = resp.body?.string().orEmpty()
-                if (xml.isBlank()) return emptyList()
-
-                val doc = Jsoup.parse(xml, "", Parser.xmlParser())
-                val items = doc.select("item")
-                buildList {
-                    for (el in items) {
-                        val link = el.selectFirst("link")?.text()?.trim().orEmpty()
-                        if (!isSocialMediaUrl(link)) continue
-                        val title = Jsoup.parse(el.selectFirst("title")?.text().orEmpty()).text().trim()
-                        val desc = Jsoup.parse(el.selectFirst("description")?.text().orEmpty()).text().trim()
-                        val pubDateRaw = el.selectFirst("pubDate")?.text()?.trim().orEmpty()
-                        val combined = listOf(title, desc)
-                            .filter { it.isNotBlank() }
-                            .distinct()
-                            .joinToString(" — ")
-                            .trim()
-                        if (combined.length < 18) continue
-
-                        val millis = parseRfcDateToMillis(pubDateRaw).takeIf { it > 0L } ?: System.currentTimeMillis()
-                        val platformLabel = detectSocialPlatformName(link)
-                        val isAiPost = forceAiChannel || MallHuntConstants.isAiTopicText(combined)
-                        add(
-                            RawThreadPost(
-                                postId = "soc_${link.substringBefore('?').hashCode().toUInt()}",
-                                author = extractAuthorFromSocialUrl(link),
-                                text = combined,
-                                postUrl = link,
-                                publishedAtIso = MallHuntConstants.currentWibDateIso(millis),
-                                sourceMethod = "$platformLabel (Media Sosial)",
-                                takenAtMillis = millis,
-                                sourceChannel = if (isAiPost) "AI_FEED" else "SOCIAL_FEED"
-                            )
-                        )
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Bing RSS social query failed: ${e.message}")
-            emptyList()
-        }
-    }
-
-    private fun isSocialMediaUrl(url: String): Boolean {
-        val lower = url.lowercase(Locale.ROOT)
-        if (!lower.startsWith("http")) return false
-        return lower.contains("threads.net/") ||
-            lower.contains("threads.com/") ||
-            lower.contains("x.com/") ||
-            lower.contains("twitter.com/") ||
-            lower.contains("instagram.com/") ||
-            lower.contains("tiktok.com/")
     }
 
     private fun detectSocialPlatformName(url: String): String {
@@ -571,7 +380,7 @@ class ThreadsScraperService(private val context: Context? = null) {
     private fun isLocalBridge(url: String): Boolean =
         Regex("^http://(localhost|127\\.0\\.0\\.1|10\\.0\\.2\\.2)(:\\d+)?(/.*)?$").matches(url)
 
-    private fun fetchFromScraperBridge(bridgeUrl: String, query: String?): Result<List<RawThreadPost>> {
+    private fun fetchFromScraperBridge(bridgeUrl: String, query: String?, http: OkHttpClient): Result<List<RawThreadPost>> {
         return try {
             val targetUrl = if (!query.isNullOrBlank() && !bridgeUrl.contains("q=")) {
                 val sep = if (bridgeUrl.contains("?")) "&" else "?"
@@ -585,7 +394,7 @@ class ThreadsScraperService(private val context: Context? = null) {
                 .header("Accept", "application/json")
                 .build()
 
-            executeWithRetry(req).use { resp ->
+            executeWithRetry(req, http).use { resp ->
                 if (!resp.isSuccessful) {
                     return Result.failure(IllegalStateException("HTTP ${resp.code}"))
                 }
@@ -626,7 +435,7 @@ class ThreadsScraperService(private val context: Context? = null) {
                         val publishedRaw = item.optString("published_at")
                             .ifBlank { item.optString("timestamp") }
                             .ifBlank { item.optString("taken_at") }
-                        val takenAt = parseIso8601ToMillis(publishedRaw)
+                        val takenAt = parseIso8601ToMillis(publishedRaw).takeIf { it > 0L } ?: SocialPostClock.millisFromUrl(postUrl)
                         val images = buildList {
                             item.optJSONArray("images")?.let { arr ->
                                 for (j in 0 until arr.length()) {
@@ -640,21 +449,17 @@ class ThreadsScraperService(private val context: Context? = null) {
                             RawThreadPost(
                                 postId = id,
                                 author = author,
-                                text = text,
+                                text = PlainText.unstyle(text),
                                 postUrl = if (postUrl.isNotBlank()) normalizeThreadsUrl(postUrl) else postUrl,
-                                publishedAtIso = if (takenAt > 0L) {
-                                    MallHuntConstants.currentWibDateIso(takenAt)
-                                } else {
-                                    MallHuntConstants.currentWibDateIso()
-                                },
-                                sourceMethod = "threads-scraper",
+                                publishedAtIso = isoDateOrBlank(takenAt),
+                                sourceMethod = BRIDGE_METHOD,
                                 takenAtMillis = takenAt,
                                 likeCount = item.optInt("like_count", item.optInt("likes", 0)).coerceAtLeast(0),
                                 replyCount = item.optInt("reply_count", item.optInt("replies", 0)).coerceAtLeast(0),
                                 repostCount = item.optInt("repost_count", item.optInt("reposts", 0)).coerceAtLeast(0),
                                 imageUrls = images,
                                 videoUrl = item.optString("video_url").trim().takeIf { it.startsWith("http") },
-                                sourceChannel = if (MallHuntConstants.isAiTopicText(text)) "AI_FEED" else "PUBLIC"
+                                sourceChannel = if (PostJudge.isAboutAi(text)) "AI_FEED" else "PUBLIC"
                             )
                         )
                     }
@@ -674,7 +479,8 @@ class ThreadsScraperService(private val context: Context? = null) {
     private fun fetchFromOfficialThreadsApi(
         token: String,
         query: String,
-        searchType: String
+        searchType: String,
+        http: OkHttpClient
     ): Result<List<RawThreadPost>> {
         return try {
             val encodedQ = URLEncoder.encode(query, "UTF-8")
@@ -686,7 +492,7 @@ class ThreadsScraperService(private val context: Context? = null) {
                 .header("Authorization", "Bearer $token")
                 .header("Accept", "application/json")
                 .build()
-            executeWithRetry(req).use { resp ->
+            executeWithRetry(req, http).use { resp ->
                 val body = resp.body?.string().orEmpty()
                 if (!resp.isSuccessful) {
                     return Result.failure(IllegalStateException(describeGraphError(resp.code, body)))
@@ -715,7 +521,8 @@ class ThreadsScraperService(private val context: Context? = null) {
                         else -> ""
                     }
                 }
-                val takenAt = parseIso8601ToMillis(d.optString("timestamp"))
+                val takenAt = parseIso8601ToMillis(d.optString("timestamp")).takeIf { it > 0L }
+                    ?: SocialPostClock.millisFromUrl(permalink)
                 val mediaType = d.optString("media_type").uppercase(Locale.ROOT)
                 val mediaUrl = d.optString("media_url").trim().takeIf { it.startsWith("http") }
                 val thumbUrl = d.optString("thumbnail_url").trim().takeIf { it.startsWith("http") }
@@ -728,18 +535,14 @@ class ThreadsScraperService(private val context: Context? = null) {
                     RawThreadPost(
                         postId = d.optString("id").ifBlank { "api_${permalink.hashCode().toUInt()}" },
                         author = if (username.isNotEmpty()) "@$username" else "@threads",
-                        text = text,
+                        text = PlainText.unstyle(text),
                         postUrl = permalink,
-                        publishedAtIso = if (takenAt > 0L) {
-                            MallHuntConstants.currentWibDateIso(takenAt)
-                        } else {
-                            d.optString("timestamp").take(10)
-                        },
+                        publishedAtIso = isoDateOrBlank(takenAt),
                         sourceMethod = "Threads Graph API",
                         takenAtMillis = takenAt,
                         imageUrls = images,
                         videoUrl = if (mediaType == "VIDEO") mediaUrl else null,
-                        sourceChannel = if (MallHuntConstants.isAiTopicText(text)) "AI_FEED" else "PUBLIC"
+                        sourceChannel = if (PostJudge.isAboutAi(text)) "AI_FEED" else "PUBLIC"
                     )
                 )
             }
@@ -799,7 +602,8 @@ class ThreadsScraperService(private val context: Context? = null) {
         url: String,
         fallbackAuthor: String,
         overrideCookie: String? = null,
-        sourceChannel: String = "PUBLIC"
+        sourceChannel: String = "PUBLIC",
+        http: OkHttpClient = client
     ): Result<List<RawThreadPost>> {
         return try {
             val sessionCookie = getThreadsSessionCookie(overrideCookie)
@@ -818,7 +622,7 @@ class ThreadsScraperService(private val context: Context? = null) {
                 reqBuilder.header("Cookie", sessionCookie)
             }
 
-            executeWithRetry(reqBuilder.build()).use { resp ->
+            executeWithRetry(reqBuilder.build(), http).use { resp ->
                 if (!resp.isSuccessful) {
                     return Result.failure(IllegalStateException("Threads HTTP ${resp.code}"))
                 }
@@ -830,60 +634,7 @@ class ThreadsScraperService(private val context: Context? = null) {
                     return Result.failure(IllegalStateException("Respons halaman Threads kosong"))
                 }
 
-                val extracted = mutableListOf<RawThreadPost>()
-
-                // 1. Lightweight scan of <script type="application/json"> blocks without full DOM heap overhead
-                val scriptOpenMarker = "<script type=\"application/json\""
-                var searchFrom = 0
-                while (true) {
-                    val tagStart = html.indexOf(scriptOpenMarker, startIndex = searchFrom)
-                    if (tagStart < 0) break
-                    val contentStart = html.indexOf('>', startIndex = tagStart)
-                    if (contentStart < 0) break
-                    val tagEnd = html.indexOf("</script>", startIndex = contentStart + 1)
-                    if (tagEnd < 0) break
-                    searchFrom = tagEnd + 9
-                    val data = html.substring(contentStart + 1, tagEnd)
-                    if (data.contains("text_post_app_info") || data.contains("\"caption\"")) {
-                        extractThreadsNodesFromJsonString(data, fallbackAuthor, url, sourceChannel, extracted)
-                    }
-                }
-
-                // 2. Fallback to OpenGraph meta tags on single public post pages (parse only <head> when possible)
-                if (extracted.isEmpty()) {
-                    val headSlice = html.substringBefore("</head>", missingDelimiterValue = html.take(32_768))
-                    val doc = Jsoup.parse(headSlice)
-                    val ogDesc = doc.select("meta[property=og:description]").attr("content").trim()
-                    val ogTitle = doc.select("meta[property=og:title]").attr("content").trim()
-                    val ogImages = doc.select("meta[property=og:image]")
-                        .mapNotNull { it.attr("content").trim().takeIf { u -> u.startsWith("http") } }
-                        .distinct()
-                    val ogVideo = doc.select("meta[property=og:video:secure_url], meta[property=og:video]")
-                        .firstOrNull()?.attr("content")?.trim()?.takeIf { it.startsWith("http") }
-
-                    if (ogDesc.length >= 15 &&
-                        !ogDesc.contains("Join Threads", ignoreCase = true) &&
-                        !ogDesc.contains("Log in", ignoreCase = true)
-                    ) {
-                        val author = ogTitle.substringBefore(" (").trim()
-                            .let { if (it.startsWith("@")) it else fallbackAuthor.ifBlank { "@threads" } }
-                        extracted.add(
-                            RawThreadPost(
-                                postId = "og_${url.substringBefore('?').hashCode()}",
-                                author = author,
-                                text = ogDesc,
-                                postUrl = url,
-                                publishedAtIso = MallHuntConstants.currentWibDateIso(),
-                                sourceMethod = "Threads Public Web",
-                                takenAtMillis = System.currentTimeMillis(),
-                                imageUrls = ogImages,
-                                videoUrl = ogVideo,
-                                sourceChannel = sourceChannel
-                            )
-                        )
-                    }
-                }
-
+                val extracted = parseThreadsHtml(html, url, fallbackAuthor, sourceChannel)
                 if (extracted.isEmpty()) {
                     Result.failure(
                         IllegalStateException("Halaman Threads tidak memuat postingan publik tanpa login.")
@@ -897,6 +648,67 @@ class ThreadsScraperService(private val context: Context? = null) {
             Result.failure(e)
         }
     }
+
+    /** Semua postingan di satu halaman Threads, tanpa jaringan. */
+    internal fun parseThreadsHtml(html: String, url: String, fallbackAuthor: String, sourceChannel: String): List<RawThreadPost> {
+        val extracted = mutableListOf<RawThreadPost>()
+
+        // 1. Lightweight scan of <script type="application/json"> blocks without full DOM heap overhead
+        val scriptOpenMarker = "<script type=\"application/json\""
+        var searchFrom = 0
+        while (true) {
+            val tagStart = html.indexOf(scriptOpenMarker, startIndex = searchFrom)
+            if (tagStart < 0) break
+            val contentStart = html.indexOf('>', startIndex = tagStart)
+            if (contentStart < 0) break
+            val tagEnd = html.indexOf("</script>", startIndex = contentStart + 1)
+            if (tagEnd < 0) break
+            searchFrom = tagEnd + 9
+            val data = html.substring(contentStart + 1, tagEnd)
+            if (data.contains("text_post_app_info") || data.contains("\"caption\"")) {
+                extractThreadsNodesFromJsonString(data, fallbackAuthor, url, sourceChannel, extracted)
+            }
+        }
+
+        // 2. Fallback to OpenGraph meta tags on single public post pages (parse only <head> when possible)
+        if (extracted.isEmpty()) {
+            val headSlice = html.substringBefore("</head>", missingDelimiterValue = html.take(32_768))
+            val doc = Jsoup.parse(headSlice)
+            val ogDesc = doc.select("meta[property=og:description]").attr("content").trim()
+            val ogTitle = doc.select("meta[property=og:title]").attr("content").trim()
+            val ogImages = doc.select("meta[property=og:image]")
+                .mapNotNull { it.attr("content").trim().takeIf { u -> u.startsWith("http") } }
+                .distinct()
+            val ogVideo = doc.select("meta[property=og:video:secure_url], meta[property=og:video]")
+                .firstOrNull()?.attr("content")?.trim()?.takeIf { it.startsWith("http") }
+
+            if (ogDesc.length >= 15 &&
+                !ogDesc.contains("Join Threads", ignoreCase = true) &&
+                !ogDesc.contains("Log in", ignoreCase = true)
+            ) {
+                val author = ogTitle.substringBefore(" (").trim()
+                    .let { if (it.startsWith("@")) it else fallbackAuthor.ifBlank { "@threads" } }
+                val takenAt = SocialPostClock.millisFromUrl(url)
+                extracted.add(
+                    RawThreadPost(
+                        postId = "og_${url.substringBefore('?').hashCode()}",
+                        author = author,
+                        text = PlainText.unstyle(ogDesc),
+                        postUrl = url,
+                        publishedAtIso = isoDateOrBlank(takenAt),
+                        sourceMethod = "Threads Public Web",
+                        takenAtMillis = takenAt,
+                        imageUrls = ogImages,
+                        videoUrl = ogVideo,
+                        sourceChannel = sourceChannel
+                    )
+                )
+            }
+        }
+        return extracted
+    }
+
+    private fun isoDateOrBlank(millis: Long): String = if (millis > 0L) MallHuntConstants.currentWibDateIso(millis) else ""
 
     private fun extractThreadsNodesFromJsonString(
         rawJson: String,
@@ -949,12 +761,7 @@ class ThreadsScraperService(private val context: Context? = null) {
                     val avatarUrl = userObj?.optString("profile_pic_url")?.trim()?.takeIf { it.startsWith("http") }
                     val verified = userObj?.optBoolean("is_verified", false) ?: false
                     val takenAtSec = node.optLong("taken_at", 0L)
-                    val takenAtMs = if (takenAtSec > 0L) takenAtSec * 1000L else 0L
-                    val dateIso = if (takenAtMs > 0L) {
-                        MallHuntConstants.currentWibDateIso(takenAtMs)
-                    } else {
-                        MallHuntConstants.currentWibDateIso()
-                    }
+                    val takenAtMs = if (takenAtSec > 0L) takenAtSec * 1000L else SocialPostClock.millisFromCode(code)
                     val permalink = if (username.isNotEmpty() && code.isNotEmpty()) {
                         "https://www.threads.com/@$username/post/$code"
                     } else {
@@ -975,7 +782,7 @@ class ThreadsScraperService(private val context: Context? = null) {
                     } else {
                         emptyList()
                     }
-                    val fullText = (listOf(captionText) + missingReferrals).joinToString("\n")
+                    val fullText = PlainText.unstyle((listOf(captionText) + missingReferrals).joinToString("\n"))
 
                     out.add(
                         RawThreadPost(
@@ -983,7 +790,7 @@ class ThreadsScraperService(private val context: Context? = null) {
                             author = if (username.isNotEmpty()) "@$username" else "@threads",
                             text = fullText,
                             postUrl = permalink,
-                            publishedAtIso = dateIso,
+                            publishedAtIso = isoDateOrBlank(takenAtMs),
                             sourceMethod = if (sourceChannel == "PERSONAL_FEED" || sourceChannel == "MY_PROFILE" || sourceChannel == "FOLLOWING") {
                                 "Threads-ku ($sourceChannel)"
                             } else {

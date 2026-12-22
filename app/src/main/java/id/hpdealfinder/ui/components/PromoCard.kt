@@ -50,6 +50,7 @@ import id.hpdealfinder.data.ClaudeReferral
 import id.hpdealfinder.data.KategoriPromo
 import id.hpdealfinder.ui.discover.ReferralActions
 import id.hpdealfinder.data.MallHuntConstants
+import id.hpdealfinder.data.scraper.NewsFeed
 import id.hpdealfinder.data.PromoValidityStatus
 import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.local.PromoItem
@@ -62,7 +63,6 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.draw.shadow
 
 private val CARD_SHADOW = Color(0x29101533)
-private val PERSONAL_CHANNELS = setOf("PERSONAL_FEED", "MY_PROFILE", "FOLLOWING")
 private val SOCIAL_MALL_NAMES = setOf("Threads", "X (Twitter)", "Instagram", "TikTok", "Media Sosial")
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -93,7 +93,7 @@ fun PromoCard(
     val isFresh = remember(item.eventTimestampMillis, nowMillis) {
         (nowMillis - item.eventTimestampMillis) in 0L..(30L * 60_000L)
     }
-    val isPersonalChannel = item.sourceChannel in PERSONAL_CHANNELS
+    val isPersonalChannel = item.sourceChannel in MallHuntConstants.PERSONAL_CHANNELS
     val isAiCard = item.kategori == KategoriPromo.AI || item.cachedSection == "AI"
     val isGeneralSocialCard = item.kategori == KategoriPromo.SOSIAL || item.cachedSection == "SOSIAL"
     val referralUrl = remember(item) { ClaudeReferral.linksOf(item).firstOrNull() }
@@ -163,6 +163,7 @@ fun PromoCard(
                             text = when {
                                 isAiCard -> "$shortRelTime · AI · $wibClockOnly"
                                 isPersonalChannel -> "$shortRelTime · Threads-ku"
+                                item.sourceChannel == NewsFeed.CHANNEL -> "$shortRelTime · Berita"
                                 else -> shortRelTime
                             },
                             style = MaterialTheme.typography.bodySmall.tabularNumbers(),
@@ -387,6 +388,7 @@ fun PromoCard(
                         val primaryUrl = item.sourceLinks.firstOrNull { it.url != referralUrl }?.url
                         if (!primaryUrl.isNullOrBlank()) {
                             val platformText = when {
+                                item.sourceChannel == NewsFeed.CHANNEL -> "Berita"
                                 primaryUrl.contains("x.com/") || primaryUrl.contains("twitter.com/") -> "X"
                                 primaryUrl.contains("instagram.com/") -> "Instagram"
                                 primaryUrl.contains("tiktok.com/") -> "TikTok"

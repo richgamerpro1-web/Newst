@@ -30,6 +30,9 @@ enum class CostRoute(val label: String) {
     /** Tanpa akun, tanpa API key, tanpa metode bayar: secara teknis tidak bisa menagih siapa pun. */
     KEYLESS_NO_ACCOUNT("Tanpa akun & API key"),
 
+    /** Gerbang Kilo: tanpa akun, dan hanya model yang semua harganya tertulis nol di katalognya. */
+    KEYLESS_GATEWAY("Tanpa akun, model berharga Rp 0"),
+
     /** Gemini lewat Firebase: gratis HANYA jika proyek Firebase di paket Spark (tanpa akun billing). */
     FIREBASE_SPARK_ONLY("Hanya paket Spark (tanpa billing)")
 }
@@ -39,6 +42,7 @@ val AiProviderId.costRoute: CostRoute?
     get() = when {
         !isRemote -> null
         this == AiProviderId.AI_9 -> CostRoute.FIREBASE_SPARK_ONLY
+        this == AiProviderId.AI_10 -> CostRoute.KEYLESS_GATEWAY
         else -> CostRoute.KEYLESS_NO_ACCOUNT
     }
 
@@ -117,7 +121,9 @@ data class FreeAiGuardState(
     /** Permintaan AI aman yang menunggu AI cloud gratis pulih (Offline Degraded Mode). */
     val aiQueue: List<QueuedAiRequest> = emptyList(),
     /** Cache jawaban AI cloud terakhir, dipakai saat semua AI cloud gratis tidak tersedia. */
-    val answerCache: List<CachedAiAnswer> = emptyList()
+    val answerCache: List<CachedAiAnswer> = emptyList(),
+    /** Gerbang AI gratis Kilo: persetujuan pengguna, model yang lolos cek harga, dan jatah per jam. */
+    val gateway: GatewayState = GatewayState()
 ) {
     fun healthFor(provider: AiProviderId): ProviderHealth = health[provider.name] ?: ProviderHealth()
 
@@ -140,6 +146,7 @@ data class FreeAiGuardState(
         return when (route) {
             CostRoute.FIREBASE_SPARK_ONLY -> firebaseNoBillingConfirmed
             CostRoute.KEYLESS_NO_ACCOUNT -> FreeAiPolicy.isFreeFingerprint(catalogFingerprints[provider.modelId])
+            CostRoute.KEYLESS_GATEWAY -> gateway.accepted && gateway.models.isNotEmpty()
         }
     }
 
@@ -225,7 +232,7 @@ object FreeAiPolicy {
     const val MAX_CHAT_WAIT_MS = 3L * 60 * 1000
 
     /** Satu-satunya host AI cloud yang boleh dihubungi tanpa kredensial. */
-    val KEYLESS_HOSTS: Set<String> = setOf("text.pollinations.ai")
+    val KEYLESS_HOSTS: Set<String> = setOf("text.pollinations.ai", GatewayPolicy.HOST)
 
     const val POLLINATIONS_CATALOG_URL = "https://text.pollinations.ai/models"
 
@@ -454,13 +461,13 @@ object FreeAiPolicy {
     }
 
     /**
-     * Antrean chatbot: Gemini via Firebase lebih dulu hanya jika sudah dipastikan tanpa billing,
-     * lalu model keyless yang cepat untuk percakapan.
+     * Antrean chatbot: Gemini via Firebase lebih dulu hanya jika sudah dipastikan tanpa billing, lalu gerbang
+     * Kilo bila disetujui pengguna, lalu model keyless yang cepat untuk percakapan.
      */
     fun chatQueue(selected: AiProviderId, state: FreeAiGuardState): List<AiProviderId> {
         if (selected == AiProviderId.AI_OFFLINE) return emptyList()
         val preferred = listOf(
-            AiProviderId.AI_9, AiProviderId.AI_1, AiProviderId.AI_6, AiProviderId.AI_5,
+            AiProviderId.AI_9, AiProviderId.AI_10, AiProviderId.AI_1, AiProviderId.AI_6, AiProviderId.AI_5,
             AiProviderId.AI_3, AiProviderId.AI_2, AiProviderId.AI_4
         )
         val ordered = if (selected.isRemote) listOf(selected) + preferred.filter { it != selected } else preferred

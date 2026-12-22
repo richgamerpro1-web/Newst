@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -351,9 +352,11 @@ fun GlasmioSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
     placeholder: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSearch: () -> Unit = {}
 ) {
     val colors = GlasmioTheme.colors
+    val keyboard = LocalSoftwareKeyboardController.current
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -398,7 +401,10 @@ fun GlasmioSearchBar(
                 textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.content),
                 cursorBrush = SolidColor(colors.accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { }),
+                keyboardActions = KeyboardActions(onSearch = {
+                    keyboard?.hide()
+                    onSearch()
+                }),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("search_bar_input")

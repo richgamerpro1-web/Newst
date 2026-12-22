@@ -477,7 +477,14 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                     onOpenSource = openExternalUrl,
                                     cardRegistry = heroStage.cards,
                                     quickActions = if (feed.searchQuery.isBlank() && feed.activeTab == AppTab.ALL) quickActions else emptyList(),
-                                    showSpotlight = feed.searchQuery.isBlank() && feed.activeTab != AppTab.AI
+                                    showSpotlight = feed.searchQuery.isBlank() && feed.activeTab != AppTab.AI,
+                                    searchQuery = feed.searchQuery,
+                                    isSearchingOnline = feed.isSearchingOnline,
+                                    searchIsPartial = feed.searchIsPartial,
+                                    onClearSearch = { viewModel.updateSearchQuery("") },
+                                    showFreeAiOffer = feed.offersFreeAi && feed.searchQuery.isBlank() && feed.activeTab == AppTab.ALL,
+                                    onAcceptFreeAi = { viewModel.setGatewayAccepted(true) },
+                                    onDismissFreeAi = viewModel::dismissGatewayOffer
                                 )
                             }
                         } else {
@@ -610,7 +617,8 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                         query = state.searchQuery,
                                         onQueryChange = viewModel::updateSearchQuery,
                                         placeholder = "Cari promo, mall, @akun",
-                                        modifier = Modifier.weight(1f)
+                                        modifier = Modifier.weight(1f),
+                                        onSearch = viewModel::submitSearch
                                     )
                                 }
                                 if (state.activeTab != AppTab.SAVED) {
@@ -685,32 +693,28 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                     onOpenThreadsExternal = {
                                         val q = state.searchQuery.ifBlank {
                                             when (state.activeTab) {
-                                                AppTab.ALL -> "indonesia viral promo ai"
-                                                AppTab.MALL -> "event mall indonesia"
-                                                AppTab.PROMO -> "promo diskon voucher mall"
-                                                AppTab.MAKAN -> "promo makanan diskon"
-                                                AppTab.GRATISAN -> "gratis freebie hibah giveaway"
-                                                AppTab.AI -> if (state.aiMode == AiMode.REFERRAL) "claude referral" else "ai gemini chatgpt claude"
-                                                AppTab.SAVED -> "promo mall"
+                                                AppTab.ALL, AppTab.PROMO, AppTab.SAVED -> "promo hari ini"
+                                                AppTab.MALL -> "grand opening"
+                                                AppTab.MAKAN -> "kuliner"
+                                                AppTab.GRATISAN -> "giveaway"
+                                                AppTab.AI -> if (state.aiMode == AiMode.REFERRAL) "claude referral" else "chatgpt"
                                             }
                                         }
-                                        openExternalUrl("https://www.threads.com/search?q=${Uri.encode(q)}&serp_type=tags")
+                                        openExternalUrl("https://www.threads.com/search?q=${Uri.encode(q)}&serp_type=default")
                                     },
                                     onOpenThreadsInApp = {
                                         val q = state.searchQuery.ifBlank {
                                             when (state.activeTab) {
-                                                AppTab.ALL -> "indonesia"
-                                                AppTab.MALL -> "mall"
-                                                AppTab.PROMO -> "promo"
-                                                AppTab.MAKAN -> "promo makanan"
-                                                AppTab.GRATISAN -> "gratis"
-                                                AppTab.AI -> if (state.aiMode == AiMode.REFERRAL) "claude referral" else "ai"
-                                                AppTab.SAVED -> "promo"
+                                                AppTab.ALL, AppTab.PROMO, AppTab.SAVED -> "promo hari ini"
+                                                AppTab.MALL -> "grand opening"
+                                                AppTab.MAKAN -> "kuliner"
+                                                AppTab.GRATISAN -> "giveaway"
+                                                AppTab.AI -> if (state.aiMode == AiMode.REFERRAL) "claude referral" else "chatgpt"
                                             }
                                         }
                                         viewModel.openThreadsInApp(
-                                            url = "https://www.threads.com/search?q=${Uri.encode(q)}&serp_type=tags",
-                                            title = "Trend Threads (#$q)"
+                                            url = "https://www.threads.com/search?q=${Uri.encode(q)}&serp_type=default",
+                                            title = "Threads: $q"
                                         )
                                     },
                                     onOpenGoogleSearch = {
@@ -920,7 +924,8 @@ fun MallHuntApp(viewModel: RadarViewModel) {
             onSaveSettings = viewModel::saveAiAndScraperSettings,
             onConfirmFirebaseNoBilling = viewModel::setFirebaseNoBillingConfirmed,
             onReenableProvider = viewModel::reenableAiProvider,
-            onCheckFreeAiNow = viewModel::checkFreeAiCatalogNow
+            onCheckFreeAiNow = viewModel::checkFreeAiCatalogNow,
+            onGatewayChange = viewModel::setGatewayAccepted
         )
     }
 
@@ -961,7 +966,10 @@ fun MallHuntApp(viewModel: RadarViewModel) {
             onSendMessage = viewModel::sendChatMessage,
             onResetChat = viewModel::resetChatbot,
             onCancelWait = viewModel::cancelChatWait,
-            cloudStatus = cloudStatus
+            cloudStatus = cloudStatus,
+            showFreeAiOffer = state.offersFreeAi,
+            onAcceptFreeAi = { viewModel.setGatewayAccepted(true) },
+            onDismissFreeAi = viewModel::dismissGatewayOffer
         )
     }
 

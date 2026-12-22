@@ -74,7 +74,8 @@ fun AiSettingsSheet(
     onSaveSettings: (UserPrefs) -> Unit,
     onConfirmFirebaseNoBilling: (Boolean) -> Unit = {},
     onReenableProvider: (AiProviderId) -> Unit = {},
-    onCheckFreeAiNow: () -> Unit = {}
+    onCheckFreeAiNow: () -> Unit = {},
+    onGatewayChange: (Boolean) -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val semantic = LocalMallHuntColors.current
@@ -277,7 +278,8 @@ fun AiSettingsSheet(
                 onSelectProvider = { preferredProvider = it },
                 onConfirmFirebaseNoBilling = onConfirmFirebaseNoBilling,
                 onReenableProvider = onReenableProvider,
-                onCheckNow = onCheckFreeAiNow
+                onCheckNow = onCheckFreeAiNow,
+                onGatewayChange = onGatewayChange
             )
 
             // 3. Per-30s / Per-Minute / Per-Hour Live Auto-Refresh

@@ -82,6 +82,16 @@ interface PromoDao {
     @Query("UPDATE promos SET isInFeed = 0 WHERE isInFeed = 1 AND eventTimestampMillis < :feedCutoffMillis")
     suspend fun expireOldFeedItems(feedCutoffMillis: Long): Int
 
+    /** Obrolan umum (bukan dari akun sendiri, tidak disimpan) lebih cepat dibuang daripada promo. */
+    @Query(
+        """
+        UPDATE promos SET isInFeed = 0
+        WHERE isInFeed = 1 AND isSaved = 0 AND cachedSection = 'SOSIAL' AND eventTimestampMillis < :cutoffMillis
+              AND sourceChannel NOT IN ('PERSONAL_FEED', 'MY_PROFILE', 'FOLLOWING')
+        """
+    )
+    suspend fun expireOldChatter(cutoffMillis: Long): Int
+
     @Query("DELETE FROM promos WHERE isSaved = 1 AND expiresAtMillis IS NOT NULL AND expiresAtMillis <= :nowMillis")
     suspend fun deleteExpiredSavedItems(nowMillis: Long): Int
 

@@ -10,15 +10,19 @@ import id.hpdealfinder.data.SyncFocus
 import id.hpdealfinder.ui.swipe.SwipeDeckMath
 import id.hpdealfinder.data.KategoriPromo
 import id.hpdealfinder.data.MallHuntConstants
+import id.hpdealfinder.data.Places
+import id.hpdealfinder.data.PromoPeriod
 import id.hpdealfinder.data.PromoRepository
-import id.hpdealfinder.data.PromoValidityStatus
 import id.hpdealfinder.data.SortMode
+import id.hpdealfinder.data.SyncOutcome
 import id.hpdealfinder.data.StockStatus
 import android.util.Log
 import id.hpdealfinder.data.ai.AiChatbotRepository
 import id.hpdealfinder.data.ai.AiProviderId
 import id.hpdealfinder.data.ai.ApkChatMessage
+import id.hpdealfinder.data.ai.ChatContext
 import id.hpdealfinder.data.ai.ChatbotUiState
+import id.hpdealfinder.data.ai.GatewayPolicy
 import id.hpdealfinder.data.ai.AiAnswerCache
 import id.hpdealfinder.data.ai.CloudMode
 import id.hpdealfinder.data.ai.CloudStatus
@@ -39,8 +43,9 @@ import id.hpdealfinder.data.local.PromoItem
 import id.hpdealfinder.data.local.ThreadsAccountProfile
 import id.hpdealfinder.data.local.UserPrefs
 import id.hpdealfinder.data.local.UserPrefsRepository
+import id.hpdealfinder.data.scraper.SyncDepth
 import id.hpdealfinder.data.scraper.ThreadsScraperService
-import id.hpdealfinder.data.PromoDateParser
+import id.hpdealfinder.data.search.PromoSearch
 import id.hpdealfinder.intel.startIntelOnAppOpen
 import id.hpdealfinder.worker.ExpiryReminderWorker
 import id.hpdealfinder.worker.PromoSyncWorker
@@ -61,6 +66,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.ln
 
 enum class AppTab {
@@ -115,8 +122,16 @@ data class RadarScreenState(
     val uploadsLast30sCount: Int = 0,
     val isLiveAutoSyncing: Boolean = false,
     val isThreadsLoggedIn: Boolean = false,
+    /** Tidak ada yang cocok dengan semua kata pencarian; yang tampil adalah yang mendekati. */
+    val searchIsPartial: Boolean = false,
+    /** Sedang mencari isi kotak cari di internet. */
+    val isSearchingOnline: Boolean = false,
     val nowMillis: Long = System.currentTimeMillis()
-)
+) {
+    /** Tawarkan AI gratis Kilo sekali, selama belum dijawab dan pengguna tidak memilih AI Offline. */
+    val offersFreeAi: Boolean
+        get() = prefs.freeAiGuard.gateway.let { !it.accepted && !it.offerDismissed } && prefs.preferredAiProvider != AiProviderId.AI_OFFLINE
+}
 
 class RadarViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -150,12 +165,22 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     private val _onlyJustUploaded = MutableStateFlow(false)
     private val _isThreadsLoggedIn = MutableStateFlow(repository.isThreadsLoggedIn())
     private val _isLiveAutoSyncing = MutableStateFlow(false)
+    private val _isSearchingOnline = MutableStateFlow(false)
     private val _clockMillis = MutableStateFlow(System.currentTimeMillis())
 
     private val _syncState = MutableStateFlow<OperationUiState>(OperationUiState.Idle)
     val syncState: StateFlow<OperationUiState> = _syncState.asStateFlow()
 
     private var activeSyncJob: Job? = null
+
+    /** Naik tiap sinkronisasi dimulai; yang sudah digantikan tidak boleh lagi mengubah status di layar. */
+    private var syncTicket = 0
+    private var syncKeyword: String? = null
+    private var searchJob: Job? = null
+    private var lastFullSyncMillis = 0L
+
+    /** Pencarian internet terakhir dan waktunya, supaya kata yang sama tidak dicari berulang-ulang. */
+    private var lastOnlineSearch: Pair<String, Long>? = null
     private var activeChatJob: Job? = null
 
     private val _manualState = MutableStateFlow<OperationUiState>(OperationUiState.Idle)
@@ -212,9 +237,10 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     private val statusBundle = combine(
         _isThreadsLoggedIn,
         _isLiveAutoSyncing,
+        _isSearchingOnline,
         _clockMillis
-    ) { loggedIn, autoSyncing, now ->
-        StatusParams(loggedIn, autoSyncing, now)
+    ) { loggedIn, autoSyncing, searching, now ->
+        StatusParams(loggedIn, autoSyncing, searching, now)
     }
 
     val screenState: StateFlow<RadarScreenState> = combine(
@@ -228,8 +254,10 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         val autoSyncing = status.autoSyncing
         val now = status.now
 
-        val expandedTerms = MallHuntConstants.expandLocalQuery(filters.query)
-        val cityFilter = prefs.selectedCity
+        val query = PromoSearch.parse(filters.query)
+        val today = MallHuntConstants.currentWibDateIso(now)
+        // Mencari "kopi bandung" berarti ingin Bandung, walau pilihan kotanya masih Jakarta.
+        val cityFilter = if (Places.cityIn(filters.query) != null) "Semua Kota" else prefs.selectedCity
         val freshCutoff = now - (30L * 60_000L)
         val oneMinCutoff = now - 60_000L
         val thirtySecCutoff = now - 30_000L
@@ -247,23 +275,19 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
             AppTab.SAVED -> prefs.mallSortMode
         }
 
-        val baseFilteredFeed = feed.filter { item ->
+        val filteredFeed = feed.filter { item ->
             val matchEffort = filters.effort == null || item.effortLevel == filters.effort
             // "Sembunyikan habis" juga menyembunyikan promo yang tanggal berakhirnya sudah lewat.
-            val matchStock = !prefs.hideSoldOut || (
-                item.statusStok != StockStatus.HABIS &&
-                    item.validityStatus != PromoValidityStatus.KEDALUWARSA &&
-                    !PromoDateParser.isPast(item.tanggalBerakhir, now)
-                )
-            val matchCity = matchesCityFilter(item, cityFilter)
-            val matchQuery = matchesExpandedQuery(item, expandedTerms)
+            val matchStock = !prefs.hideSoldOut || !PromoPeriod.hasEnded(item, today)
+            val matchCity = Places.matchesFilter(item.kotaLokasi, item.namaMall, cityFilter)
             val matchAllFree = !filters.onlyAllFree || isAllFreeMatch(item)
-            val matchMyThreads = !filters.onlyMyThreads ||
-                item.sourceChannel in setOf("PERSONAL_FEED", "MY_PROFILE", "FOLLOWING") ||
-                (activePersonalHandle != null && item.authorHandle.equals(activePersonalHandle, ignoreCase = true))
+            val matchMyThreads = !filters.onlyMyThreads || isPersonal(item, activePersonalHandle)
             val matchFresh = !filters.onlyJustUploaded || item.eventTimestampMillis >= freshCutoff
-            matchEffort && matchStock && matchCity && matchQuery && matchAllFree && matchMyThreads && matchFresh
+            matchEffort && matchStock && matchCity && matchAllFree && matchMyThreads && matchFresh
         }
+        // Pencarian terakhir, karena paling berat: cukup untuk yang lolos saringan lain.
+        val hits = PromoSearch.find(filteredFeed, query)
+        val baseFilteredFeed = if (query.isEmpty) filteredFeed else filteredFeed.filter { it.id in hits.tiers }
 
         val mallItems = baseFilteredFeed.filter { it.cachedSection == "MALL" }
         val promoItems = baseFilteredFeed.filter { it.cachedSection == "PROMO" }
@@ -289,11 +313,9 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        val sortedFeed = sortFeedItems(tabFeed, activeSortMode, now, activePersonalHandle)
+        val sortedFeed = sortFeedItems(tabFeed, activeSortMode, now, activePersonalHandle, if (query.isEmpty) emptyMap() else hits.tiers)
 
-        val visibleSaved = saved.filter { item ->
-            matchesExpandedQuery(item, expandedTerms)
-        }
+        val visibleSaved = if (query.isEmpty) saved else PromoSearch.find(saved, query).tiers.let { found -> saved.filter { it.id in found } }
 
         val uploads1m = baseFilteredFeed.count { it.eventTimestampMillis >= oneMinCutoff }
         val uploads30s = baseFilteredFeed.count { it.eventTimestampMillis >= thirtySecCutoff }
@@ -322,6 +344,8 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
             uploadsLast30sCount = uploads30s,
             isLiveAutoSyncing = autoSyncing,
             isThreadsLoggedIn = cookieLoggedIn || prefs.activeAccount != null,
+            searchIsPartial = hits.isPartial && baseFilteredFeed.isNotEmpty(),
+            isSearchingOnline = status.searchingOnline,
             nowMillis = now
         )
     }
@@ -411,6 +435,9 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
             }
             if (feedFlow.first().isEmpty()) {
                 triggerSync(customKeyword = null)
+            } else if (currentPrefs.periodicSyncEnabled && System.currentTimeMillis() - currentPrefs.lastSyncMillis >= STALE_ON_OPEN_MS) {
+                // Baru dibuka dan datanya sudah lama: langsung ambil yang lengkap, jangan menunggu giliran.
+                startSync(searchText = null, depth = SyncDepth.FULL, isQuiet = true, isPriority = false)
             }
         }
 
@@ -422,15 +449,13 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
                 _clockMillis.value = now
                 maybeProcessAiQueueInForeground()
                 val currentPrefs = prefsFlow.first()
-                val intervalMs = currentPrefs.liveRefreshSeconds.coerceAtLeast(15) * 1_000L
-                val elapsed = now - currentPrefs.lastSyncMillis
-                if (currentPrefs.periodicSyncEnabled &&
-                    elapsed >= intervalMs &&
-                    _syncState.value !is OperationUiState.Loading &&
-                    !_isLiveAutoSyncing.value
-                ) {
-                    val customQuery = _searchQuery.value.takeIf { it.isNotBlank() }
-                    triggerSync(customKeyword = customQuery, silentAuto = true)
+                val keyword = _searchQuery.value.takeUnless { PromoSearch.parse(it).isEmpty }
+                val intervalMs = (currentPrefs.liveRefreshSeconds.coerceAtLeast(15) * 1_000L)
+                    .coerceAtLeast(if (keyword != null) SEARCH_REPEAT_MS else 0L)
+                if (currentPrefs.periodicSyncEnabled && now - currentPrefs.lastSyncMillis >= intervalMs) {
+                    // Biasanya ringan (bergiliran topik); yang lengkap tiap beberapa menit.
+                    val depth = if (keyword == null && now - lastFullSyncMillis >= FULL_SYNC_INTERVAL_MS) SyncDepth.FULL else SyncDepth.LIGHT
+                    startSync(keyword, depth, isQuiet = true, isPriority = false)
                 }
             }
         }
@@ -489,8 +514,24 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         _onlyJustUploaded.value = !_onlyJustUploaded.value
     }
 
+    /** Data di HP langsung tersaring; setelah berhenti mengetik sebentar, kata itu juga dicari di internet. */
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
+        searchJob?.cancel()
+        val keyword = query.trim()
+        if (keyword.length < MIN_ONLINE_SEARCH_CHARS || PromoSearch.parse(keyword).isEmpty) return
+        searchJob = viewModelScope.launch {
+            delay(SEARCH_DEBOUNCE_MS)
+            val (last, at) = lastOnlineSearch ?: ("" to 0L)
+            if (last.equals(keyword, ignoreCase = true) && System.currentTimeMillis() - at < SEARCH_REPEAT_MS) return@launch
+            startSync(keyword, SyncDepth.FULL, isQuiet = true, isPriority = true)
+        }
+    }
+
+    /** Tombol cari di keyboard. Tanpa kata yang bisa dicari, sama dengan menekan Sync. */
+    fun submitSearch() {
+        searchJob?.cancel()
+        startSync(_searchQuery.value, SyncDepth.FULL, isQuiet = false, isPriority = true)
     }
 
     fun selectEffort(effort: EffortLevel?) {
@@ -512,6 +553,8 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
                     "${provider.label} sedang dinonaktifkan (terdeteksi berbayar). AI gratis lain dipakai dulu."
                 provider == AiProviderId.AI_9 && !guard.firebaseNoBillingConfirmed ->
                     "AI-9 terkunci sampai paket Spark (tanpa billing) dikonfirmasi di Pengaturan. AI gratis lain dipakai dulu."
+                provider == AiProviderId.AI_10 && !guard.gateway.accepted ->
+                    "AI-10 belum aktif. Nyalakan \"AI gratis Kilo\" di Pengaturan AI; AI gratis lain dipakai dulu."
                 else -> "Mode AI aktif: ${provider.label}"
             }
         }
@@ -530,6 +573,34 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Pengguna mengizinkan (atau mencabut izin) teks postingan publik dan pertanyaannya dikirim ke gerbang Kilo. */
+    fun setGatewayAccepted(accepted: Boolean) {
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            prefsStore.updateGuard { it.copy(gateway = GatewayPolicy.setAccepted(it.gateway, accepted, now)) }
+            if (!accepted) {
+                _snackbarMessage.value = "AI gratis Kilo dimatikan. Tidak ada teks yang dikirim ke sana lagi."
+                return@launch
+            }
+            _snackbarMessage.value = "Mengecek daftar model gratis Kilo..."
+            runCatching { freeAiRouter.refreshCatalogIfDue(force = true) }
+            val gateway = prefsStore.readGuard().gateway
+            _snackbarMessage.value = when {
+                gateway.lastSuccessMillis >= now && gateway.models.isNotEmpty() ->
+                    "AI gratis aktif: ${gateway.models.size} model siap merapikan promo dan menjawab chat."
+                gateway.lastSuccessMillis >= now -> "Saat ini tidak ada model Kilo yang semua harganya nol. Dicek lagi otomatis."
+                else -> "Daftar model belum bisa dibuka. Dicoba lagi otomatis saat internet lancar."
+            }
+            // Kartu yang sudah tampil ikut dirapikan, tidak menunggu sinkronisasi berikutnya.
+            if (gateway.models.isNotEmpty()) startSync(searchText = null, depth = SyncDepth.FULL, isQuiet = true, isPriority = false)
+        }
+    }
+
+    /** "Nanti": tawarannya tidak muncul lagi, tetapi tetap bisa dinyalakan di Pengaturan AI. */
+    fun dismissGatewayOffer() {
+        viewModelScope.launch { prefsStore.updateGuard { it.copy(gateway = it.gateway.copy(offerDismissed = true)) } }
+    }
+
     /** Aktifkan lagi penyedia yang dinonaktifkan otomatis (keputusan pengguna sendiri). */
     fun reenableAiProvider(provider: AiProviderId) {
         viewModelScope.launch {
@@ -545,7 +616,8 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
             val guard = prefsStore.readGuard()
             _snackbarMessage.value = if (ok) {
                 val blocked = guard.blocks.size
-                if (blocked == 0) "Katalog dicek: semua AI tanpa akun masih gratis." else "Katalog dicek: $blocked penyedia dinonaktifkan."
+                val ready = AiProviderId.entries.count { it.isRemote && guard.isUsable(it) }
+                if (blocked == 0) "Katalog dicek: $ready AI cloud gratis bisa dipakai." else "Katalog dicek: $blocked penyedia dinonaktifkan."
             } else {
                 guard.lastCatalogResult.ifBlank { "Katalog belum bisa dicek. Status penyedia tidak diubah." }
             }
@@ -600,7 +672,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     fun openChatbotSheet() {
         _showChatbotSheet.value = true
         if (_chatMessages.value.isEmpty() && _chatbotState.value == ChatbotUiState.Idle) {
-            sendChatMessage("Ringkas semua hasil terbaru yang ada di APK saat ini per kategori beserta waktu munculnya.")
+            sendChatMessage(OPENING_PROMPT)
         }
     }
 
@@ -646,7 +718,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
                     lastUserPrompt = prompt
                 )
                 delay((retryAt - waitFrom).coerceAtLeast(1_000L))
-                _chatbotState.value = ChatbotUiState.Loading
+                _chatbotState.value = ChatbotUiState.Loading()
             }
         }
     }
@@ -678,7 +750,12 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
      * tampilkan jawaban tersimpan (cache) atau ringkasan/pencarian dari data di HP dengan label jelas,
      * lalu simpan pertanyaan di antrean aman agar dijawab saat AI gratis pulih.
      */
-    private suspend fun deliverDegradedChatAnswer(prompt: String, assistantMsgId: String, cause: NoFreeAiAvailableException) {
+    private suspend fun deliverDegradedChatAnswer(
+        prompt: String,
+        history: List<ApkChatMessage>,
+        assistantMsgId: String,
+        cause: NoFreeAiAvailableException
+    ) {
         val now = System.currentTimeMillis()
         val prefs = prefsFlow.first()
         val offlineByChoice = prefs.preferredAiProvider == AiProviderId.AI_OFFLINE
@@ -686,7 +763,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         val (body, label) = if (cached != null) {
             cached.answer to "Jawaban tersimpan · ${cached.provider} · ${MallHuntConstants.formatClockWib(cached.atMillis)} WIB (bukan jawaban baru)"
         } else {
-            OfflineDigest.answer(prompt, sortFeedItems(feedFlow.first(), SortMode.NEWEST, now), savedFlow.first(), now) to
+            OfflineDigest.answer(prompt, sortFeedItems(feedFlow.first(), SortMode.NEWEST, now), savedFlow.first(), now, history) to
                 OfflineDigest.BADGE
         }
         val note = if (offlineByChoice) {
@@ -737,7 +814,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         activeChatJob?.cancel()
         _chatMessages.value = emptyList()
         _chatbotState.value = ChatbotUiState.Idle
-        sendChatMessage("Ringkas semua hasil terbaru yang ada di APK saat ini per kategori beserta waktu munculnya.")
+        sendChatMessage(OPENING_PROMPT)
     }
 
     fun sendChatMessage(rawPrompt: String) {
@@ -760,10 +837,11 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         )
         val assistantMsgId = "a_${now + 1}_${priorHistory.size + 1}"
         _chatMessages.value = priorHistory + userMsg
-        _chatbotState.value = ChatbotUiState.Loading
+        _chatbotState.value = ChatbotUiState.Loading()
 
         activeChatJob = viewModelScope.launch {
             try {
+                searchBeforeAnswering(prompt, priorHistory)
                 val allFeedSnapshot = sortFeedItems(feedFlow.first(), SortMode.NEWEST, now)
                 val savedSnapshot = savedFlow.first()
 
@@ -820,7 +898,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: NoFreeAiAvailableException) {
-                deliverDegradedChatAnswer(prompt, assistantMsgId, e)
+                deliverDegradedChatAnswer(prompt, priorHistory, assistantMsgId, e)
             } catch (e: Exception) {
                 Log.e("RadarViewModel", "Chatbot AI failure", e)
                 _chatMessages.value = _chatMessages.value.filterNot { it.id == assistantMsgId }
@@ -830,6 +908,20 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
         }
+    }
+
+    /** Pertanyaannya soal hal yang belum banyak ada di HP: cari dulu di internet sebentar, baru dijawab. */
+    private suspend fun searchBeforeAnswering(prompt: String, history: List<ApkChatMessage>) {
+        val feed = feedFlow.first()
+        val topic = withContext(Dispatchers.Default) { ChatContext.missingTopic(prompt, history, feed, System.currentTimeMillis()) } ?: return
+        val (last, at) = lastOnlineSearch ?: ("" to 0L)
+        if (last.equals(topic, ignoreCase = true) && System.currentTimeMillis() - at < SEARCH_REPEAT_MS) return
+        _chatbotState.value = ChatbotUiState.Loading("Mencari \"${topic.take(40)}\" yang terbaru di internet...")
+        withTimeoutOrNull(CHAT_SEARCH_TIMEOUT_MS) {
+            val found = repository.syncFromThreads(searchKeyword = topic, depth = SyncDepth.FULL, useCloudAi = false) {}
+            if (found.isSuccess) lastOnlineSearch = topic to System.currentTimeMillis()
+        }
+        _chatbotState.value = ChatbotUiState.Loading()
     }
 
     fun openThreadsLogin() {
@@ -1007,70 +1099,68 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun triggerSync(customKeyword: String? = null, silentAuto: Boolean = false) {
-        if (_syncState.value is OperationUiState.Loading) return
-        if (_isLiveAutoSyncing.value) {
-            if (silentAuto) return
-            // User explicitly triggered pull-to-refresh or Sync while silent auto-sync was running;
-            // cancel silent background job so manual refresh runs visibly and immediately.
-            activeSyncJob?.cancel()
-            _isLiveAutoSyncing.value = false
-        }
+    /** Tarik untuk menyegarkan dan tombol Sync; [silentAuto] = pembaruan diam-diam. */
+    fun triggerSync(customKeyword: String? = null, silentAuto: Boolean = false) =
+        startSync(customKeyword, SyncDepth.FULL, isQuiet = silentAuto, isPriority = !silentAuto)
+
+    /**
+     * [isPriority]: permintaan pengguna (Sync, pencarian) menghentikan sinkronisasi yang sedang jalan; pembaruan otomatis
+     * selalu mengalah. [isQuiet]: tanpa bilah kemajuan dan pesan.
+     */
+    private fun startSync(searchText: String?, depth: SyncDepth, isQuiet: Boolean, isPriority: Boolean) {
+        val keyword = searchText?.trim()?.takeUnless { PromoSearch.parse(it).isEmpty }
+        val isRunning = activeSyncJob?.isActive == true
+        if (isRunning && !isPriority) return
+        // Tombol Sync ditekan berkali-kali: yang sedang jalan sudah mengerjakan hal yang sama.
+        if (isRunning && _syncState.value is OperationUiState.Loading && keyword == syncKeyword) return
+        activeSyncJob?.cancel()
+        val ticket = ++syncTicket
+        syncKeyword = keyword
+        _isLiveAutoSyncing.value = isQuiet
+        _isSearchingOnline.value = keyword != null
+        _syncState.value = if (isQuiet) OperationUiState.Idle else OperationUiState.Loading("Menyinkronkan Threads & Threads-ku...")
+
         activeSyncJob = viewModelScope.launch {
-            if (silentAuto) {
-                _isLiveAutoSyncing.value = true
-            } else {
-                _syncState.value = OperationUiState.Loading("Menyinkronkan Threads & Threads-ku...")
-            }
+            var failure: String? = null
             try {
                 val result = repository.syncFromThreads(
-                    searchKeyword = customKeyword,
+                    searchKeyword = keyword,
                     focus = when {
+                        keyword != null -> null
                         _activeTab.value == AppTab.MAKAN -> SyncFocus.FOOD
                         _activeTab.value == AppTab.AI && _aiMode.value == AiMode.REFERRAL -> SyncFocus.CLAUDE_REFERRAL
                         else -> null
                     },
-                    onProgress = { msg ->
-                        if (!silentAuto) {
-                            _syncState.value = OperationUiState.Loading(msg)
-                        }
-                    }
+                    depth = depth,
+                    onProgress = { msg -> if (!isQuiet && ticket == syncTicket) _syncState.value = OperationUiState.Loading(msg) }
                 )
+                val now = System.currentTimeMillis()
                 result.onSuccess { outcome ->
-                    _syncState.value = OperationUiState.Idle
-                    _isLiveAutoSyncing.value = false
-                    _clockMillis.value = System.currentTimeMillis()
-                    if (!silentAuto) {
-                        _snackbarMessage.value = if (outcome.detectedPromos > 0) {
-                            "${outcome.detectedPromos} promo unik tampil (${outcome.diagnostic})."
-                        } else {
-                            "Diambil ${outcome.fetchedPosts} postingan (${outcome.diagnostic})."
-                        }
-                    }
-                }.onFailure { err ->
-                    _isLiveAutoSyncing.value = false
-                    if (!silentAuto) {
-                        _syncState.value = OperationUiState.Error(
-                            err.localizedMessage ?: "Gagal mengambil data Threads."
-                        )
-                    }
-                }
+                    if (keyword != null) lastOnlineSearch = keyword to now else if (depth == SyncDepth.FULL) lastFullSyncMillis = now
+                    _clockMillis.value = now
+                    if (!isQuiet) _snackbarMessage.value = syncMessage(outcome, keyword)
+                }.onFailure { err -> failure = err.localizedMessage ?: "Gagal mengambil data Threads." }
             } catch (e: CancellationException) {
-                if (silentAuto) {
-                    _isLiveAutoSyncing.value = false
-                } else if (_syncState.value is OperationUiState.Loading) {
-                    _syncState.value = OperationUiState.Idle
-                }
                 throw e
             } catch (t: Throwable) {
-                _isLiveAutoSyncing.value = false
-                if (!silentAuto) {
-                    _syncState.value = OperationUiState.Error(
-                        t.localizedMessage ?: "Terjadi kendala saat menyinkronkan Threads."
-                    )
+                failure = t.localizedMessage ?: "Terjadi kendala saat menyinkronkan Threads."
+            } finally {
+                // Hanya sinkronisasi terakhir yang boleh membereskan status; yang digantikan sudah tidak berhak.
+                if (ticket == syncTicket) {
+                    _isLiveAutoSyncing.value = false
+                    _isSearchingOnline.value = false
+                    _syncState.value = failure?.takeIf { !isQuiet }?.let { OperationUiState.Error(it) } ?: OperationUiState.Idle
                 }
             }
         }
+    }
+
+    private fun syncMessage(outcome: SyncOutcome, keyword: String?): String = when {
+        keyword != null && outcome.detectedPromos > 0 -> "${outcome.detectedPromos} hasil terbaru untuk \"${keyword.take(40)}\"."
+        keyword != null -> "Belum ada postingan baru yang cocok dengan \"${keyword.take(40)}\"."
+        outcome.newItems.isNotEmpty() -> "${outcome.newItems.size} postingan baru masuk."
+        outcome.detectedPromos > 0 -> "Sudah yang terbaru. ${outcome.detectedPromos} promo dicek ulang."
+        else -> "Diambil ${outcome.fetchedPosts} postingan (${outcome.diagnostic})."
     }
 
     fun analyzeManualInput(rawTextOrUrl: String, autoSave: Boolean) {
@@ -1154,37 +1244,9 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         items: List<PromoItem>,
         mode: SortMode,
         nowMillis: Long,
-        activePersonalHandle: String?
-    ): List<PromoItem> = Companion.sortFeedItems(items, mode, nowMillis, activePersonalHandle)
-
-    private fun matchesCityFilter(item: PromoItem, cityFilter: String): Boolean {
-        if (cityFilter == "Semua Kota") return true
-        val loc = "${item.kotaLokasi} ${item.namaMall}".lowercase()
-        if (loc.contains("indonesia") || loc.contains("semua cabang") || loc.contains("nasional")) {
-            return true
-        }
-        return when (cityFilter) {
-            "Tangerang & BSD" -> loc.contains("tangerang") || loc.contains("bsd") || loc.contains("serpong") || loc.contains("bintaro")
-            "Yogyakarta" -> loc.contains("yogyakarta") || loc.contains("jogja")
-            else -> loc.contains(cityFilter.lowercase())
-        }
-    }
-
-    private fun matchesExpandedQuery(item: PromoItem, expandedTerms: List<String>): Boolean {
-        if (expandedTerms.isEmpty()) return true
-        val searchable = buildString {
-            append(item.authorHandle).append(' ')
-            append(item.namaEvent).append(' ')
-            append(item.freeItem).append(' ')
-            append(item.ringkasan).append(' ')
-            append(item.namaMall).append(' ')
-            append(item.kotaLokasi).append(' ')
-            append(item.syaratKlaim.joinToString(" ")).append(' ')
-            append(item.tags.joinToString(" ")).append(' ')
-            append(item.detectedCapabilities.joinToString(" "))
-        }.lowercase()
-        return expandedTerms.any { term -> searchable.contains(term) }
-    }
+        activePersonalHandle: String?,
+        searchTiers: Map<String, Int> = emptyMap()
+    ): List<PromoItem> = Companion.sortFeedItems(items, mode, nowMillis, activePersonalHandle, searchTiers)
 
     private data class FilterParams(
         val tab: AppTab,
@@ -1199,11 +1261,34 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     private data class StatusParams(
         val loggedIn: Boolean,
         val autoSyncing: Boolean,
+        val searchingOnline: Boolean,
         val now: Long
     )
 
     companion object {
         private const val MAX_SHARED_TEXT_CHARS = 20_000
+
+        /** Pertanyaan pembuka chatbot: ringkasan yang terbaru dan masih berlaku dari tiap bagian. */
+        private const val OPENING_PROMPT = "Ringkas yang terbaru hari ini"
+
+        private const val STALE_ON_OPEN_MS = 60_000L
+        private const val FULL_SYNC_INTERVAL_MS = 10L * 60_000
+        private const val SEARCH_DEBOUNCE_MS = 1_200L
+        private const val SEARCH_REPEAT_MS = 3L * 60_000
+        private const val MIN_ONLINE_SEARCH_CHARS = 3
+        private const val CHAT_SEARCH_TIMEOUT_MS = 12_000L
+
+        private fun isPersonal(item: PromoItem, activePersonalHandle: String?): Boolean =
+            item.sourceChannel in MallHuntConstants.PERSONAL_CHANNELS ||
+                (activePersonalHandle != null && item.authorHandle.equals(activePersonalHandle, ignoreCase = true))
+
+        /** Yang masih berlaku dulu, lalu obrolan umum, terakhir yang habis atau tanggalnya sudah lewat. */
+        private fun shelf(item: PromoItem, todayWibIso: String, activePersonalHandle: String?): Int = when {
+            PromoPeriod.hasEnded(item, todayWibIso) -> 2
+            item.cachedSection == "SOSIAL" && !isPersonal(item, activePersonalHandle) -> 1
+            else -> 0
+        }
+
         fun engagementScore(item: PromoItem): Int {
             return item.likeCount.coerceAtLeast(0) +
                 (item.replyCount.coerceAtLeast(0) * 3) +
@@ -1214,39 +1299,29 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
             items: List<PromoItem>,
             mode: SortMode,
             nowMillis: Long = System.currentTimeMillis(),
-            activePersonalHandle: String? = null
+            activePersonalHandle: String? = null,
+            /** Tingkat kecocokan pencarian per id (0 paling cocok); kosong bila tidak sedang mencari. */
+            searchTiers: Map<String, Int> = emptyMap()
         ): List<PromoItem> {
-            return when (mode) {
-                SortMode.NEWEST -> items.sortedWith(
-                    compareBy<PromoItem> { item ->
-                        if (item.statusStok == StockStatus.HABIS || item.validityStatus == PromoValidityStatus.KEDALUWARSA) 1 else 0
-                    }.thenByDescending { it.eventTimestampMillis }
-                        .thenByDescending { engagementScore(it) }
-                )
+            val today = MallHuntConstants.currentWibDateIso(nowMillis)
+            val shelves = items.associate { it.id to shelf(it, today, activePersonalHandle) }
+            val base = compareBy<PromoItem>({ shelves.getValue(it.id) }, { searchTiers[it.id] ?: 0 })
+            val order = when (mode) {
+                SortMode.NEWEST -> base.thenByDescending { it.eventTimestampMillis }.thenByDescending { engagementScore(it) }
 
-                SortMode.MOST_ENGAGED -> items.sortedWith(
-                    compareBy<PromoItem> { item ->
-                        if (item.statusStok == StockStatus.HABIS || item.validityStatus == PromoValidityStatus.KEDALUWARSA) 1 else 0
-                    }.thenByDescending { engagementScore(it) }
-                        .thenByDescending { it.likeCount }
-                        .thenByDescending { it.replyCount }
-                        .thenByDescending { it.eventTimestampMillis }
-                )
+                SortMode.MOST_ENGAGED -> base.thenByDescending { engagementScore(it) }
+                    .thenByDescending { it.likeCount }
+                    .thenByDescending { it.replyCount }
+                    .thenByDescending { it.eventTimestampMillis }
 
-                SortMode.POPULAR_AND_NEWEST -> items.sortedWith(
-                    compareBy<PromoItem> { item ->
-                        if (item.statusStok == StockStatus.HABIS || item.validityStatus == PromoValidityStatus.KEDALUWARSA) 1 else 0
-                    }.thenByDescending { item ->
-                        val personalBoost = if (
-                            item.sourceChannel in setOf("PERSONAL_FEED", "MY_PROFILE", "FOLLOWING") ||
-                            (activePersonalHandle != null && item.authorHandle.equals(activePersonalHandle, ignoreCase = true))
-                        ) 2.5 else 0.0
-                        val ageMinutes = ((nowMillis - item.eventTimestampMillis).coerceAtLeast(0L) / 60_000.0)
-                        personalBoost + (ln(1.0 + engagementScore(item)) * 28.0) - (ageMinutes * 0.015)
-                    }.thenByDescending { engagementScore(it) }
-                        .thenByDescending { it.eventTimestampMillis }
-                )
+                SortMode.POPULAR_AND_NEWEST -> base.thenByDescending { item ->
+                    val personalBoost = if (isPersonal(item, activePersonalHandle)) 2.5 else 0.0
+                    val ageMinutes = ((nowMillis - item.eventTimestampMillis).coerceAtLeast(0L) / 60_000.0)
+                    personalBoost + (ln(1.0 + engagementScore(item)) * 28.0) - (ageMinutes * 0.015)
+                }.thenByDescending { engagementScore(it) }
+                    .thenByDescending { it.eventTimestampMillis }
             }
+            return items.sortedWith(order)
         }
     }
 }

@@ -379,6 +379,8 @@ internal fun ThreadsHeaderBar(
                             freeGuard.isBlocked(provider) -> "Dinonaktifkan otomatis (tanda berbayar)"
                             provider == AiProviderId.AI_9 && !freeGuard.firebaseNoBillingConfirmed ->
                                 "Terkunci: konfirmasi paket Spark di Pengaturan"
+                            provider == AiProviderId.AI_10 && !freeGuard.gateway.accepted ->
+                                "Belum dinyalakan di Pengaturan AI"
                             provider == AiProviderId.AUTO -> "Hanya AI gratis yang aktif"
                             else -> null
                         }

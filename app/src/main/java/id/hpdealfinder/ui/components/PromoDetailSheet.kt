@@ -32,11 +32,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.PromoDateParser
 import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.local.PromoItem
+import id.hpdealfinder.data.scraper.NewsFeed
 import id.hpdealfinder.ui.glasmio.GlasmioGroupedSection
 import id.hpdealfinder.ui.glasmio.GlasmioSectionDivider
 import id.hpdealfinder.ui.glasmio.GlasmioTheme
@@ -60,6 +62,7 @@ internal fun PromoDetailBody(
 ) {
     val semantic = LocalMallHuntColors.current
     val glassColors = GlasmioTheme.colors
+    val isNews = item.sourceChannel == NewsFeed.CHANNEL
     val context = LocalContext.current
     val tapHaptic = rememberTapHaptic()
     Column(
@@ -239,8 +242,10 @@ internal fun PromoDetailBody(
             GlasmioSectionDivider()
             DetailLine("Waktu Muncul", MallHuntConstants.formatExactAppearanceWib(item.eventTimestampMillis))
             GlasmioSectionDivider()
-            DetailLine("Interaksi Threads", "${item.likeCount} like · ${item.replyCount} balasan · ${item.repostCount} repost")
-            GlasmioSectionDivider()
+            if (!isNews) {
+                DetailLine("Interaksi Threads", "${item.likeCount} like · ${item.replyCount} balasan · ${item.repostCount} repost")
+                GlasmioSectionDivider()
+            }
             DetailLine("Periode Promo", "${item.periodeTeks} (Mulai: ${item.tanggalMulai} · Batas: ${item.tanggalBerakhir})")
             GlasmioSectionDivider()
             val daysLeft = PromoDateParser.daysUntil(item.tanggalBerakhir)
@@ -327,7 +332,7 @@ internal fun PromoDetailBody(
         val postLinks = item.sourceLinks.filter { it.url !in referralLinks }
         if (postLinks.isNotEmpty()) {
             Text(
-                text = "Buka Postingan Threads Asli (${postLinks.size})",
+                text = if (isNews) "Baca berita aslinya" else "Buka Postingan Threads Asli (${postLinks.size})",
                 style = MaterialTheme.typography.titleSmall,
                 color = glassColors.content
             )
@@ -337,7 +342,8 @@ internal fun PromoDetailBody(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        OutlinedButton(
+                        // Browser di dalam aplikasi hanya untuk Threads; berita dibuka di browser HP.
+                        if (!isNews) OutlinedButton(
                             onClick = { onOpenInAppThreads(src.url) },
                             shape = CircleShape,
                             modifier = Modifier
@@ -361,7 +367,7 @@ internal fun PromoDetailBody(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.size(6.dp))
-                            Text(text = "App Threads", maxLines = 1)
+                            Text(text = if (isNews) src.title.ifBlank { "Buka di browser" } else "App Threads", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

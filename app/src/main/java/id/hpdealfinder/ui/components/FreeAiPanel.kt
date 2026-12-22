@@ -49,6 +49,7 @@ import id.hpdealfinder.data.ai.FreeTierValidator
 import id.hpdealfinder.data.ai.FreeAiRecovery
 import id.hpdealfinder.data.ai.CostSignal
 import id.hpdealfinder.data.ai.FreeAiPolicy
+import id.hpdealfinder.data.ai.GatewayPolicy
 import id.hpdealfinder.data.ai.costRoute
 import id.hpdealfinder.ui.glasmio.GlasmioGroupedSection
 import id.hpdealfinder.ui.glasmio.GlasmioSectionDivider
@@ -81,7 +82,8 @@ internal fun providerBadge(
 ): ProviderBadge = when {
     guard.isBlocked(provider) -> ProviderBadge.BLOCKED
     provider.costRoute == CostRoute.FIREBASE_SPARK_ONLY && !guard.firebaseNoBillingConfirmed -> ProviderBadge.LOCKED
-    provider.costRoute == CostRoute.KEYLESS_NO_ACCOUNT && !FreeTierValidator.check(guard, provider, nowMillis).allowed ->
+    provider.costRoute == CostRoute.KEYLESS_GATEWAY && !guard.gateway.accepted -> ProviderBadge.LOCKED
+    provider.costRoute != CostRoute.FIREBASE_SPARK_ONLY && !FreeTierValidator.check(guard, provider, nowMillis).allowed ->
         ProviderBadge.UNVERIFIED
     nowMillis < FreeAiRecovery.readyAtMillis(guard, provider, nowMillis, 0L) -> ProviderBadge.RECOVERING
     else -> ProviderBadge.ACTIVE
@@ -108,7 +110,8 @@ fun FreeOnlyAiPanel(
     onConfirmFirebaseNoBilling: (Boolean) -> Unit,
     onReenableProvider: (AiProviderId) -> Unit,
     onCheckNow: () -> Unit,
-    nowMillis: Long = System.currentTimeMillis()
+    nowMillis: Long = System.currentTimeMillis(),
+    onGatewayChange: (Boolean) -> Unit = {}
 ) {
     val glassColors = GlasmioTheme.colors
     val remoteProviders = remember { AiProviderId.entries.filter { it.isRemote } }
@@ -166,9 +169,45 @@ fun FreeOnlyAiPanel(
         }
     }
 
+    // Izin gerbang Kilo: bawaannya mati, karena teksnya boleh dipakai penyedia untuk melatih model.
+    GlasmioGroupedSection(footer = GATEWAY_CONSENT_TEXT) {
+        val gateway = guard.gateway
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(text = "AI gratis Kilo", style = MaterialTheme.typography.titleSmall, color = glassColors.content)
+                Text(
+                    text = when {
+                        !gateway.accepted -> "Mati. Nyalakan supaya promo dirapikan dan chat dijawab AI."
+                        gateway.models.isEmpty() -> gateway.lastResult.ifBlank { "Menunggu daftar model gratis" }
+                        else -> "${gateway.models.size} model gratis · jam ini ${GatewayPolicy.callsThisHour(gateway, nowMillis)}/${GatewayPolicy.HOURLY_CAP} permintaan"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = glassColors.secondaryContent
+                )
+            }
+            GlasmioSwitch(
+                checked = gateway.accepted,
+                onCheckedChange = onGatewayChange,
+                contentDesc = "AI gratis Kilo",
+                modifier = Modifier.testTag("switch_free_gateway")
+            )
+        }
+    }
+
     // Mode AI
     GlasmioGroupedSection(
-        footer = "Auto hanya memakai AI yang berstatus Aktif. Maksimal 3 AI dicoba per postingan; yang kuotanya habis diistirahatkan, bukan diganti layanan berbayar."
+        footer = "Auto hanya memakai AI yang berstatus Aktif. Maksimal 3 AI dicoba per permintaan; yang kuotanya habis diistirahatkan, bukan diganti layanan berbayar."
     ) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -255,7 +294,7 @@ fun FreeOnlyAiPanel(
 
     // Deteksi perubahan katalog
     GlasmioGroupedSection(
-        footer = "Katalog model AI tanpa akun dicek otomatis tiap ${FreeAiPolicy.CATALOG_CHECK_INTERVAL_MS / 3_600_000} jam. " +
+        footer = "Katalog model AI tanpa akun (dan Kilo, bila dinyalakan) dicek otomatis tiap ${FreeAiPolicy.CATALOG_CHECK_INTERVAL_MS / 3_600_000} jam. " +
             "Model yang berubah jadi butuh tier/akun/bayar langsung dinonaktifkan."
     ) {
         Row(
@@ -374,7 +413,8 @@ private fun ProviderStatusRow(
     )
     val subtitle = when (badge) {
         ProviderBadge.ACTIVE -> provider.costRoute?.label.orEmpty()
-        ProviderBadge.LOCKED -> "Terkunci sampai paket Spark dikonfirmasi"
+        ProviderBadge.LOCKED ->
+            if (provider.costRoute == CostRoute.KEYLESS_GATEWAY) "Nyalakan sakelar AI gratis Kilo di atas" else "Terkunci sampai paket Spark dikonfirmasi"
         ProviderBadge.UNVERIFIED -> FreeTierValidator.check(guard, provider, nowMillis).reason
         ProviderBadge.RECOVERING -> {
             val health = guard.healthFor(provider)

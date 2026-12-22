@@ -7,6 +7,7 @@ import id.hpdealfinder.data.ai.AiProviderId
 import id.hpdealfinder.data.ai.FreeAiGuardState
 import id.hpdealfinder.data.ai.FreeAiRouter
 import id.hpdealfinder.data.ai.LocalClassificationResult
+import id.hpdealfinder.data.ai.PromoReader
 import id.hpdealfinder.data.scraper.RawThreadPost
 import id.hpdealfinder.data.scraper.ThreadsScraperService
 import id.hpdealfinder.notify.PromoNotifier
@@ -46,7 +47,7 @@ class AiAndScraperParsingTest {
 
     @Test
     fun parserAcceptsDirectJson() {
-        val json = router.parseJsonFromModelBody("""{"nama_event":"Kopi Gratis","free_item":"1 cup"}""")
+        val json = PromoReader.parse("""{"nama_event":"Kopi Gratis","free_item":"1 cup"}""", 1)[1]
         assertNotNull(json)
         assertEquals("Kopi Gratis", json!!.optString("nama_event"))
     }
@@ -54,17 +55,17 @@ class AiAndScraperParsingTest {
     @Test
     fun parserUnwrapsOpenAiChoicesWithMarkdown() {
         val body = """{"choices":[{"message":{"content":"```json\n{\"nama_event\":\"Bazaar\",\"kategori\":\"Event\"}\n```"}}]}"""
-        val json = router.parseJsonFromModelBody(body)
+        val json = PromoReader.parse(body, 1)[1]
         assertNotNull(json)
         assertEquals("Bazaar", json!!.optString("nama_event"))
     }
 
     @Test
     fun parserRejectsErrorObjectsAndEmptyBodies() {
-        assertNull(router.parseJsonFromModelBody("""{"error":"Rate limit exceeded"}"""))
-        assertNull(router.parseJsonFromModelBody(""))
-        assertNull(router.parseJsonFromModelBody("maaf server sibuk"))
-        assertNull(router.parseJsonFromModelBody("""{"choices":[{"message":{"content":"tidak ada promo"}}]}"""))
+        assertTrue(PromoReader.parse("""{"error":"Rate limit exceeded"}""", 1).isEmpty())
+        assertTrue(PromoReader.parse("", 1).isEmpty())
+        assertTrue(PromoReader.parse("maaf server sibuk", 1).isEmpty())
+        assertTrue(PromoReader.parse("""{"choices":[{"message":{"content":"tidak ada promo"}}]}""", 1).isEmpty())
     }
 
     @Test

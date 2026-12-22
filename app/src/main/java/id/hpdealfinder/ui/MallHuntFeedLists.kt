@@ -9,6 +9,7 @@ import id.hpdealfinder.ui.discover.QuickAction
 import id.hpdealfinder.ui.discover.QuickActionRow
 import id.hpdealfinder.ui.discover.SpotlightCarousel
 import id.hpdealfinder.ui.discover.pickSpotlight
+import id.hpdealfinder.ui.components.FreeAiOfferCard
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -251,8 +252,17 @@ internal fun RadarFeedList(
     listState: LazyListState = rememberLazyListState(),
     /** Id tujuan gulir sekali jalan (yang pertama ditemukan dipakai); kosong = tidak ada. */
     scrollTo: List<String> = emptyList(),
-    onScrolled: () -> Unit = {}
+    onScrolled: () -> Unit = {},
+    /** Isi kotak cari; kosong = tidak sedang mencari. */
+    searchQuery: String = "",
+    isSearchingOnline: Boolean = false,
+    searchIsPartial: Boolean = false,
+    onClearSearch: () -> Unit = {},
+    showFreeAiOffer: Boolean = false,
+    onAcceptFreeAi: () -> Unit = {},
+    onDismissFreeAi: () -> Unit = {}
 ) {
+    val isSearch = searchQuery.isNotBlank()
     val isReferral = activeTab == AppTab.AI && aiMode == AiMode.REFERRAL
     val semantic = LocalMallHuntColors.current
     val emptyTitle = when (activeTab) {
@@ -267,7 +277,7 @@ internal fun RadarFeedList(
         AppTab.SAVED -> "Belum ada ringkasan tersimpan"
     }
 
-    if (items.isEmpty() && isSyncing && activeTab != AppTab.SAVED) {
+    if (items.isEmpty() && (isSyncing || isSearchingOnline) && activeTab != AppTab.SAVED) {
         // Kerangka kartu berkilau selama data pertama diambil, bukan layar kosong statis.
         LazyColumn(
             contentPadding = PaddingValues(top = topContentPadding, bottom = bottomContentPadding),
@@ -280,6 +290,22 @@ internal fun RadarFeedList(
                 PromoCardSkeleton()
             }
         }
+        return
+    }
+
+    if (items.isEmpty() && isSearch) {
+        EmptyStateView(
+            title = "Belum ada hasil untuk \"${searchQuery.trim().take(40)}\"",
+            subtitle = "Sudah dicari di HP dan di Threads. Coba kata yang lebih pendek, misalnya nama mereknya saja, " +
+                "atau buka tab Semua dan matikan filter.",
+            actionLabel = "Cari lagi",
+            secondaryActionLabel = "Hapus pencarian",
+            onActionClick = onSyncClick,
+            onSecondaryActionClick = onClearSearch,
+            topPadding = topContentPadding,
+            bottomPadding = bottomContentPadding,
+            modifier = Modifier.fillMaxSize().testTag("search_empty")
+        )
         return
     }
 
@@ -317,7 +343,7 @@ internal fun RadarFeedList(
     val spotlight = remember(items, showSpotlight) { if (showSpotlight) pickSpotlight(items) else emptyList() }
 
     // Baris sebelum kartu pertama: pintasan, info referral, korsel, dan ringkasan urutan.
-    val headerRows = 1 + listOf(quickActions.isNotEmpty(), isReferral, spotlight.size >= 3).count { it }
+    val headerRows = 1 + listOf(showFreeAiOffer, quickActions.isNotEmpty(), isReferral, spotlight.size >= 3, searchIsPartial).count { it }
     ScrollToArticle(scrollTo, items, headerRows, listState, onScrolled)
 
     LazyColumn(
@@ -325,6 +351,11 @@ internal fun RadarFeedList(
         contentPadding = PaddingValues(top = topContentPadding + 12.dp, bottom = bottomContentPadding),
         modifier = Modifier.fillMaxSize()
     ) {
+        if (showFreeAiOffer) {
+            item(key = "free_ai_offer", contentType = "free_ai_offer") {
+                FreeAiOfferCard(onAcceptFreeAi, onDismissFreeAi, modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp))
+            }
+        }
         if (quickActions.isNotEmpty()) {
             item(key = "quick_actions", contentType = "quick_actions") {
                 QuickActionRow(quickActions, modifier = Modifier.padding(bottom = 18.dp))
@@ -341,6 +372,16 @@ internal fun RadarFeedList(
                 SpotlightCarousel(spotlight, onOpen = onCardClick, modifier = Modifier.padding(bottom = 14.dp))
             }
         }
+        if (searchIsPartial) {
+            item(key = "search_partial", contentType = "notice") {
+                Text(
+                    text = "Tidak ada yang cocok dengan semua katanya. Ini yang paling mendekati.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp).testTag("search_partial_hint")
+                )
+            }
+        }
         item(key = "sort_summary_header", contentType = "header") {
             val headerIcon = when {
                 activeTab == AppTab.AI -> MhIcons.AutoAwesome
@@ -352,7 +393,9 @@ internal fun RadarFeedList(
                 sortMode == SortMode.NEWEST -> MaterialTheme.colorScheme.onSurface
                 else -> semantic.likeRed
             }
-            val headerLabel = if (isReferral) {
+            val headerLabel = if (isSearch) {
+                if (isSearchingOnline) "Mencari yang terbaru di Threads..." else "Hasil pencarian •"
+            } else if (isReferral) {
                 "${sortMode.label} •"
             } else if (activeTab == AppTab.AI) {
                 "AI Muncul di Waktu Ini · ${MallHuntConstants.formatClockWib(nowMillis)} WIB ·"
@@ -380,6 +423,7 @@ internal fun RadarFeedList(
                 AnimatedCount(
                     value = items.size,
                     suffix = when {
+                        isSearch -> " postingan"
                         isReferral -> " link referral"
                         activeTab == AppTab.AI -> " info AI"
                         activeTab == AppTab.MAKAN -> " promo makan"

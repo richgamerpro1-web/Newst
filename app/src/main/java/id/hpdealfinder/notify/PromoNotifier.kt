@@ -14,8 +14,11 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import id.hpdealfinder.MainActivity
 import id.hpdealfinder.R
-import id.hpdealfinder.data.PromoValidityStatus
+import id.hpdealfinder.data.MallHuntConstants
+import id.hpdealfinder.data.Places
+import id.hpdealfinder.data.PromoPeriod
 import id.hpdealfinder.data.local.PromoItem
+import id.hpdealfinder.data.scraper.NewsFeed
 
 /**
  * Notifikasi lokal MallHunt AI: promo baru dari sinkronisasi latar belakang dan
@@ -62,25 +65,18 @@ object PromoNotifier {
         return NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 
-    /** Pilih item yang pantas dikabari: bagian Mall/Promo/Gratisan, belum kedaluwarsa, cocok kota. */
+    /** Pilih item yang pantas dikabari: bagian Mall/Promo/Gratisan, belum berakhir, cocok kota. Berita tidak ikut. */
     fun selectNotifiable(items: List<PromoItem>, selectedCity: String): List<PromoItem> {
+        val today = MallHuntConstants.currentWibDateIso()
         return items
-            .filter { it.cachedSection in NOTIFIABLE_SECTIONS }
-            .filter { it.validityStatus != PromoValidityStatus.KEDALUWARSA }
+            .filter { it.cachedSection in NOTIFIABLE_SECTIONS && it.sourceChannel != NewsFeed.CHANNEL }
+            .filterNot { PromoPeriod.hasEnded(it, today) }
             .filter { matchesCity(it, selectedCity) }
             .sortedByDescending { it.relevanceScore * 10 + it.likeCount }
     }
 
-    internal fun matchesCity(item: PromoItem, selectedCity: String): Boolean {
-        if (selectedCity.isBlank() || selectedCity == "Semua Kota") return true
-        val loc = "${item.kotaLokasi} ${item.namaMall}".lowercase()
-        if (loc.contains("indonesia") || loc.contains("nasional") || loc.contains("semua cabang")) return true
-        return when (selectedCity) {
-            "Tangerang & BSD" -> listOf("tangerang", "bsd", "serpong", "bintaro").any { loc.contains(it) }
-            "Yogyakarta" -> loc.contains("yogyakarta") || loc.contains("jogja")
-            else -> loc.contains(selectedCity.lowercase())
-        }
-    }
+    internal fun matchesCity(item: PromoItem, selectedCity: String): Boolean =
+        Places.matchesFilter(item.kotaLokasi, item.namaMall, selectedCity)
 
     @SuppressLint("MissingPermission")
     fun notifyNewPromos(context: Context, items: List<PromoItem>) {

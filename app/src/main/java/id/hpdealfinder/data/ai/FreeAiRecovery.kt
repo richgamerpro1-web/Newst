@@ -58,6 +58,7 @@ object FreeTierValidator {
                     TierCheck(false, "Batas aman harian Firebase tercapai, pulih tengah malam Pasifik")
                 else -> TierCheck.OK
             }
+            CostRoute.KEYLESS_GATEWAY -> GatewayPolicy.check(state.gateway, nowMillis)
             CostRoute.KEYLESS_NO_ACCOUNT -> {
                 val fingerprint = state.catalogFingerprints[provider.modelId]
                 when {
@@ -166,6 +167,7 @@ object FreeAiRecovery {
         var at = state.healthFor(provider).retryAtMillis
         when (provider.costRoute) {
             CostRoute.KEYLESS_NO_ACCOUNT -> at = maxOf(at, keylessGateAtMillis)
+            CostRoute.KEYLESS_GATEWAY -> at = maxOf(at, GatewayPolicy.readyAtMillis(state.gateway, nowMillis))
             CostRoute.FIREBASE_SPARK_ONLY ->
                 if (FreeAiPolicy.firebaseCallsUsedToday(state, nowMillis) >= FreeAiPolicy.FIREBASE_DAILY_CAP) {
                     at = maxOf(at, FreeAiPolicy.nextPacificMidnightMillis(nowMillis))

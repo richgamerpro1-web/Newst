@@ -32,8 +32,13 @@ private const val LEGACY_HANDLES_V2 =
 private const val LEGACY_HANDLES_V3 =
     "katalogpromosi, uniqloindonesia, jktfoodbang, kotakasablanka, gandariacity, mallofindonesia, tunjungan_plaza, pondokindahmall.id, eventjakarta, chatimeindo, fore.coffee, kopikenangan.id, sociolla, guardian_id, watsonsindo, minisoindo, alfamart"
 
-const val DEFAULT_THREADS_HANDLES_CSV =
+private const val LEGACY_HANDLES_V4 =
     "katalogpromosi, uniqloindonesia, jktfoodbang, kotakasablanka, gandariacity, mallofindonesia, tunjungan_plaza, pondokindahmall.id, eventjakarta, chatimeindo, fore.coffee, kopikenangan.id, sociolla, guardian_id, watsonsindo, minisoindo, alfamart, folkative, openai, google"
+private val LEGACY_HANDLES = setOf(LEGACY_HANDLES_V1, LEGACY_HANDLES_V2, LEGACY_HANDLES_V3, LEGACY_HANDLES_V4)
+
+/** Hanya akun yang masih rutin memposting promo atau pengumuman (dicek 22 Desember 2026). */
+const val DEFAULT_THREADS_HANDLES_CSV =
+    "katalogpromosi, uniqloindonesia, alfamart, indomaret, mcdonaldsid, kfcindonesia, kotakasablanka, gandariacity, mallofindonesia, tunjungan_plaza, pondokindahmall.id, centralparkmall, aeonmallbsdcity, chatimeindo, fore.coffee, kopikenangan.id, jcoindonesia, cgv.id, sociolla, minisoindo, hypermart_id, gojekindonesia, grabid, openai, google"
 
 @Serializable
 data class ThreadsAccountProfile(
@@ -155,8 +160,7 @@ class UserPrefsRepository(private val context: Context) : FreeAiGuardStore {
     val prefsFlow: Flow<UserPrefs> = context.mallHuntPrefs.data.map { prefs ->
         val rawHandles = prefs[Keys.MONITORED_HANDLES]?.trim().orEmpty()
         val effectiveHandles = when {
-            rawHandles.isEmpty() || rawHandles == LEGACY_HANDLES_V1 || rawHandles == LEGACY_HANDLES_V2 || rawHandles == LEGACY_HANDLES_V3 ->
-                DEFAULT_THREADS_HANDLES_CSV
+            rawHandles.isEmpty() || rawHandles in LEGACY_HANDLES -> DEFAULT_THREADS_HANDLES_CSV
             else -> rawHandles
         }
         val accounts = runCatching {
