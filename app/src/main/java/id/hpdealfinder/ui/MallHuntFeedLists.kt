@@ -2,9 +2,13 @@ package id.hpdealfinder.ui
 
 import id.hpdealfinder.ui.icons.MhIcons
 
-import id.hpdealfinder.ui.pixel.ChristmasParallaxScene
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import id.hpdealfinder.ui.discover.PixelFx
+import id.hpdealfinder.ui.discover.PixelFxId
+import id.hpdealfinder.ui.discover.QuickAction
+import id.hpdealfinder.ui.discover.QuickActionRow
+import id.hpdealfinder.ui.discover.SpotlightCarousel
+import id.hpdealfinder.ui.discover.pickSpotlight
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -84,6 +88,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -231,7 +237,11 @@ internal fun RadarFeedList(
     onUpdateStock: (PromoItem, StockStatus) -> Unit,
     onOpenSource: (String) -> Unit,
     /** Bila diisi, tiap kartu melaporkan posisinya (dipakai Black Widow dari panggung hero untuk memindai kartu). */
-    cardRegistry: FeedCardRegistry? = null
+    cardRegistry: FeedCardRegistry? = null,
+    /** Pintasan fitur di puncak feed; kosong = tidak ditampilkan. */
+    quickActions: List<QuickAction> = emptyList(),
+    /** Korsel "Paling panas"; dimatikan saat mencari supaya hasil langsung terlihat. */
+    showSpotlight: Boolean = false
 ) {
     val semantic = LocalMallHuntColors.current
     val emptyTitle = when (activeTab) {
@@ -254,7 +264,6 @@ internal fun RadarFeedList(
         ) {
             items(count = 4, key = { "skeleton_$it" }) {
                 PromoCardSkeleton()
-                HorizontalDivider(color = semantic.hairline, thickness = 0.6.dp)
             }
         }
         return
@@ -270,18 +279,31 @@ internal fun RadarFeedList(
             onSecondaryActionClick = onThreadsLoginClick,
             topPadding = topContentPadding,
             bottomPadding = bottomContentPadding,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            fxId = if (activeTab == AppTab.AI) PixelFxId.HOLOGRAM else PixelFxId.GEM
         )
         return
     }
 
     // ID yang sudah pernah tampil, agar animasi masuk tidak diulang saat scroll.
     val seenIds = remember { mutableSetOf<String>() }
+    val spotlight = remember(items, showSpotlight) { if (showSpotlight) pickSpotlight(items) else emptyList() }
 
     LazyColumn(
-        contentPadding = PaddingValues(top = topContentPadding, bottom = bottomContentPadding),
+        contentPadding = PaddingValues(top = topContentPadding + 12.dp, bottom = bottomContentPadding),
         modifier = Modifier.fillMaxSize()
     ) {
+        if (quickActions.isNotEmpty()) {
+            item(key = "quick_actions", contentType = "quick_actions") {
+                QuickActionRow(quickActions, modifier = Modifier.padding(bottom = 18.dp))
+            }
+        }
+        // Satu-dua promo tidak perlu disorot dua kali; korsel baru berguna saat daftarnya panjang.
+        if (spotlight.size >= 3) {
+            item(key = "spotlight", contentType = "spotlight") {
+                SpotlightCarousel(spotlight, onOpen = onCardClick, modifier = Modifier.padding(bottom = 14.dp))
+            }
+        }
         item(key = "sort_summary_header", contentType = "header") {
             val headerIcon = when {
                 activeTab == AppTab.AI -> MhIcons.AutoAwesome
@@ -303,7 +325,7 @@ internal fun RadarFeedList(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .padding(horizontal = 18.dp, vertical = 8.dp)
             ) {
                 Icon(
                     imageVector = headerIcon,
@@ -323,7 +345,6 @@ internal fun RadarFeedList(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            HorizontalDivider(color = semantic.hairline, thickness = 0.6.dp)
         }
 
         itemsIndexed(
@@ -385,7 +406,8 @@ internal fun SavedSummaryList(
             onSecondaryActionClick = {},
             topPadding = topContentPadding,
             bottomPadding = bottomContentPadding,
-            modifier = modifier
+            modifier = modifier,
+            fxId = PixelFxId.CAMPFIRE
         )
         return
     }
@@ -447,7 +469,8 @@ internal fun EmptyStateView(
     onSecondaryActionClick: () -> Unit,
     topPadding: Dp = 0.dp,
     bottomPadding: Dp = 0.dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fxId: String = PixelFxId.GEM
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val visibleHeight = maxHeight
@@ -466,17 +489,23 @@ internal fun EmptyStateView(
             // ilustrasi mengecil atau disembunyikan supaya tombol aksi tidak tertutup.
             val freeHeight = visibleHeight - topPadding - bottomPadding
             if (freeHeight >= 300.dp) {
-                val sceneHeight = if (freeHeight >= 440.dp) 128.dp else 84.dp
-                ChristmasParallaxScene(
+                val sceneHeight = if (freeHeight >= 440.dp) 144.dp else 92.dp
+                // Cahaya efek pixel dibuat untuk latar gelap, jadi selalu diberi panggung malam sendiri.
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(width = sceneHeight * 1.5f, height = sceneHeight)
-                        .semantics { contentDescription = "Ilustrasi kado Natal dengan salju turun" }
-                )
+                        .size(sceneHeight)
+                        .clip(RoundedCornerShape(sceneHeight * 0.3f))
+                        .background(Brush.verticalGradient(listOf(Color(0xFF1B1F33), Color(0xFF0A0B12))))
+                        .clearAndSetSemantics { }
+                ) {
+                    PixelFx(id = fxId, modifier = Modifier.fillMaxSize())
+                }
             }
             Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center
             )

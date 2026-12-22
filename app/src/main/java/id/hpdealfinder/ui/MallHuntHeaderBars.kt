@@ -114,6 +114,13 @@ import id.hpdealfinder.ui.glasmio.GlasmioSegmentedControl
 import id.hpdealfinder.ui.glasmio.GlasmioTheme
 import id.hpdealfinder.ui.glasmio.glasmioGlassSurface
 import id.hpdealfinder.ui.theme.LocalMallHuntColors
+import id.hpdealfinder.ui.discover.CategoryStyles
+import id.hpdealfinder.ui.motion.MotionTokens
+import id.hpdealfinder.ui.motion.spinning
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 
 // Header Threads & status model lokal (dipisah dari MallHuntApp.kt agar mudah dirawat).
 
@@ -145,9 +152,9 @@ internal fun ThreadsHeaderBar(
     val sectionTitle = when (state.activeTab) {
         AppTab.ALL -> "Media Sosial"
         AppTab.MALL -> "Event Mall"
-        AppTab.PROMO -> "Promo & Disc"
+        AppTab.PROMO -> "Promo"
         AppTab.GRATISAN -> "Gratisan"
-        AppTab.AI -> "AI Muncul Saat Ini"
+        AppTab.AI -> "Info AI"
         AppTab.SAVED -> "Tersimpan"
     }
 
@@ -194,23 +201,29 @@ internal fun ThreadsHeaderBar(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = glassColors.content,
-                    modifier = Modifier.size(34.dp)
+                val tabStyle = CategoryStyles.of(state.activeTab)
+                val emblemStart by animateColorAsState(tabStyle.start, tween(MotionTokens.DURATION_LONG), label = "emblemA")
+                val emblemEnd by animateColorAsState(tabStyle.end, tween(MotionTokens.DURATION_LONG), label = "emblemB")
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(15.dp))
+                        .drawBehind { drawRect(Brush.linearGradient(listOf(emblemStart, emblemEnd))) }
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "@",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                            color = MaterialTheme.colorScheme.background
-                        )
-                    }
+                    Icon(
+                        imageVector = tabStyle.icon,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier
+                            .size(23.dp)
+                            .popOnChange(state.activeTab)
+                    )
                 }
                 Column {
                     Text(
                         text = sectionTitle,
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
                         color = glassColors.content,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -236,21 +249,16 @@ internal fun ThreadsHeaderBar(
                         prominent = true,
                         tintColor = glassColors.accent,
                         modifier = Modifier
-                            .height(36.dp)
+                            .size(44.dp)
                             .testTag("btn_sync_ai")
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = MhIcons.Refresh,
-                                contentDescription = "Sync Promo Threads",
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text("Sync", style = MaterialTheme.typography.labelLarge)
-                        }
+                        Icon(
+                            imageVector = MhIcons.Refresh,
+                            contentDescription = "Sync Promo Threads",
+                            modifier = Modifier
+                                .size(20.dp)
+                                .spinning(isSyncing)
+                        )
                     }
                 }
 

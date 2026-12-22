@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,10 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,8 +51,15 @@ import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.PromoValidityStatus
 import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.local.PromoItem
+import id.hpdealfinder.ui.discover.CategoryStyles
+import id.hpdealfinder.ui.discover.DealTicket
+import id.hpdealfinder.ui.discover.deadlineLabel
+import id.hpdealfinder.ui.discover.dealTemperature
 import id.hpdealfinder.ui.theme.LocalMallHuntColors
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
 
+private val CARD_SHADOW = Color(0x29101533)
 private val PERSONAL_CHANNELS = setOf("PERSONAL_FEED", "MY_PROFILE", "FOLLOWING")
 private val SOCIAL_MALL_NAMES = setOf("Threads", "X (Twitter)", "Instagram", "TikTok", "Media Sosial")
 
@@ -93,115 +96,77 @@ fun PromoCard(
     val isGeneralSocialCard = item.kategori == KategoriPromo.SOSIAL || item.cachedSection == "SOSIAL"
     val tapHaptic = rememberTapHaptic()
 
+    val categoryStyle = remember(item) { CategoryStyles.of(item) }
+    val cardShape = RoundedCornerShape(28.dp)
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 12.dp, vertical = 7.dp)
+            .shadow(elevation = 10.dp, shape = cardShape, ambientColor = CARD_SHADOW, spotColor = CARD_SHADOW)
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, semantic.hairline.copy(alpha = 0.7f), cardShape)
             .clickable(onClickLabel = "Buka detail promo", onClick = onCardClick)
             .alpha(if (isSoldOut) 0.72f else 1f)
             .testTag("promo_card_${item.id}")
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .drawWithCache {
-                    val spineX = 35.dp.toPx()
-                    val startY = 60.dp.toPx()
-                    val endY = size.height - 14.dp.toPx()
-                    val strokeW = 2.dp.toPx()
-                    val spineColor = semantic.spineLine
-                    val hasSpine = endY > startY + 8.dp.toPx()
-                    onDrawBehind {
-                        if (hasSpine) {
-                            drawLine(
-                                color = spineColor,
-                                start = Offset(spineX, startY),
-                                end = Offset(spineX, endY),
-                                strokeWidth = strokeW,
-                                cap = StrokeCap.Round
-                            )
-                        }
-                    }
-                }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Left Threads Avatar Column
-            Box(
-                contentAlignment = Alignment.TopCenter,
-                modifier = Modifier.width(38.dp)
-            ) {
-                ThreadsAuthorAvatar(
-                    avatarUrl = item.authorAvatarUrl,
-                    handle = item.authorHandle,
-                    size = 38.dp
-                )
-            }
-
-            // Right Content Column (Threads Post Anatomy + MyDealz Temperature)
             Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // 1. Threads Author Header: username + verified + Threads trending yellow marker + MyDealz temp
+                // 1. Pengirim: avatar, nama, waktu, simpan
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
+                    ThreadsAuthorAvatar(
+                        avatarUrl = item.authorAvatarUrl,
+                        handle = item.authorHandle,
+                        size = 38.dp
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Text(
+                                text = item.authorHandle.removePrefix("@").ifBlank { "threads" },
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            if (item.isAuthorVerified) {
+                                Icon(
+                                    imageVector = MhIcons.VerifiedFilled,
+                                    contentDescription = "Terverifikasi",
+                                    tint = semantic.verifiedBlue,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                            if (isFresh) {
+                                PillBadge(
+                                    text = "Baru",
+                                    bgColor = semantic.trendingBg,
+                                    textColor = semantic.trendingText,
+                                    modifier = Modifier.attentionPulse()
+                                )
+                            }
+                        }
                         Text(
-                            text = item.authorHandle.removePrefix("@").ifBlank { "threads" },
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (item.isAuthorVerified) {
-                            Icon(
-                                imageVector = MhIcons.VerifiedFilled,
-                                contentDescription = "Terverifikasi",
-                                tint = semantic.verifiedBlue,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                        if (isAiCard) {
-                            PillBadge(
-                                text = "AI · $wibClockOnly",
-                                bgColor = semantic.reviewBg,
-                                textColor = semantic.reviewText
-                            )
-                        } else if (isPersonalChannel) {
-                            PillBadge(
-                                text = "Threads-ku",
-                                bgColor = semantic.reviewBg,
-                                textColor = semantic.reviewText
-                            )
-                        }
-                        if (isFresh) {
-                            // Signature Threads DESIGN.md Yellow Trending Marker (#FAEA4E / #002A06)
-                            PillBadge(
-                                text = "Baru",
-                                bgColor = semantic.trendingBg,
-                                textColor = semantic.trendingText,
-                                modifier = Modifier.attentionPulse()
-                            )
-                        }
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = shortRelTime,
+                            text = when {
+                                isAiCard -> "$shortRelTime · AI · $wibClockOnly"
+                                isPersonalChannel -> "$shortRelTime · Threads-ku"
+                                else -> shortRelTime
+                            },
                             style = MaterialTheme.typography.bodySmall.tabularNumbers(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
                         )
+                    }
                         if (isSavedTab && onDeleteSaved != null) {
                             IconButton(
                                 onClick = {
@@ -251,70 +216,39 @@ fun PromoCard(
                                 )
                             }
                         }
-                    }
                 }
 
-                // 2. Post Title & Caption
-                Text(
-                    text = item.namaEvent,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                if (item.ringkasan.isNotBlank() && !item.ringkasan.equals(item.namaEvent, ignoreCase = true)) {
+                // 2. Judul & ringkasan
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(
-                        text = item.ringkasan,
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = item.namaEvent,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 3,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                }
-
-                // 3. Benefit / AI Appearance / Social Post Callout Pill
-                val calloutBg = when {
-                    isAiCard -> semantic.reviewBg
-                    isGeneralSocialCard -> MaterialTheme.colorScheme.surfaceVariant
-                    else -> semantic.freeBg
-                }
-                val calloutFg = when {
-                    isAiCard -> semantic.reviewText
-                    isGeneralSocialCard -> MaterialTheme.colorScheme.onSurfaceVariant
-                    else -> semantic.freeText
-                }
-                val calloutIcon = when {
-                    isAiCard -> MhIcons.AutoAwesome
-                    isGeneralSocialCard -> MhIcons.Public
-                    else -> MhIcons.CardGiftcard
-                }
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = calloutBg,
-                    border = BorderStroke(0.6.dp, calloutFg.copy(alpha = 0.22f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = calloutIcon,
-                            contentDescription = "Info Postingan",
-                            tint = calloutFg,
-                            modifier = Modifier.size(16.dp)
-                        )
+                    if (item.ringkasan.isNotBlank() && !item.ringkasan.equals(item.namaEvent, ignoreCase = true)) {
                         Text(
-                            text = item.freeItem,
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = calloutFg,
-                            maxLines = 2,
+                            text = item.ringkasan,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 3,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
+
+                // 3. Tiket benefit + sisa hari
+                DealTicket(
+                    benefit = item.freeItem,
+                    style = categoryStyle,
+                    caption = when {
+                        isAiCard -> "Info AI"
+                        isGeneralSocialCard -> "Sorotan"
+                        else -> "Yang kamu dapat"
+                    },
+                    deadline = remember(item.tanggalBerakhir) { deadlineLabel(item) }
+                )
 
                 // 4. Threads Media (Photo / Carousel / Video Player)
                 if (item.imageUrls.isNotEmpty() || !item.videoUrl.isNullOrBlank()) {
@@ -345,17 +279,31 @@ fun PromoCard(
                     }
                 }
 
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = MhIcons.LocationOn,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "${item.namaMall} · ${item.kotaLokasi}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
                 // 6. MyDealz Deal Temperature + Location + Effort + Validity Pills
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     DealTemperatureBadge(item = item)
-                    PillBadge(
-                        text = "${item.namaMall} • ${item.kotaLokasi}",
-                        bgColor = MaterialTheme.colorScheme.surfaceVariant,
-                        textColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                     EffortBadge(item.effortLevel)
                     StockBadge(item.statusStok)
                 }
@@ -457,9 +405,6 @@ fun PromoCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-        }
-
-        HorizontalDivider(color = semantic.hairline, thickness = 0.6.dp)
     }
 }
 
@@ -469,10 +414,7 @@ fun PromoCard(
 @Composable
 fun DealTemperatureBadge(item: PromoItem) {
     val semantic = LocalMallHuntColors.current
-    val engagement = item.likeCount + (item.replyCount * 3) + (item.repostCount * 2)
-    val tempScore = engagement +
-        (item.relevanceScore / 5) +
-        (if (item.effortLevel == EffortLevel.GRATIS_MURNI) 25 else 0)
+    val tempScore = dealTemperature(item)
 
     val (label, bg, fg, isHot) = when {
         item.statusStok == StockStatus.HABIS || item.validityStatus == PromoValidityStatus.KEDALUWARSA ->

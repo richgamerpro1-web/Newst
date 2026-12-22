@@ -34,16 +34,16 @@ val MallHuntTypography = Typography(
     headlineLarge = TextStyle(
         fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 30.sp,
-        lineHeight = 36.sp,
-        letterSpacing = (-0.4).sp
+        fontSize = 32.sp,
+        lineHeight = 37.sp,
+        letterSpacing = (-0.9).sp
     ),
     headlineSmall = TextStyle(
         fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = (-0.3).sp
+        fontSize = 25.sp,
+        lineHeight = 31.sp,
+        letterSpacing = (-0.6).sp
     ),
     titleLarge = TextStyle(
         fontFamily = DisplayFontFamily,

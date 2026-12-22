@@ -18,6 +18,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -187,8 +188,11 @@ fun PromoCardSkeleton(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 12.dp, vertical = 7.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(
@@ -204,7 +208,7 @@ fun PromoCardSkeleton(modifier: Modifier = Modifier) {
         }
         SkeletonBar(width = null, height = 14.dp)
         SkeletonBar(width = 240.dp, height = 14.dp)
-        SkeletonBar(width = null, height = 120.dp)
+        SkeletonBar(width = null, height = 66.dp, modifier = Modifier.clip(RoundedCornerShape(18.dp)))
     }
 }
 

@@ -46,6 +46,10 @@ import id.hpdealfinder.ui.glasmio.GlasmioGroupedSection
 import id.hpdealfinder.ui.glasmio.GlasmioSectionDivider
 import id.hpdealfinder.ui.glasmio.GlasmioTheme
 import id.hpdealfinder.ui.theme.LocalMallHuntColors
+import id.hpdealfinder.ui.discover.CategoryStyles
+import id.hpdealfinder.ui.discover.DealTicket
+import id.hpdealfinder.ui.discover.deadlineLabel
+import androidx.compose.runtime.remember
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -101,7 +105,7 @@ fun PromoDetailSheet(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PromoDetailBody(
+internal fun PromoDetailBody(
     item: PromoItem,
     onToggleSave: () -> Unit,
     onDeleteSaved: () -> Unit,
@@ -184,40 +188,16 @@ private fun PromoDetailBody(
 
         Text(
             text = item.namaEvent,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.ExtraBold),
             color = glassColors.content
         )
 
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = semantic.freeBg,
-            border = BorderStroke(0.8.dp, semantic.freeText.copy(alpha = 0.25f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Icon(
-                    imageVector = MhIcons.CardGiftcard,
-                    contentDescription = "Barang Gratis",
-                    tint = semantic.freeText
-                )
-                Column {
-                    Text(
-                        text = "Barang / Benefit Gratis",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = semantic.freeText
-                    )
-                    Text(
-                        text = item.freeItem,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = semantic.freeText
-                    )
-                }
-            }
-        }
+        DealTicket(
+            benefit = item.freeItem,
+            style = remember(item) { CategoryStyles.of(item) },
+            deadline = remember(item.tanggalBerakhir) { deadlineLabel(item) },
+            maxLines = 4
+        )
 
         // Full Threads Media (Photos + Video Player)
         if (item.imageUrls.isNotEmpty() || !item.videoUrl.isNullOrBlank()) {

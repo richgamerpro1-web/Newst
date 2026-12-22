@@ -137,6 +137,12 @@ import id.hpdealfinder.ui.glasmio.GlasmioSegmentedControl
 import id.hpdealfinder.ui.glasmio.GlasmioTheme
 import id.hpdealfinder.ui.glasmio.glasmioGlassSurface
 import id.hpdealfinder.ui.theme.LocalMallHuntColors
+import id.hpdealfinder.ui.discover.CategoryStyles
+import id.hpdealfinder.ui.discover.PixelFx
+import id.hpdealfinder.ui.discover.PixelFxId
+import id.hpdealfinder.ui.discover.QuickAction
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -266,6 +272,20 @@ fun MallHuntApp(viewModel: RadarViewModel) {
         )
     }
 
+    val quickActions = remember {
+        listOf(
+            QuickAction("Swipe 3D", MhIcons.LocalFireDepartmentFilled, CategoryStyles.Promo, "quick_swipe") { showSwipeDeck = true },
+            QuickAction("Musik", MhIcons.MusicNote, CategoryStyles.Ai, "quick_music") { showMusic = true },
+            QuickAction("Radar", MhIcons.Public, CategoryStyles.Mall, "quick_radar") { showGlobalRadar = true },
+            QuickAction("Pixel Worlds", MhIcons.AutoAwesome, CategoryStyles.Saved, "quick_pixel") { showPixelWorlds = true }
+        )
+    }
+
+    // Urutan & filter disembunyikan di balik satu tombol supaya feed mendapat ruang.
+    var filtersOpen by rememberSaveable { mutableStateOf(false) }
+
+    // Konfeti pixel tiap kali promo benar-benar bertambah di Tersimpan.
+    var confettiKey by remember { mutableIntStateOf(0) }
     var headerHeightPx by remember { mutableIntStateOf(0) }
     val headerHeightDp: Dp = with(density) { headerHeightPx.toDp() }
     // Header kaca menyingkir saat feed digulir ke bawah dan kembali saat digulir ke atas
@@ -291,6 +311,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
     LaunchedEffect(state.totalSavedCount) {
         if (lastSavedCount >= 0 && state.totalSavedCount > lastSavedCount && SystemClock.uptimeMillis() > heroStageReadyAt) {
             heroStage.emit(HeroStageEvent.PromoSaved)
+            confettiKey++
         }
         lastSavedCount = state.totalSavedCount
     }
@@ -350,10 +371,13 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                     contentAlignment = Alignment.TopCenter
                 ) {
                     // Aksen aurora di belakang header kaca (dibiaskan oleh kaca, bukan warna utama baru).
+                    val tabStyle = CategoryStyles.of(state.activeTab)
+                    val glow by animateColorAsState(tabStyle.glow, tween(700), label = "tabGlow")
                     AuroraBackdrop(
+                        tint = glow,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(headerHeightDp + 48.dp)
+                            .height(headerHeightDp + 220.dp)
                     )
                     // Threads DESIGN.md 640px centered feed column
                     Box(
@@ -411,7 +435,9 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                     onToggleSave = viewModel::toggleSave,
                                     onUpdateStock = viewModel::updateStockStatus,
                                     onOpenSource = openExternalUrl,
-                                    cardRegistry = heroStage.cards
+                                    cardRegistry = heroStage.cards,
+                                    quickActions = if (state.searchQuery.isBlank() && state.activeTab == AppTab.ALL) quickActions else emptyList(),
+                                    showSpotlight = state.searchQuery.isBlank() && state.activeTab != AppTab.AI
                                 )
                             }
                         } else {
@@ -529,12 +555,25 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                 onOpenSwipeDeck = { showSwipeDeck = true }
                             )
 
-                            GlasmioSearchBar(
-                                query = state.searchQuery,
-                                onQueryChange = viewModel::updateSearchQuery,
-                                placeholder = "Cari promo mall, gratis, atau @akun Threads...",
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier.padding(horizontal = 16.dp)
-                            )
+                            ) {
+                                GlasmioSearchBar(
+                                    query = state.searchQuery,
+                                    onQueryChange = viewModel::updateSearchQuery,
+                                    placeholder = "Cari promo, mall, @akun",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (state.activeTab != AppTab.SAVED) {
+                                    FilterToggleButton(
+                                        expanded = filtersOpen,
+                                        activeCount = activeFilterCount(state),
+                                        onClick = { filtersOpen = !filtersOpen }
+                                    )
+                                }
+                            }
 
                             TransformersModelStatusBar(
                                 status = modelStatus,
@@ -559,7 +598,8 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                 )
                             }
 
-                            if (state.activeTab != AppTab.SAVED) {
+                            AnimatedVisibility(visible = filtersOpen && state.activeTab != AppTab.SAVED) {
+                                Column {
                                 Spacer(modifier = Modifier.height(6.dp))
                                 GlasmioSegmentedControl(
                                     items = SortMode.entries,
@@ -636,6 +676,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                     },
                                     onOpenPixelWorlds = { showPixelWorlds = true }
                                 )
+                                }
                             }
                         }
                     }
@@ -743,7 +784,24 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                             items = destinations,
                             selectedTab = state.activeTab,
                             onSelectTab = viewModel::selectTab,
-                            modifier = Modifier.align(Alignment.BottomCenter)
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                            selectedBrush = CategoryStyles.of(state.activeTab).brush
+                        )
+                    }
+
+                    // Hanya digambar (tidak menangkap sentuhan) dan dibuang begitu selesai.
+                    var confettiDone by remember { mutableIntStateOf(0) }
+                    if (confettiKey > confettiDone) {
+                        PixelFx(
+                            id = PixelFxId.CONFETTI,
+                            playKey = confettiKey,
+                            onFinished = { confettiDone = confettiKey },
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .widthIn(max = 640.dp)
+                                .fillMaxWidth()
+                                .height(320.dp)
+                                .testTag("save_confetti")
                         )
                     }
                 }

@@ -101,14 +101,14 @@ val LocalMallHuntColors = staticCompositionLocalOf { LightSemanticColors }
 private val MallHuntShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(26.dp),
     extraLarge = RoundedCornerShape(32.dp)
 )
 
 private val LightColorScheme = lightColorScheme(
     primary = ThreadsLightInk,
-    onPrimary = ThreadsLightBg,
+    onPrimary = Color.White,
     primaryContainer = ThreadsLightElevated,
     onPrimaryContainer = ThreadsLightInk,
     secondary = AppleActionBlue,

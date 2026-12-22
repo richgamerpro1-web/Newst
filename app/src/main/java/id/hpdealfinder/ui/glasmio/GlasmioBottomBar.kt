@@ -43,7 +43,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -81,7 +83,9 @@ fun <T> GlasmioFloatingBottomBar(
     items: List<GlasmioNavItem<T>>,
     selectedTab: T,
     onSelectTab: (T) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Isi lensa tab aktif (warna kategori). Bila diisi, ikon & label aktif berwarna putih. */
+    selectedBrush: Brush? = null
 ) {
     val colors = GlasmioTheme.colors
     val dimensions = GlasmioTheme.dimensions
@@ -151,13 +155,7 @@ fun <T> GlasmioFloatingBottomBar(
                         scaleY = lensScale
                     }
                     .clip(CircleShape)
-                    .background(
-                        if (colors.isDark) {
-                            Color.White.copy(alpha = 0.16f)
-                        } else {
-                            Color.Black.copy(alpha = 0.075f)
-                        }
-                    )
+                    .background(selectedBrush ?: SolidColor(colors.content.copy(alpha = 0.12f)))
             )
 
             Row(
@@ -205,7 +203,11 @@ fun <T> GlasmioFloatingBottomBar(
             ) {
                 items.forEachIndexed { idx, item ->
                     val selected = idx == selectedIndex
-                    val tint = if (selected) colors.content else colors.secondaryContent
+                    val tint = when {
+                        selected && selectedBrush != null -> Color.White
+                        selected -> colors.content
+                        else -> colors.secondaryContent
+                    }
 
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -227,8 +229,9 @@ fun <T> GlasmioFloatingBottomBar(
                             badge = {
                                 if (item.count > 0) {
                                     Badge(
-                                        containerColor = if (selected) colors.accent else colors.content,
-                                        contentColor = Color.White
+                                        containerColor = if (selected) Color.White else colors.content,
+                                        contentColor = if (selected) Color(0xFF0E1020) else colors.elevatedBackground,
+                                        modifier = Modifier.offset(x = 7.dp, y = (-1).dp)
                                     ) {
                                         Text(
                                             text = if (item.count > 99) "99+" else item.count.toString(),

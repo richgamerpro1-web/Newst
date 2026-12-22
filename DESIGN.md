@@ -25,3 +25,13 @@ MallHunt AI merges three design languages from `awesome-design-md` with **Glasmi
 3. **Apple & Glasmio (`design-md/apple/DESIGN.md` + `NEORUAA/Glasmio`)**:
    - **Live Backdrop Recording & Optical Glass Surfaces**: Floating glass top header, glass search capsule, glass segmented sort control, and a floating **Liquid Glass Bottom Tab Bar** with an elastic draggable lens indicator (`64dp` bar height, continuous corner curves, specular rim highlights, Clear-to-Tinted diffusion slider, API 31+ `RenderEffect` blur, API 33+ AGSL refraction shader).
    - **Grouped iOS Preference Rows** (`#F2F2F7` / `#000000` grouped background with `#FFFFFF` / `#1C1C1E` elevated cards), `63x28dp` spring capsule `GlasmioSwitch` (`#34C759` / `#30D158`), and accessible `Reduce Transparency` fallback.
+
+## Pembaruan visual (Des 2026) — berlaku bila berbeda dengan bagian di atas
+
+- **Panggung**: `#F3F4F9` (terang) / `#0A0B12` (gelap), kartu `#FFFFFF` / `#151823` radius 28dp. Warna aksi: koral `#D9382A` / `#FF6B57`.
+- **Warna kategori** (`ui/discover/CategoryStyle.kt`) dipakai header, tab aktif, tiket, dan spotlight. Kedua ujung gradien wajib
+  kontras >= 4,5:1 terhadap teks putih (dijaga `DiscoverTest`).
+- **Tiket benefit** (`DealTicket`) adalah elemen khas: kiri = yang didapat, sobekan = sisa hari. Tanpa tanggal valid, tanpa sobekan.
+- **Puncak feed**: pintasan fitur + korsel "Paling panas" (minimal 3 promo yang masih bisa diambil).
+- **Urutan & filter** ada di balik tombol di samping pencarian; lencana menunjukkan jumlah filter aktif.
+- **Efek pixel** (`PixelFx`) selalu di atas panel gelap, dan semua gerak menghormati "Hapus animasi".

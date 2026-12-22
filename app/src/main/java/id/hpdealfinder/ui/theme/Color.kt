@@ -2,25 +2,25 @@ package id.hpdealfinder.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Threads DESIGN.md — Monochrome Content-First Stage
-val ThreadsLightBg = Color(0xFFFFFFFF)
+// Panggung netral bernuansa biru-tinta; warna datang dari konten & kategori (lihat ui/discover/CategoryStyle.kt)
+val ThreadsLightBg = Color(0xFFF3F4F9)
 val ThreadsLightSurface = Color(0xFFFFFFFF)
-val ThreadsLightElevated = Color(0xFFF5F5F5)
-val ThreadsLightField = Color(0xFFFAFAFA)
-val ThreadsLightSelected = Color(0xFFF0F0F0)
-val ThreadsLightOutline = Color(0xFFD9D9D9)
-val ThreadsLightInk = Color(0xFF000000)
-val ThreadsLightInkSecondary = Color(0xFF424242)
-val ThreadsLightMuted = Color(0xFF777777)
+val ThreadsLightElevated = Color(0xFFE9ECF5)
+val ThreadsLightField = Color(0xFFF8F9FD)
+val ThreadsLightSelected = Color(0xFFE4E7F2)
+val ThreadsLightOutline = Color(0xFFDCE0EC)
+val ThreadsLightInk = Color(0xFF0E1020)
+val ThreadsLightInkSecondary = Color(0xFF3A3F55)
+val ThreadsLightMuted = Color(0xFF5F657B)
 
 // Threads Dark Stage
-val ThreadsDarkBg = Color(0xFF101010)
-val ThreadsDarkSurface = Color(0xFF181818)
-val ThreadsDarkElevated = Color(0xFF242424)
-val ThreadsDarkField = Color(0xFF1C1C1E)
-val ThreadsDarkOutline = Color(0xFF2D2D2D)
-val ThreadsDarkInk = Color(0xFFF3F5F7)
-val ThreadsDarkMuted = Color(0xFF8E8E93)
+val ThreadsDarkBg = Color(0xFF0A0B12)
+val ThreadsDarkSurface = Color(0xFF151823)
+val ThreadsDarkElevated = Color(0xFF20242F)
+val ThreadsDarkField = Color(0xFF1A1D28)
+val ThreadsDarkOutline = Color(0xFF2A2F3E)
+val ThreadsDarkInk = Color(0xFFF4F5FA)
+val ThreadsDarkMuted = Color(0xFFA0A6BA)
 
 // Threads Brand & Trending Highlights
 val ThreadsVerifiedBlue = Color(0xFF0095F6)
@@ -29,13 +29,14 @@ val ThreadsTrendingYellow = Color(0xFFFAEA4E)
 val ThreadsTrendingInk = Color(0xFF002A06)
 
 // Apple & Glasmio Action / System Colors
-val AppleActionBlue = Color(0xFF0066CC)
-val AppleActionBlueDark = Color(0xFF2997FF)
+// Warna aksi merek: koral hangat. Nama lama dipertahankan karena dipakai luas.
+val AppleActionBlue = Color(0xFFD9382A)
+val AppleActionBlueDark = Color(0xFFFF6B57)
 val IosSystemGreenLight = Color(0xFF34C759)
 val IosSystemGreenDark = Color(0xFF30D158)
-val IosGroupedBgLight = Color(0xFFF2F2F7)
-val IosGroupedBgDark = Color(0xFF000000)
-val IosElevatedCardDark = Color(0xFF1C1C1E)
+val IosGroupedBgLight = Color(0xFFF3F4F9)
+val IosGroupedBgDark = Color(0xFF0A0B12)
+val IosElevatedCardDark = Color(0xFF151823)
 val GlasmioDestructiveLight = Color(0xFFFF383C)
 val GlasmioDestructiveDark = Color(0xFFFF4245)
 

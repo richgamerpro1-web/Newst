@@ -51,3 +51,17 @@ These files are tooling for coding agents (Claude Code). They are **not** compil
 - `output/animations/<hero>/pixelbolt/` (sheet, atlas, frame, APNG, GIF, `player.js`, `preview.html`, `.tres`) adalah keluaran render Pixelbolt dari resep `<hero>.pixel.json`.
 - Piksel karakter berasal dari `dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png`, lewat `gerbang-emas/assets/original_heroes/`. Status lisensi gambar itu tidak tercatat di repo; hasil turunannya mewarisi status tersebut.
 - Pillow (MIT-CMU/HPND) dan numpy (BSD-3-Clause) dipakai oleh skrip; keduanya tidak disertakan di repo.
+
+## 9. pixelfx (`patch-gg/pixelfx`) — efek tambahan
+
+- Lisensi: MIT, Copyright (c) 2026 Patch, Copyright (c) 2026 Hugo Duprez. https://github.com/patch-gg/pixelfx
+- Dipakai: `gem-spin`, `confetti`, `hologram`, `campfire` (PNG + JSON) di `app/src/main/assets/avengers/fx/`,
+  dirender dengan `node tools/render.mjs <id> --sheet --no-actor --fps 15`.
+
+## 10. Mirage (`AndroidPoet/mirage`) — shader mesh gradient
+
+- Lisensi: Apache License 2.0, Copyright 2026 Ranbir Singh (AndroidPoet). https://github.com/AndroidPoet/mirage
+- Dipakai: adaptasi shader AGSL `MeshGradient` di `ui/discover/MeshBackdrop.kt` (4 warna tetap, tanpa grain, UV disederhanakan).
+- NOTICE hulu: "This product includes shader algorithms derived from the "shaders" project by Paper Design
+  (https://github.com/paper-design/shaders), licensed under the Apache License, Version 2.0."
+- Teks lisensi: http://www.apache.org/licenses/LICENSE-2.0

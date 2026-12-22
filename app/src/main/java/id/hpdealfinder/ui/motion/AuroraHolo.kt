@@ -7,7 +7,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -16,6 +15,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import id.hpdealfinder.ui.glasmio.GlasmioTheme
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -25,10 +25,11 @@ import kotlin.math.sin
  * jadi warnanya hanya terlihat sebagai pendar lembut; warna utama aplikasi tidak berubah.
  */
 @Composable
-fun AuroraBackdrop(modifier: Modifier = Modifier) {
+fun AuroraBackdrop(modifier: Modifier = Modifier, tint: Color = Color(0xFF2997FF)) {
     val reduceMotion = rememberReduceMotion()
-    val dark = isSystemInDarkTheme()
-    val alpha = if (dark) 0.30f else 0.20f
+    // Ikuti tema aplikasi (bisa dipaksa Terang/Gelap di Pengaturan), bukan tema sistem.
+    val dark = GlasmioTheme.colors.isDark
+    val alpha = if (dark) 0.34f else 0.26f
     val t = if (reduceMotion) {
         0.2f
     } else {
@@ -41,7 +42,7 @@ fun AuroraBackdrop(modifier: Modifier = Modifier) {
         )
         v
     }
-    val blobs = listOf(Color(0xFF2997FF), Color(0xFF8B5CF6), Color(0xFF14B8A6))
+    val blobs = listOf(tint, tint.copy(red = tint.blue, blue = tint.red), tint)
     Canvas(modifier = modifier) {
         val a = 2f * PI.toFloat() * t
         blobs.forEachIndexed { i, c ->

@@ -44,6 +44,22 @@ import id.hpdealfinder.ui.swipe.DeckFilter
 import id.hpdealfinder.ui.swipe.PromoSwipeDeckScreen
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import id.hpdealfinder.data.SortMode
+import id.hpdealfinder.ui.AppTab
+import id.hpdealfinder.ui.RadarFeedList
+import id.hpdealfinder.ui.RadarScreenState
+import id.hpdealfinder.ui.ThreadsHeaderBar
+import id.hpdealfinder.ui.components.PromoDetailBody
+import id.hpdealfinder.ui.discover.CategoryStyles
+import id.hpdealfinder.ui.discover.QuickAction
+import id.hpdealfinder.ui.glasmio.GlasmioBackdropHost
+import id.hpdealfinder.ui.glasmio.GlasmioFloatingBottomBar
+import id.hpdealfinder.ui.glasmio.GlasmioNavItem
+import id.hpdealfinder.ui.glasmio.glasmioGlassSurface
+import id.hpdealfinder.ui.icons.MhIcons
+import id.hpdealfinder.ui.motion.AuroraBackdrop
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -259,6 +275,62 @@ class UiScreenshotTest {
             }
             println("UI-SHOT saved intro frames")
         }.onFailure { println("UI-SHOT gagal intro: " + it.stackTraceToString().lines().take(30).joinToString(" | ")) }
+    }
+
+    /** Beranda utuh: header kaca, pintasan, korsel, kartu, dan navigasi seperti di HP. */
+    @Composable
+    private fun Home(tab: AppTab) {
+        val feed = items + sample("d", "Festival Kuliner Akhir Tahun", "Kota Kasablanka", KategoriPromo.EVENT,
+            EffortLevel.GRATIS_MURNI, StockStatus.TERSEDIA, 45, false, 91)
+        val style = CategoryStyles.of(tab)
+        val quick = listOf(
+            QuickAction("Swipe 3D", MhIcons.LocalFireDepartmentFilled, CategoryStyles.Promo, "q1") {},
+            QuickAction("Musik", MhIcons.MusicNote, CategoryStyles.Ai, "q2") {},
+            QuickAction("Radar", MhIcons.Public, CategoryStyles.Mall, "q3") {},
+            QuickAction("Pixel Worlds", MhIcons.AutoAwesome, CategoryStyles.Saved, "q5") {}
+        )
+        Box(Modifier.fillMaxWidth().height(860.dp)) {
+            GlasmioBackdropHost(
+                modifier = Modifier.fillMaxSize(),
+                sampledContent = {
+                    AuroraBackdrop(Modifier.fillMaxWidth().height(360.dp), tint = style.glow)
+                    RadarFeedList(
+                        activeTab = tab, sortMode = SortMode.NEWEST, items = feed, nowMillis = now, isSyncing = false,
+                        topContentPadding = 128.dp, bottomContentPadding = 90.dp, onSyncClick = {}, onThreadsLoginClick = {},
+                        onCardClick = {}, onToggleSave = {}, onUpdateStock = { _, _ -> }, onOpenSource = {},
+                        quickActions = if (tab == AppTab.ALL) quick else emptyList(), showSpotlight = true
+                    )
+                },
+                overlayContent = {
+                    Column(Modifier.fillMaxWidth().glasmioGlassSurface(RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp))) {
+                        ThreadsHeaderBar(
+                            state = RadarScreenState(activeTab = tab, totalFeedCount = 4, nowMillis = now), isSyncing = false,
+                            onCitySelected = {}, onAiProviderSelected = {}, onOpenThreadsLogin = {}, onAddSecondAccount = {},
+                            onSwitchAccount = {}, onRemoveAccount = {}, onOpenSettings = {}, onOpenCodeExport = {}, onSyncClick = {}
+                        )
+                    }
+                    GlasmioFloatingBottomBar(
+                        items = AppTab.entries.map {
+                            val c = CategoryStyles.of(it)
+                            GlasmioNavItem(it, c.label.take(6), c.icon, c.icon, 4, "nav_$it")
+                        },
+                        selectedTab = tab, onSelectTab = {}, modifier = Modifier.align(Alignment.BottomCenter),
+                        selectedBrush = style.brush
+                    )
+                }
+            )
+        }
+    }
+
+    @Test fun homeLight() = shoot("home-light", dark = false) { Home(AppTab.ALL) }
+    @Test fun homeDark() = shoot("home-dark", dark = true) { Home(AppTab.ALL) }
+    @Test fun homeGratisDark() = shoot("home-gratis-dark", dark = true) { Home(AppTab.GRATISAN) }
+
+    /** API 30: tanpa RuntimeShader dan blur, jadi latar cair harus jatuh ke gradien biasa. */
+    @Test @Config(sdk = [30]) fun homeOldAndroid() = shoot("home-api30", dark = false) { Home(AppTab.PROMO) }
+
+    @Test fun detailLight() = shoot("detail-light", dark = false) {
+        PromoDetailBody(items[0], onToggleSave = {}, onDeleteSaved = {}, onUpdateStock = {}, onOpenSource = {}, onOpenInAppThreads = {})
     }
 
     @Test fun feedLight() = shoot("feed-light", dark = false) { Feed() }

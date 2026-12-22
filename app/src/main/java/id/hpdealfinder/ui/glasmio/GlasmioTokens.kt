@@ -73,15 +73,15 @@ data class GlassDimensions(
 
 fun defaultGlassColors(
     isDark: Boolean,
-    accent: Color = if (isDark) Color(0xFF2997FF) else Color(0xFF0066CC)
+    accent: Color = if (isDark) Color(0xFFFF6B57) else Color(0xFFD9382A)
 ): GlassColors {
     return GlassColors(
         isDark = isDark,
         accent = accent,
-        content = if (isDark) Color(0xFFF3F5F7) else Color(0xFF000000),
+        content = if (isDark) Color(0xFFF4F5FA) else Color(0xFF0E1020),
         secondaryContent = if (isDark) Color(0xB2EBEBF5) else Color(0x99000000),
         container = if (isDark) {
-            Color(0xFF1C1C1E).copy(alpha = 0.62f)
+            Color(0xFF151823).copy(alpha = 0.62f)
         } else {
             Color(0xFFFFFFFF).copy(alpha = 0.72f)
         },
@@ -89,8 +89,8 @@ fun defaultGlassColors(
         subtleStroke = if (isDark) Color(0x33FFFFFF) else Color(0x99FFFFFF),
         specularTop = if (isDark) Color(0x52FFFFFF) else Color(0xCCFFFFFF),
         specularBottom = if (isDark) Color(0x14FFFFFF) else Color(0x38000000),
-        groupedBackground = if (isDark) Color(0xFF000000) else Color(0xFFF2F2F7),
-        elevatedBackground = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF),
+        groupedBackground = if (isDark) Color(0xFF0A0B12) else Color(0xFFF3F4F9),
+        elevatedBackground = if (isDark) Color(0xFF151823) else Color(0xFFFFFFFF),
         separator = if (isDark) Color(0x2BFFFFFF) else Color(0xFFD9D9D9),
         segmentedTrack = if (isDark) Color.White.copy(alpha = 0.12f) else Color(0x1A767680),
         switchOnGreen = if (isDark) Color(0xFF30D158) else Color(0xFF34C759),

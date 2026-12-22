@@ -29,6 +29,11 @@ import id.hpdealfinder.data.ai.CloudStatus
 import id.hpdealfinder.ui.glasmio.GlasmioTheme
 import id.hpdealfinder.ui.icons.MhIcons
 import id.hpdealfinder.ui.motion.breathing
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextOverflow
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -46,6 +51,7 @@ internal fun formatRetryWib(millis: Long): String =
 fun CloudDegradedBanner(status: CloudStatus, modifier: Modifier = Modifier) {
     val glass = GlasmioTheme.colors
     val amber = Color(0xFFFF9F0A)
+    var expanded by rememberSaveable { mutableStateOf(false) }
     AnimatedVisibility(
         visible = status.mode == CloudMode.DEGRADED_OFFLINE,
         enter = expandVertically() + fadeIn(),
@@ -53,6 +59,7 @@ fun CloudDegradedBanner(status: CloudStatus, modifier: Modifier = Modifier) {
         modifier = modifier
     ) {
         Surface(
+            onClick = { expanded = !expanded },
             shape = RoundedCornerShape(16.dp),
             color = amber.copy(alpha = 0.10f),
             border = BorderStroke(0.8.dp, amber.copy(alpha = 0.5f)),
@@ -74,18 +81,26 @@ fun CloudDegradedBanner(status: CloudStatus, modifier: Modifier = Modifier) {
                 )
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "Mode Offline Terbatas · AI cloud gratis tidak tersedia",
+                        text = "Mode Offline · AI cloud gratis tidak tersedia",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = glass.content
+                        color = glass.content,
+                        maxLines = if (expanded) 3 else 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     val retry = status.nextRetryAtMillis?.let { " Dicek lagi otomatis ±${formatRetryWib(it)} WIB." }.orEmpty()
-                    Text(
+                    if (expanded) Text(
                         text = "Berita tersimpan, cache AI, terjemahan ML Kit & AI Offline tetap jalan. " +
                             "Pertanyaan AI disimpan di antrean, tanpa biaya.$retry",
                         style = MaterialTheme.typography.labelSmall,
                         color = glass.secondaryContent
                     )
                 }
+                Icon(
+                    imageVector = if (expanded) MhIcons.ExpandLess else MhIcons.ExpandMore,
+                    contentDescription = if (expanded) "Ringkas penjelasan" else "Lihat penjelasan",
+                    tint = glass.secondaryContent,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }

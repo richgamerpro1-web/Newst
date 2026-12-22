@@ -114,6 +114,49 @@ import id.hpdealfinder.ui.theme.LocalMallHuntColors
 
 // Strip filter chip feed (dipisah dari MallHuntApp.kt agar mudah dirawat).
 
+/** Banyaknya filter yang mengubah isi feed dari keadaan bawaan. */
+internal fun activeFilterCount(state: RadarScreenState): Int = listOf(
+    state.sortMode != SortMode.NEWEST,
+    state.onlyAllFree,
+    state.onlyMyThreads,
+    state.onlyJustUploaded,
+    state.selectedEffort != null,
+    state.prefs.hideSoldOut
+).count { it }
+
+/** Tombol buka/tutup panel urutan & filter; angka memberi tahu ada filter aktif walau panel tertutup. */
+@Composable
+internal fun FilterToggleButton(expanded: Boolean, activeCount: Int, onClick: () -> Unit) {
+    val colors = GlasmioTheme.colors
+    BadgedBox(
+        badge = {
+            if (activeCount > 0) {
+                Badge(containerColor = MaterialTheme.colorScheme.secondary, contentColor = MaterialTheme.colorScheme.surface) {
+                    Text(activeCount.toString())
+                }
+            }
+        }
+    ) {
+        Surface(
+            onClick = onClick,
+            shape = CircleShape,
+            color = if (expanded) colors.content else MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = if (expanded) colors.elevatedBackground else colors.content,
+            modifier = Modifier
+                .size(44.dp)
+                .testTag("btn_toggle_filters")
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = if (expanded) MhIcons.Close else MhIcons.SwapVert,
+                    contentDescription = if (expanded) "Tutup filter" else "Urutkan & filter, $activeCount aktif",
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    }
+}
+
 @Composable
 internal fun FilterChipsStrip(
     activeTab: AppTab,

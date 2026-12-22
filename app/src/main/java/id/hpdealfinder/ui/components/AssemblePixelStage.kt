@@ -392,12 +392,14 @@ fun AssemblePixelStageOverlay(
         }
     }
 
-    val backdropBrush = remember {
+    // Panggung melebur ke latar aplikasi (terang maupun gelap), bukan pita abu-abu.
+    val stageColor = MaterialTheme.colorScheme.background
+    val backdropBrush = remember(stageColor) {
         Brush.verticalGradient(
-            0f to Color.Transparent,
-            0.20f to Color(0x66090C12),
-            0.60f to Color(0x9E090C12),
-            1f to Color(0xC2090C12),
+            0f to stageColor.copy(alpha = 0f),
+            0.22f to stageColor.copy(alpha = 0.72f),
+            0.60f to stageColor.copy(alpha = 0.90f),
+            1f to stageColor.copy(alpha = 0.96f),
         )
     }
 

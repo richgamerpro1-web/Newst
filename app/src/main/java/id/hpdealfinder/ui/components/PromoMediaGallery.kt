@@ -124,7 +124,7 @@ fun PromoMediaPreview(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(mediaHeight + 20.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .background(Color.Black)
                     .testTag("video_player_$promoId")
             ) {
@@ -154,7 +154,7 @@ fun PromoMediaPreview(
             }
         } else if (!videoUrl.isNullOrBlank()) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(20.dp),
                 border = BorderStroke(0.5.dp, semantic.hairline),
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier
@@ -230,7 +230,7 @@ fun PromoMediaPreview(
 
         if (displayImages.size == 1) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(20.dp),
                 border = BorderStroke(0.5.dp, semantic.hairline),
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier
@@ -257,7 +257,7 @@ fun PromoMediaPreview(
                     key = { idx, imgUrl -> "${promoId}_${idx}_$imgUrl" }
                 ) { idx, imgUrl ->
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(20.dp),
                         border = BorderStroke(0.5.dp, semantic.hairline),
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
