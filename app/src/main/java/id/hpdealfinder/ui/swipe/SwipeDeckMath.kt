@@ -1,5 +1,6 @@
 package id.hpdealfinder.ui.swipe
 
+import id.hpdealfinder.core.NewstCore
 import id.hpdealfinder.data.local.PromoItem
 import java.util.Locale
 import kotlin.math.abs
@@ -32,7 +33,7 @@ object SwipeDeckMath {
     /** Jarak tiap kartu belakang menyembul di bawah kartu atas. */
     const val STACK_STEP_DP = 26f
 
-    private val FOOD_WORDS = listOf(
+    internal val FOOD_WORDS = listOf(
         "makan", "makanan", "minum", "minuman", "kopi", "coffee", "kafe", "cafe", "resto", "restoran", "food",
         "burger", "pizza", "ayam", "chicken", "boba", "teh", "tea", "es krim", "ice cream", "donat", "donut",
         "roti", "bakery", "mie", "ramen", "sushi", "nasi", "bakso", "sate", "martabak", "snack", "jajan",
@@ -43,8 +44,19 @@ object SwipeDeckMath {
     fun isFoodPromo(item: PromoItem): Boolean {
         val text = listOf(item.namaEvent, item.freeItem, item.ringkasan, item.tags.joinToString(" "))
             .joinToString(" ").lowercase(Locale.ROOT)
-        return FOOD_WORDS.any { word -> Regex("(^|[^\\p{L}])${Regex.escape(word)}([^\\p{L}]|$)").containsMatchIn(text) }
+        return NewstCore.viaRust(
+            native = { NewstCore.nativeIsFoodText(text) },
+            kotlin = { kotlinIsFoodText(text) }
+        )
     }
+
+    /** Dikompilasi sekali: filter ini dihitung di thread UI untuk setiap kartu. */
+    private val FOOD_REGEX by lazy {
+        Regex("(^|[^\\p{L}])(${FOOD_WORDS.joinToString("|") { Regex.escape(it) }})([^\\p{L}]|$)")
+    }
+
+    /** Implementasi Kotlin (cadangan & acuan uji kesetaraan untuk versi Rust). [lower] sudah huruf kecil. */
+    internal fun kotlinIsFoodText(lower: String): Boolean = FOOD_REGEX.containsMatchIn(lower)
 
     fun filter(items: List<PromoItem>, filter: DeckFilter): List<PromoItem> = when (filter) {
         DeckFilter.ALL -> items

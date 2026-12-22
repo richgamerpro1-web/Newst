@@ -115,7 +115,7 @@ Keterangan:
 
 ## Rust
 
-Logika inti (tanggal promo, deteksi stok habis, dedup) berjalan di Rust lewat `libnewst.so`, dengan cadangan Kotlin yang identik sehingga pratinjau AI Studio tetap jalan. Detail: [`rust/README.md`](rust/README.md).
+Logika inti (tanggal promo, deteksi stok habis, dedup, pengelompokan berita Radar Global, filter makanan Mode Swipe) berjalan di Rust lewat `libnewst.so`, dengan cadangan Kotlin yang identik sehingga pratinjau AI Studio tetap jalan. Detail: [`rust/README.md`](rust/README.md).
 
 ## Build APK
 

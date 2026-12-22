@@ -5,10 +5,15 @@
 
 mod chars;
 pub mod dates;
+pub mod events;
+pub mod promos;
 pub mod text;
+mod unicode_tables;
 pub mod wib;
 
 pub use dates::{days_until, extract_end_date_iso, is_past, normalize_to_iso};
+pub use events::{looks_indonesian, title_entities, title_tokens, EventIndex};
+pub use promos::{dedup_posts, is_food_text, PostKey};
 pub use text::{dedup_signature, looks_sold_out_or_ended, normalize_tokens};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

@@ -46,4 +46,19 @@ object NewstCore {
     @JvmStatic external fun nativeIsPast(iso: String, nowMillis: Long): Boolean
     @JvmStatic external fun nativeDedupSignature(event: String, item: String, mall: String, rawText: String): String?
     @JvmStatic external fun nativeNormalizeTokens(text: String): String?
+    @JvmStatic external fun nativeTitleSignature(title: String, url: String): String?
+    @JvmStatic external fun nativeLooksIndonesian(text: String): Boolean
+    @JvmStatic external fun nativeIsFoodText(lower: String): Boolean
+    @JvmStatic external fun nativeDedupPosts(texts: Array<String>, authors: IntArray, images: IntArray): IntArray?
+
+    // Indeks peristiwa Radar Global. Jangan dipanggil langsung: pakai `EventMatcher`, yang mengurus umur handle.
+    @JvmStatic external fun nativeEventIndexNew(): Long
+    @JvmStatic external fun nativeEventIndexFree(handle: Long)
+    @JvmStatic external fun nativeEventIndexPushFront(handle: Long, tokens: String, entities: String, publishedMillis: Long)
+    @JvmStatic external fun nativeEventIndexReplace(
+        handle: Long, index: Int, tokens: String, entities: String, publishedMillis: Long
+    ): Boolean
+    @JvmStatic external fun nativeEventIndexFind(
+        handle: Long, tokens: String, entities: String, publishedMillis: Long, titleThreshold: Double, windowMillis: Long
+    ): Int
 }
