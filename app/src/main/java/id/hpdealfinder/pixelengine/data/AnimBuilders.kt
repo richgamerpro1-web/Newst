@@ -24,6 +24,18 @@ object AtlasLayout {
     const val FRAMES_ATTACK = 6
     const val FRAMES_SPECIAL = 8
     const val FRAMES_ULTIMATE = 12
+
+    // Frame kunci yang sama di ke-13 atlas (diukur dari perubahan piksel antar frame).
+    /** Ancang-ancang terakhir sebelum pukulan. */
+    const val ATTACK_WINDUP = 1
+    /** Pukulan pertama kali terlihat. */
+    const val ATTACK_IMPACT = 2
+    /** Energi penuh, tepat sebelum dilepas. */
+    const val ULTIMATE_CHARGED = 4
+    /** Kilatan putih saat energi dilepas. */
+    const val ULTIMATE_FLASH = 5
+    /** Gelombang efek paling lebar, sebelum kembali normal. */
+    const val ULTIMATE_FOLLOW_THROUGH = 8
 }
 
 /**
@@ -80,11 +92,12 @@ fun movementAnim(
     travelPx = travelPx,
 )
 
+/** Tempo pixel art diatur lewat lama tahan frame: ancang-ancang, lalu hit-stop di frame pukulan. */
 fun attackAnim(
     atlasKey: String,
     pivot: Offset,
     tickMs: Int = 70,
-    impactFrame: Int = 3,
+    windupHold: Int = 2,
     impactHold: Int = 2,
 ) = SpriteAnimation(
     type = AnimType.ATTACK,
@@ -94,7 +107,7 @@ fun attackAnim(
     frames = rowFrames(
         AtlasLayout.ROW_ATTACK,
         AtlasLayout.FRAMES_ATTACK,
-        holds = mapOf(impactFrame to impactHold),
+        holds = mapOf(AtlasLayout.ATTACK_WINDUP to windupHold, AtlasLayout.ATTACK_IMPACT to impactHold),
     ),
     tickMs = tickMs,
     loop = false,
@@ -139,7 +152,11 @@ fun ultimateAnim(
     frames = rowFrames(
         AtlasLayout.ROW_ULTIMATE,
         AtlasLayout.FRAMES_ULTIMATE,
-        holds = mapOf(2 to chargeHold, 7 to 2),
+        holds = mapOf(
+            AtlasLayout.ULTIMATE_CHARGED to chargeHold,
+            AtlasLayout.ULTIMATE_FLASH to 2,
+            AtlasLayout.ULTIMATE_FOLLOW_THROUGH to 2,
+        ),
     ),
     tickMs = tickMs,
     loop = false,

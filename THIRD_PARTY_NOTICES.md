@@ -51,3 +51,13 @@ These files are tooling for coding agents (Claude Code). They are **not** compil
 - `output/animations/<hero>/pixelbolt/` (sheet, atlas, frame, APNG, GIF, `player.js`, `preview.html`, `.tres`) adalah keluaran render Pixelbolt dari resep `<hero>.pixel.json`.
 - Piksel karakter berasal dari `dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png`, lewat `gerbang-emas/assets/original_heroes/`. Status lisensi gambar itu tidak tercatat di repo; hasil turunannya mewarisi status tersebut.
 - Pillow (MIT-CMU/HPND) dan numpy (BSD-3-Clause) dipakai oleh skrip; keduanya tidak disertakan di repo.
+
+## 9. Skill pixel art (`.claude/skills/`)
+
+Alat untuk agen pemrograman, tidak ikut masuk APK. Semuanya MIT, teks lisensi ada di folder masing-masing:
+
+- `codeart2d`: `0x0funky/agent-sprite-forge` commit `7c9266a`.
+- `pixel-art-studio`: `Gamezxz/pixel-art-studio` commit `f8c2466`.
+- `pixel-art-motion`: `AmeerBashaK/claude-skills` commit `17150bd` (lisensi ganda MIT/GPL-3.0, dipakai di bawah MIT).
+- `gamedev-2d-art-animation-frames`: `claude-dev-suite/claude-dev-suite` commit `522d405`.
+- `codixel`: `mankidev/codixel` commit `604a9dc`.
