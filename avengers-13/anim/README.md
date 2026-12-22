@@ -58,6 +58,8 @@ Di folder ini sendiri:
 - `idle_report.json`: hasil cek per karakter
 - `all_13_idle_preview.gif`: pratinjau gabungan
 
+- `usulan-frame-utuh/`: **usulan, belum dipakai aplikasi.** 83 frame serangan dan spesial yang di `app/src/main/assets/atlas/` badannya terpotong atau melar, disusun ulang dari sprite aslinya (`pulihkan_frame.py`). Lihat [sebelum dan sesudah](usulan-frame-utuh/sebelum_sesudah.png). File atlas aslinya tidak diubah.
+
 Tampilkan dengan filter **nearest-neighbor / Point**, tanpa smoothing.
 
 ## Cara kerja
