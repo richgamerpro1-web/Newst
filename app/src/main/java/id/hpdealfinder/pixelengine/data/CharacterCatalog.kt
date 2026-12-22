@@ -17,6 +17,9 @@ object CharacterCatalog {
     /** Kanvas virtual tempat seluruh 13 karakter berbaris rapi. */
     val SCENE = SceneSize(width = 356, height = 148)
 
+    /** Thor dan Hulk. */
+    private val HEAVY_HITTERS = setOf(9, 10)
+
     private data class Spec(
         val id: Int,
         val name: String,
@@ -64,7 +67,11 @@ object CharacterCatalog {
                     AnimType.MOVEMENT to movementAnim(
                         key, pivot, spec.moveMode, spec.movePx
                     ),
-                    AnimType.ATTACK to attackAnim(key, pivot, spec.attackTick),
+                    AnimType.ATTACK to attackAnim(
+                        key, pivot, spec.attackTick,
+                        // Hero berat butuh ancang-ancang lebih lama supaya pukulannya terasa bertenaga.
+                        windupHold = if (spec.id in HEAVY_HITTERS) 3 else 2,
+                    ),
                     AnimType.SPECIAL to specialAnim(
                         key, pivot, spec.specialMode, spec.specialPx
                     ),
