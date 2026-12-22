@@ -4,7 +4,10 @@ import android.app.Application
 import android.webkit.CookieManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import id.hpdealfinder.data.ClaudeReferral
 import id.hpdealfinder.data.EffortLevel
+import id.hpdealfinder.data.SyncFocus
+import id.hpdealfinder.ui.swipe.SwipeDeckMath
 import id.hpdealfinder.data.KategoriPromo
 import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.PromoRepository
@@ -64,9 +67,16 @@ enum class AppTab {
     ALL,
     MALL,
     PROMO,
+    MAKAN,
     GRATISAN,
     AI,
     SAVED
+}
+
+/** Dua pilihan di dalam tab AI. */
+enum class AiMode(val label: String) {
+    NEWS("News AI"),
+    REFERRAL("Referral Claude")
 }
 
 sealed interface OperationUiState {
@@ -83,6 +93,9 @@ data class ThreadsBrowserRequest(
 
 data class RadarScreenState(
     val activeTab: AppTab = AppTab.ALL,
+    val aiMode: AiMode = AiMode.NEWS,
+    val referralCount: Int = 0,
+    val foodCount: Int = 0,
     val sortMode: SortMode = SortMode.NEWEST,
     val searchQuery: String = "",
     val selectedEffort: EffortLevel? = null,
@@ -129,6 +142,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     val modelStatus: StateFlow<LocalModelStatus> = repository.modelStatusFlow
 
     private val _activeTab = MutableStateFlow(AppTab.ALL)
+    private val _aiMode = MutableStateFlow(AiMode.NEWS)
     private val _searchQuery = MutableStateFlow("")
     private val _selectedEffort = MutableStateFlow<EffortLevel?>(null)
     private val _onlyAllFree = MutableStateFlow(false)
@@ -191,6 +205,8 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         FilterParams(tab, query, effort, allFree, myThreads, false)
     }.combine(_onlyJustUploaded) { base, freshOnly ->
         base.copy(onlyJustUploaded = freshOnly)
+    }.combine(_aiMode) { base, mode ->
+        base.copy(aiMode = mode)
     }
 
     private val statusBundle = combine(
@@ -225,6 +241,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
             AppTab.ALL -> prefs.mallSortMode
             AppTab.MALL -> prefs.mallSortMode
             AppTab.PROMO -> prefs.promoSortMode
+            AppTab.MAKAN -> prefs.promoSortMode
             AppTab.GRATISAN -> prefs.gratisanSortMode
             AppTab.AI -> prefs.aiSortMode
             AppTab.SAVED -> prefs.mallSortMode
@@ -253,15 +270,21 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         val gratisanItems = baseFilteredFeed.filter { it.cachedSection == "GRATISAN" }
         val aiItems = baseFilteredFeed.filter { it.cachedSection == "AI" }
 
-        val tabFeed = if (filters.onlyAllFree && filters.tab != AppTab.SAVED) {
+        val (referralItems, aiNewsItems) = aiItems.partition(ClaudeReferral::isReferral)
+        val foodItems = baseFilteredFeed.filter(SwipeDeckMath::isFoodDeal)
+
+        // "Semua Gratis" menggabungkan semua tab, kecuali yang isinya memang khusus.
+        val isTopicTab = filters.tab == AppTab.MAKAN || (filters.tab == AppTab.AI && filters.aiMode == AiMode.REFERRAL)
+        val tabFeed = if (filters.onlyAllFree && filters.tab != AppTab.SAVED && !isTopicTab) {
             baseFilteredFeed
         } else {
             when (filters.tab) {
                 AppTab.ALL -> baseFilteredFeed
                 AppTab.MALL -> mallItems
                 AppTab.PROMO -> promoItems
+                AppTab.MAKAN -> foodItems
                 AppTab.GRATISAN -> gratisanItems
-                AppTab.AI -> aiItems
+                AppTab.AI -> if (filters.aiMode == AiMode.REFERRAL) referralItems else aiNewsItems
                 AppTab.SAVED -> emptyList()
             }
         }
@@ -277,6 +300,9 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
 
         RadarScreenState(
             activeTab = filters.tab,
+            aiMode = filters.aiMode,
+            referralCount = referralItems.size,
+            foodCount = foodItems.size,
             sortMode = activeSortMode,
             searchQuery = filters.query,
             selectedEffort = filters.effort,
@@ -422,11 +448,16 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun selectAiMode(mode: AiMode) {
+        _aiMode.value = mode
+    }
+
     fun selectSortMode(mode: SortMode) {
         val section = when (_activeTab.value) {
             AppTab.ALL -> "MALL"
             AppTab.MALL -> "MALL"
             AppTab.PROMO -> "PROMO"
+            AppTab.MAKAN -> "PROMO"
             AppTab.GRATISAN -> "GRATISAN"
             AppTab.AI -> "AI"
             AppTab.SAVED -> "MALL"
@@ -437,6 +468,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
                 AppTab.ALL -> "Semua Media Sosial"
                 AppTab.MALL -> "Mall"
                 AppTab.PROMO -> "Promo"
+                AppTab.MAKAN -> "Promo & Makan"
                 AppTab.GRATISAN -> "Gratisan"
                 AppTab.AI -> "AI Terkini"
                 AppTab.SAVED -> "Tersimpan"
@@ -993,6 +1025,11 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val result = repository.syncFromThreads(
                     searchKeyword = customKeyword,
+                    focus = when {
+                        _activeTab.value == AppTab.MAKAN -> SyncFocus.FOOD
+                        _activeTab.value == AppTab.AI && _aiMode.value == AiMode.REFERRAL -> SyncFocus.CLAUDE_REFERRAL
+                        else -> null
+                    },
                     onProgress = { msg ->
                         if (!silentAuto) {
                             _syncState.value = OperationUiState.Loading(msg)
@@ -1155,7 +1192,8 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         val effort: EffortLevel?,
         val onlyAllFree: Boolean,
         val onlyMyThreads: Boolean,
-        val onlyJustUploaded: Boolean
+        val onlyJustUploaded: Boolean,
+        val aiMode: AiMode = AiMode.NEWS
     )
 
     private data class StatusParams(

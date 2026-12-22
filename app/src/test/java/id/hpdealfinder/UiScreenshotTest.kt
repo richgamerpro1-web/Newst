@@ -47,6 +47,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import id.hpdealfinder.data.SortMode
+import id.hpdealfinder.data.ClaudeReferral
+import id.hpdealfinder.ui.AiMode
+import id.hpdealfinder.ui.AiModeSwitch
 import id.hpdealfinder.ui.AppTab
 import id.hpdealfinder.ui.RadarFeedList
 import id.hpdealfinder.ui.RadarScreenState
@@ -279,8 +282,22 @@ class UiScreenshotTest {
 
     /** Beranda utuh: header kaca, pintasan, korsel, kartu, dan navigasi seperti di HP. */
     @Composable
-    private fun Home(tab: AppTab) {
-        val feed = items + sample("d", "Festival Kuliner Akhir Tahun", "Kota Kasablanka", KategoriPromo.EVENT,
+    private fun Home(tab: AppTab, aiMode: AiMode = AiMode.NEWS) {
+        val feed = if (aiMode == AiMode.REFERRAL) {
+            listOf("Bagi guest pass Claude Code, sisa 2 slot" to "CONTOH-kode01", "Yang mau coba Claude Pro gratis 7 hari" to "CONTOH-kode02").mapIndexed { i, (t, c) ->
+                ClaudeReferral.tag(
+                    sample("ref$i", t, "Threads", KategoriPromo.AI, EffortLevel.GRATIS_MURNI, StockStatus.BELUM_TERVERIFIKASI, 20L + i, false, 14)
+                        .copy(ringkasan = "Siapa cepat dia dapat ya, tinggal klik linknya.", tanggalBerakhir = "Tidak disebutkan"),
+                    "https://claude.ai/referral/$c"
+                )
+            }
+        } else if (tab == AppTab.MAKAN) {
+            listOf(Triple("Ayam Geprek Diskon 50%", "Diskon 50% ayam geprek", 310), Triple("Beli 1 Gratis 1 Kopi Susu", "Kopi susu kedua gratis", 180), Triple("Ramen Hemat Rp25.000", "Ramen + ocha Rp25.000", 95))
+                .mapIndexed { i, (t, b, likes) ->
+                    sample("m$i", t, "Grand Indonesia", KategoriPromo.PROMO, EffortLevel.SYARAT_BELANJA, StockStatus.TERSEDIA, 12L * (i + 1), false, likes)
+                        .copy(freeItem = b, ringkasan = "Berlaku untuk makan di tempat, selama persediaan masih ada.")
+                }
+        } else items + sample("d", "Festival Kuliner Akhir Tahun", "Kota Kasablanka", KategoriPromo.EVENT,
             EffortLevel.GRATIS_MURNI, StockStatus.TERSEDIA, 45, false, 91)
         val style = CategoryStyles.of(tab)
         val quick = listOf(
@@ -295,19 +312,20 @@ class UiScreenshotTest {
                 sampledContent = {
                     AuroraBackdrop(Modifier.fillMaxWidth().height(360.dp), tint = style.glow)
                     RadarFeedList(
-                        activeTab = tab, sortMode = SortMode.NEWEST, items = feed, nowMillis = now, isSyncing = false,
-                        topContentPadding = 128.dp, bottomContentPadding = 90.dp, onSyncClick = {}, onThreadsLoginClick = {},
+                        activeTab = tab, aiMode = aiMode, sortMode = SortMode.NEWEST, items = feed, nowMillis = now, isSyncing = false,
+                        topContentPadding = if (tab == AppTab.AI) 160.dp else 128.dp, bottomContentPadding = 90.dp, onSyncClick = {}, onThreadsLoginClick = {},
                         onCardClick = {}, onToggleSave = {}, onUpdateStock = { _, _ -> }, onOpenSource = {},
-                        quickActions = if (tab == AppTab.ALL) quick else emptyList(), showSpotlight = true
+                        quickActions = if (tab == AppTab.ALL) quick else emptyList(), showSpotlight = tab != AppTab.AI
                     )
                 },
                 overlayContent = {
                     Column(Modifier.fillMaxWidth().glasmioGlassSurface(RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp))) {
                         ThreadsHeaderBar(
-                            state = RadarScreenState(activeTab = tab, totalFeedCount = 4, nowMillis = now), isSyncing = false,
+                            state = RadarScreenState(activeTab = tab, aiMode = aiMode, totalFeedCount = 4, nowMillis = now), isSyncing = false,
                             onCitySelected = {}, onAiProviderSelected = {}, onOpenThreadsLogin = {}, onAddSecondAccount = {},
                             onSwitchAccount = {}, onRemoveAccount = {}, onOpenSettings = {}, onOpenCodeExport = {}, onSyncClick = {}
                         )
+                        if (tab == AppTab.AI) AiModeSwitch(aiMode, 4, 2, onSelect = {}, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
                     }
                     GlasmioFloatingBottomBar(
                         items = AppTab.entries.map {
@@ -322,6 +340,9 @@ class UiScreenshotTest {
         }
     }
 
+    @Test fun homeMakanLight() = shoot("home-makan", dark = false) { Home(AppTab.MAKAN) }
+    @Test fun homeReferralLight() = shoot("home-referral", dark = false) { Home(AppTab.AI, AiMode.REFERRAL) }
+    @Test fun homeReferralDark() = shoot("home-referral-dark", dark = true) { Home(AppTab.AI, AiMode.REFERRAL) }
     @Test fun homeLight() = shoot("home-light", dark = false) { Home(AppTab.ALL) }
     @Test fun homeDark() = shoot("home-dark", dark = true) { Home(AppTab.ALL) }
     @Test fun homeGratisDark() = shoot("home-gratis-dark", dark = true) { Home(AppTab.GRATISAN) }

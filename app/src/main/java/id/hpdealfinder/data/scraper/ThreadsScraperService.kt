@@ -18,6 +18,8 @@ import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
+import id.hpdealfinder.data.ClaudeReferral
+import id.hpdealfinder.data.SyncFocus
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -145,7 +147,8 @@ class ThreadsScraperService(private val context: Context? = null) {
 
     fun fetchPublicPosts(
         config: ScraperConfig,
-        searchKeyword: String? = null
+        searchKeyword: String? = null,
+        focus: SyncFocus? = null
     ): Result<ScrapeResult> {
         if (!isNetworkAvailable()) {
             return Result.failure(
@@ -228,6 +231,23 @@ class ThreadsScraperService(private val context: Context? = null) {
         val deadline = System.currentTimeMillis() + SYNC_DEADLINE_MS
         val pool = Executors.newFixedThreadPool(4)
         try {
+            // Topik khusus (Makan, Referral Claude) antre paling depan supaya tidak terpotong batas waktu.
+            val topicQueries = if (searchKeyword.isNullOrBlank()) {
+                SyncFocus.queriesFor(focus, System.currentTimeMillis())
+            } else {
+                emptyList()
+            }
+            val topicFutures = topicQueries.map { q ->
+                pool.submit(Callable {
+                    q to fetchFromPublicThreadsUrl(
+                        url = "https://www.threads.com/search?q=${URLEncoder.encode(q, "UTF-8")}&serp_type=default&filter=recent",
+                        fallbackAuthor = "@threads",
+                        overrideCookie = sessionCookie,
+                        sourceChannel = "PUBLIC"
+                    )
+                })
+            }
+
             val personalFutures = if (hasPersonalSession) {
                 buildList {
                     add(
@@ -318,7 +338,11 @@ class ThreadsScraperService(private val context: Context? = null) {
                     Triple("site:threads.com OR site:x.com OR site:instagram.com OR site:tiktok.com indonesia viral terbaru", false, "Sosial Web"),
                     Triple("site:threads.com OR site:x.com (AI OR Gemini OR ChatGPT OR Claude OR DeepSeek OR OpenAI) terbaru", true, "AI Sosial"),
                     Triple("site:threads.com promo gratis mall indonesia", false, "Indeks Threads")
-                )
+                ) + when (focus) {
+                    SyncFocus.FOOD -> listOf(Triple("site:threads.com OR site:instagram.com promo diskon makanan minuman indonesia", false, "Promo Makan"))
+                    SyncFocus.CLAUDE_REFERRAL -> listOf(Triple("site:threads.com OR site:x.com \"claude.ai/referral\"", true, "Referral Claude"))
+                    null -> emptyList()
+                }
             }
             val bingFutures = bingSocialQueries.map { (q, forceAi, label) ->
                 pool.submit(Callable {
@@ -351,6 +375,13 @@ class ThreadsScraperService(private val context: Context? = null) {
             }
 
             var tagPostCount = 0
+            for (future in topicFutures) {
+                val (_, res) = future.awaitWithin(deadline) ?: continue
+                res.onSuccess { list ->
+                    list.forEach { collected.putIfAbsent(it.postId, it) }
+                    tagPostCount += list.size
+                }
+            }
             for (future in tagFutures) {
                 val (_, res) = future.awaitWithin(deadline) ?: continue
                 res.onSuccess { list ->
@@ -900,6 +931,9 @@ class ThreadsScraperService(private val context: Context? = null) {
                     val replyCaption = secondPostObj?.optJSONObject("caption")?.optString("text")?.trim()
                     if (firstPostObj != null && !replyCaption.isNullOrBlank()) {
                         firstPostObj.put("_attached_reply_note", replyCaption.take(180))
+                        // Banyak orang menaruh link referral di balasan pertama, bukan di postingan utamanya.
+                        val replyLinks = ClaudeReferral.links(secondPostObj.toString())
+                        if (replyLinks.isNotEmpty()) firstPostObj.put("_attached_reply_links", replyLinks.joinToString(" "))
                     }
                 }
 
@@ -934,11 +968,19 @@ class ThreadsScraperService(private val context: Context? = null) {
 
                     val (images, video) = extractMediaFromPostNode(node)
 
+                    // Teks postingan sering memotong link; alamat utuhnya ada di bagian lain node ini.
+                    val missingReferrals = if (ClaudeReferral.mentionsClaude("$captionText ${attachedReply.orEmpty()}")) {
+                        ClaudeReferral.links(node.toString()) - ClaudeReferral.links(captionText).toSet()
+                    } else {
+                        emptyList()
+                    }
+                    val fullText = (listOf(captionText) + missingReferrals).joinToString("\n")
+
                     out.add(
                         RawThreadPost(
                             postId = pk.ifEmpty { code.ifEmpty { "th_${captionText.hashCode()}" } },
                             author = if (username.isNotEmpty()) "@$username" else "@threads",
-                            text = captionText,
+                            text = fullText,
                             postUrl = permalink,
                             publishedAtIso = dateIso,
                             sourceMethod = if (sourceChannel == "PERSONAL_FEED" || sourceChannel == "MY_PROFILE" || sourceChannel == "FOLLOWING") {
@@ -1005,7 +1047,10 @@ class ThreadsScraperService(private val context: Context? = null) {
             val imgKey = imageKey(candidate)
             val tokens = normalizeTokens(candidate.text)
             val isDuplicate = accepted.any { (existing, existingTokens, existingImgKey) ->
-                if (tokens.isEmpty() || existingTokens.isEmpty()) {
+                val sameReferral = ClaudeReferral.sameReferral(existing.text, candidate.text)
+                if (sameReferral != null) {
+                    sameReferral
+                } else if (tokens.isEmpty() || existingTokens.isEmpty()) {
                     imgKey != null && imgKey == existingImgKey
                 } else {
                     val intersection = tokens.intersect(existingTokens).size

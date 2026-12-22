@@ -37,14 +37,22 @@ object SwipeDeckMath {
         "burger", "pizza", "ayam", "chicken", "boba", "teh", "tea", "es krim", "ice cream", "donat", "donut",
         "roti", "bakery", "mie", "ramen", "sushi", "nasi", "bakso", "sate", "martabak", "snack", "jajan",
         "dessert", "cake", "kue", "matcha", "latte", "mcd", "kfc", "starbucks", "janji jiwa", "kopi kenangan",
-        "mixue", "chatime", "hokben", "solaria", "pempek", "seblak", "dimsum", "steak", "breakfast", "lunch", "dinner"
+        "mixue", "chatime", "hokben", "solaria", "pempek", "seblak", "dimsum", "steak", "breakfast", "lunch", "dinner",
+        "kuliner", "buffet", "all you can eat", "bubble tea", "seafood", "soto", "geprek", "richeese", "burger king",
+        "pizza hut", "domino", "fore coffee", "tomoro", "tealive", "kopi susu", "gofood", "grabfood", "shopeefood"
     )
+
+    /** Satu pola gabungan: dipakai untuk seluruh feed tiap kali daftar disusun ulang. */
+    private val FOOD_REGEX = Regex("(?<!\\p{L})(?:${FOOD_WORDS.joinToString("|") { Regex.escape(it) }})(?!\\p{L})")
 
     fun isFoodPromo(item: PromoItem): Boolean {
         val text = listOf(item.namaEvent, item.freeItem, item.ringkasan, item.tags.joinToString(" "))
             .joinToString(" ").lowercase(Locale.ROOT)
-        return FOOD_WORDS.any { word -> Regex("(^|[^\\p{L}])${Regex.escape(word)}([^\\p{L}]|$)").containsMatchIn(text) }
+        return FOOD_REGEX.containsMatchIn(text)
     }
+
+    /** Isi tab Makan: makanan/minuman yang benar-benar ada promonya, bukan sekadar obrolan soal makan. */
+    fun isFoodDeal(item: PromoItem): Boolean = item.cachedSection !in setOf("AI", "SOSIAL") && isFoodPromo(item)
 
     fun filter(items: List<PromoItem>, filter: DeckFilter): List<PromoItem> = when (filter) {
         DeckFilter.ALL -> items

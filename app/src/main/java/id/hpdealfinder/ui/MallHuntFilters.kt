@@ -124,6 +124,25 @@ internal fun activeFilterCount(state: RadarScreenState): Int = listOf(
     state.prefs.hideSoldOut
 ).count { it }
 
+/** Pilihan isi tab AI: berita AI atau kiriman referral Claude. */
+@Composable
+internal fun AiModeSwitch(
+    mode: AiMode,
+    newsCount: Int,
+    referralCount: Int,
+    onSelect: (AiMode) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    GlasmioSegmentedControl(
+        items = AiMode.entries,
+        selectedItem = mode,
+        onItemSelected = onSelect,
+        labelProvider = { "${it.label} (${if (it == AiMode.NEWS) newsCount else referralCount})" },
+        modifier = modifier,
+        itemTestTag = { "seg_ai_${it.name}" }
+    )
+}
+
 /** Tombol buka/tutup panel urutan & filter; angka memberi tahu ada filter aktif walau panel tertutup. */
 @Composable
 internal fun FilterToggleButton(expanded: Boolean, activeCount: Int, onClick: () -> Unit) {
@@ -190,6 +209,7 @@ internal fun FilterChipsStrip(
         AppTab.ALL -> "Semua"
         AppTab.MALL -> "Mall"
         AppTab.PROMO -> "Promo"
+        AppTab.MAKAN -> "Makan"
         AppTab.GRATISAN -> "Gratis"
         AppTab.AI -> "AI"
         AppTab.SAVED -> "Simpan"

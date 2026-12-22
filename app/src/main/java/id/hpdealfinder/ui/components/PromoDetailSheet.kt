@@ -47,7 +47,9 @@ import id.hpdealfinder.ui.glasmio.GlasmioSectionDivider
 import id.hpdealfinder.ui.glasmio.GlasmioTheme
 import id.hpdealfinder.ui.theme.LocalMallHuntColors
 import id.hpdealfinder.ui.discover.CategoryStyles
+import id.hpdealfinder.data.ClaudeReferral
 import id.hpdealfinder.ui.discover.DealTicket
+import id.hpdealfinder.ui.discover.ReferralActions
 import id.hpdealfinder.ui.discover.deadlineLabel
 import androidx.compose.runtime.remember
 
@@ -170,7 +172,7 @@ internal fun PromoDetailBody(
             DealTemperatureBadge(item = item)
             LikesBadge(likeCount = item.likeCount)
             ValidityBadge(item.validityStatus)
-            EffortBadge(item.effortLevel)
+            if (!ClaudeReferral.isReferral(item)) EffortBadge(item.effortLevel)
             PillBadge(
                 text = item.kategori.label,
                 bgColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -198,6 +200,9 @@ internal fun PromoDetailBody(
             deadline = remember(item.tanggalBerakhir) { deadlineLabel(item) },
             maxLines = 4
         )
+
+        val referralLinks = remember(item) { ClaudeReferral.linksOf(item) }
+        referralLinks.forEach { ReferralActions(url = it, onOpen = onOpenSource) }
 
         // Full Threads Media (Photos + Video Player)
         if (item.imageUrls.isNotEmpty() || !item.videoUrl.isNullOrBlank()) {
@@ -375,14 +380,16 @@ internal fun PromoDetailBody(
             }
         }
 
-        if (item.sourceLinks.isNotEmpty()) {
+        // Link referral bukan postingan Threads: dibuka lewat tombolnya sendiri di atas.
+        val postLinks = item.sourceLinks.filter { it.url !in referralLinks }
+        if (postLinks.isNotEmpty()) {
             Text(
-                text = "Buka Postingan Threads Asli (${item.sourceLinks.size})",
+                text = "Buka Postingan Threads Asli (${postLinks.size})",
                 style = MaterialTheme.typography.titleSmall,
                 color = glassColors.content
             )
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                item.sourceLinks.forEachIndexed { idx, src ->
+                postLinks.forEachIndexed { idx, src ->
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()

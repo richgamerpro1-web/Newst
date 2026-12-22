@@ -83,6 +83,7 @@ class PromoRepository(
 
     suspend fun syncFromThreads(
         searchKeyword: String?,
+        focus: SyncFocus? = null,
         onProgress: (String) -> Unit
     ): Result<SyncOutcome> {
         val snap = prefs.getSnapshot()
@@ -91,7 +92,7 @@ class PromoRepository(
 
         onProgress("Mengambil semua postingan Threads terbaru...")
         val scrapeRes = withContext(Dispatchers.IO) {
-            scraper.fetchPublicPosts(snap.toScraperConfig(), searchKeyword)
+            scraper.fetchPublicPosts(snap.toScraperConfig(), searchKeyword, focus)
         }
 
         val scraped = scrapeRes.getOrElse { err ->
@@ -214,7 +215,8 @@ class PromoRepository(
                 dao.getRemoteAiEnrichedIds().toHashSet()
             }
             val needEnrichment = refinedCandidates
-                .filter { (_, _, item) -> !alreadyEnrichedIds.contains(item.id) }
+                // Referral sudah lengkap dari linknya sendiri; jatah AI gratis dipakai untuk promo lain.
+                .filter { (_, _, item) -> !alreadyEnrichedIds.contains(item.id) && !ClaudeReferral.isReferral(item) }
                 .take(12)
 
             if (needEnrichment.isNotEmpty()) {

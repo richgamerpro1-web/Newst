@@ -153,8 +153,9 @@ internal fun ThreadsHeaderBar(
         AppTab.ALL -> "Media Sosial"
         AppTab.MALL -> "Event Mall"
         AppTab.PROMO -> "Promo"
+        AppTab.MAKAN -> "Makan Hemat"
         AppTab.GRATISAN -> "Gratisan"
-        AppTab.AI -> "Info AI"
+        AppTab.AI -> if (state.aiMode == AiMode.REFERRAL) "Referral Claude" else "News AI"
         AppTab.SAVED -> "Tersimpan"
     }
 

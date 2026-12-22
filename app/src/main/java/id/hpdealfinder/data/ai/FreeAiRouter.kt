@@ -9,6 +9,7 @@ import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import id.hpdealfinder.core.TextCore
+import id.hpdealfinder.data.ClaudeReferral
 import id.hpdealfinder.data.EffortLevel
 import id.hpdealfinder.data.KategoriPromo
 import id.hpdealfinder.data.MallHuntConstants
@@ -720,7 +721,7 @@ class FreeAiRouter(
             savedAtMillis = null,
             expiresAtMillis = null,
             updatedAtMillis = now
-        )
+        ).let { ClaudeReferral.tag(it, "${raw.text}\n${raw.authorReplyNote.orEmpty()}") }
     }
 
     private fun extractLocallyWithoutExternalApi(
@@ -834,7 +835,7 @@ class FreeAiRouter(
             savedAtMillis = null,
             expiresAtMillis = null,
             updatedAtMillis = now
-        )
+        ).let { ClaudeReferral.tag(it, "${raw.text}\n${raw.authorReplyNote.orEmpty()}") }
     }
 
     private fun inferCategoryLocally(lower: String, defaultCode: String, raw: RawThreadPost? = null): KategoriPromo {

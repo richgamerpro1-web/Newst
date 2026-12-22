@@ -216,6 +216,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
         state.totalFeedCount,
         state.mallCount,
         state.promoCount,
+        state.foodCount,
         state.gratisanCount,
         state.aiCount,
         state.totalSavedCount
@@ -244,6 +245,14 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                 unselectedIcon = MhIcons.LocalOffer,
                 count = state.promoCount,
                 testTag = "nav_tab_promo"
+            ),
+            GlasmioNavItem(
+                tab = AppTab.MAKAN,
+                label = "Makan",
+                selectedIcon = MhIcons.RestaurantFilled,
+                unselectedIcon = MhIcons.Restaurant,
+                count = state.foodCount,
+                testTag = "nav_tab_makan"
             ),
             GlasmioNavItem(
                 tab = AppTab.GRATISAN,
@@ -420,6 +429,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                             ) {
                                 RadarFeedList(
                                     activeTab = state.activeTab,
+                                    aiMode = state.aiMode,
                                     sortMode = state.sortMode,
                                     items = state.filteredFeed,
                                     nowMillis = state.nowMillis,
@@ -575,6 +585,16 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                 }
                             }
 
+                            if (state.activeTab == AppTab.AI) {
+                                AiModeSwitch(
+                                    mode = state.aiMode,
+                                    newsCount = state.aiCount - state.referralCount,
+                                    referralCount = state.referralCount,
+                                    onSelect = viewModel::selectAiMode,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+                            }
+
                             TransformersModelStatusBar(
                                 status = modelStatus,
                                 onPreloadClick = { viewModel.preloadLocalModel() }
@@ -631,8 +651,9 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                                 AppTab.ALL -> "indonesia viral promo ai"
                                                 AppTab.MALL -> "event mall indonesia"
                                                 AppTab.PROMO -> "promo diskon voucher mall"
+                                                AppTab.MAKAN -> "promo makanan diskon"
                                                 AppTab.GRATISAN -> "gratis freebie hibah giveaway"
-                                                AppTab.AI -> "ai gemini chatgpt claude"
+                                                AppTab.AI -> if (state.aiMode == AiMode.REFERRAL) "claude referral" else "ai gemini chatgpt claude"
                                                 AppTab.SAVED -> "promo mall"
                                             }
                                         }
@@ -644,8 +665,9 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                                 AppTab.ALL -> "indonesia"
                                                 AppTab.MALL -> "mall"
                                                 AppTab.PROMO -> "promo"
+                                                AppTab.MAKAN -> "promo makanan"
                                                 AppTab.GRATISAN -> "gratis"
-                                                AppTab.AI -> "ai"
+                                                AppTab.AI -> if (state.aiMode == AiMode.REFERRAL) "claude referral" else "ai"
                                                 AppTab.SAVED -> "promo"
                                             }
                                         }
@@ -660,8 +682,9 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                                 AppTab.ALL -> "media sosial viral indonesia terbaru"
                                                 AppTab.MALL -> "event mall grand opening bazaar"
                                                 AppTab.PROMO -> "promo diskon voucher cashback mall"
+                                                AppTab.MAKAN -> "promo diskon makanan minuman restoran"
                                                 AppTab.GRATISAN -> "gratis freebie hibah sampel giveaway mall"
-                                                AppTab.AI -> "berita update ai gemini chatgpt claude terbaru"
+                                                AppTab.AI -> if (state.aiMode == AiMode.REFERRAL) "claude referral guest pass" else "berita update ai gemini chatgpt claude terbaru"
                                                 AppTab.SAVED -> "promo gratis mall"
                                             }
                                         }

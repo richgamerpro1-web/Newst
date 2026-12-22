@@ -107,7 +107,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.hpdealfinder.data.EffortLevel
 import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.SortMode
+import id.hpdealfinder.data.ClaudeReferral
 import id.hpdealfinder.data.StockStatus
+import id.hpdealfinder.ui.discover.ReferralNotice
 import id.hpdealfinder.data.ai.AiProviderId
 import id.hpdealfinder.data.ai.LocalModelStatus
 import id.hpdealfinder.data.local.PromoItem
@@ -241,15 +243,20 @@ internal fun RadarFeedList(
     /** Pintasan fitur di puncak feed; kosong = tidak ditampilkan. */
     quickActions: List<QuickAction> = emptyList(),
     /** Korsel "Paling panas"; dimatikan saat mencari supaya hasil langsung terlihat. */
-    showSpotlight: Boolean = false
+    showSpotlight: Boolean = false,
+    aiMode: AiMode = AiMode.NEWS
 ) {
+    val isReferral = activeTab == AppTab.AI && aiMode == AiMode.REFERRAL
     val semantic = LocalMallHuntColors.current
     val emptyTitle = when (activeTab) {
         AppTab.ALL -> if (isSyncing) "Mengambil semua postingan media sosial..." else "Belum ada postingan media sosial"
         AppTab.MALL -> if (isSyncing) "Mengambil event mall terbaru..." else "Belum ada Event Mall aktif"
         AppTab.PROMO -> if (isSyncing) "Mengambil promo & diskon..." else "Belum ada Promo & Diskon aktif"
         AppTab.GRATISAN -> if (isSyncing) "Mengambil gratisan & giveaway..." else "Belum ada info Gratisan aktif"
-        AppTab.AI -> if (isSyncing) "Mencari info AI yang muncul saat ini..." else "Belum ada update AI terdeteksi"
+        AppTab.MAKAN -> if (isSyncing) "Mengambil promo makanan..." else "Belum ada promo makanan"
+        AppTab.AI -> if (isReferral) {
+            if (isSyncing) "Mencari link referral Claude..." else "Belum ada link referral Claude"
+        } else if (isSyncing) "Mencari info AI yang muncul saat ini..." else "Belum ada update AI terdeteksi"
         AppTab.SAVED -> "Belum ada ringkasan tersimpan"
     }
 
@@ -272,11 +279,24 @@ internal fun RadarFeedList(
     if (items.isEmpty()) {
         EmptyStateView(
             title = emptyTitle,
-            subtitle = "Tarik ke bawah untuk refresh atau tekan Sync guna menyinkronkan semua postingan media sosial (Threads, X, Instagram, TikTok) & update AI terbaru.",
-            actionLabel = if (!isSyncing) "Sync Sosial & AI Sekarang" else null,
-            secondaryActionLabel = if (!isSyncing) "Hubungkan Akun Threads" else null,
+            subtitle = when {
+                isReferral -> "Tekan Cari Referral, atau tempel link claude.ai/referral lewat tombol + di bawah."
+                activeTab == AppTab.MAKAN -> "Tekan Cari Promo Makan untuk mengambil diskon makanan dan minuman terbaru."
+                else -> "Tarik ke bawah untuk refresh atau tekan Sync guna menyinkronkan semua postingan media sosial (Threads, X, Instagram, TikTok) & update AI terbaru."
+            },
+            actionLabel = when {
+                isSyncing -> null
+                isReferral -> "Cari Referral"
+                activeTab == AppTab.MAKAN -> "Cari Promo Makan"
+                else -> "Sync Sosial & AI Sekarang"
+            },
+            secondaryActionLabel = when {
+                isSyncing -> null
+                isReferral -> "Lihat di Threads"
+                else -> "Hubungkan Akun Threads"
+            },
             onActionClick = onSyncClick,
-            onSecondaryActionClick = onThreadsLoginClick,
+            onSecondaryActionClick = { if (isReferral) onOpenSource(ClaudeReferral.SEARCH_URL) else onThreadsLoginClick() },
             topPadding = topContentPadding,
             bottomPadding = bottomContentPadding,
             modifier = Modifier.fillMaxSize(),
@@ -298,6 +318,11 @@ internal fun RadarFeedList(
                 QuickActionRow(quickActions, modifier = Modifier.padding(bottom = 18.dp))
             }
         }
+        if (isReferral) {
+            item(key = "referral_notice", contentType = "referral_notice") {
+                ReferralNotice(modifier = Modifier.padding(bottom = 8.dp))
+            }
+        }
         // Satu-dua promo tidak perlu disorot dua kali; korsel baru berguna saat daftarnya panjang.
         if (spotlight.size >= 3) {
             item(key = "spotlight", contentType = "spotlight") {
@@ -315,7 +340,9 @@ internal fun RadarFeedList(
                 sortMode == SortMode.NEWEST -> MaterialTheme.colorScheme.onSurface
                 else -> semantic.likeRed
             }
-            val headerLabel = if (activeTab == AppTab.AI) {
+            val headerLabel = if (isReferral) {
+                "${sortMode.label} •"
+            } else if (activeTab == AppTab.AI) {
                 "AI Muncul di Waktu Ini · ${MallHuntConstants.formatClockWib(nowMillis)} WIB ·"
             } else {
                 "${sortMode.label} •"
@@ -340,7 +367,12 @@ internal fun RadarFeedList(
                 )
                 AnimatedCount(
                     value = items.size,
-                    suffix = if (activeTab == AppTab.AI) " info AI" else " postingan media sosial",
+                    suffix = when {
+                        isReferral -> " link referral"
+                        activeTab == AppTab.AI -> " info AI"
+                        activeTab == AppTab.MAKAN -> " promo makan"
+                        else -> " postingan media sosial"
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

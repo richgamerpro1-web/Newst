@@ -31,6 +31,8 @@ object MhIcons {
         return b.build()
     }
 
+    val Restaurant: ImageVector by lazy { icon("Restaurant", false, STROKE, "M3 2v7a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V2", "M7 2v20", "M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3Zm0 0v7") }
+    val RestaurantFilled: ImageVector by lazy { icon("RestaurantFilled", false, STROKE_BOLD, "M3 2v7a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V2", "M7 2v20", "M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3Zm0 0v7") }
     val AccountCircle: ImageVector by lazy { icon("AccountCircle", false, STROKE, "M17.925 20.056a6 6 0 0 0-11.851.001", "M8 11a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z", "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z") }
     val AccountCircleFilled: ImageVector by lazy { icon("AccountCircleFilled", false, STROKE_BOLD, "M17.925 20.056a6 6 0 0 0-11.851.001", "M8 11a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z", "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z") }
     val Add: ImageVector by lazy { icon("Add", false, STROKE, "M5 12h14", "M12 5v14") }

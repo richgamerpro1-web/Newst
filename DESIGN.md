@@ -34,4 +34,6 @@ MallHunt AI merges three design languages from `awesome-design-md` with **Glasmi
 - **Tiket benefit** (`DealTicket`) adalah elemen khas: kiri = yang didapat, sobekan = sisa hari. Tanpa tanggal valid, tanpa sobekan.
 - **Puncak feed**: pintasan fitur + korsel "Paling panas" (minimal 3 promo yang masih bisa diambil).
 - **Urutan & filter** ada di balik tombol di samping pencarian; lencana menunjukkan jumlah filter aktif.
+- **Tab Makan** berisi promo makanan/minuman saja. **Tab AI** punya dua pilihan: News AI dan Referral Claude; hanya link resmi
+  `claude.ai/referral/KODE` yang ditampilkan, dan syarat guest pass selalu terlihat. Jangan menulis kode "pasti aktif" atau "gratis murni".
 - **Efek pixel** (`PixelFx`) selalu di atas panel gelap, dan semua gerak menghormati "Hapus animasi".

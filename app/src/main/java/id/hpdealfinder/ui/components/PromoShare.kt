@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import id.hpdealfinder.data.ClaudeReferral
 import id.hpdealfinder.data.KategoriPromo
 import id.hpdealfinder.data.PromoDateParser
 import id.hpdealfinder.data.local.PromoItem
@@ -25,6 +26,7 @@ fun buildPromoShareText(item: PromoItem): String = buildString {
         steps.forEach { appendLine("• $it") }
     }
     item.sourceLinks.firstOrNull()?.url?.takeIf { it.isNotBlank() }?.let { appendLine("Sumber: $it") }
+    ClaudeReferral.linksOf(item).forEach { appendLine("Referral Claude: $it") }
     append("— dibagikan dari MallHunt AI")
 }
 

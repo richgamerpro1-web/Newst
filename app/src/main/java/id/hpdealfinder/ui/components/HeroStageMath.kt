@@ -87,6 +87,7 @@ object HeroStageMath {
     fun tabHeroId(tabName: String): Int = when (tabName) {
         "MALL" -> ID_BLACK_PANTHER
         "PROMO" -> ID_BLACK_WIDOW
+        "MAKAN" -> ID_THOR
         "GRATISAN" -> ID_HULK
         "AI" -> ID_VISION
         "SAVED" -> ID_CAPTAIN_AMERICA
