@@ -2,6 +2,7 @@ package id.hpdealfinder.data.ai
 
 import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.Places
+import id.hpdealfinder.data.PlainText
 import id.hpdealfinder.data.PromoDateParser
 import id.hpdealfinder.data.PromoPeriod
 import id.hpdealfinder.data.local.PromoItem
@@ -49,19 +50,30 @@ object OfflineDigest {
 
     private val NO_PLACE = setOf("", "Belum disebutkan", Places.UNKNOWN_MALL, Places.NATIONWIDE, "Threads")
 
-    private fun line(item: PromoItem, today: String): String {
+    /** Satu poin jawaban yang seluruhnya dari data kartu: judul, keuntungan, tempat, masa berlaku, tautan. */
+    internal fun line(item: PromoItem, today: String, withStats: Boolean = true): String {
         val place = listOf(item.namaMall, item.kotaLokasi).filter { it !in NO_PLACE }.distinct().joinToString(", ")
         val isOffer = item.cachedSection != "AI" && item.cachedSection != "SOSIAL"
-        val benefit = item.freeItem.takeIf { isOffer && it.isNotBlank() && it != "Belum disebutkan" }?.let { " — $it" }.orEmpty()
+        val benefit = item.freeItem.takeIf { isOffer && it.isNotBlank() && it != "Belum disebutkan" && it.take(30) !in item.namaEvent }
+        // Tanpa keuntungan yang jelas ("Yuk, tulis ceritamu!"), sebagian isinya lebih berguna daripada judulnya saja.
+        val about = benefit ?: item.ringkasan.replace(Regex("\\s+"), " ").replace(item.namaEvent.trimEnd('.', '…', ' '), " ").trim(' ', '.', '!', '?', ',', '-')
+            .takeIf { it.length >= 20 }?.let { PlainText.excerpt(it, 140) }
         val until = when {
             PromoPeriod.hasEnded(item, today) -> " · SUDAH LEWAT"
             isOffer -> MallHuntConstants.parseIsoDateToWibStartMillis(item.tanggalBerakhir)?.let { " · sampai ${MallHuntConstants.formatDayWib(it)}" }.orEmpty()
             else -> ""
         }
         val link = item.sourceLinks.firstOrNull { it.url.startsWith("https://") }?.url?.let { "\n${it.substringBefore('?')}" } ?: " · ${item.authorHandle}"
-        return "• ${item.namaEvent.take(80)}$benefit" +
-            (if (place.isNotBlank()) " ($place)" else "") +
-            "$until · diposting ${dateWib(item.eventTimestampMillis)} · ♥ ${item.likeCount}$link"
+        return "• ${PlainText.excerpt(item.namaEvent, 80)}${about?.let { " — $it" }.orEmpty()}" +
+            (if (place.isNotBlank()) " ($place)" else "") + until +
+            (if (withStats) " · diposting ${dateWib(item.eventTimestampMillis)} · ♥ ${item.likeCount}" else "") + link
+    }
+
+    /** Keterangan lengkap satu postingan, untuk "nomor 2 syaratnya apa?". */
+    private fun details(item: PromoItem, today: String): String = buildString {
+        append(line(item, today))
+        val steps = item.syaratKlaim.filterNot { it.startsWith("Buka ") }
+        append("\n\n").append(if (steps.isEmpty()) "Syaratnya tidak disebut di postingannya. Buka tautannya untuk memastikan." else "Syarat:\n" + steps.joinToString("\n") { "- $it" })
     }
 
     /** Statistik + sorotan 30 hari terakhir. Deterministik, tanpa jaringan. */
@@ -106,6 +118,7 @@ object OfflineDigest {
         val today = MallHuntConstants.currentWibDateIso(nowMillis)
         return when {
             material.kind == ChatContext.Kind.OVERVIEW -> last30Days(feed, saved, nowMillis)
+            material.kind == ChatContext.Kind.DETAIL -> details(material.items.first(), today)
             material.items.isEmpty() -> "Tidak ada postingan di HP yang cocok dengan \"${prompt.take(60)}\". " +
                 "Coba kata kunci lain, atau tanyakan lagi saat AI cloud gratis pulih."
             else -> buildString {

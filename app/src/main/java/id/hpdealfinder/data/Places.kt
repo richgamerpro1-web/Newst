@@ -99,13 +99,18 @@ object Places {
         "blok m" to "Jakarta Selatan", "jakarta pusat" to "Jakarta Pusat", "jakpus" to "Jakarta Pusat", "senayan" to "Jakarta Pusat",
         "jakarta barat" to "Jakarta Barat", "jakbar" to "Jakarta Barat", "jakarta utara" to "Jakarta Utara", "jakut" to "Jakarta Utara",
         "kelapa gading" to "Jakarta Utara", "jakarta timur" to "Jakarta Timur", "jaktim" to "Jakarta Timur",
+        "tmii" to "Jakarta Timur", "taman mini" to "Jakarta Timur", "ancol" to "Jakarta Utara", "dufan" to "Jakarta Utara",
+        "pantai indah kapuk" to "Jakarta Utara", "pik 2" to "Jakarta Utara", "gbk" to "Jakarta Pusat", "gelora bung karno" to "Jakarta Pusat",
+        "kemayoran" to "Jakarta Pusat", "jiexpo" to "Jakarta Pusat", "menteng" to "Jakarta Pusat", "cikini" to "Jakarta Pusat",
+        "sarinah" to "Jakarta Pusat", "monas" to "Jakarta Pusat", "scbd" to "Jakarta Selatan", "ragunan" to "Jakarta Selatan", "kota tua" to "Jakarta Barat",
         "jakarta" to "Jakarta", "jkt" to "Jakarta",
         "bsd" to "Tangerang & BSD", "serpong" to "Tangerang & BSD", "bintaro" to "Tangerang & BSD", "tangsel" to "Tangerang & BSD",
         "alam sutera" to "Tangerang & BSD", "karawaci" to "Tangerang & BSD", "tangerang" to "Tangerang & BSD",
         "bekasi" to "Bekasi", "cikarang" to "Bekasi", "depok" to "Depok", "cibubur" to "Depok", "bogor" to "Bogor", "sentul" to "Bogor",
-        "bandung" to "Bandung", "cimahi" to "Bandung", "surabaya" to "Surabaya", "sidoarjo" to "Surabaya",
+        "bandung" to "Bandung", "cimahi" to "Bandung", "dago" to "Bandung", "braga" to "Bandung", "surabaya" to "Surabaya", "sidoarjo" to "Surabaya",
         "semarang" to "Semarang", "yogyakarta" to "Yogyakarta", "jogjakarta" to "Yogyakarta", "jogja" to "Yogyakarta", "sleman" to "Yogyakarta",
-        "medan" to "Medan", "bali" to "Bali", "denpasar" to "Bali", "makassar" to "Makassar", "palembang" to "Palembang",
+        "malioboro" to "Yogyakarta",
+        "medan" to "Medan", "bali" to "Bali", "denpasar" to "Bali", "canggu" to "Bali", "seminyak" to "Bali", "ubud" to "Bali", "makassar" to "Makassar", "palembang" to "Palembang",
         "batam" to "Batam", "malang" to "Malang", "solo" to "Solo", "surakarta" to "Solo", "balikpapan" to "Balikpapan",
         "samarinda" to "Samarinda", "banjarmasin" to "Banjarmasin", "pontianak" to "Pontianak", "pekanbaru" to "Pekanbaru",
         "padang" to "Padang", "lampung" to "Lampung", "manado" to "Manado", "cirebon" to "Cirebon", "kendari" to "Kendari",
@@ -113,15 +118,19 @@ object Places {
     )
 
     /** Juga kata biasa ("nasib malang", "solo leveling", "nasi padang", "medan perang"): baru dihitung kota bila konteksnya tempat. */
-    private val AMBIGUOUS = setOf("malang", "solo", "padang", "medan")
+    private val AMBIGUOUS = setOf("malang", "solo", "padang", "medan", "braga")
     private const val PLACE_CUE =
-        "(?:di|ke|dari|area|kota|cabang|gerai|outlet|store|toko|mall|mal|plaza|daerah|sekitar|se|warga|khusus|wilayah|domisili|anak|orang|asli|hypermart|promo|event|kol)"
+        "(?:di|ke|dari|area|kota|cabang|gerai|outlet|store|toko|mall|mal|plaza|hotel|daerah|sekitar|se|warga+|khusus|wilayah|domisili|anak|orang|asli|hypermart|promo|event|kol)"
+
+    /** "Nasi padang", "nasib malang", "main solo": bukan tempat walau berada di akhir kalimat. */
+    private const val NOT_A_PLACE_AFTER =
+        "(?<!(?:nasi|nasib|masakan|makan|sate|rendang|bumbu|kari|main|debut|album|penyanyi|artis|mode|rank|player|traveling|travelling|vs|lawan) )"
 
     private class City(val name: String, val pattern: Regex)
 
     private val CITY_PATTERNS = CITIES.map { (alias, name) ->
         val pattern = if (alias in AMBIGUOUS) {
-            "(?<![a-z])$PLACE_CUE\\s+$alias(?![a-z])|(?:^|[\\n,/(📍&-])\\s*$alias(?![a-z ])|(?<![a-z])$alias\\s*(?:,|/|📍|$)"
+            "(?<![a-z])$PLACE_CUE\\s+$alias(?![a-z])|(?:^|[\\n,/(📍&-])\\s*$alias(?![a-z ])|(?<![a-z])$NOT_A_PLACE_AFTER$alias\\s*(?:,|/|📍|$)"
         } else {
             "(?<![a-z])$alias(?![a-z])"
         }
@@ -147,6 +156,14 @@ object Places {
         val lower = plain.lowercase(Locale.ROOT)
         MALL_PATTERNS.firstOrNull { (_, pattern) -> pattern.containsMatchIn(lower) }?.let { (mall, _) -> return mall.name to mall.city }
         return (unknownMallIn(plain) ?: UNKNOWN_MALL) to (cityIn(plain) ?: NATIONWIDE)
+    }
+
+    /** Semua kota yang disebut, langsung atau lewat nama mall-nya. */
+    fun citiesIn(text: String): Set<String> {
+        val lower = PlainText.unstyle(text).lowercase(Locale.ROOT)
+        val direct = CITY_PATTERNS.filter { it.pattern.containsMatchIn(lower) }.map { it.name }
+        val throughMall = MALL_PATTERNS.filter { (_, pattern) -> pattern.containsMatchIn(lower) }.map { (mall, _) -> mall.city }
+        return (direct + throughMall).toSet()
     }
 
     /** Kota yang disebut paling awal. null bila tidak ada, atau bila lebih dari dua kota (promo nasional). */

@@ -759,7 +759,9 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         val now = System.currentTimeMillis()
         val prefs = prefsFlow.first()
         val offlineByChoice = prefs.preferredAiProvider == AiProviderId.AI_OFFLINE
+        // Jawaban lama soal "terbaru hari ini" sudah basi; data di HP lebih segar.
         val cached = AiAnswerCache.lookup(prefs.freeAiGuard, prompt, now)
+            ?.takeIf { now - it.atMillis <= CACHED_ANSWER_FRESH_MS && ChatContext.isSelfContained(prompt, history) }
         val (body, label) = if (cached != null) {
             cached.answer to "Jawaban tersimpan · ${cached.provider} · ${MallHuntConstants.formatClockWib(cached.atMillis)} WIB (bukan jawaban baru)"
         } else {
@@ -784,7 +786,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 is EnqueueResult.Rejected -> "☁️ AI cloud gratis sedang tidak tersedia ($reason). Tidak dimasukkan antrean: ${r.reason}."
                 null -> "☁️ AI cloud gratis sedang tidak tersedia ($reason)."
-            }
+            } + if (prefs.freeAiGuard.gateway.accepted) "" else "\n\nBiar dijawab AI sungguhan, nyalakan AI gratis Kilo di Pengaturan AI."
         }
         val message = ApkChatMessage(
             id = assistantMsgId,
@@ -915,7 +917,9 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         val feed = feedFlow.first()
         val topic = withContext(Dispatchers.Default) { ChatContext.missingTopic(prompt, history, feed, System.currentTimeMillis()) } ?: return
         val (last, at) = lastOnlineSearch ?: ("" to 0L)
-        if (last.equals(topic, ignoreCase = true) && System.currentTimeMillis() - at < SEARCH_REPEAT_MS) return
+        // "Promo mcd" lalu "yang paling murah?" masih soal mcd, dan itu baru saja dicari.
+        val isSameTopic = PromoSearch.parse(last).specificText == PromoSearch.parse(topic).specificText
+        if (isSameTopic && System.currentTimeMillis() - at < SEARCH_REPEAT_MS) return
         _chatbotState.value = ChatbotUiState.Loading("Mencari \"${topic.take(40)}\" yang terbaru di internet...")
         withTimeoutOrNull(CHAT_SEARCH_TIMEOUT_MS) {
             val found = repository.syncFromThreads(searchKeyword = topic, depth = SyncDepth.FULL, useCloudAi = false) {}
@@ -1274,6 +1278,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         private const val STALE_ON_OPEN_MS = 60_000L
         private const val FULL_SYNC_INTERVAL_MS = 10L * 60_000
         private const val SEARCH_DEBOUNCE_MS = 1_200L
+        private const val CACHED_ANSWER_FRESH_MS = 3L * 60 * 60_000
         private const val SEARCH_REPEAT_MS = 3L * 60_000
         private const val MIN_ONLINE_SEARCH_CHARS = 3
         private const val CHAT_SEARCH_TIMEOUT_MS = 12_000L

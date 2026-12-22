@@ -9,12 +9,14 @@ import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import id.hpdealfinder.core.TextCore
+import id.hpdealfinder.data.ClaimSteps
 import id.hpdealfinder.data.ClaudeReferral
 import id.hpdealfinder.data.EffortLevel
 import id.hpdealfinder.data.InstantClassifier
 import id.hpdealfinder.data.KategoriPromo
 import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.Places
+import id.hpdealfinder.data.PlainText
 import id.hpdealfinder.data.PostJudge
 import id.hpdealfinder.data.PromoDateParser
 import id.hpdealfinder.data.PromoPeriod
@@ -617,7 +619,7 @@ class FreeAiRouter(
         val now = clock()
         val postTimestamp = if (raw.takenAtMillis > 0L) raw.takenAtMillis.coerceAtMost(now) else now
         val (mallRaw, city) = Places.mallAndCity(raw.text)
-        val headline = extractHeadline(raw.text)
+        val headline = PostJudge.headline(raw.text)
         val combinedText = "${raw.text}\n${raw.authorReplyNote.orEmpty()}"
         val lower = combinedText.lowercase(Locale.ROOT)
         val kategori = inferCategoryLocally(combinedText, local, raw)
@@ -635,7 +637,7 @@ class FreeAiRouter(
         val steps = if (kategori == KategoriPromo.AI || kategori == KategoriPromo.SOSIAL) {
             listOf("Buka postingan asli ($platformLabel) untuk membaca detail dan konteks lengkap")
         } else {
-            extractClaimStepsLocally(raw.text)
+            ClaimSteps.from(raw.text)
         }
 
         val stock = when {
@@ -670,7 +672,7 @@ class FreeAiRouter(
             (shown + PromoSearch.keywordsIn(raw.text)).distinct()
         }
 
-        val ringkasan = raw.text.replace(Regex("\\s+"), " ").trim().take(MAX_EXCERPT_CHARS)
+        val ringkasan = PlainText.excerpt(raw.text.replace(Regex("\\s+"), " ").trim(), MAX_EXCERPT_CHARS)
         val canonicalId = buildCanonicalItemId(raw)
         val dedupSig = buildDedupSignature(headline, freeBenefit, mall, raw.text)
         val section = computeCachedSection(
@@ -732,11 +734,11 @@ class FreeAiRouter(
             isAiPost(raw, local) -> KategoriPromo.AI
             // Sudah dinilai cuma obrolan: kata "promo" atau "gratis" di dalamnya tidak mengubahnya jadi penawaran.
             !local.isPromo && defaultCode.equals("SOSIAL", ignoreCase = true) -> KategoriPromo.SOSIAL
-            listOf("giveaway", "undian", "lucky draw", "lucky dip", "spin wheel", "raffle").any { lower.contains(it) } -> KategoriPromo.GIVEAWAY
+            PostJudge.isGiveaway(text) -> KategoriPromo.GIVEAWAY
             listOf("grand opening", "soft opening", "bazaar", "bazar", "pop up", "pop-up", "pameran", "exhibition", "festival").any { lower.contains(it) } -> KategoriPromo.EVENT
-            listOf("free", "freebie", "gratis", "hibah", "dihibahkan", "bagi-bagi", "cuma-cuma", "rp 0", "rp0", "tester", "sampel").any { lower.contains(it) } &&
-                !listOf("b1g1", "beli 1 gratis 1", "tebus murah", "min spend", "minimal belanja").any { lower.contains(it) } -> KategoriPromo.FREEBIES
-            listOf("promo", "diskon", "discount", "voucher", "cashback", "b1g1", "beli 1 gratis 1", "tebus murah").any { lower.contains(it) } -> KategoriPromo.PROMO
+            PostJudge.isTrulyFree(text) -> KategoriPromo.FREEBIES
+            PostJudge.needsPurchase(text) ||
+                listOf("promo", "diskon", "discount", "voucher", "cashback", "ongkir").any { lower.contains(it) } -> KategoriPromo.PROMO
             defaultCode.equals("SOSIAL", ignoreCase = true) -> KategoriPromo.SOSIAL
             else -> KategoriPromo.fromCode(defaultCode)
         }
@@ -848,13 +850,8 @@ class FreeAiRouter(
         return if (isPromo) "PROMO" else "GRATISAN"
     }
 
-    private fun extractHeadline(text: String): String {
-        val firstLine = text.lines().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
-        return if (firstLine.length > 75) firstLine.take(72) + "..." else firstLine.ifEmpty { "Info Promo Threads" }
-    }
-
     private fun extractFreeBenefitLocally(text: String, capability: String): String {
-        PostJudge.offerSentence(text)?.let { return if (it.length > 110) it.take(107).trimEnd() + "..." else it }
+        PostJudge.offerSentence(text)?.let { return PlainText.excerpt(it, 110) }
         return when (capability) {
             "MAKANAN_MINUMAN_GRATIS" -> "Makanan / Minuman Gratis"
             "GIVEAWAY_HADIAH" -> "Giveaway / Hadiah"
@@ -864,27 +861,6 @@ class FreeAiRouter(
             "SAMPEL_PRODUK" -> "Sampel Produk Gratis"
             else -> "Barang Gratis / Hibah"
         }
-    }
-
-    private fun extractClaimStepsLocally(text: String): List<String> {
-        val lower = text.lowercase(Locale.ROOT)
-        val steps = mutableListOf<String>()
-        if (lower.contains("google maps") || lower.contains("gmap") || lower.contains("review") || lower.contains("ulasan")) {
-            steps.add("Beri ulasan/review di Google Maps")
-        }
-        if (lower.contains("follow") || lower.contains("repost") || lower.contains("story")) {
-            steps.add("Follow akun atau bagikan postingan sesuai ketentuan")
-        }
-        if (lower.contains("kasir") || lower.contains("booth") || lower.contains("tunjukkan") || lower.contains("tukar")) {
-            steps.add("Tunjukkan bukti ke kasir atau petugas booth")
-        }
-        if (lower.contains("min") && (lower.contains("belanja") || lower.contains("spend") || lower.contains("beli"))) {
-            steps.add("Perhatikan ketentuan minimal pembelian")
-        }
-        if (steps.isEmpty()) {
-            steps.add("Buka tautan sumber Threads untuk cek cara klaim lengkap")
-        }
-        return steps
     }
 
     private fun extractQuotaLocally(text: String): String {

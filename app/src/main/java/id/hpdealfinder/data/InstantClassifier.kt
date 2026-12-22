@@ -10,7 +10,6 @@ import java.util.Locale
  * apakah isinya memang penawaran. Obrolan yang kebetulan menyebut "promo" masuk Media Sosial, bukan Promo.
  */
 object InstantClassifier {
-    private val GIVEAWAY = listOf("giveaway", "undian", "lucky draw", "lucky dip", "spin wheel", "raffle", "menangkan")
     private val EVENT = listOf("grand opening", "soft opening", "bazaar", "bazar", "pop up", "pop-up", "pameran", "exhibition", "festival")
     private val PROMO = listOf(
         "promo", "diskon", "discount", "voucher", "kupon", "cashback", "b1g1", "beli 1 gratis 1", "buy 1 get 1", "tebus murah", "flash sale"
@@ -29,7 +28,7 @@ object InstantClassifier {
         val isAi = post.sourceChannel == "AI_FEED" || PostJudge.isAboutAi(post.text)
         val offer = PostJudge.offerScore(post.text, isOfficialVoice(post))
 
-        val isGiveaway = GIVEAWAY.any { lower.contains(it) }
+        val isGiveaway = PostJudge.isGiveaway(post.text)
         val isMallEvent = EVENT.any { lower.contains(it) }
         val isFreebie = MallHuntConstants.FREE_SLANG_SYNONYMS.any { lower.contains(it) }
         val isPromo = PROMO.any { lower.contains(it) }
@@ -53,9 +52,8 @@ object InstantClassifier {
             !isOffer -> "SOSIAL"
             isGiveaway -> "GIVEAWAY"
             isMallEvent -> "EVENT"
-            isFreebie && !lower.contains("min spend") && !lower.contains("minimal belanja") && !lower.contains("diskon") -> "FREEBIES"
-            isPromo -> "PROMO"
-            else -> "FREEBIES"
+            PostJudge.isTrulyFree(post.text) && !lower.contains("diskon") -> "FREEBIES"
+            else -> "PROMO"
         }
 
         val effort = when {
@@ -102,7 +100,7 @@ object InstantClassifier {
 
     private fun mentionsDeal(text: String): Boolean {
         val lower = text.lowercase(Locale.ROOT)
-        return PROMO.any { lower.contains(it) } || GIVEAWAY.any { lower.contains(it) } || EVENT.any { lower.contains(it) } ||
+        return PROMO.any { lower.contains(it) } || PostJudge.isGiveaway(text) || EVENT.any { lower.contains(it) } ||
             MallHuntConstants.FREE_SLANG_SYNONYMS.any { lower.contains(it) }
     }
 }

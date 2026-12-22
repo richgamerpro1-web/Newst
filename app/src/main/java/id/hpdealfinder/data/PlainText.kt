@@ -24,6 +24,14 @@ object PlainText {
         return out.toString()
     }
 
+    /** Cuplikan yang tidak memotong kata atau angka: "cuma 10K" tidak pernah jadi "cuma 1". */
+    fun excerpt(text: String, limit: Int): String {
+        if (text.length <= limit) return text
+        val cut = text.take(limit)
+        val end = if (text[limit].isWhitespace()) limit else cut.indexOfLast { it.isWhitespace() }
+        return cut.take(if (end > limit / 2) end else limit).trimEnd(' ', ',', '-', ':', '\n') + "…"
+    }
+
     private fun mayBeStyled(c: Char): Boolean = c == '\uD835' || c in '\uFF01'..'\uFF5E' || c in '\u24B6'..'\u24E9'
 
     private fun isStyled(codePoint: Int): Boolean =

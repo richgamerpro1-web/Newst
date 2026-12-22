@@ -2,6 +2,7 @@ package id.hpdealfinder.data.scraper
 
 import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.SyncFocus
+import id.hpdealfinder.data.search.PromoSearch
 import id.hpdealfinder.data.search.SearchQuery
 import java.util.Calendar
 import java.util.Locale
@@ -36,6 +37,7 @@ data class SourcePlan(
         private const val LIGHT_TOPICS = 2
         private const val LIGHT_HANDLES = 1
         private const val MAX_KEYWORD_SEARCHES = 4
+        private const val MAX_ALTERNATIVES = 3
 
         /** Diurutkan supaya yang berdekatan berbeda jenis: tiap giliran tetap bercampur. */
         private val DEAL_TOPICS = listOf(
@@ -79,6 +81,18 @@ data class SourcePlan(
 
         /** Mencari sesuatu: kata pengguna, kata khususnya saja, lalu variasi yang lebih segar. */
         fun forKeyword(query: SearchQuery, depth: SyncDepth): SourcePlan {
+            val options = query.alternatives
+            if (options.size > 1) {
+                // "Sepatu atau tas": cari dua-duanya, bukan postingan yang memuat keduanya.
+                val plans = options.take(MAX_ALTERNATIVES).map { forKeyword(PromoSearch.parse(it), depth) }
+                val perPlan = maxOf(1, MAX_KEYWORD_SEARCHES / plans.size)
+                return SourcePlan(
+                    searches = plans.flatMap { it.searches.take(perPlan) }.distinct(),
+                    handles = (plans.flatMap { it.handles } + OfficialAccounts.matching(query)).distinct(),
+                    news = plans.flatMap { it.news }.distinct().take(MAX_ALTERNATIVES),
+                    depth = depth
+                )
+            }
             val specific = query.specificText
             val typed = query.keywords.take(80)
             val searches = buildList {

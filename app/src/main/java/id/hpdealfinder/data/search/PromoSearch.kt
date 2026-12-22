@@ -33,10 +33,14 @@ enum class DealKind(internal val words: List<String>) {
 }
 
 /** Satu hal yang dicari: kata yang diketik, padanannya, dan hal yang lebih khusus (hp → iphone, samsung). */
-data class SearchTerm(val typed: String, val words: List<String>) {
+data class SearchTerm(
+    val typed: String,
+    val words: List<String>,
     /** Nama kota atau mall, bukan barangnya. */
-    val isPlace: Boolean by lazy(LazyThreadSafetyMode.NONE) { words.any(Places::isPlaceName) }
-}
+    val isPlace: Boolean = false,
+    /** "Sepatu atau tas" adalah satu hal yang dicari dengan dua pilihan. */
+    val options: List<String> = listOf(typed)
+)
 
 /** Isi kotak cari yang sudah dipahami. */
 data class SearchQuery(
@@ -48,7 +52,9 @@ data class SearchQuery(
     /** "@akun" tanpa tanda @. */
     val handles: List<String>,
     /** Kata yang berarti saja, berurutan: "ada promo mcd gak hari ini?" → "promo mcd". Dipakai untuk mencari di internet. */
-    val keywords: String = raw
+    val keywords: String = raw,
+    /** "Diskon atau gratisan": salah satu saja cukup. */
+    val anyDealWillDo: Boolean = false
 ) {
     /** Tidak ada yang bisa disaring (kosong, atau hanya "yang terbaru hari ini"). */
     val isEmpty: Boolean get() = terms.isEmpty() && deals.isEmpty() && handles.isEmpty()
@@ -57,6 +63,25 @@ data class SearchQuery(
     val specificText: String get() = terms.joinToString(" ") { it.typed }
 
     val isAiTopic: Boolean get() = terms.any { MallHuntConstants.isAiTopicText(it.typed) }
+
+    /** Satu kata kunci untuk tiap pilihan: "promo sepatu atau tas" → "promo sepatu", "promo tas". */
+    val alternatives: List<String>
+        get() = keywords.split(' ').let { words ->
+            val slots = mutableListOf<MutableList<String>>()
+            var isOption = false
+            // Kata yang diapit "atau" adalah pilihan; sisanya ikut di semua pilihan.
+            PromoSearch.phrasesOf(words).forEach { phrase ->
+                when {
+                    phrase in PromoSearch.OR_WORDS -> isOption = slots.isNotEmpty()
+                    isOption -> {
+                        slots.last().add(phrase)
+                        isOption = false
+                    }
+                    else -> slots.add(mutableListOf(phrase))
+                }
+            }
+            slots.fold(listOf("")) { sofar, options -> sofar.flatMap { start -> options.map { "$start $it".trim() } } }
+        }
 }
 
 /**
@@ -84,33 +109,66 @@ object PromoSearch {
 
         val terms = mutableListOf<SearchTerm>()
         val deals = linkedSetOf<DealKind>()
-        val meaningful = linkedSetOf<String>()
+        val seen = hashSetOf<String>()
+        val keywords = mutableListOf<String>()
+        var anyDealWillDo = false
+        var afterOr = false
+        var lastWasDeal = false
+        for (phrase in phrasesOf(tokens)) {
+            val deal = DEAL_BY_WORD[phrase]
+            when {
+                phrase in OR_WORDS -> {
+                    afterOr = keywords.isNotEmpty()
+                    continue
+                }
+                phrase in TIME_WORDS || phrase in FILLERS || YEAR.matches(phrase) -> continue
+                phrase.length == 1 && !phrase[0].isDigit() -> continue
+                !seen.add(phrase) -> continue
+            }
+            val previous = terms.lastOrNull()
+            // "gi" dan "kokas" dikenali lewat nama lengkapnya. "Liburan" bukan tempat walau contohnya Dufan.
+            val isPlace = deal == null && sameWords(phrase).any(Places::isPlaceName)
+            val isOption = afterOr && if (deal != null) lastWasDeal else !lastWasDeal && previous != null && previous.isPlace == isPlace
+            if (isOption) keywords.add("atau")
+            keywords.add(phrase)
+            when {
+                deal != null -> {
+                    deals.add(deal)
+                    if (isOption) anyDealWillDo = true
+                }
+                isOption && previous != null -> {
+                    val options = previous.options + phrase
+                    terms[terms.lastIndex] = SearchTerm(options.joinToString(" atau "), (previous.words + relatedWords(phrase)).distinct(), isPlace, options)
+                }
+                else -> terms.add(SearchTerm(phrase, relatedWords(phrase), isPlace))
+            }
+            lastWasDeal = deal != null
+            afterOr = false
+        }
+        return SearchQuery(raw.trim(), terms, deals.toList(), handles, keywords.joinToString(" "), anyDealWillDo)
+    }
+
+    /** Gabungkan kata yang memang satu sebutan: "buy 1 get 1", "es krim", "blok m". */
+    internal fun phrasesOf(tokens: List<String>): List<String> {
+        val phrases = mutableListOf<String>()
         var i = 0
         while (i < tokens.size) {
             val length = (minOf(MAX_PHRASE_WORDS, tokens.size - i) downTo 1).first { n ->
                 n == 1 || tokens.subList(i, i + n).joinToString(" ") in KNOWN_PHRASES
             }
-            val phrase = tokens.subList(i, i + length).joinToString(" ")
+            phrases.add(tokens.subList(i, i + length).joinToString(" "))
             i += length
-            val deal = DEAL_BY_WORD[phrase]
-            when {
-                deal != null -> {
-                    deals.add(deal)
-                    meaningful.add(phrase)
-                }
-                phrase in TIME_WORDS || phrase in FILLERS || YEAR.matches(phrase) -> Unit
-                phrase.length == 1 && !phrase[0].isDigit() -> Unit
-                meaningful.add(phrase) -> terms.add(SearchTerm(phrase, relatedWords(phrase)))
-            }
         }
-        return SearchQuery(raw.trim(), terms, deals.toList(), handles, meaningful.joinToString(" "))
+        return phrases
     }
 
     /** Kata itu sendiri, sinonimnya, dan contoh yang lebih khusus. Tidak berlaku sebaliknya: "iphone" tidak memuat semua hp. */
     private fun relatedWords(phrase: String): List<String> {
-        val same = SAME_BY_WORD[phrase] ?: listOf(phrase)
-        return (listOf(phrase) + same + same.flatMap { NARROWER[it].orEmpty() }).distinct()
+        val same = sameWords(phrase)
+        return (same + same.flatMap { NARROWER[it].orEmpty() }).distinct()
     }
+
+    private fun sameWords(phrase: String): List<String> = (listOf(phrase) + SAME_BY_WORD[phrase].orEmpty()).distinct()
 
     // ------------------------------------------------------------------ mencocokkan
 
@@ -125,16 +183,22 @@ object PromoSearch {
         val loose = docs.filter { (_, doc) -> matchesHandles(doc, query) && query.terms.isNotEmpty() && query.terms.all { matchesLoosely(doc, it) } }
         if (loose.isNotEmpty()) return Hits(loose.associate { it.first to LOOSE }, isPartial = false)
 
-        if (query.terms.size < 2) return Hits(emptyMap(), isPartial = false)
-        // "Kopi bandung" tanpa hasil: promo kopi yang tidak menyebut kota masih berguna, sepatu di Bandung tidak.
+        // Yang mendekati: "kopi bandung" → promo kopi yang tidak menyebut kota (sepatu di Bandung tidak), dan
+        // "gratisan bandung" → gratisan yang berlaku di mana saja.
         val (places, subjects) = query.terms.partition { it.isPlace }
-        val city = places.firstNotNullOfOrNull { term -> term.words.firstNotNullOfOrNull(Places::cityIn) }
+        if (query.terms.size < 2 && (places.isEmpty() || query.deals.isEmpty())) return Hits(emptyMap(), isPartial = false)
+        val wantedCities = places.map { term -> term.words.map { Places.mallAndCity(it).second }.filter { it != Places.NATIONWIDE }.distinct() }.filter { it.isNotEmpty() }
         val partial = docs.mapNotNull { (id, doc) ->
             val missingSubjects = subjects.count { doc.level(it) == null }
             val missingPlaces = places.count { doc.level(it) == null }
-            val isRelated = if (subjects.isEmpty()) missingPlaces < places.size else missingSubjects < subjects.size
-            val wrongDeal = if (query.deals.all(doc::offers)) 0 else 1
-            if (!isRelated || (city != null && !doc.mayBeIn(city))) null else id to PARTIAL + missingSubjects * 4 + missingPlaces * 2 + wrongDeal
+            val offersDeal = doc.offersWhat(query)
+            val isRelated = when {
+                subjects.isNotEmpty() -> missingSubjects < subjects.size
+                query.deals.isNotEmpty() -> offersDeal
+                else -> missingPlaces < places.size
+            }
+            val wrongDeal = if (offersDeal) 0 else 1
+            if (!isRelated || wantedCities.any { cities -> cities.none(doc::mayBeIn) }) null else id to PARTIAL + missingSubjects * 4 + missingPlaces * 2 + wrongDeal
         }.toMap()
         return Hits(partial, isPartial = partial.isNotEmpty())
     }
@@ -151,7 +215,7 @@ object PromoSearch {
         var tier = STRONG
         for (term in query.terms) tier = maxOf(tier, doc.level(term) ?: return null)
         if (query.deals.isEmpty()) return tier
-        val dealMatches = query.deals.all { doc.offers(it) }
+        val dealMatches = doc.offersWhat(query)
         return when {
             query.terms.isNotEmpty() || query.handles.isNotEmpty() -> if (dealMatches) tier else WEAK
             dealMatches -> tier
@@ -164,9 +228,9 @@ object PromoSearch {
 
     private fun matchesLoosely(doc: Doc, term: SearchTerm): Boolean {
         if (doc.level(term) != null) return true
-        val typed = term.typed
-        if (typed.length < 2 || ' ' in typed) return false
-        return doc.allWords.any { word -> word.startsWith(typed) || (typed.length >= 5 && isOneTypoAway(typed, word)) }
+        return term.options.filter { it.length >= 2 && ' ' !in it }.any { typed ->
+            doc.allWords.any { word -> word.startsWith(typed) || (typed.length >= 5 && isOneTypoAway(typed, word)) }
+        }
     }
 
     /** Beda satu huruf: salah, kurang, lebih, atau dua huruf tertukar ("starbuks", "dikson"). */
@@ -213,12 +277,17 @@ object PromoSearch {
         fun mayBeIn(city: String): Boolean = Places.matchesFilter(item.kotaLokasi, item.namaMall, city)
 
         /** "mall" dan "ai" juga nama bagian di aplikasi, jadi isi bagiannya ikut cocok walau katanya tidak tertulis. */
-        private fun isSectionOf(term: SearchTerm): Boolean = when (term.typed) {
-            "mall", "mal" -> item.cachedSection == "MALL"
-            "ai" -> item.kategori == KategoriPromo.AI
-            "event", "acara" -> item.kategori == KategoriPromo.EVENT
-            else -> false
+        private fun isSectionOf(term: SearchTerm): Boolean = term.options.any { typed ->
+            when (typed) {
+                "mall", "mal" -> item.cachedSection == "MALL"
+                "ai" -> item.kategori == KategoriPromo.AI
+                "event", "acara" -> item.kategori == KategoriPromo.EVENT
+                else -> false
+            }
         }
+
+        /** Jenis promonya sesuai? true juga bila tidak ada jenis yang diminta. */
+        fun offersWhat(query: SearchQuery): Boolean = if (query.anyDealWillDo) query.deals.any(::offers) else query.deals.all(::offers)
 
         fun offers(deal: DealKind): Boolean =
             deal.words.any { containsWord(strong, it) || containsWord(weak, it) || inJoined(it) } || when (deal) {
@@ -286,13 +355,14 @@ object PromoSearch {
     )
 
     private val FILLERS = setOf(
-        "yang", "yg", "di", "ke", "dari", "dan", "atau", "untuk", "buat", "dengan", "ada", "adakah", "apa", "apakah", "aja",
+        "yang", "yg", "di", "ke", "dari", "dan", "untuk", "buat", "dengan", "ada", "adakah", "apa", "apakah", "aja",
         "saja", "ini", "itu", "dong", "nih", "sih", "ya", "tolong", "cari", "cariin", "carikan", "info", "infonya", "daftar",
         "list", "rekomendasi", "dekat", "terdekat", "daerah", "sekitar", "mana", "dimana", "kapan", "berapa", "paling", "bisa",
         "mau", "lagi", "aku", "saya", "gue", "gw", "kamu", "bro", "kak", "min", "semua", "hari", "masih", "berlaku", "aktif", "ga", "gak",
         "nggak", "tidak", "gimana", "bagaimana", "kasih", "tau", "tahu", "jelaskan", "ringkas", "rangkum", "buatkan", "terus", "pas",
-        "the", "a", "an", "in", "of", "for", "is", "are", "me", "and", "or", "any", "near"
+        "the", "a", "an", "in", "of", "for", "is", "are", "me", "and", "any", "near"
     )
+    internal val OR_WORDS = setOf("atau", "or")
 
     /** Sama artinya, berlaku dua arah. */
     private val SAME: List<List<String>> = listOf(

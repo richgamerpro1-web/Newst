@@ -12,6 +12,7 @@ import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
+import id.hpdealfinder.data.PlainText
 import id.hpdealfinder.data.local.PromoItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +39,8 @@ private const val POLLINATIONS_CHAT_URL = "https://text.pollinations.ai/"
 private const val KEYLESS_CONTEXT_ITEMS = 12
 private const val GATEWAY_CONTEXT_ITEMS = 18
 private const val FIREBASE_CONTEXT_ITEMS = 24
+private const val KEYLESS_EXCERPT_CHARS = 280
+private const val EXCERPT_CHARS = 420
 
 /** Cukup untuk memahami "yang tadi"; percakapan yang lebih lama hanya mengaburkan pertanyaannya. */
 private const val HISTORY_MESSAGES = 6
@@ -147,14 +150,17 @@ class AiChatbotRepository(
             )
         }
 
-        val recent = history.filter { !it.isStreaming && it.text.isNotBlank() }.takeLast(HISTORY_MESSAGES)
-            .map { it.copy(text = it.text.take(HISTORY_CHARS)) }
+        val finished = history.filter { !it.isStreaming && it.text.isNotBlank() }
+        // Jawaban offline bisa memuat postingan akun pribadi pengguna, jadi isinya tidak ikut dikirim sebagai riwayat.
+        val recent = finished.takeLast(HISTORY_MESSAGES)
+            .map { it.copy(text = if (it.modelUsed == OfflineDigest.BADGE) "(dijawab dari data di HP, tanpa AI)" else PlainText.excerpt(it.text, HISTORY_CHARS)) }
         // Ringkasan 30 hari (gaya skill last30days): bahannya dibatasi 30 hari, hitungan pastinya dari HP.
         val isLast30 = OfflineDigest.isLast30DaysRequest(userPrompt)
         val askedAt = clock()
         val contextFeed = if (isLast30) OfflineDigest.withinWindow(allFeedItems, askedAt) else allFeedItems
         val groundedPrompt = if (isLast30) {
-            userPrompt + "\n\nHITUNGAN PASTI DARI APLIKASI (pakai angka ini):\n" + OfflineDigest.last30Days(allFeedItems, savedItems, askedAt)
+            userPrompt + "\n\nHITUNGAN PASTI DARI APLIKASI (pakai angka ini):\n" +
+                OfflineDigest.last30Days(allFeedItems.filter(ChatContext::isShareable), savedItems.filter(ChatContext::isShareable), askedAt)
         } else {
             userPrompt
         }
@@ -172,14 +178,15 @@ class AiChatbotRepository(
             if (now < FreeAiRecovery.readyAtMillis(guard, provider, now, KeylessRateGate.nextAllowedAtMillis())) continue
 
             val material = ChatContext.select(
-                userPrompt, recent, contextFeed, savedItems, now,
+                userPrompt, finished, contextFeed, savedItems, now,
                 maxItems = when (provider.costRoute) {
                     CostRoute.FIREBASE_SPARK_ONLY -> FIREBASE_CONTEXT_ITEMS
                     CostRoute.KEYLESS_GATEWAY -> GATEWAY_CONTEXT_ITEMS
                     else -> KEYLESS_CONTEXT_ITEMS
                 }
             )
-            val systemPrompt = ChatContext.systemPrompt(material, contextFeed.size, now)
+            val excerptChars = if (provider.costRoute == CostRoute.KEYLESS_NO_ACCOUNT) KEYLESS_EXCERPT_CHARS else EXCERPT_CHARS
+            val systemPrompt = ChatContext.systemPrompt(material, contextFeed.size, now, excerptChars)
             val attempt = when (provider.costRoute) {
                 CostRoute.FIREBASE_SPARK_ONLY -> chatWithFirebase(systemPrompt, recent, groundedPrompt, onChunk)
                 CostRoute.KEYLESS_GATEWAY -> chatWithGateway(systemPrompt, recent, groundedPrompt)
@@ -189,9 +196,11 @@ class AiChatbotRepository(
                 // Jawaban keyless datang utuh (tanpa streaming); UI menampilkannya dengan efek mesin ketik.
                 is ChatAttempt.Success -> {
                     val doneAt = clock()
-                    val answer = ChatContext.clean(attempt.text, material)
+                    val answer = ChatContext.finish(attempt.text, material, doneAt)
+                    val isReusable = ChatContext.isSelfContained(userPrompt, finished)
                     guardStore.updateGuard {
-                        AiAnswerCache.put(FreeAiRecovery.recordSuccess(it, provider, doneAt), userPrompt, answer, attempt.modelLabel, doneAt)
+                        val healthy = FreeAiRecovery.recordSuccess(it, provider, doneAt)
+                        if (isReusable) AiAnswerCache.put(healthy, userPrompt, answer, attempt.modelLabel, doneAt) else healthy
                     }
                     return answer to attempt.modelLabel
                 }

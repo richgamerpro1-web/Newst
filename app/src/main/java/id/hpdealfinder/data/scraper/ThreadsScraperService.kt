@@ -29,6 +29,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.abs
 
 private const val TAG = "ThreadsScraper"
 
@@ -39,6 +40,10 @@ private const val MAX_OFFICIAL_API_QUERIES = 3
 private const val BRIDGE_METHOD = "threads-scraper"
 private const val PER_SOURCE_MAX_WAIT_MS = 12_000L
 private const val HTTP_MAX_ATTEMPTS = 2
+
+/** Bagian lanjutan yang diunggah dalam selang ini adalah satu pengumuman; lebih dari itu berarti kabar susulan. */
+private const val SAME_ANNOUNCEMENT_SECONDS = 3_600L
+private const val MAX_IMAGES = 10
 private const val MAX_BRIDGE_BYTES = 2L * 1024 * 1024
 private const val THREADS_GRAPH_BASE = "https://graph.threads.net/v1.0"
 private val POST_CODE = Regex("/(?:post|t)/([A-Za-z0-9_-]+)")
@@ -736,22 +741,10 @@ class ThreadsScraperService(private val context: Context? = null) {
         if (depth > 48) return
         when (node) {
             is JSONObject -> {
-                // Capture thread chain replies when thread_items[] exists
-                val threadItems = node.optJSONArray("thread_items")
-                if (threadItems != null && threadItems.length() > 1) {
-                    val firstPostObj = threadItems.optJSONObject(0)?.optJSONObject("post")
-                    val secondPostObj = threadItems.optJSONObject(1)?.optJSONObject("post")
-                    val replyCaption = secondPostObj?.optJSONObject("caption")?.optString("text")?.trim()
-                    if (firstPostObj != null && !replyCaption.isNullOrBlank()) {
-                        firstPostObj.put("_attached_reply_note", replyCaption.take(180))
-                        // Banyak orang menaruh link referral di balasan pertama, bukan di postingan utamanya.
-                        val replyLinks = ClaudeReferral.links(secondPostObj.toString())
-                        if (replyLinks.isNotEmpty()) firstPostObj.put("_attached_reply_links", replyLinks.joinToString(" "))
-                    }
-                }
+                node.optJSONArray("thread_items")?.let(::joinAuthorParts)
 
-                val captionText = node.optJSONObject("caption")?.optString("text")?.trim().orEmpty()
-                if (captionText.length >= 12) {
+                val captionText = listOf(captionOf(node), node.optString("_more_parts")).filter { it.isNotEmpty() }.joinToString("\n\n")
+                if (captionText.length >= 12 && !node.optBoolean("_is_continuation")) {
                     val code = node.optString("code").trim()
                     val pk = node.optString("pk").ifBlank { node.optString("id") }.trim()
                     val userObj = node.optJSONObject("user")
@@ -774,7 +767,8 @@ class ThreadsScraperService(private val context: Context? = null) {
                     val repostCount = infoObj?.optInt("repost_count", 0)?.coerceAtLeast(0) ?: 0
                     val attachedReply = node.optString("_attached_reply_note").trim().takeIf { it.isNotBlank() }
 
-                    val (images, video) = extractMediaFromPostNode(node)
+                    val (ownImages, video) = extractMediaFromPostNode(node)
+                    val images = (ownImages + node.optString("_more_images").split('\n').filter { it.isNotEmpty() }).distinct().take(MAX_IMAGES)
 
                     // Teks postingan sering memotong link; alamat utuhnya ada di bagian lain node ini.
                     val missingReferrals = if (ClaudeReferral.mentionsClaude("$captionText ${attachedReply.orEmpty()}")) {
@@ -822,6 +816,42 @@ class ThreadsScraperService(private val context: Context? = null) {
         }
     }
 
+    private fun captionOf(post: JSONObject): String = post.optJSONObject("caption")?.optString("text")?.trim().orEmpty()
+
+    private fun usernameOf(post: JSONObject): String = post.optJSONObject("user")?.optString("username")?.trim().orEmpty()
+
+    /**
+     * Akun resmi sering memecah satu pengumuman jadi beberapa bagian: penawarannya di bagian pertama, periode, kode, dan
+     * syaratnya di bagian berikutnya. Bagian yang diunggah bersamaan disatukan, karena sendiri-sendiri tidak bisa dipahami.
+     * Balasan orang lain ("udah habis kak") tidak pernah dianggap keterangan dari penulisnya.
+     */
+    private fun joinAuthorParts(threadItems: JSONArray) {
+        val first = threadItems.optJSONObject(0)?.optJSONObject("post") ?: return
+        val author = usernameOf(first)
+        if (author.isEmpty()) return
+        val startedAt = first.optLong("taken_at", 0L)
+        val parts = mutableListOf<String>()
+        val images = mutableListOf<String>()
+        val referrals = mutableListOf<String>()
+        for (i in 1 until threadItems.length()) {
+            val part = threadItems.optJSONObject(i)?.optJSONObject("post") ?: break
+            if (!usernameOf(part).equals(author, ignoreCase = true)) break
+            // Banyak orang menaruh link referral di balasan pertama, bukan di postingan utamanya.
+            referrals += ClaudeReferral.links(part.toString())
+            val text = captionOf(part)
+            if (abs(part.optLong("taken_at", startedAt) - startedAt) <= SAME_ANNOUNCEMENT_SECONDS) {
+                if (text.isNotEmpty()) parts.add(text)
+                images += extractMediaFromPostNode(part).first
+                part.put("_is_continuation", true)
+            } else if (text.isNotEmpty() && !first.has("_attached_reply_note")) {
+                first.put("_attached_reply_note", PlainText.excerpt(text, 180))
+            }
+        }
+        if (parts.isNotEmpty()) first.put("_more_parts", parts.joinToString("\n\n"))
+        if (images.isNotEmpty()) first.put("_more_images", images.joinToString("\n"))
+        if (referrals.isNotEmpty()) first.put("_attached_reply_links", referrals.distinct().joinToString(" "))
+    }
+
     /**
      * Multi-layer deduplication:
      * 1) Canonical postUrl without query params
@@ -841,10 +871,20 @@ class ThreadsScraperService(private val context: Context? = null) {
             return first.substringBefore('?').substringAfterLast('/').takeIf { it.length >= 8 }
         }
 
+        // Postingan yang sama bisa muncul dua kali di halaman, sekali tanpa bagian lanjutannya. Pakai isi yang paling lengkap.
+        fun mostComplete(copies: List<RawThreadPost>): RawThreadPost {
+            val best = copies.maxByOrNull(::qualityScore) ?: copies.first()
+            val same = copies.filter { it.postId == best.postId }
+            return best.copy(
+                text = same.maxByOrNull { it.text.length }?.text ?: best.text,
+                authorReplyNote = best.authorReplyNote ?: same.firstNotNullOfOrNull { it.authorReplyNote }
+            )
+        }
+
         val uniqueByUrl = posts
             .groupBy { it.postUrl.substringBefore('?').ifBlank { it.postId } }
             .values
-            .map { grp -> grp.maxByOrNull(::qualityScore) ?: grp.first() }
+            .map(::mostComplete)
             .sortedByDescending(::qualityScore)
 
         return NewstCore.viaRust(
