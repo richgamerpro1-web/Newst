@@ -66,7 +66,7 @@ import kotlinx.coroutines.delay
 internal fun PollPlaybackPosition(isPlaying: Boolean) {
     LaunchedEffect(isPlaying) {
         while (isPlaying) {
-            MusicPlayer.refresh()
+            MusicPlayer.refreshPosition()
             delay(500)
         }
     }

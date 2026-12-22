@@ -7,11 +7,22 @@ import kotlinx.serialization.Serializable
  * tetapi audio hanya diputar dari sumber yang mengizinkannya.
  * - [PREVIEW]: klip pratinjau resmi (±30 detik) yang disediakan API katalog untuk diputar di aplikasi pihak ketiga.
  * - [FULL]: file lagu milik pengguna sendiri di penyimpanan HP.
+ * - [STREAM]: lagu penuh yang diunggah musisinya untuk didengar gratis (Audius, Open Music License).
+ * - [RADIO]: siaran langsung stasiun radio (direktori Radio Browser).
+ * - [AMBIENT]: suara alam yang dihitung sendiri oleh aplikasi, tanpa internet.
  */
 @Serializable
-enum class AudioKind { PREVIEW, FULL }
+enum class AudioKind {
+    PREVIEW, FULL, STREAM, RADIO, AMBIENT;
 
-/** Satu lagu. [id] selalu berawalan penyedia: `dz:` (Deezer), `it:` (iTunes), `local:` (file di HP). */
+    /** Aliran tanpa akhir: tidak punya durasi dan posisinya tidak bisa digeser. */
+    val endless: Boolean get() = this == RADIO || this == AMBIENT
+}
+
+/**
+ * Satu lagu atau siaran. [id] selalu berawalan penyedia: `dz:` (Deezer), `it:` (iTunes), `local:` (file di HP),
+ * `au:` (Audius), `rb:` (Radio Browser), `amb:` (suara alam).
+ */
 @Serializable
 data class Track(
     val id: String,
@@ -35,6 +46,10 @@ data class Track(
 ) {
     val provider: String get() = id.substringBefore(':', "")
     val playable: Boolean get() = !audioUrl.isNullOrBlank()
+    val endless: Boolean get() = audioKind.endless
+
+    /** Hanya penunjuk tanpa judul (lihat [MusicLibraryOps.forDisk]); judulnya diambil lagi dari internet. */
+    val isPointer: Boolean get() = title.isBlank()
 }
 
 @Serializable

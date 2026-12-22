@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,14 +45,19 @@ class MusicConnectivity private constructor(context: Context) {
     }
 }
 
-/** Satu repository musik per proses (cache memori dipakai bersama layar & pemutar). */
+/** Satu repository per sumber dan per proses (cache memori dipakai bersama layar & pemutar). */
 object MusicServices {
     @Volatile private var repo: MusicRepository? = null
+    private val http by lazy { OkHttpMusicHttp() }
+    private val radioCatalog by lazy { RadioCatalog(http) }
+    private val audiusCatalog by lazy { AudiusCatalog(http) }
+    @Volatile private var radioRepo: MusicRepository? = null
+    @Volatile private var freeRepo: MusicRepository? = null
+    @Volatile private var lyricsRepo: LyricsRepository? = null
 
     fun repository(context: Context): MusicRepository = repo ?: synchronized(this) {
         repo ?: run {
             val app = context.applicationContext
-            val http = OkHttpMusicHttp()
             val country = Locale.getDefault().country.takeIf { it.length == 2 } ?: "US"
             val connectivity = MusicConnectivity.get(app)
             MusicRepository(
@@ -62,4 +68,50 @@ object MusicServices {
             ).also { repo = it }
         }
     }
+
+    /** Stasiun radio. Datanya domain publik, jadi boleh disimpan dan tetap tampil saat offline. */
+    fun radio(context: Context): MusicRepository = radioRepo ?: synchronized(this) {
+        radioRepo ?: MusicRepository(
+            catalogs = listOf(radioCatalog),
+            cache = MusicCache(File(context.applicationContext.cacheDir, "radio-meta")),
+            isOnline = online(context),
+            chartTtlMs = RADIO_TTL
+        ).also { radioRepo = it }
+    }
+
+    /** Lagu penuh gratis (Audius). Syaratnya hanya boleh disimpan selama sesi, jadi cache-nya memori saja. */
+    fun free(context: Context): MusicRepository = freeRepo ?: synchronized(this) {
+        freeRepo ?: MusicRepository(
+            catalogs = listOf(audiusCatalog),
+            cache = MusicCache(dir = null),
+            isOnline = online(context)
+        ).also { freeRepo = it }
+    }
+
+    fun lyrics(context: Context): LyricsRepository = lyricsRepo ?: synchronized(this) {
+        lyricsRepo ?: LyricsRepository(http, online(context)).also { lyricsRepo = it }
+    }
+
+    /** Sumber yang memiliki lagu ini. */
+    fun repositoryFor(context: Context, trackId: String): MusicRepository = when (trackId.substringBefore(':')) {
+        "rb" -> radio(context)
+        "au" -> free(context)
+        else -> repository(context)
+    }
+
+    private fun online(context: Context): () -> Boolean {
+        val connectivity = MusicConnectivity.get(context.applicationContext)
+        return { connectivity.checkNow() }
+    }
+
+    /** Beri tahu Radio Browser bahwa stasiun didengar. Gagal pun tidak apa-apa. */
+    suspend fun reportRadio(stationId: String) {
+        try { radioCatalog.reportPlayed(stationId) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+    }
+
+    /** Isi lagi judul lagu Audius di koleksi (di HP hanya tersimpan penunjuknya). */
+    suspend fun freeTracks(ids: List<String>): List<Track> =
+        try { audiusCatalog.byIds(ids) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+
+    private const val RADIO_TTL = 12L * 60 * 60 * 1000
 }
