@@ -138,6 +138,9 @@ import id.hpdealfinder.ui.glasmio.GlasmioTheme
 import id.hpdealfinder.ui.glasmio.glasmioGlassSurface
 import id.hpdealfinder.ui.theme.LocalMallHuntColors
 
+/** Lama label "Hero hari ini" tampil sebelum hilang sendiri. */
+private const val HERO_LABEL_MS = 4_000L
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MallHuntApp(viewModel: RadarViewModel) {
@@ -332,11 +335,18 @@ fun MallHuntApp(viewModel: RadarViewModel) {
         val railWidthOffset = if (useRail) 84.dp else 0.dp
         val heroStageHeight = (maxHeight * 0.24f).coerceIn(160.dp, 180.dp)
         val miniPlayerSpace = if (musicState.hasMedia) 68.dp else 0.dp
-        val feedBottomPadding = if (useRail) {
-            heroStageHeight + 36.dp + navBottomInset + miniPlayerSpace
-        } else {
-            heroStageHeight + 84.dp + navBottomInset + miniPlayerSpace
-        }
+        val bottomBarSpace = (if (useRail) 36.dp else 84.dp) + navBottomInset + miniPlayerSpace
+        // Feed kosong + header tinggi (mis. banner error): panggung mengalah supaya tombol aksi tidak tertutup.
+        val visibleItems = if (state.activeTab == AppTab.SAVED) state.filteredSaved else state.filteredFeed
+        val showHeroStage = HeroStageMath.stageFits(
+            feedEmpty = visibleItems.isEmpty(),
+            freeHeightDp = (maxHeight - headerHeightDp - heroStageHeight - bottomBarSpace).value,
+            fontScale = LocalDensity.current.fontScale
+        )
+        val heroStageSpace = if (showHeroStage) heroStageHeight else 0.dp
+        // Tanpa panggung, snackbar & mini player turun sejajar tombol + dan chatbot: beri ruang di kanan.
+        val fabClearance = if (showHeroStage) 0.dp else 70.dp
+        val feedBottomPadding = heroStageSpace + bottomBarSpace
 
         // GlasmioBackdropHost records the scrolling feed layer so the floating glass header,
         // glass search bar, and floating glass bottom tab bar sample real blurred/refracted pixels!
@@ -644,20 +654,27 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                     // scaled 2.5x via viewport crop to the lower formation with pass-through touches.
                     // Interaktif: tap hero, dan reaksi pada kejadian feed lewat heroStage (sentuhan tetap sampai ke feed).
                     var showUltDebugLabel by remember { mutableStateOf(true) }
-                    AssemblePixelStageOverlay(
-                        showUltimateDebug = showUltDebugLabel,
-                        onDismissUltimateDebug = { showUltDebugLabel = false },
-                        onOpenPixelWorlds = { showPixelWorlds = true },
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(start = railWidthOffset)
-                            .windowInsetsPadding(WindowInsets.navigationBars)
-                            .padding(bottom = if (useRail) 8.dp else 72.dp)
-                            .widthIn(max = 430.dp)
-                            .fillMaxWidth()
-                            .height(heroStageHeight),
-                        controller = heroStage
-                    )
+                    if (showHeroStage) {
+                        // Label "Hero hari ini" cukup tampil sebentar, supaya tidak terus menutupi feed.
+                        LaunchedEffect(Unit) {
+                            delay(HERO_LABEL_MS)
+                            showUltDebugLabel = false
+                        }
+                        AssemblePixelStageOverlay(
+                            showUltimateDebug = showUltDebugLabel,
+                            onDismissUltimateDebug = { showUltDebugLabel = false },
+                            onOpenPixelWorlds = { showPixelWorlds = true },
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(start = railWidthOffset)
+                                .windowInsetsPadding(WindowInsets.navigationBars)
+                                .padding(bottom = if (useRail) 8.dp else 72.dp)
+                                .widthIn(max = 430.dp)
+                                .fillMaxWidth()
+                                .height(heroStageHeight),
+                            controller = heroStage
+                        )
+                    }
 
                     // Snackbar positioned cleanly above the Avengers stage & floating bottom bar
                     SnackbarHost(
@@ -666,11 +683,11 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                             .align(Alignment.BottomCenter)
                             .padding(
                                 start = 16.dp + railWidthOffset,
-                                end = 16.dp,
+                                end = 16.dp + fabClearance,
                                 bottom = if (useRail) {
-                                    heroStageHeight + 24.dp + navBottomInset + miniPlayerSpace
+                                    heroStageSpace + 24.dp + navBottomInset + miniPlayerSpace
                                 } else {
-                                    heroStageHeight + 92.dp + navBottomInset + miniPlayerSpace
+                                    heroStageSpace + 92.dp + navBottomInset + miniPlayerSpace
                                 }
                             )
                     )
@@ -685,8 +702,8 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                 .windowInsetsPadding(WindowInsets.navigationBars)
                                 .padding(
                                     start = 12.dp + railWidthOffset,
-                                    end = 12.dp,
-                                    bottom = heroStageHeight + if (useRail) 14.dp else 78.dp
+                                    end = 12.dp + fabClearance,
+                                    bottom = heroStageSpace + if (useRail) 14.dp else 78.dp
                                 )
                                 .widthIn(max = 430.dp)
                                 .fillMaxWidth()

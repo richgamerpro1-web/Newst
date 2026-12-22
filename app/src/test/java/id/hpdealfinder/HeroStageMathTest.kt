@@ -244,4 +244,13 @@ class HeroStageMathTest {
         assertEquals(n - 1, frames.max())
         assertEquals(0, HeroStageMath.pingPongFrame(5_000L, 60, 1))
     }
+
+    @Test
+    fun stageYieldsToEmptyFeedButtons() {
+        assertTrue(HeroStageMath.stageFits(feedEmpty = false, freeHeightDp = 0f, fontScale = 1f))
+        assertTrue(HeroStageMath.stageFits(feedEmpty = true, freeHeightDp = 320f, fontScale = 1f))
+        assertTrue(!HeroStageMath.stageFits(feedEmpty = true, freeHeightDp = 140f, fontScale = 1f))
+        // Huruf besar butuh ruang lebih.
+        assertTrue(!HeroStageMath.stageFits(feedEmpty = true, freeHeightDp = 320f, fontScale = 1.5f))
+    }
 }

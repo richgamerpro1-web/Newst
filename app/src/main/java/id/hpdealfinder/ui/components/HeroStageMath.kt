@@ -11,6 +11,13 @@ import kotlin.math.roundToInt
  * Koordinat scene = CharacterCatalog.SCENE (356x148), sama persis dengan SpriteScene; waktu dalam ms.
  */
 object HeroStageMath {
+    /** Tinggi minimum (dp) untuk judul, penjelasan, dan dua tombol di feed kosong. */
+    private const val EMPTY_STATE_MIN_DP = 300f
+
+    /** Panggung tampil bila feed berisi, atau bila pesan feed kosong tetap muat di atasnya. */
+    fun stageFits(feedEmpty: Boolean, freeHeightDp: Float, fontScale: Float): Boolean =
+        !feedEmpty || freeHeightDp >= EMPTY_STATE_MIN_DP * fontScale.coerceAtLeast(1f)
+
     const val TAP_COMBO_WINDOW_MS = 2500L
     const val ULTIMATE_TAPS = 5
     /** Jarak maksimum (px scene) dari pusat badan hero agar tap dianggap mengenai hero itu. */
