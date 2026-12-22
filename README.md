@@ -127,6 +127,16 @@ GitHub Actions membangun APK debug setiap push ke branch `main`, setiap pull req
 
 Workflow juga menjalankan `testDebugUnitTest` dan `lintDebug` sebelum membangun APK. Laporan test dan lint diunggah sebagai artifact **MallHunt-AI-reports**.
 
+### Kunci APK tetap
+
+Android hanya mau memperbarui aplikasi bila APK baru ditandatangani dengan kunci yang sama. Simpan satu keystore debug
+(alias `androiddebugkey`, sandi `android`) dalam bentuk base64 sebagai secret Actions **`DEBUG_KEYSTORE_BASE64`**
+(Settings → Secrets and variables → Actions). Tanpa secret itu, setiap build memakai kunci sementara dan aplikasi lama
+harus dihapus dulu.
+
+- Sidik jari kunci muncul di ringkasan setiap build dan harus selalu sama.
+- Simpan cadangan kuncinya. Jangan commit kunci ke repo: siapa pun yang memilikinya bisa membuat "pembaruan" palsu.
+
 ### Build lokal
 
 Prasyarat: JDK 21 dan Android SDK 36.
@@ -137,7 +147,7 @@ Prasyarat: JDK 21 dan Android SDK 36.
 
 Opsional:
 - `GOOGLE_SERVICES_JSON` / `app/google-services.json` untuk Firebase AI & App Check. Pakai proyek Firebase paket **Spark** (tanpa billing); di paket Blaze Gemini bisa ditagih, karena itu AI-9 terkunci di aplikasi sampai dikonfirmasi.
-- `debug.keystore` untuk signing debug (workflow membuatnya otomatis).
+- `debug.keystore` untuk signing debug (di CI diambil dari secret, lihat [Kunci APK tetap](#kunci-apk-tetap)).
 - `.env` mengikuti `.env.example`; tidak ada API key client-side yang wajib.
 
 ### Test integrasi live
