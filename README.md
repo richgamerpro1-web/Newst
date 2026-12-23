@@ -185,6 +185,18 @@ RUN_LIVE_SCRAPER_TESTS=true ./gradlew testDebugUnitTest --tests "id.hpdealfinder
 - Musik online hanya pratinjau ±30 detik dari Deezer/iTunes; ketersediaan, isi, dan masa berlaku pratinjau diatur penyedia. Proyek ini tidak berafiliasi dengan Deezer atau Apple.
 - Proyek ini tidak berafiliasi dengan Meta/Threads, Firebase, atau merek yang muncul di konten promo.
 
+## Peta graf kode
+
+[![Peta graf kode MallHunt AI](docs/peta-graf.jpg)](graphify-out/GRAPH_REPORT.md)
+
+Peta hubungan antar kelas, fungsi, dan file di `app/` dan `rust/`, dibuat dengan [Graphify](https://github.com/Graphify-Labs/graphify) secara lokal tanpa AI cloud. Tiap titik adalah satu bagian kode, dan warnanya menandai kelompok yang saling terkait.
+
+- [`graphify-out/GRAPH_REPORT.md`](graphify-out/GRAPH_REPORT.md): ringkasan yang bisa dibaca langsung di GitHub.
+- [`graphify-out/graph.html`](graphify-out/graph.html): peta interaktif. Unduh lalu buka di browser (perlu internet untuk memuat pustaka grafnya).
+- `graphify-out/graph.json`: data graf untuk agen AI, misalnya `graphify query "bagaimana promo disimpan?"`.
+
+Peta tidak ikut berubah otomatis saat kode berubah. Untuk memperbaruinya: `uv tool install graphifyy`, lalu `graphify update .` dari folder repo. Cakupannya diatur di `.graphifyignore`.
+
 ## Dokumentasi
 
 - [`docs/REKOMENDASI_REPO.md`](docs/REKOMENDASI_REPO.md): repo GitHub open source yang cocok untuk memperbagus aplikasi.
