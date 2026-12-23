@@ -537,7 +537,7 @@ internal fun withTappableLinks(text: String, linkColor: Color): AnnotatedString 
 }
 
 @Composable
-private fun ChatMessageBubble(
+internal fun ChatMessageBubble(
     message: ApkChatMessage,
     animateEntrance: Boolean,
     typewriter: Boolean

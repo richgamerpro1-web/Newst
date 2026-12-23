@@ -5,6 +5,7 @@ import id.hpdealfinder.ui.music.MiniPlayer
 import id.hpdealfinder.ui.animation.liquid.LiquidSwipeTransition
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import android.os.Looper
 import androidx.compose.foundation.background
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import id.hpdealfinder.data.EffortLevel
 import id.hpdealfinder.data.KategoriPromo
+import id.hpdealfinder.data.Places
 import id.hpdealfinder.data.SourceLink
 import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.local.PromoItem
@@ -33,10 +35,14 @@ import id.hpdealfinder.ui.theme.AppThemeMode
 import id.hpdealfinder.ui.theme.MallHuntTheme
 import id.hpdealfinder.ui.motion.staggeredEntrance
 import id.hpdealfinder.data.ai.AiProviderId
+import id.hpdealfinder.data.ai.ApkChatMessage
 import id.hpdealfinder.data.ai.CatalogModel
 import id.hpdealfinder.data.ai.ChatbotUiState
 import id.hpdealfinder.data.ai.FreeAiGuardState
 import id.hpdealfinder.data.ai.FreeAiPolicy
+import id.hpdealfinder.data.ai.OfflineDigest
+import id.hpdealfinder.data.scraper.NewsFeed
+import id.hpdealfinder.ui.components.ChatMessageBubble
 import id.hpdealfinder.ui.components.FreeAiWaitingCard
 import id.hpdealfinder.ui.components.FreeOnlyAiPanel
 import id.hpdealfinder.ui.intro.NewstIntro
@@ -256,6 +262,32 @@ class UiScreenshotTest {
             )
         }
     }
+
+    /** Jawaban pembuka chat tanpa AI cloud: yang untuk hari ini dulu, lalu berita AI yang ditulis HP. */
+    @Composable
+    private fun ChatOpening() {
+        val noon = now + 12 * 3_600_000L
+        fun posted(id: String, title: String, text: String, hoursAgo: Long) = sample(id, title, "Mall Uji", KategoriPromo.PROMO, EffortLevel.GRATIS_MURNI, StockStatus.TERSEDIA, (hoursAgo - 12) * 60, false, 40)
+            .copy(freeItem = text, ringkasan = text, cachedSection = "PROMO", authorHandle = "@$id", sourceLinks = listOf(SourceLink("Threads", "https://www.threads.com/@$id/post/A1")))
+        fun news(id: String, title: String, hoursAgo: Long) = posted(id, title, title, hoursAgo).copy(
+            kategori = KategoriPromo.AI, cachedSection = "AI", sourceChannel = NewsFeed.CHANNEL, namaMall = NewsFeed.LABEL, kotaLokasi = Places.NATIONWIDE,
+            authorHandle = "Media $id", sourceLinks = listOf(SourceLink("Google Berita", "https://news.google.com/rss/articles/$id"))
+        )
+        val feed = listOf(
+            posted("kedaiuji", "Kopi susu cuma 10 ribu", "Khusus setiap hari Minggu selama Desember 2026", 9),
+            posted("tokotas", "Diskon tas sampai 40%", "Diskon 40% untuk semua tas ransel", 1),
+            news("Satu", "Claude versi baru resmi hadir, ini yang berubah", 2),
+            news("Dua", "Gemini dipakai di layar mobil listrik", 3)
+        )
+        val question = "Ringkas yang terbaru hari ini"
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ChatMessageBubble(ApkChatMessage("u", true, question, noon), animateEntrance = false, typewriter = false)
+            ChatMessageBubble(ApkChatMessage("a", false, OfflineDigest.answer(question, feed, emptyList(), noon), noon, OfflineDigest.BADGE), animateEntrance = false, typewriter = false)
+        }
+    }
+
+    @Test fun chatOpeningLight() = shoot("chat-opening-light", dark = false) { ChatOpening() }
+    @Test fun chatOpeningDark() = shoot("chat-opening-dark", dark = true) { ChatOpening() }
 
     @Test fun swipeDeck() = shoot("swipe-deck-3d", dark = true) {
         Box(Modifier.height(820.dp)) {
