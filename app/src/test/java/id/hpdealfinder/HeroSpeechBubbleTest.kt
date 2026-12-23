@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -46,14 +47,18 @@ class HeroSpeechBubbleTest {
                 HeroSpeechBubble(speech, HeroStageMath.FORESEE_LINE)
             }
         }
+        fun say(next: HeroSpeech?) {
+            speech = next
+            Snapshot.sendApplyNotifications() // langsung dikabarkan, tidak bergantung pada tes yang jalan sebelumnya
+            compose.waitForIdle()
+        }
         fun shown() = compose.onAllNodesWithTag("hero_speech", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         assertTrue("belum bicara", !shown())
 
         val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
         // Tepi kiri, tengah, dan tepi kanan jalur terbang.
         for (x in listOf(68, 360, 528, 700)) {
-            speech = HeroSpeech(x, 900)
-            compose.waitForIdle()
+            say(HeroSpeech(x, 900))
             compose.onNodeWithText(HeroStageMath.FORESEE_LINE, useUnmergedTree = true).assertExists()
             val b = compose.onNodeWithTag("hero_speech", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             assertTrue("$b di dalam $screen", b.left >= screen.left && b.right <= screen.right && b.top >= screen.top)
@@ -64,8 +69,7 @@ class HeroSpeechBubbleTest {
             compose.waitForIdle()
             assertEquals("sentuhan sampai ke feed di bawahnya", before + 1, clicks)
         }
-        speech = null
-        compose.waitForIdle()
+        say(null)
         assertTrue("balonnya hilang", !shown())
     }
 }
