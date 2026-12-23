@@ -13,6 +13,8 @@ object HeroStageMath {
     const val ULTIMATE_TAPS = 5
     const val FAST_SCROLL_DP_PER_S = 1600f
     const val REACTION_COOLDOWN_MS = 1500L
+    /** Kata Doctor Strange setelah feed di-refresh dan ia selesai melihat masa depan. Angkanya tidak boleh terpisah baris. */
+    const val FORESEE_LINE = "Aku sudah melihat 19\u00A0juta kemungkinan"
     /** Tahan sekian lama untuk mengangkat hero (menggeser lebih cepat = scroll feed biasa). */
     const val LONG_PRESS_MS = 320L
 

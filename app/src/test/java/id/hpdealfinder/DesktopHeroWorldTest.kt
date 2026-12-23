@@ -387,6 +387,90 @@ class DesktopHeroWorldTest {
     }
 
     @Test
+    fun refreshingTheFeedMakesDoctorStrangeLookAheadThenSaysWhatHeSaw() {
+        for (mode in listOf(DesktopMode.AUTO, DesktopMode.REST)) {
+            val world = world().apply { this.mode = mode }
+            val i = idx(HeroStageMath.ID_DOCTOR_STRANGE)
+            val state = world.states[i]
+            val b = world.bodies[i]
+            world.run(3_000)
+            world.foresee()
+            assertEquals("langsung mulai", state.def.scene, state.current)
+            assertEquals("tidak tertutup hero lain", i, world.drawOrder().last())
+            val (x, y) = b.x to b.y
+            var t = 0
+            var from = -1
+            var until = -1
+            var sceneEnd = -1
+            world.run(12_000) {
+                t += 33
+                if (world.speaker == i) {
+                    if (from < 0) from = t
+                    until = t
+                    assertEquals("$mode diam selama bicara", x, b.x, u)
+                    assertEquals("$mode diam selama bicara", y, b.y, u)
+                }
+                if (sceneEnd < 0 && state.current != state.def.scene) sceneEnd = t
+            }
+            assertTrue("$mode mulai bicara di $from ms", from in 3_800..4_400)
+            assertTrue("$mode adegan selesai di $sceneEnd ms", sceneEnd in 6_000..6_600)
+            assertTrue("$mode bicara sampai $until ms", until - sceneEnd in 2_500..3_100)
+            assertEquals(-1, world.speaker)
+        }
+    }
+
+    @Test
+    fun touchingDoctorStrangeWhileHeLooksAheadStopsHisSpeech() {
+        val i = idx(HeroStageMath.ID_DOCTOR_STRANGE)
+        val tapped = world()
+        tapped.run(2_000)
+        tapped.foresee()
+        tapped.run(1_500)
+        tapped.act(i, AnimType.ATTACK)
+        tapped.run(6_000) { assertEquals(-1, tapped.speaker) }
+
+        val carried = world()
+        carried.run(2_000)
+        carried.foresee()
+        carried.run(5_000)
+        assertEquals(i, carried.speaker)
+        assertTrue(carried.pickUp(i))
+        carried.run(100)
+        assertEquals("diangkat saat bicara", -1, carried.speaker)
+        carried.release(0f, 0f)
+        carried.run(20_000)
+        assertTrue(i in carried.roster)
+    }
+
+    @Test
+    fun doctorStrangeVisitsForTheRefreshWhenHeWasNotChosen() {
+        val i = idx(HeroStageMath.ID_DOCTOR_STRANGE)
+        for (count in listOf(3, 6)) {
+            val world = world(count)
+            val chosen = world.roster
+            assertFalse(i in chosen)
+            world.run(3_000)
+            world.foresee()
+            var spoke = false
+            world.run(8_000) {
+                world.setRoster(count) // dipanggil lagi setiap kali layar disusun ulang
+                assertTrue("tampil selama adegannya", i in world.roster)
+                val b = world.bodies[i]
+                assertTrue("di layar: ${b.x},${b.y}", b.x in 0f..w && b.y in dp(120f)..bar.top)
+                spoke = spoke || world.speaker == i
+            }
+            assertTrue(spoke)
+            world.run(3_000)
+            assertEquals("pergi lagi", chosen, world.roster)
+        }
+        // Hero disembunyikan: tidak ada yang datang.
+        val hidden = world(0)
+        hidden.foresee()
+        hidden.run(3_000)
+        assertEquals(emptyList<Int>(), hidden.roster)
+    }
+
+    @Test
     fun restModeKeepsHeroesInPlaceAndWalkModeNeverAttacks() {
         val world = world()
         world.mode = DesktopMode.REST

@@ -192,6 +192,7 @@ fun DesktopHeroStage(
                 drawHeroes(engine, images, sky = true)
                 drawWidowScan(engine, controller)
             }
+            HeroSpeechBubble(engine.speech, HeroStageMath.FORESEE_LINE)
         }
         HeroDock(
             state = HeroDockState(
@@ -257,7 +258,10 @@ private fun FeedReactions(controller: HeroStageController, engine: HeroStageEngi
                     if (event.count >= 5) world.act(HeroStageMath.ID_SPIDER_MAN - 1, AnimType.SPECIAL)
                 }
                 is HeroStageEvent.TabChanged -> toIcon(HeroStageMath.tabHeroId(event.tabName), event.position)
-                HeroStageEvent.SyncStarted -> world.act(HeroStageMath.ID_THOR - 1, AnimType.ATTACK)
+                HeroStageEvent.SyncStarted -> {
+                    world.act(HeroStageMath.ID_THOR - 1, AnimType.ATTACK)
+                    world.foresee()
+                }
             }
         }
     }

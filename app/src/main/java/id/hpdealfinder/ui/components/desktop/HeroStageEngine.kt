@@ -62,6 +62,9 @@ internal class HeroPose {
     }
 }
 
+/** Balon ucapan hero. [x], [y] = pusat badannya di panggung (px layar). */
+internal data class HeroSpeech(val x: Int, val y: Int)
+
 /**
  * Isi panggung di luar Compose: dunia hero, percikan efek, dan pose yang digambar. Compose hanya diberi tahu lewat
  * [laneTick] dan [skyTick], dan hanya bila ada piksel yang berubah, jadi tidak ada rekomposisi selama hero bergerak.
@@ -86,6 +89,10 @@ internal class HeroStageEngine(
     var skyTick by mutableIntStateOf(0)
         private set
     var band by mutableStateOf(IntRect.Zero)
+        private set
+
+    /** Hero yang sedang bicara; null bila tidak ada. Hanya berubah saat balonnya muncul, pindah, atau hilang. */
+    var speech by mutableStateOf<HeroSpeech?>(null)
         private set
 
     /** Posisi panggung di layar dan ukurannya; diisi saat layout. */
@@ -115,6 +122,7 @@ internal class HeroStageEngine(
         if (!world.placed) return
         if (particles.pool.active > 0) particles.tick(dtMs.roundToInt().coerceIn(1, 50))
         world.tick(dtMs)
+        speech = world.bodies.getOrNull(world.speaker)?.let { HeroSpeech(it.x.roundToInt(), it.y.roundToInt()) }
         kickUpDust()
         controller.scan?.let { if (SystemClock.uptimeMillis() - it.startedAtMs > HeroStageMath.SCAN_PULSE_MS) controller.scan = null }
         pose()

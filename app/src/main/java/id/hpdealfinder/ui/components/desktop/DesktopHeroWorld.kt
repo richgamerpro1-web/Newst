@@ -230,6 +230,17 @@ class DesktopHeroWorld(
     private var duetDeadlineMs = 0f
     private var assembleUntilMs = 0f
 
+    /** Hero yang sedang melihat masa depan karena feed di-refresh; -1 bila tidak ada. */
+    private var seer = -1
+
+    /** Hero yang sedang mengatakan hasilnya (balon ucapan tampil di atasnya); -1 bila tidak ada. */
+    var speaker = -1
+        private set
+    private var speechEndsMs = 0f
+
+    /** Hero tamu: tidak dipilih di toolbar, tampil hanya selama adegan refresh. */
+    private var guest = -1
+
     // ------------------------------------------------------------------ dunia
 
     val floor: Ledge get() = ledges.first { it.kind == LedgeKind.FLOOR }
@@ -283,7 +294,9 @@ class DesktopHeroWorld(
 
     /** Hero yang tampil: 0 (sembunyi), 3, 6, atau semua. Hero yang baru dipanggil turun dari atas. */
     fun setRoster(count: Int) {
-        val next = rosterOf(count, states.map { it.def.id })
+        val chosen = rosterOf(count, states.map { it.def.id })
+        if (guest in chosen || chosen.isEmpty()) guest = -1
+        val next = if (guest >= 0) (chosen + guest).sorted() else chosen
         if (next == roster) return
         if (held >= 0 && held !in next) held = -1
         val added = next - roster.toSet()
@@ -363,6 +376,7 @@ class DesktopHeroWorld(
             for (i in roster) if (bodies[i].flyer) stepFlyer(i, dt) else stepWalker(i, dt)
         }
         direct()
+        speak()
         for (i in roster) think(i)
     }
 
@@ -880,7 +894,7 @@ class DesktopHeroWorld(
     /** Bebas diperintah: tampil, tidak dipegang, tidak sedang beraksi, dan tidak di udara. */
     private fun ready(i: Int): Boolean {
         val phase = bodies[i].phase
-        return i in roster && i != held && !busy(i) && bodies[i].glideMs <= 0f &&
+        return i in roster && i != held && i != seer && !busy(i) && bodies[i].glideMs <= 0f &&
             (phase == BodyPhase.STAND || phase == BodyPhase.WALK || phase == BodyPhase.FLY)
     }
 
@@ -992,6 +1006,61 @@ class DesktopHeroWorld(
         if (mode == DesktopMode.REST) act(who, type) else goTo(who, x, type)
     }
 
+    /**
+     * Feed di-refresh: hero yang punya adegan panjang (Doctor Strange) memainkannya di tempat, lalu mengatakan apa yang
+     * dilihatnya ([speaker]). Kalau tidak dipilih di toolbar, ia datang sebagai tamu dan pergi lagi setelah selesai.
+     */
+    fun foresee() {
+        val i = states.indexOfFirst { it.def.scene != null }
+        if (!placed || i < 0 || roster.isEmpty() || i == held || assembleUntilMs > 0f) return
+        val b = bodies[i]
+        if (i !in roster) {
+            guest = i
+            roster = (roster + i).sorted()
+            b.halt()
+            b.phase = BodyPhase.FLY
+            b.x = freeSkyX(i)
+            b.y = (laneTop + laneBottom) / 2f
+        }
+        if (inDuet(i)) duet = null
+        b.glideMs = 0f
+        if (states[i].current !== states[i].def.scene) {
+            b.sceneNext = true
+            act(i, AnimType.ULTIMATE)
+        }
+        // Tetap di tempat sampai selesai bicara.
+        b.waitMs = SPEECH_MS + 400f
+        seer = i
+        speaker = -1
+        speechEndsMs = 0f
+    }
+
+    /** Bicara begitu sihir waktunya mereda, sampai sebentar setelah adegannya selesai. Diganggu = berhenti bicara. */
+    private fun speak() {
+        val i = seer
+        if (i >= 0) {
+            val inScene = states[i].current === states[i].def.scene
+            when {
+                i !in roster || i == held || bodies[i].routing || (busy(i) && !inScene) -> hush()
+                inScene -> if (states[i].frameIndex >= SPEECH_FRAME) {
+                    speaker = i
+                    speechEndsMs = nowMs + SPEECH_MS
+                }
+                nowMs >= speechEndsMs -> hush()
+            }
+        }
+        if (guest >= 0 && seer < 0 && guest != held && !busy(guest)) {
+            onAct(guest, AnimType.SPECIAL)
+            roster = roster - guest
+            guest = -1
+        }
+    }
+
+    private fun hush() {
+        seer = -1
+        speaker = -1
+    }
+
     /** Feed dilempar: hero terbang ikut melesat ke atas lalu kembali; hero di kartu jatuh sendiri. */
     fun swoop() {
         if (!placed || mode == DesktopMode.REST) return
@@ -1021,11 +1090,12 @@ class DesktopHeroWorld(
         return -1
     }
 
-    /** Terbang di belakang, lalu yang di tombol/kartu, lalu yang di lantai, dan yang dipegang paling depan. */
+    /** Terbang di belakang, lalu yang di tombol/kartu, yang di lantai, yang sedang melihat masa depan, dan yang dipegang. */
     fun drawOrder(): List<Int> = roster.sortedBy { i ->
         val b = bodies[i]
         when {
-            i == held -> 3
+            i == held -> 4
+            i == seer -> 3
             b.flyer -> 0
             b.ledge != floor.id -> 1
             else -> 2
@@ -1143,6 +1213,10 @@ class DesktopHeroWorld(
         /** Adegan panjang tampil sendiri: pertama kali tidak lama setelah aplikasi dibuka, lalu sesekali. */
         const val FIRST_SCENE_MS = 9_000f
         const val SCENE_GAP_MS = 45_000f
+
+        /** Frame adegan saat sihir waktunya mereda dan hero mulai bicara, dan lama balonnya tampil setelah adegan. */
+        const val SPEECH_FRAME = 58
+        const val SPEECH_MS = 2_800f
         private val LANES = floatArrayOf(0.15f, 0.9f, 0.4f, 1f, 0f)
 
         private fun gaitOf(id: Int): Gait = when (id) {
