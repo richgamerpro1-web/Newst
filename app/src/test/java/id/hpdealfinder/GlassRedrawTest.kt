@@ -21,6 +21,7 @@ import id.hpdealfinder.ui.glasmio.GlasmioBackdropState
 import id.hpdealfinder.ui.glasmio.LocalGlasmioBackdrop
 import id.hpdealfinder.ui.glasmio.glasmioGlassSurface
 import id.hpdealfinder.ui.theme.MallHuntTheme
+import org.junit.After
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -29,6 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.concurrent.TimeUnit
@@ -43,9 +45,25 @@ class GlassRedrawTest {
     private var feedDraws = 0
     private var glassDraws = 0
     private val feedVersion = mutableIntStateOf(0)
+    private lateinit var screen: ActivityController<ComponentActivity>
+
+    private fun openScreen(): ComponentActivity {
+        screen = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        return screen.get()
+    }
+
+    /**
+     * Semua kelas tes di CI berbagi satu proses. Layar yang ditinggal terbuka membuat Compose berhenti mengabarkan
+     * perubahan state di tes berikutnya, sehingga waitForIdle() di sana tidak pernah selesai.
+     */
+    @After
+    fun closeScreen() {
+        screen.close()
+        shadowOf(Looper.getMainLooper()).idle()
+    }
 
     private fun start() {
-        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val activity = openScreen()
         activity.setContent {
             MallHuntTheme {
                 GlasmioBackdropHost(
@@ -114,7 +132,7 @@ class GlassRedrawTest {
     fun controlsInsideGlassPanelDoNotResampleFeed() {
         var inPanel: GlasmioBackdropState? = null
         var outside: GlasmioBackdropState? = null
-        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val activity = openScreen()
         activity.setContent {
             MallHuntTheme {
                 GlasmioBackdropHost(

@@ -1,0 +1,111 @@
+{
+ "character": "thor",
+ "animation": "attack",
+ "source": "gambar gerakan dari pemilik repo",
+ "image": "thor_attack_sheet_1x.png",
+ "image_4x": "thor_attack_sheet_4x.png",
+ "frame_width": 103,
+ "frame_height": 65,
+ "columns": 6,
+ "rows": 2,
+ "frame_count": 9,
+ "foot_x": 28,
+ "foot_y": 60,
+ "loop": false,
+ "filter": "nearest",
+ "play": [
+  {
+   "frame": 1,
+   "ms": 100
+  },
+  {
+   "frame": 2,
+   "ms": 200
+  },
+  {
+   "frame": 3,
+   "ms": 50
+  },
+  {
+   "frame": 4,
+   "ms": 150
+  },
+  {
+   "frame": 5,
+   "ms": 150
+  },
+  {
+   "frame": 6,
+   "ms": 100
+  },
+  {
+   "frame": 7,
+   "ms": 100
+  }
+ ],
+ "frames": [
+  {
+   "index": 0,
+   "x": 0,
+   "y": 0,
+   "w": 103,
+   "h": 65
+  },
+  {
+   "index": 1,
+   "x": 103,
+   "y": 0,
+   "w": 103,
+   "h": 65
+  },
+  {
+   "index": 2,
+   "x": 206,
+   "y": 0,
+   "w": 103,
+   "h": 65
+  },
+  {
+   "index": 3,
+   "x": 309,
+   "y": 0,
+   "w": 103,
+   "h": 65
+  },
+  {
+   "index": 4,
+   "x": 412,
+   "y": 0,
+   "w": 103,
+   "h": 65
+  },
+  {
+   "index": 5,
+   "x": 515,
+   "y": 0,
+   "w": 103,
+   "h": 65
+  },
+  {
+   "index": 6,
+   "x": 0,
+   "y": 65,
+   "w": 103,
+   "h": 65
+  },
+  {
+   "index": 7,
+   "x": 103,
+   "y": 65,
+   "w": 103,
+   "h": 65
+  },
+  {
+   "index": 8,
+   "x": 206,
+   "y": 65,
+   "w": 103,
+   "h": 65
+  }
+ ]
+}

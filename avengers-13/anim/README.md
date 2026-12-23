@@ -18,11 +18,25 @@ sesuai pose asli, dan tidak ada warna RGB baru.
 |---|---|---|---|---|---|
 | ![](captain-america/out/captain_america_walk.gif) | ![](black-panther/out/black_panther_walk.gif) | ![](hawkeye/out/hawkeye_walk.gif) | ![](hulk/out/hulk_walk.gif) | ![](thor/out/thor_walk.gif) | ![](iron-man-standing/out/iron_man_standing_walk.gif) |
 
+**Serangan, spesial, dan ultimate Captain America, Iron Man, dan Thor** (111 frame dari gambar gerakan pemilik repo; lihat [cara kerja](#cara-kerja)):
+
+| | Serangan | Spesial | Ultimate |
+|---|---|---|---|
+| Captain America | ![](captain-america/out/aksi/captain_america_attack.gif) | ![](captain-america/out/aksi/captain_america_special.gif) | ![](captain-america/out/aksi/captain_america_ultimate.gif) |
+| Iron Man | ![](iron-man/out/aksi/iron_man_attack.gif) | ![](iron-man/out/aksi/iron_man_special.gif) | ![](iron-man/out/aksi/iron_man_ultimate.gif) |
+| Thor | ![](thor/out/aksi/thor_attack.gif) | ![](thor/out/aksi/thor_special.gif) | ![](thor/out/aksi/thor_ultimate.gif) |
+
+**Adegan Doctor Strange** (80 frame dari lembar gerakan pemilik repo, latar hitamnya sudah bening):
+
+![](doctor-strange/out/aksi/doctor_strange_scene.gif)
+
 **Hero berjalan di atas ikon aplikasi** (tampilan aplikasi yang dirender di komputer; lihat [README utama](../../README.md#hero-berjalan-di-atas-ikon-aplikasi)):
 
 ![Hero berjalan di atas navigasi bawah](preview/hero_desktop_jalan.gif)
 
 ![Hulk diangkat lalu dijatuhkan ke tombol +](preview/hero_desktop_angkat.gif)
+
+![Serangan, spesial, dan ultimate Captain America, Iron Man, dan Thor](preview/hero_aksi_baru.gif)
 
 **Reaksi di Mode Swipe** (simulasi; lihat [README utama](../../README.md#reaksi-hero-pixel-di-mode-swipe)):
 
@@ -36,6 +50,10 @@ sesuai pose asli, dan tidak ada warna RGB baru.
 |---|---|---|---|
 | idle | ke-13 karakter + `iron-man-standing` | 16 | 110 ms, loop |
 | walk_in_place | captain-america, black-panther, hawkeye, hulk, thor, iron-man-standing | 8 | 120 ms, loop |
+| attack | captain-america, iron-man, thor | 9, 8, 9 | 850 ms, sekali main |
+| special | captain-america, iron-man, thor | 12, 12, 12 | 1,1–1,35 detik, sekali main |
+| ultimate | captain-america, iron-man, thor | 16, 16, 17 | 1,55–1,85 detik, sekali main |
+| scene | doctor-strange | 80 | 6,2 detik, sekali main |
 
 **`iron-man-standing` (Tony berdiri) adalah pose baru**, karena sprite Iron Man asli berpose mendarat. Isinya
 digabung dari pixel yang sudah ada (lihat `iron-man-standing/make_stand.py`):
@@ -51,6 +69,10 @@ Isi folder setiap karakter:
   - `<nama>_idle.json`: ukuran frame, posisi x/y/w/h, ms, dan loop
   - `frames/idle_NN.png` (1x) dan `idle_NN_4x.png`
   - `<nama>_idle.gif`: pratinjau, warnanya dikompres
+- `out/aksi/` (khusus captain-america, iron-man, thor: `attack`, `special`, `ultimate`; doctor-strange: `scene`), per aksi:
+  - `<nama>_<aksi>_sheet_1x.png` dan `_4x.png`: sprite sheet transparan, 6 kolom
+  - `<nama>_<aksi>.json`: ukuran dan posisi frame, titik pijak (`foot_x`, `foot_y`), dan urutan main dengan lama tahan tiap frame (`play`)
+  - `<nama>_<aksi>.gif`: pratinjau
 - `out/` (khusus 6 karakter yang punya animasi walk): `<nama>_walk_sheet_1x.png`/`_4x.png`, `<nama>_walk.json`, `frames/walk_NN*.png`, dan GIF
 
 Di folder ini sendiri:
@@ -79,6 +101,20 @@ Tampilkan dengan filter **nearest-neighbor / Point**, tanpa smoothing.
     - Cahaya Doctor Strange dan War Machine berdenyut. Hanya alpha-nya yang berubah.
     - Sarung tangan Black Widow berdenyut.
     - Drone Redwing melayang dengan fase sendiri.
+
+- **attack, special, ultimate** (`out/aksi/`):
+  - Asalnya satu gambar JPG berisi 111 pose yang dikirim pemilik repo. Gambarnya diperkecil dan dikompres, jadi pikselnya kabur.
+  - Tiap frame dikembalikan ke piksel tegas dengan mencari susunan piksel yang, kalau diperkecil dan dikompres dengan cara yang sama, cocok dengan gambar itu. Warna badannya dibatasi ke palet hero itu sendiri.
+  - Pada pose berdiri yang piksel aslinya diketahui, hasilnya sama persis di 99,2% piksel (Captain America), 98,3% (Iron Man), dan 94% (Thor; jubah dan wajahnya di gambar memang sedikit berbeda).
+  - Latar abu-abu dan label nomor frame dibuang. Ujung sinar yang terpotong tepi gambar dibulatkan.
+  - Tidak ada pose tambahan di antara frame. Yang diatur hanya lama tahan tiap frame: ancang-ancang lebih lama, benturan ditahan sebentar.
+  - Aplikasi memakai salinannya di `app/src/main/assets/atlas/aksi/`; urutan mainnya di `pixelengine/data/HeroActionSheets.kt`.
+- **scene Doctor Strange** (`out/aksi/doctor_strange_scene*`):
+  - Asalnya satu gambar JPG berisi 80 pose berlatar hitam (10 kolom, 8 baris) yang dikirim pemilik repo. Semua pose dipakai dengan urutan yang sama; tidak ada pose tambahan.
+  - Pose pertamanya sama dengan sprite diam di atlas, jadi ukuran piksel aslinya dicari dengan mencocokkan keduanya. Hasilnya 1 piksel sheet = 1 piksel sprite aplikasi, dan ukuran badannya tidak berubah saat adegan mulai.
+  - Latar hitam dibuat bening. Lingkaran emas dan sihir hijau menjadi cahaya tembus pandang, sehingga cocok di mode terang dan gelap.
+  - Derau JPG diredam per piksel sepanjang waktu supaya pose yang diam tidak berkedip.
+  - Pada frame 1–14 ujung jubahnya terpotong batas sel gambar. Ujungnya diambil dari sprite diam di atlas, yang jubahnya sama persis.
 
 ## Aset aplikasi (Mode Swipe)
 
@@ -111,7 +147,8 @@ dari `HeroReactionMath`). GIF ini simulasi, bukan rekaman HP.
 
 ## Batasan (terus terang)
 
-- Ini **bukan** pose baru yang digambar ulang. Tidak ada arah lain (belakang, samping, diagonal).
+- Idle dan walk **bukan** pose baru yang digambar ulang. Tidak ada arah lain (belakang, samping, diagonal).
+- Serangan, spesial, dan ultimate dari gambar gerakan baru ada untuk 3 hero. Sepuluh hero lain masih memakai baris serangan di atlasnya.
 - Idle berupa napas/melayang dengan gerakan ikutan dan efek. Jumlah frame yang benar-benar berbeda ada di `idle_report.json` (`distinct_frames`).
 - Walk hanya dibuat untuk 5 karakter yang berdiri dengan kaki terpisah, ditambah Tony berdiri (`iron-man-standing`). Iron Man asli (pose mendarat), karakter yang terbang atau melayang, dan Black Widow (kaki menyilang) tidak cocok untuk metode ini.
 
