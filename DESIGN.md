@@ -45,3 +45,8 @@ MallHunt AI merges three design languages from `awesome-design-md` with **Glasmi
   Memakai jendela sendiri supaya tidak bentrok dengan geser kartu.
 - **Kalender promo** (`ui/calendar/`): titik merah = berakhir, hijau = mulai. Tanggal mulai yang sama dengan tanggal posting
   tidak ditampilkan, karena itu isian otomatis dan bukan jadwal promo.
+- **Musik** (`ui/music/`): selalu gelap; latarnya diambil dari warna sampul yang dikaburkan dan digelapkan sampai teks abu-abu tetap
+  terbaca >= 4,5:1 (dijaga `MusicUiMathTest`). Visualizer membaca suara asli. Nilai yang berubah tiap frame hanya boleh dibaca saat
+  menggambar, dan tidak ada animasi yang berjalan saat lagunya dijeda atau layarnya tertutup.
+- **Alat** (`ui/tools/`): hasil selalu di atas dalam bentuk tiket, masukan di bawahnya. Roda dan kartu gosok digambar sendiri; warna roda
+  diambil dari `ToolPalette` yang cukup gelap untuk teks putih. Kartu gosok wajib menyebut bahwa ini promo acak, bukan undian.

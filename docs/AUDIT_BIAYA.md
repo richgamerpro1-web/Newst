@@ -88,9 +88,18 @@ Kode: `data/ai/FreeAiRecovery.kt`, dipakai router ekstraksi, chatbot, dan `FreeA
 | Reddit Data API (opsional) | `www.reddit.com`, `oauth.reddit.com` | Client ID pengguna | Tidak untuk pemakaian pribadi dalam batas gratis Reddit |
 | Terjemahan ML Kit | Server unduhan model Google | Tidak ada | Tidak (model gratis, inferensi di HP) |
 | Gambar/video postingan (Coil, Media3) | CDN media sumber | Tidak ada | Tidak |
-| Peta & pencarian Google | `www.google.com` (dibuka di aplikasi lain lewat intent) | Tidak ada | Tidak (bukan panggilan API) |
-| Musik latar | — (file lokal MediaStore) | — | Tidak |
+| Peta & pencarian Google (termasuk "Cari terdekat" di Roda makan) | `www.google.com` / tautan `geo:` (dibuka di aplikasi lain lewat intent) | Tidak ada | Tidak (bukan panggilan API) |
+| Lagu di HP | — (file lokal MediaStore) | — | Tidak |
+| Katalog & pratinjau 30 detik | `api.deezer.com`, `itunes.apple.com`, `rss.applemarketingtools.com`, CDN suara & sampulnya | Tidak ada | Tidak |
+| Radio: daftar stasiun | `all.api.radio-browser.info` dan server Radio Browser lain yang didaftarkannya | Tidak ada | Tidak (direktori komunitas) |
+| Radio: suara | Server masing-masing stasiun (`https` saja) | Tidak ada | Tidak dari stasiun; **kuota internet terpakai terus** selama siaran berjalan |
+| Lagu penuh | `api.audius.co` dan server isi Audius | Tidak ada (hanya nama aplikasi) | Tidak |
+| Lirik | `lrclib.net` | Tidak ada | Tidak; diminta hanya saat panel lirik dibuka, menunggu bila server meminta (429/503) |
+| Suara tenang, equalizer, visualizer, Alat | — (dihitung di HP) | — | Tidak |
 | Scraper bridge (opsional) | URL `https://` milik pengguna | Diatur pengguna | Biaya server itu di luar aplikasi |
+
+Jalur musik dan Alat ditambahkan & diperiksa 23 Desember 2026: tidak satu pun memakai AI, API key, akun, atau
+library baru, jadi aturan "AI cloud gratis saja" di atas tidak berubah.
 
 ## Konfigurasi billing yang diperiksa
 

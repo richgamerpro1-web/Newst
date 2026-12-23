@@ -27,8 +27,14 @@ data class QueueItem(
     val title: String,
     val artist: String,
     val artworkUri: Uri?,
-    val isPreview: Boolean
+    val isPreview: Boolean,
+    val kind: AudioKind = if (isPreview) AudioKind.PREVIEW else AudioKind.FULL
 )
+
+/** Posisi lagu. Dipisah dari [MusicUiState] karena berubah terus: hanya bagian kecil layar yang membacanya. */
+data class PlaybackPosition(val mediaId: String? = null, val positionMs: Long = 0L, val durationMs: Long = 0L) {
+    val fraction: Float get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+}
 
 /** Keadaan pemutar yang dibaca UI. */
 data class MusicUiState(
@@ -39,6 +45,7 @@ data class MusicUiState(
     val artist: String = "",
     val artworkUri: Uri? = null,
     val currentMediaId: String? = null,
+    /** Posisi saat keadaan ini dibuat (tidak berjalan); posisi yang berjalan ada di [MusicPlayer.position]. */
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val shuffle: Boolean = false,
@@ -50,7 +57,16 @@ data class MusicUiState(
     val isBuffering: Boolean = false,
     /** Pesan galat pemutaran terakhir (null = tidak ada). */
     val errorMessage: String? = null
-)
+) {
+    /** Radio & suara alam: tidak punya durasi. */
+    val endless: Boolean get() = currentTrack?.endless == true
+}
+
+private const val RADIO_NEIGHBORS = 25
+
+/** Antrean radio cukup stasiun di sekitar pilihan: ratusan stasiun berat dan tidak ada gunanya. */
+internal fun radioWindow(chosen: Int, size: Int): IntRange =
+    (chosen - RADIO_NEIGHBORS).coerceAtLeast(0)..(chosen + RADIO_NEIGHBORS).coerceAtMost(size - 1)
 
 /**
  * Jembatan UI ↔ [PlaybackService] lewat MediaController. Tidak membuat ExoPlayer sendiri; perintah yang
@@ -69,18 +85,24 @@ object MusicPlayer {
 
     /** Lagu yang pernah dimasukkan ke pemutar (untuk metadata lengkap: favorit, artis, album). */
     private val known = HashMap<String, Track>()
-    /** Lagu yang URL pratinjaunya sudah dicoba diperbarui (cegah ulang tanpa henti). */
+    /** Lagu yang alamat audionya sudah dicoba diperbarui (cegah ulang tanpa henti). */
     private val refreshed = HashSet<String>()
+    /** Stasiun yang sudah dilaporkan didengar pada sesi ini. */
+    private val reported = HashSet<String>()
 
     private val _state = MutableStateFlow(MusicUiState())
     val state: StateFlow<MusicUiState> = _state.asStateFlow()
 
+    private val _position = MutableStateFlow(PlaybackPosition())
+    val position: StateFlow<PlaybackPosition> = _position.asStateFlow()
+
     private val listener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) = refresh(full = true)
+        override fun onEvents(player: Player, events: Player.Events) = refresh(queueChanged = events.contains(Player.EVENT_TIMELINE_CHANGED))
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val track = mediaItem?.let { trackOf(it) } ?: return
-            appContext?.let { MusicStore.get(it).recordPlayed(track) }
+            if (track.audioKind != AudioKind.AMBIENT) appContext?.let { MusicStore.get(it).recordPlayed(track) }
+            if (track.audioKind == AudioKind.RADIO && reported.add(track.id)) scope.launch { MusicServices.reportRadio(track.id) }
             _state.value = _state.value.copy(errorMessage = null)
         }
 
@@ -110,7 +132,7 @@ object MusicPlayer {
             c.addListener(listener)
             pending.forEach { it(c) }
             pending.clear()
-            refresh(full = true)
+            refresh()
         }, ContextCompat.getMainExecutor(app))
     }
 
@@ -143,8 +165,10 @@ object MusicPlayer {
             return
         }
         markUsed(context)
-        val index = start?.let { s -> playable.indexOfFirst { it.id == s.id } }?.takeIf { it >= 0 } ?: 0
-        val items = playable.map { it.toMediaItem() }
+        val chosen = start?.let { s -> playable.indexOfFirst { it.id == s.id } }?.takeIf { it >= 0 } ?: 0
+        val window = if (start?.audioKind == AudioKind.RADIO) radioWindow(chosen, playable.size) else playable.indices
+        val index = chosen - window.first
+        val items = playable.slice(window).map { it.toMediaItem() }
         _state.value = _state.value.copy(errorMessage = null)
         withController(context) { c ->
             c.shuffleModeEnabled = shuffle
@@ -213,6 +237,9 @@ object MusicPlayer {
     /** Lewat 3 detik → ulang dari awal lagu; kalau belum → lagu sebelumnya. */
     fun previous() { controller?.seekToPrevious() }
 
+    /** Langsung ke lagu sebelumnya berapa pun posisinya (geser sampul); lagu pertama diulang dari awal. */
+    fun previousItem() { controller?.let { if (it.hasPreviousMediaItem()) it.seekToPreviousMediaItem() else it.seekToPrevious() } }
+
     fun seekTo(positionMs: Long) { controller?.seekTo(positionMs.coerceAtLeast(0L)) }
 
     fun toggleShuffle() { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
@@ -235,8 +262,8 @@ object MusicPlayer {
         }
 
     /**
-     * Galat pemutaran. URL pratinjau Deezer punya masa berlaku: coba ambil URL baru sekali; bila tetap gagal,
-     * lompat ke lagu berikutnya dan tampilkan pesan.
+     * Galat pemutaran. URL pratinjau Deezer punya masa berlaku dan stasiun radio bisa pindah alamat: coba ambil
+     * URL baru sekali; bila tetap gagal, lompat ke lagu berikutnya dan tampilkan pesan.
      */
     private fun handleError(error: PlaybackException) {
         val c = controller ?: return
@@ -244,9 +271,10 @@ object MusicPlayer {
         val track = item?.let { trackOf(it) }
         val index = c.currentMediaItemIndex
         val ctx = appContext
-        if (track != null && ctx != null && track.audioKind == AudioKind.PREVIEW && refreshed.add(track.id)) {
+        val canRefresh = track?.audioKind == AudioKind.PREVIEW || track?.audioKind == AudioKind.RADIO
+        if (track != null && ctx != null && canRefresh && refreshed.add(track.id)) {
             scope.launch {
-                val fresh = MusicServices.repository(ctx).freshTrack(track.id)
+                val fresh = MusicServices.repositoryFor(ctx, track.id).freshTrack(track.id)
                 val cc = controller ?: return@launch
                 if (fresh != null && fresh.playable && fresh.audioUrl != track.audioUrl && index < cc.mediaItemCount) {
                     cc.replaceMediaItem(index, fresh.copy(genre = fresh.genre ?: track.genre).toMediaItem())
@@ -261,23 +289,38 @@ object MusicPlayer {
         val c = controller ?: return
         val offline = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
             error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+        val radio = c.currentMediaItem?.let { trackOf(it) }?.audioKind == AudioKind.RADIO
+        val next = c.hasNextMediaItem()
         _state.value = _state.value.copy(
-            errorMessage = if (offline) "Koneksi terputus. Lagu online tidak bisa diputar sekarang."
-            else "Lagu ini tidak bisa diputar (${error.errorCodeName}). Lanjut ke lagu berikutnya."
+            errorMessage = when {
+                offline && !radio -> "Koneksi terputus. Lagu online tidak bisa diputar sekarang."
+                radio -> "Stasiun ini sedang tidak bisa dihubungi." + if (next && !offline) " Pindah ke stasiun berikutnya." else ""
+                else -> "Lagu ini tidak bisa diputar (${error.errorCodeName})." + if (next) " Lanjut ke lagu berikutnya." else ""
+            }
         )
-        if (!offline && c.hasNextMediaItem()) {
+        if (!offline && next) {
             c.seekToNextMediaItem()
             c.prepare()
             c.play()
         }
     }
 
-    /** Dipanggil berkala oleh UI selama lagu berjalan untuk memperbarui posisi seek bar. */
-    fun refresh(full: Boolean = false) {
+    /** Dipanggil berkala oleh layar yang menampilkan posisi. Tidak menyentuh [state], jadi layar lain tidak digambar ulang. */
+    fun refreshPosition() {
         val c = controller ?: return
+        _position.value = PlaybackPosition(c.currentMediaItem?.mediaId, c.currentPosition.coerceAtLeast(0L), c.duration.takeIf { it > 0 } ?: 0L)
+    }
+
+    /** Posisi tepat saat ini (untuk lirik yang mengikuti lagu). Hanya dari thread utama. */
+    fun positionNow(): Long = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+
+    /** [queueChanged] false = isi antrean sama, jadi tidak perlu disusun ulang (antrean lagu di HP bisa ratusan). */
+    private fun refresh(queueChanged: Boolean = true) {
+        val c = controller ?: return
+        refreshPosition()
         val md = c.mediaMetadata
         val prev = _state.value
-        val queue = if (full || prev.queue.size != c.mediaItemCount) buildQueue(c) else prev.queue
+        val queue = if (queueChanged || prev.queue.size != c.mediaItemCount) buildQueue(c) else prev.queue
         val current = c.currentMediaItem
         _state.value = MusicUiState(
             connected = true,
@@ -309,7 +352,8 @@ object MusicPlayer {
             title = item.mediaMetadata.title?.toString().orEmpty(),
             artist = item.mediaMetadata.artist?.toString().orEmpty(),
             artworkUri = item.mediaMetadata.artworkUri,
-            isPreview = t?.audioKind == AudioKind.PREVIEW
+            isPreview = t?.audioKind == AudioKind.PREVIEW,
+            kind = t?.audioKind ?: AudioKind.FULL
         )
     }
 
@@ -327,6 +371,7 @@ object MusicPlayer {
                     .setGenre(genre)
                     .setReleaseYear(year)
                     .setArtworkUri(artworkUrl?.let(Uri::parse))
+                    .setMediaType(if (audioKind == AudioKind.RADIO) MediaMetadata.MEDIA_TYPE_RADIO_STATION else MediaMetadata.MEDIA_TYPE_MUSIC)
                     .setIsPlayable(true)
                     .setIsBrowsable(false)
                     .setExtras(extras)

@@ -16,8 +16,8 @@ import java.io.IOException
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
-/** Server menjawab dengan status HTTP bukan 2xx. */
-class MusicHttpException(val code: Int, message: String) : IOException(message)
+/** Server menjawab dengan status HTTP bukan 2xx. [retryAfterS] = permintaan server untuk menunggu (detik). */
+class MusicHttpException(val code: Int, message: String, val retryAfterS: Long? = null) : IOException(message)
 
 /** Server menjawab 200 tetapi isinya pesan galat (mis. kuota Deezer). */
 class MusicApiException(message: String) : IOException(message)
@@ -26,6 +26,9 @@ class MusicApiException(message: String) : IOException(message)
 interface MusicHttp {
     suspend fun get(url: String): String
 }
+
+/** Nama aplikasi untuk server musik (diminta Radio Browser & LRCLIB), tanpa data pribadi. */
+const val MUSIC_USER_AGENT = "MallHuntMusic/1.2 (Android)"
 
 /** Klien OkHttp khusus katalog musik: tanpa API key, tanpa cookie, hanya GET. */
 class OkHttpMusicHttp(
@@ -40,11 +43,13 @@ class OkHttpMusicHttp(
             .url(url)
             .header("Accept", "application/json")
             // Identitas umum aplikasi, tanpa data pribadi.
-            .header("User-Agent", "MallHuntMusic/1.1 (Android)")
+            .header("User-Agent", MUSIC_USER_AGENT)
             .build()
         client.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw MusicHttpException(response.code, "HTTP ${response.code}")
+            if (!response.isSuccessful) {
+                throw MusicHttpException(response.code, "HTTP ${response.code}", response.header("Retry-After")?.trim()?.toLongOrNull())
+            }
             body
         }
     }
@@ -66,7 +71,7 @@ interface MusicCatalog {
     suspend fun track(id: String): Track?
 }
 
-internal val musicJson = Json { ignoreUnknownKeys = true; isLenient = true; explicitNulls = false }
+internal val musicJson = Json { ignoreUnknownKeys = true; isLenient = true; explicitNulls = false; coerceInputValues = true }
 
 internal fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
 

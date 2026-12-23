@@ -32,7 +32,7 @@ private data class CacheEntry(val at: Long, val provider: String, val payload: S
 
 /**
  * Cache metadata dua lapis: memori (LRU) + file di cacheDir. Hanya metadata (teks JSON) yang disimpan,
- * tidak pernah audio.
+ * tidak pernah audio. [dir] null = memori saja, hilang saat aplikasi ditutup (syarat API Audius).
  */
 class MusicCache(private val dir: File?, private val maxMemory: Int = 80) {
     private val memory = object : LinkedHashMap<String, Entry>(32, 0.75f, true) {
@@ -77,12 +77,15 @@ class MusicRepository(
     private val catalogs: List<MusicCatalog>,
     private val cache: MusicCache,
     private val isOnline: () -> Boolean = { true },
-    private val now: () -> Long = System::currentTimeMillis
+    private val now: () -> Long = System::currentTimeMillis,
+    /** Berapa lama tangga lagu / daftar stasiun dianggap masih baru. */
+    private val chartTtlMs: Long = TRENDING_TTL
 ) {
     val providerLabels: Map<String, String> = catalogs.associate { it.id to it.label }
 
     private fun catalogFor(id: String): MusicCatalog? = catalogs.firstOrNull { it.id == id.substringBefore(':') }
 
+    /** Mengurai jawaban tidak boleh di thread tampilan: daftar radio saja hampir 600 KB, cukup untuk membuat layar tersendat. */
     private suspend fun <T> fetch(
         key: String,
         ttlMs: Long,
@@ -90,6 +93,16 @@ class MusicRepository(
         order: List<MusicCatalog>,
         isEmpty: (T) -> Boolean,
         force: Boolean = false,
+        block: suspend (MusicCatalog) -> T
+    ): MusicResult<T> = withContext(Dispatchers.Default) { load(key, ttlMs, serializer, order, isEmpty, force, block) }
+
+    private suspend fun <T> load(
+        key: String,
+        ttlMs: Long,
+        serializer: KSerializer<T>,
+        order: List<MusicCatalog>,
+        isEmpty: (T) -> Boolean,
+        force: Boolean,
         block: suspend (MusicCatalog) -> T
     ): MusicResult<T> {
         val cached = withContext(Dispatchers.IO) { cache.get(key) }
@@ -145,7 +158,7 @@ class MusicRepository(
     }
 
     suspend fun trending(limit: Int = 50, force: Boolean = false): MusicResult<List<Track>> =
-        fetch("trending:$limit", TRENDING_TTL, trackList, catalogs, { it.isEmpty() }, force) { it.trending(limit) }
+        fetch("trending:$limit", chartTtlMs, trackList, catalogs, { it.isEmpty() }, force) { it.trending(limit) }
 
     suspend fun genres(): MusicResult<List<GenreInfo>> =
         fetch("genres", GENRE_TTL, ListSerializer(GenreInfo.serializer()), catalogs, { it.isEmpty() }) { it.genres() }
@@ -153,7 +166,7 @@ class MusicRepository(
     suspend fun genreTracks(genreId: String, limit: Int = 40, force: Boolean = false): MusicResult<List<Track>> {
         val own = catalogFor(genreId)
         val order = listOfNotNull(own)
-        return fetch("genre:$genreId:$limit", TRENDING_TTL, trackList, order, { it.isEmpty() }, force) { it.genreTracks(genreId, limit) }
+        return fetch("genre:$genreId:$limit", chartTtlMs, trackList, order, { it.isEmpty() }, force) { it.genreTracks(genreId, limit) }
     }
 
     suspend fun artist(id: String): MusicResult<ArtistDetail> =
@@ -166,7 +179,7 @@ class MusicRepository(
     /** Ambil ulang satu lagu langsung dari sumber (tanpa cache), mis. untuk memperbarui URL pratinjau yang kedaluwarsa. */
     suspend fun freshTrack(id: String): Track? {
         val catalog = catalogFor(id) ?: return null
-        return try { catalog.track(id) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        return try { withContext(Dispatchers.Default) { catalog.track(id) } } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
     }
 
     /**

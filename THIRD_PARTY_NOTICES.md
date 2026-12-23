@@ -82,3 +82,17 @@ Alat untuk agen pemrograman, tidak ikut masuk APK. Semuanya MIT, teks lisensi ad
 - Calendar 2.6.0 (`kizitonwose/Calendar`), MIT, Copyright (c) 2019 Kizito Nwose: kalender promo di `ui/calendar/`.
 - LeakCanary 2.14 (`square/leakcanary`), Apache License 2.0, Copyright 2015 Square, Inc.: hanya di APK debug.
 - desugar_jdk_libs 2.1.5 (Google/OpenJDK), GPL-2.0 with Classpath Exception: `java.time` untuk Android 7.
+
+## 13. Sumber data musik (layanan daring, tidak ada kode yang disalin)
+
+- **Radio Browser** (https://www.radio-browser.info): direktori stasiun radio buatan komunitas; datanya domain publik. Suara diputar
+  langsung dari server masing-masing stasiun, tidak direkam dan tidak disimpan.
+- **Audius** (https://audius.co): lagu penuh yang diunggah musisinya, diputar lewat API publik sesuai
+  [API Terms](https://audius.co/legal/api-terms) dan [Open Music License](https://audius.org/open-music-license.pdf). Nama musisi dan
+  tautan ke lagunya selalu ditampilkan, tautan syarat & privasinya ada di halaman Lagu penuh, dan isinya hanya disimpan di memori selama
+  aplikasi berjalan.
+- **LRCLIB** (https://lrclib.net): basis data lirik terbuka. Hak cipta lirik tetap milik penulisnya; dokumentasi LRCLIB tidak
+  mencantumkan lisensi untuk isi liriknya. Aplikasi hanya menampilkannya saat diminta pengguna dan tidak menyimpannya.
+- **Deezer API**, **iTunes Search API**, dan **Apple Marketing Tools RSS**: judul, sampul, dan pratinjau resmi ±30 detik.
+- Suara alam (hujan, ombak, api unggun, dan lainnya), equalizer, dan visualizer adalah kode sendiri di `music/audio/`; tidak ada
+  rekaman suara di dalam APK.
