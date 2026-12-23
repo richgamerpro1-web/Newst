@@ -115,6 +115,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.hpdealfinder.data.EffortLevel
 import id.hpdealfinder.data.MallHuntConstants
+import id.hpdealfinder.data.PromoPeriod
 import id.hpdealfinder.data.SortMode
 import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.ai.AiProviderId
@@ -987,8 +988,14 @@ fun MallHuntApp(viewModel: RadarViewModel) {
     }
 
     if (showSwipeDeck) {
+        val today = MallHuntConstants.currentWibDateIso(state.nowMillis)
         PromoSwipeDeckScreen(
-            items = if (state.activeTab == AppTab.SAVED) state.filteredSaved else state.filteredFeed,
+            // Yang sudah lewat tidak ditawarkan; di tab Tersimpan tetap ada, karena pengguna sendiri yang menyimpannya.
+            items = if (state.activeTab == AppTab.SAVED) {
+                state.filteredSaved
+            } else {
+                remember(state.filteredFeed, today) { state.filteredFeed.filterNot { PromoPeriod.hasEnded(it, today) } }
+            },
             onClose = { showSwipeDeck = false },
             // Geser kanan hanya MENYIMPAN (tidak membatalkan simpanan yang sudah ada).
             onSave = { item -> if (!item.isSaved) viewModel.toggleSave(item) },

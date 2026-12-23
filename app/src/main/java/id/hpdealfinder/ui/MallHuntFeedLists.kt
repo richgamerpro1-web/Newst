@@ -335,7 +335,8 @@ internal fun RadarFeedList(
 
     // ID yang sudah pernah tampil, agar animasi masuk tidak diulang saat scroll.
     val seenIds = remember { mutableSetOf<String>() }
-    val spotlight = remember(items, showSpotlight) { if (showSpotlight) pickSpotlight(items) else emptyList() }
+    val today = MallHuntConstants.currentWibDateIso(nowMillis)
+    val spotlight = remember(items, showSpotlight, today) { if (showSpotlight) pickSpotlight(items, todayWibIso = today) else emptyList() }
 
     // Baris sebelum kartu pertama: pintasan, info referral, korsel, dan ringkasan urutan.
     val headerRows = 1 + listOf(showFreeAiOffer, quickActions.isNotEmpty(), isReferral, spotlight.size >= 3, searchNote != null).count { it }
