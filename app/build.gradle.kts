@@ -66,6 +66,8 @@ android {
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11
     targetCompatibility = JavaVersion.VERSION_11
+    // Kalender memakai java.time, yang baru ada di Android 8; ini membuatnya jalan di minSdk 24.
+    isCoreLibraryDesugaringEnabled = true
   }
   buildFeatures {
     compose = true
@@ -94,6 +96,10 @@ android {
 val rustHostLibDir: String = rootProject.file("rust/newst-jni/target/release").absolutePath
 val requireRustInTests: String = System.getenv("NEWST_REQUIRE_RUST") ?: "false"
 tasks.withType<Test>().configureEach {
+  // Satu proses per kelas uji: Java hanya mau memuat libnewst sekali per proses, sedangkan Robolectric memuatnya di
+  // class loader-nya sendiri. Bila berbagi proses, RustParityTest gagal atau tidak tergantung urutan kelasnya.
+  setForkEvery(1)
+  maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
   systemProperty("java.library.path", rustHostLibDir)
   systemProperty("newst.requireRust", requireRustInTests)
   systemProperty("roborazzi.test.record", "true")
@@ -149,6 +155,10 @@ dependencies {
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)
   implementation(libs.coil.compose)
+  // Versi dipilih yang cocok dengan Compose 1.7; versi lebih baru memaksa Compose ikut naik.
+  implementation(libs.zoomable)
+  implementation(libs.calendar.compose)
+  coreLibraryDesugaring(libs.desugar.jdk.libs)
   // implementation(libs.converter.moshi)
   implementation(libs.firebase.ai)
   // Uncomment to use Firestore:
@@ -197,6 +207,8 @@ dependencies {
   androidTestImplementation(libs.androidx.runner)
   debugImplementation(libs.androidx.compose.ui.test.manifest)
   debugImplementation(libs.androidx.compose.ui.tooling)
+  // Pencari kebocoran memori: hanya di APK debug, tidak ikut ke APK cepat / rilis.
+  debugImplementation(libs.leakcanary.android)
   "ksp"(libs.androidx.room.compiler)
   // "ksp"(libs.moshi.kotlin.codegen)
 }

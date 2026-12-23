@@ -83,40 +83,49 @@ Keterangan:
 - GIF di atas adalah **simulasi**, bukan rekaman HP. GIF dirender di Python dengan strip PNG dan timeline yang sama
   dengan aplikasi ([`avengers-13/anim/make_swipe_previews.py`](avengers-13/anim/make_swipe_previews.py)).
 - Kode reaksi ada di `ui/swipe/HeroReactions.kt` dan `ui/swipe/HeroReactionMath.kt` (diuji di `HeroReactionMathTest`).
-- Animasi idle 14 hero, jalan di tempat, dan asal setiap frame dijelaskan di
+- Animasi idle 14 hero, sheet jalan, dan asal setiap frame dijelaskan di
   [`avengers-13/anim/README.md`](avengers-13/anim/README.md).
 
-## Panggung hero interaktif di feed
+## Hero berjalan di atas ikon aplikasi
 
-Panggung 13 hero di atas navigasi bawah sekarang bisa disentuh dan ikut bereaksi pada apa yang terjadi di feed:
+Ke-13 hero berjalan di layar aplikasi seperti *desktop pet*: berpindah tempat sungguhan di atas navigasi bawah,
+tombol `+`, tombol chat, dan pemutar musik. Hero terbang berkeliling di atasnya. Tidak ada kotak atau latar gelap di
+belakang mereka.
 
-![Panggung hero interaktif di feed](avengers-13/anim/preview/feed_stage_interaksi.gif)
+![Hero berjalan di atas navigasi bawah, pindah tab, lalu Kumpul!](avengers-13/anim/preview/hero_desktop_jalan.gif)
+
+![Hulk diangkat, dibawa, lalu dijatuhkan ke tombol +](avengers-13/anim/preview/hero_desktop_angkat.gif)
 
 | Kejadian | Reaksi |
 |---|---|
+| Tidak disentuh | Hero berdiri berjalan, berlari, berbalik, berhenti, dan meloncat naik-turun ke tombol. Hero terbang melayang dan sesekali memutari layar. |
 | Tap hero | Tap pertama menyerang, tap berikutnya jurus spesial, dan 5 tap cepat memicu ultimate. 5 tap ke Hulk membuat semua hero ikut menyerang. |
-| Feed digulir cepat | 5 hero yang melayang ikut terbang |
-| Promo disimpan | Captain America beraksi |
+| **Tahan hero lalu seret** | Hero terangkat dan mengikuti jari. Saat dilepas, hero terlempar: jatuh kena gravitasi, memantul, lalu mendarat di navigasi bawah, tombol, atau kartu di bawahnya. |
+| **Bawa Black Widow ke kartu promo** | Bidikan pixel muncul di jari. Kalau dilepas di atas kartu, kartunya dipindai lalu detail promonya terbuka. |
+| Pindah tab | Penjaga tab berlari ke ikon tabnya: Semua → Iron Man, Mall → Black Panther, Promo → Black Widow, Makan → Thor, Gratisan → Hulk, AI → Vision, Tersimpan → Captain America |
+| Promo disimpan | Captain America berlari ke ikon Simpan |
 | Item baru masuk setelah sinkronisasi | Vision menyorot; kalau ada 5 item atau lebih, Spider-Man ikut |
-| Pindah tab | Penjaga tab beraksi: Semua → Iron Man, Mall → Black Panther, Promo → Black Widow, Gratisan → Hulk, AI → Vision, Tersimpan → Captain America |
 | Sinkronisasi dimulai | Thor menyambar |
-| Setiap hari | Ultimate otomatis dimainkan oleh **hero hari ini**, dengan label "Hero hari ini: …". Ke-13 hero mendapat giliran dalam 13 hari. |
-| **Tahan hero ±0,3 dtk lalu seret** | Hero terangkat; feed tidak ikut tergulir selama hero dipegang. Saat dilepas, hero terlempar. Hero berdiri jatuh kena gravitasi, memantul, mendarat dengan hentakan, lalu berjalan pulang. Hero melayang ditarik pegas kembali ke posisinya. |
-| Sesekali (13–20 dtk) | **Duet** dua hero: perisai Cap memantul ke palu Thor, panah Hawkeye ditangkap Black Panther, repulsor Iron Man & War Machine, Wanda & Vision, kejar-kejaran Spider-Man & Falcon, portal Strange & Black Widow, adu kekuatan Hulk & Thor |
-| Malam (22.00–05.00) | Panggung lebih redup, hero lebih santai (aksi acak 2× lebih jarang, tanpa duet) |
-| Mode hemat daya / baterai ≤15% | Panggung 10 fps, tanpa ultimate dan duet otomatis. Label menunjukkan modenya. |
-| **Tahan Black Widow lalu seret ke atas, ke kartu promo** | Widow keluar panggung dan mengikuti jari dengan bidikan pixel. Kalau dilepas di atas kartu, Widow's Bite berdenyut di kartu itu, lalu detail promonya terbuka. Widow kembali ke panggung. |
+| Feed digulir cepat | Hero terbang ikut melesat |
+| Sesekali | Duet dua hero, dan ultimate dari **hero hari ini**. Ke-13 hero mendapat giliran dalam 13 hari. |
+| Malam (22.00–05.00), mode hemat daya, atau baterai ≤15% | Hero lebih santai, tanpa duet dan ultimate otomatis. Saat hemat baterai, animasinya 15 fps. |
 
-![Angkat & lempar hero, duet, mode malam](avengers-13/anim/preview/feed_stage_lempar_duet.gif)
+**Toolbar hero** ada di kiri bawah, bergambar wajah hero hari ini:
+- **Gerak:** Otomatis, Jalan terus, atau Santai.
+- **Jumlah hero:** 13, 6, 3, atau 0 (sembunyikan semua).
+- **Kumpul!:** semua hero berkumpul.
+- **Pixel Worlds:** membuka layar Pixel Worlds.
 
-![Black Widow memindai kartu promo](avengers-13/anim/preview/feed_stage_widow_scan.gif)
+Pilihan gerak dan jumlah hero tersimpan di HP.
 
 Keterangan:
-- **Feed tetap berfungsi.** Panggung berbagi sentuhan dengan feed di bawahnya (`sharePointerInputWithSiblings`), jadi scroll dan tap kartu tetap jalan. Yang tidak diteruskan hanya tap yang mengenai hero, dan geseran saat hero sedang dipegang.
-- **Reaksi otomatis** mati bila "Hapus animasi" aktif.
-- **Kode:** `ui/components/HeroStageInteraction.kt` dan `HeroStageMath.kt` (diuji di `HeroStageMathTest`).
-- **GIF di atas simulasi**, dirender dari atlas yang sama dengan aplikasi
-  ([`make_feed_stage_preview.py`](avengers-13/anim/make_feed_stage_preview.py)). Percikan VFX tidak digambar di GIF.
+- **Feed tetap berfungsi.** Scroll dan tap kartu tetap jalan di sela-sela hero. Yang diambil hero hanya tap yang tepat mengenai badannya, dan geseran saat ia sedang dipegang.
+- **Saat feed tertutup** layar lain (baca artikel, musik, radar), hero berhenti digambar supaya tidak membebani HP.
+- **"Hapus animasi" aktif:** gerak awalnya Santai, dan reaksi otomatis mati.
+- **File gambar hero tidak diubah.** Semua piksel berasal dari `assets/atlas/` dan sheet di [`avengers-13/anim/`](avengers-13/anim/README.md), diperbesar dengan kelipatan bulat tanpa penghalusan.
+- **Frame serangan utuh.** Di atlas, badan hero pada 83 frame serangan dan spesial terpotong atau melar. Aplikasi menampilkan versi utuhnya dari `assets/atlas/utuh/`, yang disusun ulang dari sprite asli hero yang sama ([sebelum dan sesudah](avengers-13/anim/preview/frame_utuh.png)).
+- **GIF di atas** direkam dari tampilan aplikasi yang dirender di komputer (Robolectric), bukan dari HP.
+- **Kode:** `ui/components/desktop/` (gerak di `DesktopHeroWorld.kt`, gambar di `DesktopHeroStage.kt`, toolbar di `HeroDock.kt`) dan `ui/components/HeroStageInteraction.kt`. Tesnya `DesktopHeroWorldTest`, `HeroStageTouchTest`, dan `DesktopHeroStageUiTest`.
 
 ## Rust
 

@@ -12,6 +12,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
@@ -19,6 +21,7 @@ import androidx.compose.ui.unit.IntSize
 import id.hpdealfinder.pixelengine.data.AvengersFxSheet
 import id.hpdealfinder.pixelengine.data.AvengersSheetLoader
 import androidx.compose.ui.graphics.graphicsLayer
+import id.hpdealfinder.ui.glasmio.GlasmioTheme
 import id.hpdealfinder.ui.motion.LocalAmbientPaused
 import id.hpdealfinder.ui.motion.msToNextStep
 import id.hpdealfinder.ui.motion.rememberReduceMotion
@@ -35,6 +38,21 @@ object PixelFxId {
     const val HOLOGRAM = "hologram"
     const val CAMPFIRE = "campfire"
 }
+
+/**
+ * Pendaran di sheet dibuat untuk latar gelap; di tema terang ia menjadi noda abu-abu. Filter ini membuang piksel yang
+ * lebih bening dari setengah dan membiarkan sisanya, jadi gambar tampil langsung di latar aplikasi tanpa kotak gelap.
+ */
+private val WithoutGlow = ColorFilter.colorMatrix(
+    ColorMatrix(
+        floatArrayOf(
+            1f, 0f, 0f, 0f, 0f,
+            0f, 1f, 0f, 0f, 0f,
+            0f, 0f, 1f, 0f, 0f,
+            0f, 0f, 0f, 2f, -255f
+        )
+    )
+)
 
 /** SoftReference: sheet dipakai bersama antar-elemen, tetapi boleh dibuang sistem saat RAM sempit. */
 private val fxCache = ConcurrentHashMap<String, SoftReference<AvengersFxSheet>>()
@@ -89,6 +107,7 @@ fun PixelFx(
         }
     }
 
+    val filter = if (GlasmioTheme.colors.isDark) null else WithoutGlow
     Canvas(modifier.graphicsLayer()) {
         val s = sheet ?: return@Canvas
         if (done) return@Canvas
@@ -102,6 +121,7 @@ fun PixelFx(
             srcSize = IntSize(f.width, f.height),
             dstOffset = IntOffset(((size.width - w) / 2).roundToInt(), ((size.height - h) / 2).roundToInt()),
             dstSize = IntSize(w, h),
+            colorFilter = filter,
             filterQuality = FilterQuality.None
         )
     }

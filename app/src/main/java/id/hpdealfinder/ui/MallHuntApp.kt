@@ -90,6 +90,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import id.hpdealfinder.ui.motion.LocalAmbientPaused
 import id.hpdealfinder.ui.reader.ArticleReader
+import id.hpdealfinder.ui.calendar.PromoCalendarScreen
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableIntStateOf
@@ -126,14 +127,16 @@ import id.hpdealfinder.ui.components.AiChatbotSheet
 import id.hpdealfinder.ui.components.CloudDegradedBanner
 import id.hpdealfinder.ui.swipe.PromoSwipeDeckScreen
 import id.hpdealfinder.ui.components.AiSettingsSheet
-import id.hpdealfinder.ui.components.AssemblePixelStageOverlay
+import id.hpdealfinder.ui.components.HeroSpot
 import id.hpdealfinder.ui.components.HeroStageController
 import id.hpdealfinder.ui.components.HeroStageEvent
-import id.hpdealfinder.ui.components.HeroCarryLayer
 import id.hpdealfinder.ui.components.HeroStageMath
 import id.hpdealfinder.ui.components.PromoCard
 import id.hpdealfinder.ui.components.SourceCodeExportDialog
 import id.hpdealfinder.ui.components.ThreadsInAppBrowserDialog
+import id.hpdealfinder.ui.components.desktop.DesktopHeroStage
+import id.hpdealfinder.ui.components.heroSpot
+import id.hpdealfinder.ui.components.heroStageTouch
 import id.hpdealfinder.ui.glasmio.GlassPanelContent
 import id.hpdealfinder.ui.glasmio.GlasmioBackdropHost
 import id.hpdealfinder.ui.glasmio.GlasmioFloatingBottomBar
@@ -150,6 +153,18 @@ import id.hpdealfinder.ui.discover.PixelFxId
 import id.hpdealfinder.ui.discover.QuickAction
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+
+/** Tinggi jalur hero berjalan di atas bar bawah; setinggi tombol + di sebelahnya. */
+private val HERO_LANE = 58.dp
+
+/** Tinggi seluruh daerah hero di atas bar bawah: yang berjalan dan yang terbang di atas kepalanya. */
+private val HERO_SKY = 150.dp
+
+/** Lebar kolom tombol + dan chatbot di kanan bawah. */
+private val FAB_COLUMN = 70.dp
+
+/** Letak ikon tab di bar bawah: 0 = paling kiri, 1 = paling kanan. */
+private val AppTab.barPosition: Float get() = (ordinal + 0.5f) / AppTab.entries.size
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -195,6 +210,9 @@ fun MallHuntApp(viewModel: RadarViewModel) {
     var showPixelWorlds by rememberSaveable { mutableStateOf(false) }
     var showMusic by rememberSaveable { mutableStateOf(false) }
     var showSwipeDeck by rememberSaveable { mutableStateOf(false) }
+    var showCalendar by rememberSaveable { mutableStateOf(false) }
+    // Promo di tanggal yang sama dengan artikel yang dibuka dari kalender; null = dibuka dari feed.
+    var calendarNeighbors by remember { mutableStateOf<List<PromoItem>?>(null) }
     val musicState by MusicPlayer.state.collectAsStateWithLifecycle()
     val musicContext = LocalContext.current
     // Sambungkan lagi ke sesi musik bila pengguna pernah memutar lagu, supaya mini player langsung muncul.
@@ -298,10 +316,11 @@ fun MallHuntApp(viewModel: RadarViewModel) {
 
     val quickActions = remember {
         listOf(
-            QuickAction("Swipe 3D", MhIcons.LocalFireDepartmentFilled, CategoryStyles.Promo, "quick_swipe") { showSwipeDeck = true },
+            QuickAction("Swipe", MhIcons.LocalFireDepartmentFilled, CategoryStyles.Promo, "quick_swipe") { showSwipeDeck = true },
+            QuickAction("Kalender", MhIcons.CalendarMonth, CategoryStyles.Gratis, "quick_calendar") { showCalendar = true },
             QuickAction("Musik", MhIcons.MusicNote, CategoryStyles.Ai, "quick_music") { showMusic = true },
             QuickAction("Radar", MhIcons.Public, CategoryStyles.Mall, "quick_radar") { showGlobalRadar = true },
-            QuickAction("Pixel Worlds", MhIcons.AutoAwesome, CategoryStyles.Saved, "quick_pixel") { showPixelWorlds = true }
+            QuickAction("Pixel", MhIcons.AutoAwesome, CategoryStyles.Saved, "quick_pixel") { showPixelWorlds = true }
         )
     }
 
@@ -331,7 +350,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
     // Tab Tersimpan muncul dengan pudar; feed yang memudar tetap memakai isi terakhirnya, bukan daftar kosong.
     val lastFeed = remember { arrayOf(state) }
     if (state.activeTab != AppTab.SAVED) lastFeed[0] = state
-    val covered = readerCovers || showSwipeDeck
+    val covered = readerCovers || showSwipeDeck || showCalendar
     val navBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     // Panggung hero di feed ikut bereaksi pada kejadian feed (lihat HeroStageController).
@@ -341,7 +360,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
     var lastSavedCount by remember { mutableIntStateOf(-1) }
     LaunchedEffect(state.totalSavedCount) {
         if (lastSavedCount >= 0 && state.totalSavedCount > lastSavedCount && SystemClock.uptimeMillis() > heroStageReadyAt) {
-            heroStage.emit(HeroStageEvent.PromoSaved)
+            heroStage.emit(HeroStageEvent.PromoSaved(AppTab.SAVED.barPosition))
             confettiKey++
         }
         lastSavedCount = state.totalSavedCount
@@ -357,7 +376,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
     var lastHeroTab by remember { mutableStateOf<AppTab?>(null) }
     LaunchedEffect(state.activeTab) {
         val previous = lastHeroTab
-        if (previous != null && previous != state.activeTab) heroStage.emit(HeroStageEvent.TabChanged(state.activeTab.name))
+        if (previous != null && previous != state.activeTab) heroStage.emit(HeroStageEvent.TabChanged(state.activeTab.name, state.activeTab.barPosition))
         lastHeroTab = state.activeTab
     }
     val isSyncing = syncState is OperationUiState.Loading
@@ -383,16 +402,15 @@ fun MallHuntApp(viewModel: RadarViewModel) {
             .background(MaterialTheme.colorScheme.background)
             .nestedScroll(collapseHeader)
             .nestedScroll(heroStage.scrollConnection)
+            .heroStageTouch(heroStage)
     ) {
         val useRail = maxWidth >= 600.dp
         val railWidthOffset = if (useRail) 84.dp else 0.dp
-        val heroStageHeight = (maxHeight * 0.24f).coerceIn(160.dp, 180.dp)
         val miniPlayerSpace = if (musicState.hasMedia) 68.dp else 0.dp
-        val feedBottomPadding = if (useRail) {
-            heroStageHeight + 36.dp + navBottomInset + miniPlayerSpace
-        } else {
-            heroStageHeight + 84.dp + navBottomInset + miniPlayerSpace
-        }
+        // Tepi atas bar bawah (atau pemutar musik di atasnya) = lantai tempat hero berjalan.
+        val heroFloor = (if (useRail) 14.dp else 78.dp) + navBottomInset + miniPlayerSpace
+        // Kartu terakhir bisa digulir sampai di atas semua hero, termasuk yang terbang.
+        val feedBottomPadding = heroFloor + HERO_SKY
 
         // GlasmioBackdropHost records the scrolling feed layer so the floating glass header,
         // glass search bar, and floating glass bottom tab bar sample real blurred/refracted pixels!
@@ -482,7 +500,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                     isSearchingOnline = feed.isSearchingOnline,
                                     searchIsPartial = feed.searchIsPartial,
                                     onClearSearch = { viewModel.updateSearchQuery("") },
-                                    showFreeAiOffer = feed.offersFreeAi && feed.searchQuery.isBlank() && feed.activeTab == AppTab.ALL,
+                                    showFreeAiOffer = feed.offersFreeAiInFeed,
                                     onAcceptFreeAi = { viewModel.setGatewayAccepted(true) },
                                     onDismissFreeAi = viewModel::dismissGatewayOffer
                                 )
@@ -514,6 +532,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.CenterStart)
+                                .heroSpot(heroStage, HeroSpot.RAIL)
                                 .padding(start = 10.dp)
                                 .windowInsetsPadding(WindowInsets.statusBars)
                                 .windowInsetsPadding(WindowInsets.navigationBars)
@@ -574,6 +593,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                 .fillMaxWidth()
                                 .offset { IntOffset(0, headerOffsetPx.roundToInt()) }
                                 .onSizeChanged { headerHeightPx = it.height }
+                                .heroSpot(heroStage, HeroSpot.HEADER)
                                 .glasmioGlassSurface(
                                     shape = headerShape,
                                     cornerRadiusHint = 26.dp,
@@ -645,7 +665,8 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                 onPreloadClick = { viewModel.preloadLocalModel() }
                             )
 
-                            CloudDegradedBanner(status = cloudStatus)
+                            // Tawaran AI gratis di atas feed sudah menjelaskan keadaannya, dan sekaligus jalan keluarnya.
+                            if (!state.offersFreeAiInFeed) CloudDegradedBanner(status = cloudStatus)
 
                             if (syncState is OperationUiState.Loading) {
                                 SyncProgressBanner(
@@ -745,42 +766,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                         }
                     }
 
-                    // Fixed bottom-center animated pixel heroes overlay stage directly above bottom navigation,
-                    // scaled 2.5x via viewport crop to the lower formation with pass-through touches.
-                    // Interaktif: tap hero, dan reaksi pada kejadian feed lewat heroStage (sentuhan tetap sampai ke feed).
-                    var showUltDebugLabel by remember { mutableStateOf(true) }
-                    AssemblePixelStageOverlay(
-                        showUltimateDebug = showUltDebugLabel,
-                        onDismissUltimateDebug = { showUltDebugLabel = false },
-                        onOpenPixelWorlds = { showPixelWorlds = true },
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(start = railWidthOffset)
-                            .windowInsetsPadding(WindowInsets.navigationBars)
-                            .padding(bottom = if (useRail) 8.dp else 72.dp)
-                            .widthIn(max = 430.dp)
-                            .fillMaxWidth()
-                            .height(heroStageHeight),
-                        controller = heroStage
-                    )
-
-                    // Snackbar positioned cleanly above the Avengers stage & floating bottom bar
-                    SnackbarHost(
-                        hostState = snackbarHostState,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(
-                                start = 16.dp + railWidthOffset,
-                                end = 16.dp,
-                                bottom = if (useRail) {
-                                    heroStageHeight + 24.dp + navBottomInset + miniPlayerSpace
-                                } else {
-                                    heroStageHeight + 92.dp + navBottomInset + miniPlayerSpace
-                                }
-                            )
-                    )
-
-                    // Mini player musik: tepat di atas panggung Avengers, tidak menutupi aset maupun tombol.
+                    // Mini player musik: tepat di atas bar bawah; hero pindah berjalan di atasnya.
                     if (musicState.hasMedia) {
                         MiniPlayer(
                             state = musicState,
@@ -790,11 +776,12 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                 .windowInsetsPadding(WindowInsets.navigationBars)
                                 .padding(
                                     start = 12.dp + railWidthOffset,
-                                    end = 12.dp,
-                                    bottom = heroStageHeight + if (useRail) 14.dp else 78.dp
+                                    end = 12.dp + FAB_COLUMN,
+                                    bottom = if (useRail) 14.dp else 78.dp
                                 )
                                 .widthIn(max = 430.dp)
                                 .fillMaxWidth()
+                                .heroSpot(heroStage, HeroSpot.PLAYER)
                         )
                     }
 
@@ -817,6 +804,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                             tintColor = glassColors.content,
                             modifier = Modifier
                                 .size(52.dp)
+                                .heroSpot(heroStage, HeroSpot.CHAT)
                                 .testTag("fab_ai_chatbot")
                         ) {
                             Icon(
@@ -832,6 +820,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                             tintColor = glassColors.accent,
                             modifier = Modifier
                                 .size(54.dp)
+                                .heroSpot(heroStage, HeroSpot.ADD)
                                 .testTag("fab_add_manual")
                         ) {
                             Icon(
@@ -849,9 +838,35 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                             selectedTab = state.activeTab,
                             onSelectTab = viewModel::selectTab,
                             modifier = Modifier.align(Alignment.BottomCenter),
-                            selectedBrush = CategoryStyles.of(state.activeTab).brush
+                            selectedBrush = CategoryStyles.of(state.activeTab).brush,
+                            pillModifier = Modifier.heroSpot(heroStage, HeroSpot.BAR)
                         )
                     }
+
+                    // Hero pixel "desktop pet": lapisan bening di atas bar, tombol, dan feed yang asli.
+                    DesktopHeroStage(
+                        controller = heroStage,
+                        hasBottomBar = !useRail,
+                        dockPadding = PaddingValues(
+                            start = 12.dp + railWidthOffset,
+                            bottom = (if (useRail) 20.dp else 86.dp) + navBottomInset + miniPlayerSpace
+                        ),
+                        onOpenPixelWorlds = { showPixelWorlds = true },
+                        active = !showMusic && !showGlobalRadar
+                    )
+
+                    // Snackbar di atas kepala hero yang berjalan dan di depan hero yang terbang, supaya selalu terbaca
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(
+                                start = 16.dp + railWidthOffset,
+                                end = 16.dp + FAB_COLUMN,
+                                bottom = heroFloor + HERO_LANE
+                            )
+                            .heroSpot(heroStage, HeroSpot.SNACKBAR)
+                    )
 
                     // Hanya digambar (tidak menangkap sentuhan) dan dibuang begitu selesai.
                     var confettiDone by remember { mutableIntStateOf(0) }
@@ -871,26 +886,40 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                 }
             }
         )
-
-        // Black Widow yang dibawa keluar panggung + denyut pindai kartu (di atas feed, tanpa menangkap sentuhan).
-        HeroCarryLayer(controller = heroStage)
     }
+    }
+
+    if (showCalendar) {
+        val promos by viewModel.calendarPromos.collectAsStateWithLifecycle()
+        PromoCalendarScreen(
+            items = promos,
+            nowMillis = state.nowMillis,
+            onClose = { showCalendar = false },
+            onOpen = { item, sameDay ->
+                calendarNeighbors = sameDay
+                viewModel.openDetail(item)
+            },
+            modifier = if (readerCovers) Modifier.clearAndSetSemantics { } else Modifier
+        )
     }
 
     selectedPromo?.let { promo ->
         key(promo.id) {
             ArticleReader(
                 initial = promo,
-                items = if (liveState.activeTab == AppTab.SAVED) liveState.filteredSaved else liveState.filteredFeed,
+                items = calendarNeighbors ?: if (liveState.activeTab == AppTab.SAVED) liveState.filteredSaved else liveState.filteredFeed,
                 onCoverChange = { readerCovers = it },
                 onClosing = { targets ->
                     readerClosing = true
-                    if (targets.isNotEmpty()) {
+                    if (targets.isNotEmpty() && calendarNeighbors == null) {
                         headerOffsetPx = 0f
                         scrollTargets = targets
                     }
                 },
-                onClosed = viewModel::closeDetail,
+                onClosed = {
+                    viewModel.closeDetail()
+                    calendarNeighbors = null
+                },
                 onToggleSave = viewModel::toggleSave,
                 onDeleteSaved = viewModel::deleteSaved,
                 onUpdateStock = viewModel::updateStockStatus,

@@ -67,6 +67,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import id.hpdealfinder.ui.reader.ArticleReader
+import id.hpdealfinder.ui.calendar.PromoCalendarScreen
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -286,7 +287,7 @@ class UiScreenshotTest {
 
     /** Beranda utuh: header kaca, pintasan, korsel, kartu, dan navigasi seperti di HP. */
     @Composable
-    private fun Home(tab: AppTab, aiMode: AiMode = AiMode.NEWS) {
+    private fun Home(tab: AppTab, aiMode: AiMode = AiMode.NEWS, offersFreeAi: Boolean = false) {
         val feed = if (aiMode == AiMode.REFERRAL) {
             listOf("Bagi guest pass Claude Code, sisa 2 slot" to "CONTOH-kode01", "Yang mau coba Claude Pro gratis 7 hari" to "CONTOH-kode02").mapIndexed { i, (t, c) ->
                 ClaudeReferral.tag(
@@ -305,10 +306,11 @@ class UiScreenshotTest {
             EffortLevel.GRATIS_MURNI, StockStatus.TERSEDIA, 45, false, 91)
         val style = CategoryStyles.of(tab)
         val quick = listOf(
-            QuickAction("Swipe 3D", MhIcons.LocalFireDepartmentFilled, CategoryStyles.Promo, "q1") {},
-            QuickAction("Musik", MhIcons.MusicNote, CategoryStyles.Ai, "q2") {},
+            QuickAction("Swipe", MhIcons.LocalFireDepartmentFilled, CategoryStyles.Promo, "q1") {},
+            QuickAction("Kalender", MhIcons.CalendarMonth, CategoryStyles.Gratis, "d") {},
+                    QuickAction("Musik", MhIcons.MusicNote, CategoryStyles.Ai, "q2") {},
             QuickAction("Radar", MhIcons.Public, CategoryStyles.Mall, "q3") {},
-            QuickAction("Pixel Worlds", MhIcons.AutoAwesome, CategoryStyles.Saved, "q5") {}
+            QuickAction("Pixel", MhIcons.AutoAwesome, CategoryStyles.Saved, "q5") {}
         )
         Box(Modifier.fillMaxWidth().height(860.dp)) {
             GlasmioBackdropHost(
@@ -319,7 +321,7 @@ class UiScreenshotTest {
                         activeTab = tab, aiMode = aiMode, sortMode = SortMode.NEWEST, items = feed, nowMillis = now, isSyncing = false,
                         topContentPadding = if (tab == AppTab.AI) 160.dp else 128.dp, bottomContentPadding = 90.dp, onSyncClick = {}, onThreadsLoginClick = {},
                         onCardClick = {}, onToggleSave = {}, onUpdateStock = { _, _ -> }, onOpenSource = {},
-                        quickActions = if (tab == AppTab.ALL) quick else emptyList(), showSpotlight = tab != AppTab.AI
+                        quickActions = if (tab == AppTab.ALL) quick else emptyList(), showSpotlight = tab != AppTab.AI, showFreeAiOffer = offersFreeAi
                     )
                 },
                 overlayContent = {
@@ -366,10 +368,17 @@ class UiScreenshotTest {
     @Test fun readerLight() { runCatching { reader("reader-light", false, 0f) }.onFailure { println("UI-SHOT gagal reader-light $it") } }
     @Test fun readerSwipe() { runCatching { reader("reader-swipe", false, -520f) }.onFailure { println("UI-SHOT gagal reader-swipe $it") } }
     @Test fun readerSwipeDark() { runCatching { reader("reader-swipe-dark", true, -520f) }.onFailure { println("UI-SHOT gagal reader-swipe-dark $it") } }
+    private fun calendarItems() = items + items.mapIndexed { i, it ->
+        it.copy(id = "k$i", tanggalMulai = "2026-12-2${4 + i}", tanggalBerakhir = if (i == 2) "Belum disebutkan" else "2026-12-3$i")
+    }
+    @Test fun calendarLight() = shoot("calendar-light", dark = false) { PromoCalendarScreen(calendarItems(), now, {}, { _, _ -> }) }
+    @Test fun calendarDark() = shoot("calendar-dark", dark = true) { PromoCalendarScreen(calendarItems(), now, {}, { _, _ -> }) }
     @Test fun homeMakanLight() = shoot("home-makan", dark = false) { Home(AppTab.MAKAN) }
     @Test fun homeReferralLight() = shoot("home-referral", dark = false) { Home(AppTab.AI, AiMode.REFERRAL) }
     @Test fun homeReferralDark() = shoot("home-referral-dark", dark = true) { Home(AppTab.AI, AiMode.REFERRAL) }
     @Test fun homeLight() = shoot("home-light", dark = false) { Home(AppTab.ALL) }
+    @Test fun homeFreeAiOffer() = shoot("home-free-ai-offer", dark = false) { Home(AppTab.ALL, offersFreeAi = true) }
+    @Test @Config(qualifiers = "w320dp-h640dp-xhdpi") fun homeNarrow() = shoot("home-narrow", dark = false) { Home(AppTab.ALL) }
     @Test fun homeDark() = shoot("home-dark", dark = true) { Home(AppTab.ALL) }
     @Test fun homeGratisDark() = shoot("home-gratis-dark", dark = true) { Home(AppTab.GRATISAN) }
 

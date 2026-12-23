@@ -84,10 +84,10 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composa
 @Composable
 fun QuickActionRow(actions: List<QuickAction>, modifier: Modifier = Modifier) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 10.dp)
     ) {
         actions.forEach { action ->
             Column(

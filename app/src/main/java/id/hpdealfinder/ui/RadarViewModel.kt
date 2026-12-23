@@ -131,6 +131,9 @@ data class RadarScreenState(
     /** Tawarkan AI gratis Kilo sekali, selama belum dijawab dan pengguna tidak memilih AI Offline. */
     val offersFreeAi: Boolean
         get() = prefs.freeAiGuard.gateway.let { !it.accepted && !it.offerDismissed } && prefs.preferredAiProvider != AiProviderId.AI_OFFLINE
+
+    /** Tampil di atas daftar promo; tanpa promo yang tampil layar kosong, jadi tawarannya juga tidak ada. */
+    val offersFreeAiInFeed: Boolean get() = offersFreeAi && searchQuery.isBlank() && activeTab == AppTab.ALL && filteredFeed.isNotEmpty()
 }
 
 class RadarViewModel(application: Application) : AndroidViewModel(application) {
@@ -218,6 +221,12 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
 
     private val feedFlow = repository.observeActiveFeed()
     private val savedFlow = repository.observeSavedPromos()
+
+    /** Semua promo tanpa filter tab, untuk kalender. Hanya aktif selama kalender terbuka. */
+    val calendarPromos: StateFlow<List<PromoItem>> = combine(feedFlow, savedFlow) { feed, saved ->
+        (feed + saved).distinctBy { it.id }
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     private val prefsFlow = repository.userPrefsFlow
 
     private val filterBundle = combine(

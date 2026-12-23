@@ -2,6 +2,7 @@
 nearest-neighbour, transparent, each strip < 4096 px wide). Run after idle.py.
 
 hero_idle_<name>     : idle loop of every hero (16 frames) from <name>/out/idle (13 heroes + iron-man-standing)
+hero_walk_<name>     : walk cycle (8 frames) of the six heroes that have one, from <name>/out; frame 0 = idle frame 0
 hero_cap_throw       : Captain America after the throw (1 frame 45x60): shield removed, screen-left arm/torso half
                        mirrored to the right (same construction as iron-man-standing)
 hero_shield_spin     : the shield cut out of Captain America, 8-frame spin (as drawn -> squashed -> edge -> flipped)
@@ -27,6 +28,8 @@ RES.mkdir(parents=True, exist_ok=True)
 
 IDLE_HEROES = ["iron-man", "iron-man-standing", "war-machine", "falcon", "doctor-strange", "spider-man", "vision",
                "hawkeye", "scarlet-witch", "captain-america", "thor", "hulk", "black-widow", "black-panther"]
+
+WALK_HEROES = ["captain-america", "black-panther", "hawkeye", "hulk", "thor", "iron-man-standing"]
 
 
 def save_strip(frames, name):
@@ -63,6 +66,11 @@ def quantize_frames(frames, colors=48):
 for n in IDLE_HEROES:
     t = n.replace("-", "_")
     save_strip(sheet_frames(ANIM / f"{n}/out/idle/{t}_idle_sheet_1x.png", 16), f"hero_idle_{t}")
+
+# ---- walk cycles (heroes strolling on the bottom bar, ui/components/desktop)
+for n in WALK_HEROES:
+    t = n.replace("-", "_")
+    save_strip(sheet_frames(ANIM / f"{n}/out/{t}_walk_sheet_1x.png", 8), f"hero_walk_{t}")
 
 # ---- Captain America: shield cut-out + empty-handed body
 cap = np.array(Image.open(ANIM / "captain-america/base_1x.png").convert("RGBA"))

@@ -75,3 +75,10 @@ Alat untuk agen pemrograman, tidak ikut masuk APK. Semuanya MIT, teks lisensi ad
 - `pixel-art-motion`: `AmeerBashaK/claude-skills` commit `17150bd` (lisensi ganda MIT/GPL-3.0, dipakai di bawah MIT).
 - `gamedev-2d-art-animation-frames`: `claude-dev-suite/claude-dev-suite` commit `522d405`.
 - `codixel`: `mankidev/codixel` commit `604a9dc`.
+
+## 12. Library Android tambahan
+
+- Zoomable 1.6.2 (`usuiat/Zoomable`), Apache License 2.0: perbesar foto promo di `ui/components/PhotoZoomViewer.kt`.
+- Calendar 2.6.0 (`kizitonwose/Calendar`), MIT, Copyright (c) 2019 Kizito Nwose: kalender promo di `ui/calendar/`.
+- LeakCanary 2.14 (`square/leakcanary`), Apache License 2.0, Copyright 2015 Square, Inc.: hanya di APK debug.
+- desugar_jdk_libs 2.1.5 (Google/OpenJDK), GPL-2.0 with Classpath Exception: `java.time` untuk Android 7.

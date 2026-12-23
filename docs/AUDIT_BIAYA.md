@@ -98,7 +98,9 @@ Kode: `data/ai/FreeAiRecovery.kt`, dipakai router ekstraksi, chatbot, dan `FreeA
 
 ### Saat semua AI cloud gratis habis: Offline Degraded Mode
 
-- **Spanduk jujur** di beranda & chatbot: "Mode Offline Terbatas · AI cloud gratis tidak tersedia", dengan perkiraan jam cek ulang.
+- **Spanduk jujur** di beranda & chatbot: "Mode Offline · AI cloud gratis tidak tersedia", dengan perkiraan jam cek ulang.
+  Selama tawaran AI Kilo belum dijawab, tawaran itu yang tampil di sana. Tombol "Nyalakan" baru ada setelah penjelasan
+  tentang teks yang dikirim terbuka (`FreeAiOfferCardTest`).
 - **Ekstraksi promo**: postingan tetap masuk dengan label `Dijawab oleh AI Offline v1.0`; sinkronisasi berikutnya
   memperkayanya lagi saat AI gratis pulih. Berita tersimpan, Radar Global, dan terjemahan ML Kit tidak bergantung pada AI cloud.
 - **Chatbot**: jeda singkat (≤ 3 menit) → hitung mundur *Menunggu AI gratis*. Lebih lama → jawaban **tersimpan** dari cache

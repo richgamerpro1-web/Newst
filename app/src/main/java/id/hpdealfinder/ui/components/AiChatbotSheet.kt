@@ -202,7 +202,7 @@ fun AiChatbotSheet(
 
             HorizontalDivider(color = semantic.hairline, thickness = 0.6.dp)
 
-            cloudStatus?.let { CloudDegradedBanner(status = it, modifier = Modifier.padding(top = 4.dp)) }
+            cloudStatus?.takeUnless { showFreeAiOffer }?.let { CloudDegradedBanner(status = it, modifier = Modifier.padding(top = 4.dp)) }
 
             // Quick Prompt Pills scoped strictly to APK items
             Row(
@@ -297,7 +297,7 @@ fun AiChatbotSheet(
                 }
 
                 if (showFreeAiOffer) {
-                    item(key = "chat_free_ai_offer") { FreeAiOfferCard(onAcceptFreeAi, onDismissFreeAi) }
+                    item(key = "chat_free_ai_offer") { FreeAiOfferCard(onAcceptFreeAi, onDismissFreeAi, startsOpen = true) }
                 }
 
                 items(items = messages, key = { it.id }) { msg ->
