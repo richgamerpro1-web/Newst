@@ -339,6 +339,8 @@ private fun MusicHub(
     val sound by MusicAudio.settings.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
+        // Dimuat di sini juga: PlaybackService baru hidup setelah tersambung, sedangkan setelan bisa diubah lebih dulu.
+        MusicAudio.load(context)
         MusicPlayer.connect(context)
         vm.onOpen()
     }

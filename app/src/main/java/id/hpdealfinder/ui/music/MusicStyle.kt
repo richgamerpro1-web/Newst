@@ -114,7 +114,7 @@ internal fun scrimFor(accent: Color, brightest: Color): Float {
     val second = lerp(accent, MusicColors.SecondAccent, 0.6f)
     val worst = lerp(lerp(lerp(MusicColors.Background, brightest, SOFT_ALPHA), accent, BLOB_ALPHA), second, BLOB_ALPHA * 0.35f)
     var scrim = 0f
-    while (scrim < 0.8f && lerp(worst, MusicColors.Background, scrim).luminance() > 0.045f) scrim += 0.02f
+    while (scrim < 0.8f && lerp(worst, MusicColors.Background, scrim).luminance() > 0.052f) scrim += 0.02f
     return scrim
 }
 
@@ -151,10 +151,18 @@ private suspend fun loadMood(context: Context, url: String): ArtworkMood? {
         val bmp = runCatching { result.drawable.toBitmap(n, n, Bitmap.Config.ARGB_8888) }.getOrNull() ?: return@withContext null
         val pixels = IntArray(n * n).also { bmp.getPixels(it, 0, n, 0, 0, n, n) }
         val accent = accentFromPixels(pixels) ?: MusicColors.DefaultAccent
-        val soft = softenPixels(pixels, n, n, 5)
+        val soft = softenPixels(IntArray(pixels.size) { vivid(pixels[it]) }, n, n, 5)
         val brightest = Color(soft.maxBy { Color(it).luminance() })
         ArtworkMood(accent, Bitmap.createBitmap(soft, n, n, Bitmap.Config.ARGB_8888).asImageBitmap(), scrimFor(accent, brightest))
     }
+}
+
+/** Naikkan kejenuhan 1,5x: warna latar sudah dibuat redup, tanpa ini hasilnya cokelat kusam. */
+private fun vivid(c: Int): Int {
+    val r = c shr 16 and 0xFF; val g = c shr 8 and 0xFF; val b = c and 0xFF
+    val grey = 0.30f * r + 0.59f * g + 0.11f * b
+    fun up(v: Int) = (grey + (v - grey) * 1.5f).toInt().coerceIn(0, 255)
+    return (0xFF shl 24) or (up(r) shl 16) or (up(g) shl 8) or up(b)
 }
 
 /** Buramkan gambar kecil (tiga kali rata-rata kotak, hasilnya mendekati blur Gauss). */

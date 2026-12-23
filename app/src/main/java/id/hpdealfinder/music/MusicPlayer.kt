@@ -62,6 +62,12 @@ data class MusicUiState(
     val endless: Boolean get() = currentTrack?.endless == true
 }
 
+private const val RADIO_NEIGHBORS = 25
+
+/** Antrean radio cukup stasiun di sekitar pilihan: ratusan stasiun berat dan tidak ada gunanya. */
+internal fun radioWindow(chosen: Int, size: Int): IntRange =
+    (chosen - RADIO_NEIGHBORS).coerceAtLeast(0)..(chosen + RADIO_NEIGHBORS).coerceAtMost(size - 1)
+
 /**
  * Jembatan UI ↔ [PlaybackService] lewat MediaController. Tidak membuat ExoPlayer sendiri; perintah yang
  * dikirim sebelum koneksi siap disimpan lalu dijalankan begitu terhubung.
@@ -70,7 +76,6 @@ object MusicPlayer {
     private const val PREFS = "music_player"
     private const val KEY_USED = "used"
     internal const val EXTRA_TRACK = "id.hpdealfinder.music.TRACK"
-    private const val RADIO_NEIGHBORS = 25
 
     private var future: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
@@ -161,11 +166,9 @@ object MusicPlayer {
         }
         markUsed(context)
         val chosen = start?.let { s -> playable.indexOfFirst { it.id == s.id } }?.takeIf { it >= 0 } ?: 0
-        // Radio: cukup stasiun di sekitar pilihan. Antrean ratusan stasiun berat dan tidak ada gunanya.
-        val from = if (start?.audioKind == AudioKind.RADIO) (chosen - RADIO_NEIGHBORS).coerceAtLeast(0) else 0
-        val to = if (start?.audioKind == AudioKind.RADIO) (chosen + RADIO_NEIGHBORS + 1).coerceAtMost(playable.size) else playable.size
-        val index = chosen - from
-        val items = playable.subList(from, to).map { it.toMediaItem() }
+        val window = if (start?.audioKind == AudioKind.RADIO) radioWindow(chosen, playable.size) else playable.indices
+        val index = chosen - window.first
+        val items = playable.slice(window).map { it.toMediaItem() }
         _state.value = _state.value.copy(errorMessage = null)
         withController(context) { c ->
             c.shuffleModeEnabled = shuffle

@@ -30,8 +30,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -166,14 +168,16 @@ internal fun NowPlayingScreen(
             }
         }
     }
-    val details: @Composable () -> Unit = {
-        NowPlayingDetails(state, track, isFavorite, accent, stage, sound, skippable, { panel = it }, onToggleFavorite, onAddToPlaylist, onOpenArtist, onOpenAlbum, onOpenSource)
+    val details: @Composable (Boolean) -> Unit = { roomy ->
+        NowPlayingDetails(state, track, isFavorite, accent, stage, sound, skippable, roomy, { panel = it }, onToggleFavorite, onAddToPlaylist, onOpenArtist, onOpenAlbum, onOpenSource)
     }
 
     Box(Modifier.fillMaxSize().testTag("music_now_playing")) {
         DynamicBackdrop(artwork, accent, animate = moving)
         BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             val wide = maxWidth > 600.dp && maxWidth > maxHeight
+            // HP miring: tingginya hanya cukup untuk tombol, jadi visualizer mengalah.
+            val roomy = !wide || maxHeight > 470.dp
             Column(Modifier.fillMaxSize()) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
                     IconButton(onClick = onClose) { Icon(MusicIcons.ChevronDown, contentDescription = "Tutup", tint = MusicColors.Text) }
@@ -190,14 +194,14 @@ internal fun NowPlayingScreen(
                 if (wide) {
                     Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                         BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) { art(minOf(maxHeight * 0.86f, maxWidth * 0.8f)) }
-                        Column(Modifier.weight(1f)) { details() }
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { details(roomy) }
                     }
                 } else {
                     // Ukuran sampul mengikuti ruang yang tersisa, jadi tidak pernah menimpa tombol di HP kecil.
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         art(minOf(maxWidth * 0.8f, maxHeight * 0.94f))
                     }
-                    Column(Modifier.padding(horizontal = 24.dp)) { details() }
+                    Column(Modifier.padding(horizontal = 24.dp)) { details(roomy) }
                     Spacer(Modifier.height(12.dp))
                 }
             }
@@ -229,6 +233,7 @@ private fun NowPlayingDetails(
     stage: MusicStageState,
     sound: SoundSettings,
     skippable: Boolean,
+    roomy: Boolean,
     openPanel: (NowPanel) -> Unit,
     onToggleFavorite: (Track) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
@@ -307,18 +312,20 @@ private fun NowPlayingDetails(
             }
         }
     }
-    Spacer(Modifier.height(10.dp))
-    val style = VisualStyle.of(sound.visual)
-    StageVisualizer(
-        stage, style, accent,
-        Modifier
-            .fillMaxWidth()
-            .height(60.dp)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Ganti gaya visualizer ke ${style.next.label}") {
-                MusicAudio.update { it.copy(visual = style.next.ordinal) }
-            }
-            .testTag("music_visualizer")
-    )
+    if (roomy) {
+        Spacer(Modifier.height(10.dp))
+        val style = VisualStyle.of(sound.visual)
+        StageVisualizer(
+            stage, style, accent,
+            Modifier
+                .fillMaxWidth()
+                .height(60.dp)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Ganti gaya visualizer ke ${style.next.label}") {
+                    MusicAudio.update { it.copy(visual = style.next.ordinal) }
+                }
+                .testTag("music_visualizer")
+        )
+    }
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         val m = Modifier.weight(1f)
         if (track != null && skippable) ActionTile("Lirik", MusicIcons.Lyrics, m.testTag("music_open_lyrics")) { openPanel(NowPanel.LYRICS) }

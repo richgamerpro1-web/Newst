@@ -37,6 +37,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -95,6 +96,8 @@ internal fun AnimatedArtwork(
                 val s = 1f + 0.13f * stage.spectrum.pulse
                 scaleX = s; scaleY = s
                 alpha = 0.5f + 0.5f * stage.spectrum.bass
+                // Pendarnya lebih lebar dari kotaknya; cara lain memotongnya di tepi kotak.
+                compositingStrategy = CompositingStrategy.ModulateAlpha
             }.drawWithCache {
                 val r = this.size.minDimension * 0.58f
                 val glow = Brush.radialGradient(listOf(accent.copy(alpha = 0.7f), Color.Transparent), Offset(this.size.width / 2, this.size.height / 2), r)
@@ -236,6 +239,7 @@ internal fun SwipeToSkip(onPrevious: () -> Unit, onNext: () -> Unit, onClose: ()
                 translationY = y.value * 0.7f
                 rotationZ = t * 9f
                 alpha = 1f - abs(t) * 0.7f
+                compositingStrategy = CompositingStrategy.ModulateAlpha
             }
     ) { content() }
 }
