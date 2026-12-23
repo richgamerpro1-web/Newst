@@ -100,14 +100,17 @@ internal fun ScratchPage(promos: List<PromoItem>, onOpenPromo: (PromoItem, List<
     val pool = remember(promos) { surprisePool(promos) }
     var seen by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val current = promos.firstOrNull { it.id == seen.lastOrNull() }
-    var revealedId by rememberSaveable { mutableStateOf<String?>(null) }
+    /** Nomor kartu yang sedang tampil. Promo yang sama bisa muncul lagi, tetapi kartunya selalu baru dan tertutup. */
+    var card by rememberSaveable { mutableIntStateOf(0) }
+    var openCard by rememberSaveable { mutableIntStateOf(-1) }
     var wins by remember { mutableIntStateOf(0) }
     var celebrated by remember { mutableIntStateOf(0) }
 
     fun next() {
         val before = if (seen.toSet().containsAll(pool.map { it.id })) seen.takeLast(1) else seen
-        nextSurprise(pool, before.toSet(), Random.Default)?.let { seen = before - it.id + it.id }
+        nextSurprise(pool, before.toSet(), Random.Default)?.let { seen = before - it.id + it.id; card++ }
     }
+    fun open(number: Int) { if (openCard != number) { openCard = number; wins++ } }
     LaunchedEffect(pool.isEmpty(), current == null) { if (current == null && pool.isNotEmpty()) next() }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -119,30 +122,30 @@ internal fun ScratchPage(promos: List<PromoItem>, onOpenPromo: (PromoItem, List<
             }
             return@Column
         }
-        val revealed = revealedId == current.id
+        val revealed = openCard == card
         Text(
             if (revealed) "Ini kejutanmu!" else "Gosok kartunya dengan jari untuk membuka satu promo.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center
         )
         Box(contentAlignment = Alignment.Center, modifier = Modifier.widthIn(max = 380.dp)) {
             AnimatedContent(
-                current, contentKey = { it.id },
+                card to current, contentKey = { it.first },
                 transitionSpec = {
                     (slideInVertically(spring(dampingRatio = 0.72f, stiffness = 260f)) { it / 3 } + scaleIn(initialScale = 0.86f) + fadeIn(tween(200))) togetherWith
                         (slideOutHorizontally(tween(260)) { -it } + fadeOut(tween(220)))
                 },
                 label = "surprise"
-            ) { promo ->
+            ) { (number, promo) ->
                 Box(Modifier.fillMaxWidth().aspectRatio(0.98f).clip(RoundedCornerShape(30.dp))) {
-                    SurpriseFace(promo, revealedId == promo.id)
-                    ScratchFoil(revealed = revealedId == promo.id) { if (revealedId != promo.id) { revealedId = promo.id; wins++ } }
+                    SurpriseFace(promo, openCard == number)
+                    ScratchFoil(revealed = openCard == number) { open(number) }
                 }
             }
             if (wins > celebrated) PixelFx(PixelFxId.CONFETTI, Modifier.matchParentSize(), playKey = wins, onFinished = { celebrated = wins })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             if (revealed) ToolButton("Buka promonya", { onOpenPromo(current, listOf(current)) }, Modifier.weight(1.25f).testTag("scratch_open"), icon = MhIcons.OpenInNew)
-            else ToolButton("Buka tanpa gosok", { revealedId = current.id; wins++ }, Modifier.weight(1.25f).testTag("scratch_skip"), primary = false)
+            else ToolButton("Buka tanpa gosok", { open(card) }, Modifier.weight(1.25f).testTag("scratch_skip"), primary = false)
             ToolButton("Kartu lain", { next() }, Modifier.weight(1f).testTag("scratch_next"), icon = MhIcons.Refresh, primary = false, enabled = pool.size > 1)
         }
         Text(

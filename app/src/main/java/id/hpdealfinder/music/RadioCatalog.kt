@@ -2,6 +2,7 @@ package id.hpdealfinder.music
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlin.random.Random
 
@@ -46,15 +47,18 @@ class RadioCatalog(
     /** Server yang dikenal; yang terakhir menjawab ada di depan. */
     @Volatile private var servers: List<String> = emptyList()
 
-    private suspend fun getArray(path: String): JsonArray {
+    private suspend fun getArray(path: String): JsonArray = ask(path) { it.arr() }
+
+    /** Tanya satu server; bila gagal atau jawabannya tidak terbaca ([read] = null), pindah ke server berikutnya. */
+    private suspend fun <T : Any> ask(path: String, read: (JsonElement) -> T?): T {
         if (servers.isEmpty()) servers = findServers()
         var last: Exception? = null
         for (server in servers) {
             try {
-                val array = musicJson.parseToJsonElement(http.get("https://$server$path")).arr()
+                val answer = read(musicJson.parseToJsonElement(http.get("https://$server$path")))
                     ?: throw MusicApiException("Jawaban Radio Browser tidak terbaca")
                 servers = listOf(server) + (servers - server)
-                return array
+                return answer
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -96,7 +100,7 @@ class RadioCatalog(
         parseStations(getArray("/json/stations/byuuid/${enc(rawId(id))}")).firstOrNull()
 
     /** Beri tahu direktori bahwa stasiun ini didengar (diminta panduan API; dipakai untuk urutan populer). */
-    suspend fun reportPlayed(stationId: String) { getArray("/json/url/${enc(rawId(stationId))}") }
+    suspend fun reportPlayed(stationId: String) { ask("/json/url/${enc(rawId(stationId))}") { it.obj() } }
 
     override suspend fun artist(id: String): ArtistDetail = throw MusicApiException("Stasiun radio tidak punya halaman artis")
     override suspend fun album(id: String): AlbumInfo = throw MusicApiException("Stasiun radio tidak punya album")

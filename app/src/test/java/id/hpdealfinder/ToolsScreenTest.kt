@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -229,6 +230,41 @@ class ToolsScreenTest {
         compose.onNodeWithTag("scratch_skip").performClick(); tick(2_500)
         compose.onNodeWithTag("scratch_open").performClick(); tick()
         assertTrue("${opened}", opened[1] != opened[0])
+    }
+
+    /** Dua promo saja: kartu pertama pasti muncul lagi, dan harus tertutup lagi. */
+    @Test
+    fun aPromoThatComesBackIsCoveredAgain() {
+        val opened = mutableListOf<String>()
+        show(ToolTab.SCRATCH, promos = toolPromos.filter { it.id in setOf("a", "b") }, onOpen = { p, _ -> opened += p.id })
+        repeat(3) { round ->
+            assertEquals("kartu ke-$round harus tertutup", 0, compose.onAllNodesWithTag("scratch_open").fetchSemanticsNodes().size)
+            compose.onNodeWithTag("scratch_skip").performClick(); tick(2_500)
+            compose.onNodeWithTag("scratch_open").performClick(); tick()
+            compose.onNodeWithTag("scratch_next").performClick(); tick(2_500)
+            // Kartu di antaranya dilewati tanpa dibuka.
+            compose.onNodeWithTag("scratch_foil").assertExists()
+            compose.onNodeWithTag("scratch_next").performClick(); tick(2_500)
+        }
+        assertEquals("selalu promo yang sama yang kembali", 1, opened.toSet().size)
+    }
+
+    /** Sinkronisasi yang mengosongkan daftar promo tidak boleh mengganti isi roda atau membuang hasilnya. */
+    @Test
+    fun promosDisappearingMidSpinDoNotChangeTheWheel() {
+        val feed = mutableStateOf(toolPromos)
+        var opened: PromoItem? = null
+        compose.mainClock.autoAdvance = false
+        compose.setContent { MallHuntTheme { ToolsScreen(feed.value, onClose = {}, onOpenPromo = { p, _ -> opened = p }, onFindFood = {}, startTab = ToolTab.WHEEL) } }
+        tick()
+        compose.waitUntil(5_000) { tick(50); compose.onAllNodesWithText("Promo makan (3)").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("wheel_promos").performClick(); tick()
+        compose.onNodeWithTag("wheel_spin").performClick(); tick(800)
+        feed.value = emptyList(); tick(200)
+        compose.waitUntil(5_000) { tick(50); compose.onAllNodesWithText("Promo makan belum ada").fetchSemanticsNodes().isNotEmpty() }
+        tick(9_000)
+        compose.reveal(compose.onNodeWithTag("wheel_action")).performClick(); tick()
+        assertTrue("$opened", opened?.id in setOf("a", "b", "d"))
     }
 
     @Test

@@ -237,6 +237,9 @@ object MusicPlayer {
     /** Lewat 3 detik → ulang dari awal lagu; kalau belum → lagu sebelumnya. */
     fun previous() { controller?.seekToPrevious() }
 
+    /** Langsung ke lagu sebelumnya berapa pun posisinya (geser sampul); lagu pertama diulang dari awal. */
+    fun previousItem() { controller?.let { if (it.hasPreviousMediaItem()) it.seekToPreviousMediaItem() else it.seekToPrevious() } }
+
     fun seekTo(positionMs: Long) { controller?.seekTo(positionMs.coerceAtLeast(0L)) }
 
     fun toggleShuffle() { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }

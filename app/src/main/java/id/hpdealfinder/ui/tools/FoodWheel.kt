@@ -166,13 +166,13 @@ internal fun FoodWheelPage(
         }
     }
     var wantPromo by rememberSaveable { mutableStateOf(false) }
-    val fromPromo = wantPromo && food.size >= WheelMenu.MIN
     // Isi roda dibekukan selama berputar dan selama hasilnya tampil: promo baru dari sinkronisasi tidak boleh menggesernya.
     var spinning by remember { mutableStateOf(false) }
     var winner by remember { mutableStateOf<Int?>(null) }
     val frozen = remember { arrayOf(food) }
     if (!spinning && winner == null) frozen[0] = food
     val wheelPromos = frozen[0]
+    val fromPromo = wantPromo && wheelPromos.size >= WheelMenu.MIN
     val labels = if (fromPromo) wheelPromos.map { wheelLabel(it.namaEvent, PROMO_LABEL) } else menu
     var wins by remember { mutableIntStateOf(0) }
     var celebrated by remember { mutableIntStateOf(0) }

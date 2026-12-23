@@ -97,6 +97,27 @@ class MusicSourcesTest {
         }
     }
 
+    /** Jawaban laporan "stasiun didengar" berupa satu objek, bukan daftar seperti panggilan lain. */
+    @Test fun radioPlayIsReportedToOneServerOnly() = runBlocking {
+        val http = FakeHttp { url ->
+            when {
+                "/json/servers" in url -> """[{"name":"de1.api.radio-browser.info"},{"name":"fi1.api.radio-browser.info"},{"name":"nl1.api.radio-browser.info"}]"""
+                "/json/url/" in url -> """{"ok":"true","message":"retrieved station url","stationuuid":"a","name":"Radio A","url":"https://siar.example/a"}"""
+                else -> "[${station("a", "Radio A")}]"
+            }
+        }
+        val radio = RadioCatalog(http, directory = "https://all/json/servers")
+        radio.trending(10)
+        http.calls.clear()
+        radio.reportPlayed("rb:a")
+        assertEquals("cukup satu server", 1, http.calls.size)
+        assertTrue(http.calls[0].endsWith("/json/url/a"))
+        // Daftar servernya tetap diingat.
+        radio.trending(10)
+        assertEquals(2, http.calls.size)
+        assertTrue(http.calls.none { "/json/servers" in it })
+    }
+
     @Test fun radioRepositoryKeepsStationsForOffline() = runBlocking {
         var online = true
         var clock = 0L

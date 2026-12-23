@@ -155,7 +155,7 @@ internal fun NowPlayingScreen(
         if (track?.audioKind == AudioKind.AMBIENT) {
             CalmScene(sound, moving, Modifier.size(size).clip(RoundedCornerShape(32.dp)))
         } else {
-            SwipeToSkip(MusicPlayer::previous, MusicPlayer::next, onClose) {
+            SwipeToSkip(MusicPlayer::previousItem, MusicPlayer::next, onClose) {
                 AnimatedArtwork(
                     artwork, state.currentMediaId, state.isPlaying, size, accent, stage, disc = sound.disc,
                     modifier = Modifier
