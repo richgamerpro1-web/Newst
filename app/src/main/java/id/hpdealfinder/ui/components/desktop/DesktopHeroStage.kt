@@ -192,6 +192,7 @@ fun DesktopHeroStage(
                 drawHeroes(engine, images, sky = true)
                 drawWidowScan(engine, controller)
             }
+            HeroSpeechBubble(engine.speech, HeroStageMath.FORESEE_LINE)
         }
         HeroDock(
             state = HeroDockState(
@@ -257,7 +258,10 @@ private fun FeedReactions(controller: HeroStageController, engine: HeroStageEngi
                     if (event.count >= 5) world.act(HeroStageMath.ID_SPIDER_MAN - 1, AnimType.SPECIAL)
                 }
                 is HeroStageEvent.TabChanged -> toIcon(HeroStageMath.tabHeroId(event.tabName), event.position)
-                HeroStageEvent.SyncStarted -> world.act(HeroStageMath.ID_THOR - 1, AnimType.ATTACK)
+                HeroStageEvent.SyncStarted -> {
+                    world.act(HeroStageMath.ID_THOR - 1, AnimType.ATTACK)
+                    world.foresee()
+                }
             }
         }
     }
@@ -290,9 +294,9 @@ private fun DrawScope.drawHeroes(engine: HeroStageEngine, sprites: HeroSprites, 
 /** Satu frame, diperbesar dengan kelipatan bulat tanpa penghalusan, sehingga pikselnya persis seperti file aslinya. */
 private fun DrawScope.drawHero(pose: HeroPose, atlasKey: String, flyer: Boolean, sprites: HeroSprites, u: Int) {
     val strip = pose.strip
-    val image = (if (strip != null) sprites.strips[strip.res] else sprites.atlas[atlasKey]) ?: return
-    val w = strip?.frameWidth ?: AtlasLayout.CELL
-    val h = strip?.frameHeight ?: AtlasLayout.CELL
+    val image = (if (strip != null) sprites.strips[strip.res] else sprites.atlas[pose.sheet?.atlasKey ?: atlasKey]) ?: return
+    val w = pose.width
+    val h = pose.height
     val center = Offset(
         pose.x + AtlasLayout.CELL / 2f * u,
         pose.y + (if (flyer) AtlasLayout.CELL / 2f else HeroStageEngine.FOOT_Y - 24f) * u
@@ -305,7 +309,7 @@ private fun DrawScope.drawHero(pose: HeroPose, atlasKey: String, flyer: Boolean,
             image = image,
             srcOffset = IntOffset(pose.col * w, pose.row * h),
             srcSize = IntSize(w, h),
-            dstOffset = IntOffset(pose.x + (strip?.dx ?: 0) * u, pose.y + (strip?.dy ?: 0) * u),
+            dstOffset = IntOffset(pose.x + pose.dx * u, pose.y + pose.dy * u),
             dstSize = IntSize(w * u, h * u),
             filterQuality = FilterQuality.None,
         )

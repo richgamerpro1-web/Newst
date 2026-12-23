@@ -42,7 +42,7 @@ sealed interface HeroStageEvent {
     /** Tab feed berganti: penjaga tab itu berlari ke ikonnya. [position] = letak ikon di bar (0 kiri .. 1 kanan). */
     data class TabChanged(val tabName: String, val position: Float) : HeroStageEvent
 
-    /** Sinkronisasi manual dimulai: Thor menyambar. */
+    /** Feed di-refresh (tarik ke bawah atau tombol sinkron): Doctor Strange melihat masa depan, Thor menyambar. */
     data object SyncStarted : HeroStageEvent
 }
 

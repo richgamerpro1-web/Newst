@@ -17,13 +17,14 @@ class HeroStrip(
     val dy: Int,
 )
 
-/** Cara badan bergerak saat berjalan: melangkah (sheet jalan), melompat kecil, atau melayang rendah. */
-enum class WalkStyle { STEP, SKIP, GLIDE }
+/** Cara badan bergerak saat berjalan: melangkah satu-satu, atau melayang rendah tanpa menapak. */
+enum class WalkStyle { STEP, GLIDE }
 
 /**
  * Gambar satu hero di panggung. Tidak ada gambar baru: semuanya file yang sudah ada di repo.
  * [idle] kosong = baris IDLE atlas. [walk] kosong = baris MOVEMENT atlas (hero berdiri) atau [idle] (hero terbang).
  * [headX], [headY] = pusat kepala di sel atlas, untuk wajah di tombol toolbar.
+ * [facesLeft] = strip dan atlasnya digambar menghadap kiri. Sheet aksi selalu menghadap kanan.
  */
 class HeroLook(
     val headX: Int,
@@ -77,7 +78,7 @@ object DesktopHeroLooks {
             walk = walk(R.drawable.hero_walk_captain_america, 45, 60, 17, 18),
         ),
         HeroStageMath.ID_THOR to HeroLook(
-            headX = 41, headY = 31,
+            headX = 41, headY = 31, facesLeft = true,
             idle = idle(R.drawable.hero_idle_thor, 64, 63, 8, 15),
             walk = walk(R.drawable.hero_walk_thor, 64, 63, 8, 15),
         ),
@@ -94,7 +95,7 @@ object DesktopHeroLooks {
             land = idle(R.drawable.hero_idle_iron_man, 42, 49, 19, 31),
         ),
         HeroStageMath.ID_BLACK_WIDOW to HeroLook(
-            headX = 37, headY = 36, walkStyle = WalkStyle.SKIP, facesLeft = true,
+            headX = 37, headY = 36, facesLeft = true,
             idle = idle(R.drawable.hero_idle_black_widow, 43, 59, 18, 19),
         ),
         HeroStageMath.ID_BLACK_PANTHER to HeroLook(
