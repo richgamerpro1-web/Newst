@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <title>Pixel Editor</title>
+    <style>
+      html, body { margin: 0; padding: 0; overflow: hidden; background: #f5f5f5; }
+      #canvas-area { position: fixed; inset: 0; }
+      #canvas { display: block; background: #f5f5f5; touch-action: none; user-select: none; -webkit-user-select: none; }
+    </style>
+  </head>
+  <body>
+    <!-- Halaman MallHunt untuk editor Pixcil (lihat THIRD_PARTY_NOTICES.md). pixcil.js & pixcil.wasm tidak diubah. -->
+    <div id="canvas-area"><canvas id="canvas"></canvas></div>
+    <script src="./pixcil.js"></script>
+    <script>
+      (function () {
+        const host = window.MallHuntPixel;
+        const DRAFT_DELAY_MS = 700;
+        let app = null;
+        let draftTimer = 0;
+
+        function base64(bytes) {
+          let text = "";
+          for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+          return btoa(text);
+        }
+        const png = () => base64(app.game.query(app.system, "workspacePng"));
+
+        // Dipanggil juga oleh aplikasi sesaat sebelum editor ditutup.
+        window.flushDraft = function () {
+          clearTimeout(draftTimer);
+          draftTimer = 0;
+          if (app) host.saveDraft(png());
+        };
+
+        // Kanvas baru: draf dihapus dulu (panggilan ke aplikasi sinkron), lalu halaman dimuat ulang dari nol.
+        window.newDrawing = function () {
+          clearTimeout(draftTimer);
+          app = null;
+          host.clearDraft();
+          location.reload();
+        };
+
+        // Tombol simpan Pixcil memakai unduhan browser yang tidak ada di WebView; alihkan ke galeri HP.
+        Pixcil.App.prototype.saveWorkspace = function () { host.savePng(png()); };
+
+        window.addEventListener("message", (msg) => {
+          const ask = (text, type) => {
+            const number = prompt(text);
+            if (number) window.postMessage({ type, body: { id: msg.data.inputId, number } });
+          };
+          switch (msg.data.type) {
+            case "inputNumber": ask("Masukkan angka", "notifyInputNumber"); break;
+            case "inputSize": ask("Masukkan ukuran, contoh 32 atau 32x48", "notifyInputSize"); break;
+            case "notifyDirty":
+              clearTimeout(draftTimer);
+              draftTimer = setTimeout(window.flushDraft, DRAFT_DELAY_MS);
+              break;
+          }
+        });
+
+        async function start() {
+          const canvas = document.getElementById("canvas");
+          const canvasArea = document.getElementById("canvas-area");
+          const loaded = await Pixcil.App.load({ wasmPath: "./pixcil.wasm", canvas, canvasArea, parent: window, enableDirtyNotification: true });
+          // Draf rusak tidak boleh membuat editor gagal dibuka.
+          try {
+            const draft = await fetch("/draft/draft.png", { cache: "no-store" });
+            const bytes = draft.ok ? new Uint8Array(await draft.arrayBuffer()) : new Uint8Array();
+            if (bytes.length > 0) loaded.game.command(loaded.system, "loadWorkspace", bytes);
+          } catch (e) { console.warn(e); }
+          loaded.gameStateVersion = loaded.stateVersion();
+          app = loaded;
+          host.ready();
+          await loaded.run();
+        }
+        start().catch((e) => { console.warn(e); host.failed(String(e)); });
+      })();
+    </script>
+  </body>
+</html>

@@ -34,6 +34,7 @@ Aplikasi Android (Kotlin + Jetpack Compose) untuk memantau promo mall, gratis/gi
   - **Hitung diskon**: diskon bertingkat (50% + 20% = 60%, bukan 70%), batas potongan, voucher, pajak & servis resto, dan patungan. Kalau promonya punya batas potongan, aplikasi memberi tahu belanja paling pas. Hasilnya bisa dibagikan.
   - **Roda makan**: putar atau sentil rodanya untuk memilih menu sendiri atau promo makan yang masih berlaku, lalu buka promonya atau cari tempat terdekat di aplikasi peta.
   - **Gosok kejutan**: satu promo acak yang belum habis, ditutup lapisan perak. Bukan undian dan tidak ada hadiah tambahan.
+  - **Gambar pixel**: editor pixel art [Pixcil](https://github.com/sile/pixcil) (MIT/Apache-2.0) yang jalan tanpa internet: pensil, penghapus, ember warna, pipet, seleksi, undo, layer, dan animasi. Gambar tersimpan otomatis sebagai draf di HP; tombol simpan menaruh PNG di galeri (Pictures/MallHunt), dan PNG bisa dibuka lagi untuk diedit.
 - **Penyimpanan lokal**: Room + DataStore. Tidak ada backend milik aplikasi ini. Database tidak lagi dihapus saat update skema: setiap perubahan `PromoEntity` wajib disertai migrasi (lihat `AppDatabase.kt`), dan skema diekspor ke `app/schemas/`.
 
 ## Radar Global (berita AI, Linux, GitHub, keamanan & teknologi)
