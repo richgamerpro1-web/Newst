@@ -13,6 +13,7 @@ import id.hpdealfinder.pixelengine.data.AtlasLayout
 import id.hpdealfinder.pixelengine.data.CharacterCatalog
 import id.hpdealfinder.pixelengine.engine.AnimType
 import id.hpdealfinder.pixelengine.engine.CharacterAnimState
+import id.hpdealfinder.pixelengine.engine.SpriteAnimation
 import id.hpdealfinder.pixelworlds.content.vfx.Effects
 import id.hpdealfinder.pixelworlds.core.vfx.ParticlePool
 import id.hpdealfinder.pixelworlds.core.vfx.ParticleSystem
@@ -20,16 +21,16 @@ import id.hpdealfinder.ui.components.HeroSpot
 import id.hpdealfinder.ui.components.HeroStageController
 import id.hpdealfinder.ui.components.HeroStageMath
 import id.hpdealfinder.ui.components.HeroStageTouchHandler
-import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /** Potongan gambar satu hero pada satu tick dan letaknya di layar. */
 internal class HeroPose {
-    /** Strip yang dipakai; null = atlas hero. */
+    /** Strip atau sheet aksi yang dipakai; keduanya null = atlas hero. */
     var strip: HeroStrip? = null
+    var sheet: SpriteAnimation? = null
     var col = 0
     var row = 0
 
@@ -44,8 +45,14 @@ internal class HeroPose {
     /** Digambar di kanvas langit (di luar jalur bawah). */
     var inSky = false
 
+    /** Ukuran frame dan letaknya terhadap sel 80x80 (px sprite). Titik pijak sheet aksi jatuh tepat di titik pijak sel. */
+    val width: Int get() = strip?.frameWidth ?: sheet?.frameWidth ?: AtlasLayout.CELL
+    val height: Int get() = strip?.frameHeight ?: sheet?.frameHeight ?: AtlasLayout.CELL
+    val dx: Int get() = strip?.dx ?: sheet?.let { AtlasLayout.CELL / 2 - it.pivotX } ?: 0
+    val dy: Int get() = strip?.dy ?: sheet?.let { HeroStageEngine.FOOT_Y - it.pivotY } ?: 0
+
     fun signature(): Int {
-        var h = strip?.res ?: 0
+        var h = strip?.res ?: sheet?.atlasKey.hashCode()
         h = h * 31 + col
         h = h * 31 + row
         h = h * 31 + x
@@ -54,6 +61,9 @@ internal class HeroPose {
         return h
     }
 }
+
+/** Balon ucapan hero. [x], [y] = pusat badannya di panggung (px layar). */
+internal data class HeroSpeech(val x: Int, val y: Int)
 
 /**
  * Isi panggung di luar Compose: dunia hero, percikan efek, dan pose yang digambar. Compose hanya diberi tahu lewat
@@ -79,6 +89,10 @@ internal class HeroStageEngine(
     var skyTick by mutableIntStateOf(0)
         private set
     var band by mutableStateOf(IntRect.Zero)
+        private set
+
+    /** Hero yang sedang bicara; null bila tidak ada. Hanya berubah saat balonnya muncul, pindah, atau hilang. */
+    var speech by mutableStateOf<HeroSpeech?>(null)
         private set
 
     /** Posisi panggung di layar dan ukurannya; diisi saat layout. */
@@ -108,6 +122,7 @@ internal class HeroStageEngine(
         if (!world.placed) return
         if (particles.pool.active > 0) particles.tick(dtMs.roundToInt().coerceIn(1, 50))
         world.tick(dtMs)
+        speech = world.bodies.getOrNull(world.speaker)?.let { HeroSpeech(it.x.roundToInt(), it.y.roundToInt()) }
         kickUpDust()
         controller.scan?.let { if (SystemClock.uptimeMillis() - it.startedAtMs > HeroStageMath.SCAN_PULSE_MS) controller.scan = null }
         pose()
@@ -169,7 +184,9 @@ internal class HeroStageEngine(
         for (i in order) {
             val p = poses[i]
             poseHero(i, p, u)
-            p.inSky = i == world.held || p.turn != 0 || p.y < band.top || p.y + AtlasLayout.CELL * u > band.bottom
+            val above = min(0, p.dy)
+            val below = max(AtlasLayout.CELL, p.dy + p.height)
+            p.inSky = i == world.held || p.turn != 0 || p.y + above * u < band.top || p.y + below * u > band.bottom
             if (p.inSky) sky = sky * 31 + p.signature() else lane = lane * 31 + p.signature()
         }
         particles.pool.forEachActive { p ->
@@ -199,10 +216,13 @@ internal class HeroStageEngine(
         var oy = 0
         p.flip = b.facingLeft != look.facesLeft
         p.turn = world.tumble(i)
+        p.sheet = null
         when {
             anim.type != AnimType.IDLE -> {
                 val f = anim.frames[st.frameIndex]
                 p.strip = null
+                p.sheet = anim.takeIf { it.atlasKey != st.def.idle.atlasKey }
+                if (p.sheet != null) p.flip = b.facingLeft
                 p.col = f.col
                 p.row = f.row
                 ox = if (p.flip) -st.travel.x else st.travel.x
@@ -218,7 +238,7 @@ internal class HeroStageEngine(
                     walk != null -> world.walkFrame(i, walk.frames)
                     else -> world.walkFrame(i, AtlasLayout.FRAMES_MOVEMENT)
                 }
-                if (b.phase == BodyPhase.WALK) oy = -walkLift(i, b, look.walkStyle)
+                if (b.phase == BodyPhase.WALK) oy = -walkLift(b, look.walkStyle)
             }
             b.landMs > 0f && look.land != null -> still(p, look.land, i)
             look.idle != null -> still(p, look.idle, i)
@@ -229,7 +249,8 @@ internal class HeroStageEngine(
             }
         }
         val foot = if (b.flyer) AtlasLayout.CELL / 2 else FOOT_Y
-        p.x = b.x.roundToInt() - AtlasLayout.CELL / 2 * u + ox * u
+        val at = if (b.flyer || look.walkStyle == WalkStyle.GLIDE) b.x else b.footX
+        p.x = at.roundToInt() - AtlasLayout.CELL / 2 * u + ox * u
         p.y = (b.y + world.bob(i)).roundToInt() - foot * u + oy * u
     }
 
@@ -239,10 +260,9 @@ internal class HeroStageEngine(
         p.col = ((world.nowMs + i * 173f) / DesktopHeroLooks.IDLE_FRAME_MS).toInt() % strip.frames
     }
 
-    /** Tinggi badan di atas lantai (px sprite) untuk hero tanpa sheet langkah. */
-    private fun walkLift(i: Int, b: HeroBody, style: WalkStyle): Int = when (style) {
-        WalkStyle.STEP -> 0
-        WalkStyle.SKIP -> (abs(sin(world.stride(i) * 2f * PI.toFloat())) * 3f).roundToInt()
+    /** Tinggi badan di atas lantai (px sprite). */
+    private fun walkLift(b: HeroBody, style: WalkStyle): Int = when (style) {
+        WalkStyle.STEP -> b.lift.roundToInt()
         WalkStyle.GLIDE -> (min(1f, abs(b.vx) / (b.gait.speed * world.unit)) * 4f).roundToInt()
     }
 
@@ -263,9 +283,8 @@ internal class HeroStageEngine(
         for (i in world.roster) {
             val b = world.bodies[i]
             if (b.flyer) continue
-            val step = (b.walked / b.gait.cycle * 2f).toInt()
-            if (step != lastStep[i]) {
-                lastStep[i] = step
+            if (b.steps != lastStep[i]) {
+                lastStep[i] = b.steps
                 if (b.phase == BodyPhase.WALK && b.running) puff(i, 2)
             }
         }

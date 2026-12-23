@@ -106,6 +106,17 @@ fun greetingFor(hour: Int): String = when (hour) {
 // Home
 // =====================================================================================================
 
+/** Isi tambahan Beranda. [needRadio] / [needFree] dipanggil saat baris itu pertama kali terlihat, jadi tidak ada unduhan percuma. */
+internal class HomeExtras(
+    val radio: LoadState<List<Track>>? = null,
+    val free: LoadState<List<Track>>? = null,
+    val onOpenRadio: () -> Unit = {},
+    val onOpenFree: () -> Unit = {},
+    val onOpenCalm: () -> Unit = {},
+    val needRadio: () -> Unit = {},
+    val needFree: () -> Unit = {}
+)
+
 @Composable
 internal fun MusicHomePage(
     library: MusicLibraryData,
@@ -122,7 +133,8 @@ internal fun MusicHomePage(
     onOpenSearch: () -> Unit,
     onRefresh: () -> Unit,
     contentPadding: PaddingValues,
-    hourOfDay: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    hourOfDay: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
+    extras: HomeExtras = HomeExtras()
 ) {
     LazyColumn(contentPadding = contentPadding, modifier = Modifier.fillMaxSize().testTag("music_home")) {
         item(key = "head") {
@@ -130,7 +142,14 @@ internal fun MusicHomePage(
                 IconButton(onClick = onRefresh) { Icon(MhIcons.Refresh, contentDescription = "Muat ulang", tint = MusicColors.TextDim) }
             }
         }
-        if (!online) item(key = "offline") { StaleBanner("Offline: menampilkan data tersimpan. Lagu di HP tetap bisa diputar.") }
+        if (!online) item(key = "offline") { StaleBanner("Offline: menampilkan data tersimpan. Lagu di HP dan Suara tenang tetap bisa diputar.") }
+        item(key = "features") {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                item { FeatureCard("Radio", "Ratusan stasiun, langsung", FeatureArt.RADIO, Color(0xFFE0476B), Color(0xFF6A2CA8), extras.onOpenRadio, Modifier.width(158.dp).testTag("music_open_radio")) }
+                item { FeatureCard("Lagu penuh", "Gratis dari musisi Audius", FeatureArt.FREE, Color(0xFF7B5CFF), Color(0xFF1FA7C9), extras.onOpenFree, Modifier.width(158.dp).testTag("music_open_free")) }
+                item { FeatureCard("Suara tenang", "Hujan, ombak, api unggun", FeatureArt.CALM, Color(0xFF1C6E8C), Color(0xFF14243F), extras.onOpenCalm, Modifier.width(158.dp).testTag("music_open_calm")) }
+            }
+        }
         item(key = "shortcuts") {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ShortcutTile("Favorit", "${library.favorites.size} lagu", MhIcons.FavoriteFilled, Color(0xFFFF5C8A), onOpenFavorites, Modifier.weight(1f))
@@ -155,6 +174,20 @@ internal fun MusicHomePage(
         }
         item(key = "trendH") { SectionHeader("Trending sekarang", subtitle = sourceLine(trending), action = "Lihat semua", onAction = onOpenTrending) }
         item(key = "trend") { CarouselState(trending, now, actions, onRefresh) }
+        extras.radio?.let { radio ->
+            item(key = "radioH") { SectionHeader("Radio paling didengar", subtitle = "Siaran langsung di Indonesia", action = "Semua", onAction = extras.onOpenRadio) }
+            item(key = "radio") {
+                LaunchedEffect(Unit) { extras.needRadio() }
+                CarouselState(radio, now, actions, extras.needRadio)
+            }
+        }
+        extras.free?.let { free ->
+            item(key = "freeH") { SectionHeader("Lagu penuh gratis", subtitle = "Diunggah musisinya sendiri di Audius", action = "Semua", onAction = extras.onOpenFree) }
+            item(key = "free") {
+                LaunchedEffect(Unit) { extras.needFree() }
+                CarouselState(free, now, actions, extras.needFree)
+            }
+        }
         item(key = "recH") {
             SectionHeader(
                 if (library.recent.isEmpty() && library.favorites.isEmpty()) "Rekomendasi untukmu" else "Karena kamu suka ${topArtistLabel(library)}",
@@ -182,6 +215,8 @@ private fun sourceLine(state: LoadState<*>): String? = when {
     state.stale -> "Data tersimpan (sumber tidak terjangkau)"
     state.provider == "dz" -> "Sumber: Deezer"
     state.provider == "it" -> "Sumber: Apple Music RSS & iTunes"
+    state.provider == "au" -> "Sumber: Audius"
+    state.provider == "rb" -> "Sumber: Radio Browser"
     else -> null
 }
 
@@ -240,7 +275,8 @@ internal fun GenreTile(genre: GenreInfo, onClick: () -> Unit, modifier: Modifier
 internal fun CreditLine() {
     Text(
         "Metadata & pratinjau 30 detik resmi dari Deezer API dan iTunes Search API (cadangan). " +
-            "Lagu penuh hanya dari file milikmu di HP. MallHunt tidak mengunduh atau menyimpan audio berhak cipta.",
+            "Lagu penuh dari file milikmu di HP dan dari musisi yang membagikannya gratis di Audius. Daftar radio dari Radio Browser. " +
+            "MallHunt tidak mengunduh atau menyimpan audio berhak cipta.",
         color = MusicColors.TextFaint, fontSize = 11.5.sp,
         modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp)
     )
@@ -260,7 +296,8 @@ internal fun MusicSearchPage(
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     contentPadding: PaddingValues,
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
+    onFull: ((Boolean) -> Unit)? = null
 ) {
     // Pagination otomatis saat mendekati akhir daftar.
     LaunchedEffect(listState, state.nextOffset) {
@@ -286,6 +323,9 @@ internal fun MusicSearchPage(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("music_search_field")
             )
         }
+        if (onFull != null) item(key = "source") {
+            ChoiceRow(listOf(false, true), state.full, { if (it) "Lagu penuh gratis" else "Semua lagu (30 detik)" }, onFull, Modifier.padding(vertical = 6.dp), accent = MusicColors.SecondAccent)
+        }
         when {
             state.query.isBlank() -> {
                 if (suggestions.isNotEmpty()) {
@@ -309,7 +349,8 @@ internal fun MusicSearchPage(
             }
             state.loading && state.items.isEmpty() -> item(key = "loading") { SkeletonRows() }
             state.items.isEmpty() -> item(key = "msg") {
-                StateMessage(state.error, state.message, onRetry, emptyText = "Tidak ada lagu untuk \"${state.query.trim()}\"")
+                StateMessage(state.error, state.message, onRetry, emptyText = "Tidak ada lagu untuk \"${state.query.trim()}\"" +
+                    if (state.full) ". Coba \"Semua lagu\", katalognya jauh lebih besar." else "")
             }
             else -> {
                 if (state.stale) item(key = "stale") { StaleBanner("Hasil tersimpan: sumber musik sedang tidak terjangkau.") }

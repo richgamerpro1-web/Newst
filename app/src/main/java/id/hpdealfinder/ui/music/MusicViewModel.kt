@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import id.hpdealfinder.music.AlbumInfo
 import id.hpdealfinder.music.ArtistDetail
 import id.hpdealfinder.music.GenreInfo
+import id.hpdealfinder.music.LyricsQuery
+import id.hpdealfinder.music.LyricsResult
 import id.hpdealfinder.music.MusicConnectivity
 import id.hpdealfinder.music.MusicErrorKind
 import id.hpdealfinder.music.MusicLibraryData
@@ -14,19 +16,22 @@ import id.hpdealfinder.music.MusicRepository
 import id.hpdealfinder.music.MusicResult
 import id.hpdealfinder.music.MusicServices
 import id.hpdealfinder.music.MusicStore
+import id.hpdealfinder.music.RadioGroup
 import id.hpdealfinder.music.Track
-import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Status satu bagian yang dimuat dari jaringan. */
 data class LoadState<T>(
@@ -40,25 +45,12 @@ data class LoadState<T>(
     val fetchedAt: Long = 0L
 )
 
-data class SearchState(
-    val query: String = "",
-    val items: List<Track> = emptyList(),
-    val loading: Boolean = false,
-    val loadingMore: Boolean = false,
-    val error: MusicErrorKind? = null,
-    val message: String? = null,
-    val nextOffset: Int? = null,
-    val provider: String? = null,
-    val stale: Boolean = false
-)
-
 fun <T> MusicResult<T>.toLoadState(previous: T? = null): LoadState<T> = when (this) {
     is MusicResult.Ok -> LoadState(data = data, stale = stale, provider = provider, fetchedAt = fetchedAt)
     is MusicResult.Err -> LoadState(data = previous, error = kind, message = message)
 }
 
 /** ViewModel bagian Musik (Discovery). Pemutaran tetap lewat [id.hpdealfinder.music.MusicPlayer]. */
-@OptIn(FlowPreview::class)
 class MusicViewModel(app: Application) : AndroidViewModel(app) {
     private val repo: MusicRepository = MusicServices.repository(app)
     private val store: MusicStore = MusicStore.get(app)
@@ -82,26 +74,92 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
     private val _genreTracks = MutableStateFlow(LoadState<List<Track>>())
     val genreTracks: StateFlow<LoadState<List<Track>>> = _genreTracks.asStateFlow()
 
-    private val query = MutableStateFlow("")
-    private val _search = MutableStateFlow(SearchState())
-    val search: StateFlow<SearchState> = _search.asStateFlow()
+    // Radio dan lagu penuh baru dimuat saat bagiannya terlihat (hemat kuota).
+    private val radioRepo: MusicRepository = MusicServices.radio(app)
+    private val _radio = MutableStateFlow(RadioUi())
+    val radio: StateFlow<RadioUi> = _radio.asStateFlow()
+    private var radioJob: Job? = null
+    private var radioSearchJob: Job? = null
 
-    private var searchJob: Job? = null
-    private var moreJob: Job? = null
+    private val freeRepo: MusicRepository = MusicServices.free(app)
+    private val _freeGenre = MutableStateFlow<String?>(null)
+    val freeGenre: StateFlow<String?> = _freeGenre.asStateFlow()
+    private val _free = MutableStateFlow(LoadState<List<Track>>(loading = true))
+    val free: StateFlow<LoadState<List<Track>>> = _free.asStateFlow()
+    private var freeJob: Job? = null
+
+    private val finder = MusicSearch(viewModelScope) { full -> if (full) freeRepo else repo }
+    val search: StateFlow<SearchState> = finder.state
 
     init {
         refreshHome()
-        // Pencarian otomatis saat mengetik (tanpa tombol), dengan jeda 350 ms agar hemat request.
-        viewModelScope.launch {
-            query.debounce(350).map { it.trim() }.distinctUntilChanged().collectLatest { q -> runSearch(q) }
-        }
         // Rekomendasi ikut berubah saat artis favorit/riwayat berubah.
         viewModelScope.launch {
             library.map { MusicLibraryOps.topArtists(it) }.distinctUntilChanged().drop(1).collectLatest { loadRecommendations() }
         }
         // Koneksi kembali → muat ulang bagian yang tadi gagal.
         viewModelScope.launch {
-            online.drop(1).filter { it }.collectLatest { retryFailed() }
+            online.drop(1).filter { it }.collectLatest { retryFailed(); fillPointers() }
+        }
+        viewModelScope.launch { fillPointers() }
+    }
+
+    /** Ambil lagi judul lagu Audius di koleksi; di HP hanya tersimpan penunjuknya (syarat API Audius). */
+    private suspend fun fillPointers() {
+        val ids = MusicLibraryOps.pointers(library.value)
+        if (ids.isEmpty() || !online.value) return
+        val fresh = MusicServices.freeTracks(ids)
+        if (fresh.isNotEmpty()) store.update { MusicLibraryOps.fill(it, fresh) }
+    }
+
+    // ---- radio ----
+    fun openRadio() {
+        if (_radio.value.stations.data == null && radioJob?.isActive != true) selectRadioGroup(_radio.value.group)
+    }
+
+    /** Kelompok Indonesia hanya menyaring satu daftar yang sama; kelompok dunia dimuat sendiri. */
+    fun selectRadioGroup(group: RadioGroup, force: Boolean = false) {
+        radioJob?.cancel()
+        _radio.update { it.copy(group = group, stations = LoadState(loading = true)) }
+        radioJob = viewModelScope.launch {
+            val result = if (group.world != null) radioRepo.genreTracks("rb:${group.world}", WORLD_STATIONS, force) else radioRepo.trending(LOCAL_STATIONS, force)
+            val state = result.toLoadState()
+            val shown = withContext(Dispatchers.Default) { state.data?.filter(group::matches) }
+            _radio.update { it.copy(stations = state.copy(data = shown)) }
+        }
+    }
+
+    fun onRadioQuery(q: String) {
+        radioSearchJob?.cancel()
+        if (q.isBlank()) {
+            _radio.update { it.copy(query = q, found = null) }
+            return
+        }
+        _radio.update { it.copy(query = q, found = LoadState(loading = true, data = it.found?.data)) }
+        radioSearchJob = viewModelScope.launch {
+            delay(450)
+            val state = radioRepo.search(q.trim(), limit = WORLD_STATIONS).toLoadState()
+            _radio.update { if (it.query == q) it.copy(found = LoadState(data = state.data?.items, error = state.error, message = state.message, stale = state.stale)) else it }
+        }
+    }
+
+    fun retryRadio() {
+        val r = _radio.value
+        if (r.found != null) onRadioQuery(r.query) else selectRadioGroup(r.group, force = true)
+    }
+
+    // ---- lagu penuh gratis ----
+    fun openFree() {
+        if (_free.value.data == null && freeJob?.isActive != true) selectFree(_freeGenre.value)
+    }
+
+    fun selectFree(genre: String?, force: Boolean = false) {
+        freeJob?.cancel()
+        _freeGenre.value = genre
+        _free.value = LoadState(loading = true)
+        freeJob = viewModelScope.launch {
+            val result = if (genre == null) freeRepo.trending(FREE_TRACKS, force) else freeRepo.genreTracks("au:$genre", FREE_TRACKS, force)
+            _free.value = result.toLoadState()
         }
     }
 
@@ -152,61 +210,21 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun onQueryChange(q: String) {
-        query.value = q
-        _search.value = _search.value.copy(query = q, loading = q.isNotBlank())
-        if (q.isBlank()) _search.value = SearchState()
-    }
-
-    fun retrySearch() {
-        val q = query.value.trim()
-        searchJob?.cancel()
-        searchJob = viewModelScope.launch { runSearch(q) }
-    }
-
-    private suspend fun runSearch(q: String) {
-        moreJob?.cancel()
-        if (q.isEmpty()) {
-            _search.value = SearchState()
-            return
-        }
-        _search.value = _search.value.copy(query = query.value, loading = true, error = null, message = null)
-        when (val r = repo.search(q, 0)) {
-            is MusicResult.Ok -> _search.value = _search.value.copy(
-                items = r.data.items, loading = false, nextOffset = r.data.nextOffset, provider = r.provider, stale = r.stale
-            )
-            is MusicResult.Err -> _search.value = _search.value.copy(
-                items = emptyList(), loading = false, error = r.kind, message = r.message, nextOffset = null
-            )
-        }
-    }
-
-    /** Pagination: muat halaman berikutnya dari penyedia yang sama. */
-    fun loadMore() {
-        val s = _search.value
-        val offset = s.nextOffset ?: return
-        if (s.loading || s.loadingMore || moreJob?.isActive == true) return
-        val q = s.query.trim()
-        moreJob = viewModelScope.launch {
-            _search.value = s.copy(loadingMore = true)
-            when (val r = repo.search(q, offset, s.provider)) {
-                is MusicResult.Ok -> _search.value = _search.value.copy(
-                    items = (_search.value.items + r.data.items).distinctBy { it.id },
-                    loadingMore = false,
-                    nextOffset = r.data.nextOffset
-                )
-                is MusicResult.Err -> _search.value = _search.value.copy(loadingMore = false, nextOffset = null)
-            }
-        }
-    }
+    fun onQueryChange(q: String) = finder.onQueryChange(q)
+    fun setSearchFull(full: Boolean) = finder.setFull(full)
+    fun retrySearch() = finder.retry()
+    fun loadMore() = finder.loadMore()
 
     private fun retryFailed() {
         if (_trending.value.error != null || _trending.value.stale) refreshHome()
-        if (_search.value.error != null) retrySearch()
+        if (search.value.error != null) retrySearch()
         _selectedGenre.value?.let { if (_genreTracks.value.error != null) selectGenre(it) }
+        if (_radio.value.stations.error != null || _radio.value.found?.error != null) retryRadio()
+        if (_free.value.error != null) selectFree(_freeGenre.value)
     }
 
-    suspend fun artist(id: String): MusicResult<ArtistDetail> = repo.artist(id)
+    suspend fun lyrics(query: LyricsQuery): LyricsResult = MusicServices.lyrics(getApplication()).find(query)
+    suspend fun artist(id: String): MusicResult<ArtistDetail> = MusicServices.repositoryFor(getApplication(), id).artist(id)
     suspend fun album(id: String): MusicResult<AlbumInfo> = repo.album(id)
 
     // ---- data pribadi ----
@@ -218,4 +236,10 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
     fun removeFromPlaylist(id: String, trackId: String) = store.removeFromPlaylist(id, trackId)
     fun movePlaylistTrack(id: String, from: Int, to: Int) = store.movePlaylistTrack(id, from, to)
     fun clearRecent() = store.clearRecent()
+
+    private companion object {
+        const val LOCAL_STATIONS = 500
+        const val WORLD_STATIONS = 120
+        const val FREE_TRACKS = 50
+    }
 }

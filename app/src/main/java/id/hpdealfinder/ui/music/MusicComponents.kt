@@ -1,9 +1,6 @@
 package id.hpdealfinder.ui.music
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -42,8 +40,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -57,6 +57,11 @@ import id.hpdealfinder.music.UserPlaylist
 import id.hpdealfinder.music.formatDuration
 import id.hpdealfinder.music.trackSubtitle
 import id.hpdealfinder.ui.icons.MhIcons
+import id.hpdealfinder.ui.motion.pingPong
+import id.hpdealfinder.ui.motion.pressScale
+import id.hpdealfinder.ui.motion.rememberReduceMotion
+import id.hpdealfinder.ui.motion.rememberSteppedPhase
+import id.hpdealfinder.ui.motion.rememberTapHaptic
 
 /** Aksi yang bisa dilakukan pada lagu dari halaman mana pun. */
 @Immutable
@@ -94,12 +99,32 @@ internal fun SectionHeader(title: String, modifier: Modifier = Modifier, subtitl
     }
 }
 
+/** Label pendek jenis audio, supaya pratinjau, lagu penuh, dan siaran langsung tidak tertukar. */
+internal val AudioKind.badge: String
+    get() = when (this) {
+        AudioKind.PREVIEW -> "30 dtk"
+        AudioKind.FULL -> "HP"
+        AudioKind.STREAM -> "Penuh"
+        AudioKind.RADIO -> "LIVE"
+        AudioKind.AMBIENT -> "Suara alam"
+    }
+
 @Composable
 internal fun PreviewBadge(track: Track, modifier: Modifier = Modifier) {
-    val label = if (track.audioKind == AudioKind.FULL) "HP" else if (track.playable) "30 dtk" else "Tanpa audio"
+    val label = when {
+        track.isPointer -> "Audius"
+        !track.playable -> "Tanpa audio"
+        else -> track.audioKind.badge
+    }
+    val color = when {
+        track.isPointer -> MusicColors.TextFaint
+        !track.playable || track.audioKind == AudioKind.RADIO -> MusicColors.Danger
+        track.audioKind == AudioKind.STREAM -> MusicColors.SecondAccent
+        else -> MusicColors.TextDim
+    }
     Text(
         label,
-        color = if (track.playable) MusicColors.TextDim else MusicColors.Danger,
+        color = color,
         fontSize = 10.sp,
         fontWeight = FontWeight.SemiBold,
         modifier = modifier
@@ -151,13 +176,13 @@ internal fun TrackRow(
         }
         Column(Modifier.weight(1f)) {
             Text(
-                track.title, color = if (isCurrent) MusicColors.SecondAccent else MusicColors.Text,
+                if (track.isPointer) "Lagu Audius" else track.title, color = if (isCurrent) MusicColors.SecondAccent else MusicColors.Text,
                 fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 PreviewBadge(track)
                 Text(
-                    trackSubtitle(track, showAlbum).ifBlank { track.source },
+                    if (track.isPointer) "Judulnya dimuat lagi saat online" else trackSubtitle(track, showAlbum).ifBlank { track.source },
                     color = MusicColors.TextDim, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
@@ -165,14 +190,7 @@ internal fun TrackRow(
         if (track.durationMs > 0) {
             Text(formatDuration(track.durationMs), color = MusicColors.TextFaint, fontSize = 12.sp)
         }
-        IconButton(onClick = { actions.toggleFavorite(track) }, modifier = Modifier.size(40.dp)) {
-            Icon(
-                if (fav) MhIcons.FavoriteFilled else MhIcons.Favorite,
-                contentDescription = if (fav) "Hapus dari favorit" else "Tambah ke favorit",
-                tint = if (fav) MusicColors.Danger else MusicColors.TextDim,
-                modifier = Modifier.size(20.dp)
-            )
-        }
+        HeartButton(fav, { actions.toggleFavorite(track) }, Modifier.size(40.dp), iconSize = 20.dp, idle = MusicColors.TextDim)
         Box {
             IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) {
                 Icon(MhIcons.MoreHoriz, contentDescription = "Menu lagu", tint = MusicColors.TextDim)
@@ -266,6 +284,35 @@ internal fun AlbumTile(album: AlbumInfo, onClick: () -> Unit, size: Dp = 140.dp)
     }
 }
 
+/** Pilihan berbentuk pil (genre, kelompok radio, preset suara). */
+@Composable
+internal fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, accent: Color = MusicColors.DefaultAccent, icon: ImageVector? = null) {
+    val haptic = rememberTapHaptic()
+    val fill by animateColorAsState(if (selected) accent else Color.White.copy(alpha = 0.09f), tween(220), label = "chip")
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier
+            .pressScale(0.94f)
+            .clip(RoundedCornerShape(50))
+            .background(fill)
+            .selectable(selected = selected, role = Role.RadioButton) { haptic(); onClick() }
+            .padding(horizontal = 14.dp, vertical = 9.dp)
+    ) {
+        val ink = if (selected) Color.Black else MusicColors.Text
+        if (icon != null) Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
+        Text(label, color = ink, fontSize = 13.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+    }
+}
+
+/** Deretan pilihan yang bisa digeser ke samping. */
+@Composable
+internal fun <T> ChoiceRow(items: List<T>, selected: T?, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier, accent: Color = MusicColors.DefaultAccent, padding: Dp = 16.dp) {
+    LazyRow(contentPadding = PaddingValues(horizontal = padding), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
+        items(items.size) { i -> ChoiceChip(label(items[i]), items[i] == selected, { onSelect(items[i]) }, accent = accent) }
+    }
+}
+
 /** Tombol pil kaca dengan ikon (Putar, Acak, dll.). */
 @Composable
 internal fun PillButton(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, accent: Color = MusicColors.DefaultAccent) {
@@ -273,6 +320,7 @@ internal fun PillButton(label: String, icon: ImageVector, onClick: () -> Unit, m
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier
+            .pressScale(0.95f)
             .clip(RoundedCornerShape(50))
             .background(if (primary) accent else Color.White.copy(alpha = 0.10f))
             .clickable(onClick = onClick)
@@ -322,19 +370,27 @@ internal fun StaleBanner(text: String, modifier: Modifier = Modifier) {
     }
 }
 
+private val SkeletonColor = Color.White.copy(alpha = 0.11f)
+
+/** Denyut pelan yang hanya mengubah transparansi lapisan, tanpa menyusun ulang isinya. */
+@Composable
+private fun Modifier.skeletonPulse(): Modifier {
+    if (rememberReduceMotion()) return this
+    val phase = rememberSteppedPhase(periodMs = 1_600, fps = 20)
+    return graphicsLayer { alpha = 0.4f + 0.6f * pingPong(phase.value) }
+}
+
 /** Kerangka abu-abu berdenyut selama data dimuat. */
 @Composable
 internal fun SkeletonRows(count: Int = 6) {
-    val t = rememberInfiniteTransition(label = "skeleton")
-    val a by t.animateFloat(0.04f, 0.11f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "a")
-    Column(Modifier.testTag("music_loading")) {
+    Column(Modifier.testTag("music_loading").skeletonPulse()) {
         repeat(count) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(50.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = a)))
+                Box(Modifier.size(50.dp).clip(RoundedCornerShape(12.dp)).background(SkeletonColor))
                 Spacer(Modifier.width(12.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Box(Modifier.fillMaxWidth(0.6f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = a)))
-                    Box(Modifier.fillMaxWidth(0.4f).height(10.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = a * 0.8f)))
+                    Box(Modifier.fillMaxWidth(0.6f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(SkeletonColor))
+                    Box(Modifier.fillMaxWidth(0.4f).height(10.dp).clip(RoundedCornerShape(6.dp)).background(SkeletonColor))
                 }
             }
         }
@@ -343,10 +399,8 @@ internal fun SkeletonRows(count: Int = 6) {
 
 @Composable
 internal fun SkeletonCarousel() {
-    val t = rememberInfiniteTransition(label = "skeletonC")
-    val a by t.animateFloat(0.04f, 0.11f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "aC")
-    Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        repeat(3) { Box(Modifier.size(148.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = a))) }
+    Row(Modifier.padding(horizontal = 20.dp).skeletonPulse(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        repeat(3) { Box(Modifier.size(148.dp).clip(RoundedCornerShape(18.dp)).background(SkeletonColor)) }
     }
 }
 

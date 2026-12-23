@@ -21,11 +21,11 @@ object MusicLibraryOps {
 
     fun toggleFavorite(data: MusicLibraryData, track: Track): MusicLibraryData =
         if (isFavorite(data, track.id)) data.copy(favorites = data.favorites.filterNot { it.id == track.id })
-        else data.copy(favorites = listOf(track) + data.favorites)
+        else data.copy(favorites = listOf(track.copy(rank = null)) + data.favorites)
 
-    /** Lagu terbaru di depan, tanpa duplikat, maksimal [max]. */
+    /** Lagu terbaru di depan, tanpa duplikat, maksimal [max]. Peringkat tangga lagu tidak ikut disimpan karena cepat basi. */
     fun addRecent(data: MusicLibraryData, track: Track, max: Int = MAX_RECENT): MusicLibraryData =
-        data.copy(recent = (listOf(track) + data.recent.filterNot { it.id == track.id }).take(max))
+        data.copy(recent = (listOf(track.copy(rank = null)) + data.recent.filterNot { it.id == track.id }).take(max))
 
     fun clearRecent(data: MusicLibraryData): MusicLibraryData = data.copy(recent = emptyList())
 
@@ -60,9 +60,33 @@ object MusicLibraryOps {
             else pl.copy(tracks = pl.tracks.toMutableList().apply { add(to, removeAt(from)) }, updatedAt = now)
         })
 
-    /** Artis yang paling sering muncul di favorit + riwayat (bahan rekomendasi). */
+    private inline fun MusicLibraryData.mapTracks(change: (Track) -> Track): MusicLibraryData = copy(
+        favorites = favorites.map(change),
+        recent = recent.map(change),
+        playlists = playlists.map { it.copy(tracks = it.tracks.map(change)) }
+    )
+
+    /**
+     * Data yang boleh ditulis ke penyimpanan HP. Syarat API Audius: isi (judul, artis, gambar) hanya boleh
+     * disimpan selama sesi, jadi untuk lagu Audius yang ditulis cukup penunjuknya; isinya diambil lagi nanti.
+     */
+    fun forDisk(data: MusicLibraryData): MusicLibraryData = data.mapTracks {
+        if (it.provider == "au") Track(id = it.id, title = "", artist = "", audioKind = AudioKind.STREAM, source = "Audius") else it
+    }
+
+    /** Id lagu yang judulnya belum diambil lagi (lihat [forDisk]). */
+    fun pointers(data: MusicLibraryData): List<String> =
+        (data.favorites + data.recent + data.playlists.flatMap { it.tracks }).filter { it.isPointer }.map { it.id }.distinct()
+
+    fun fill(data: MusicLibraryData, fresh: List<Track>): MusicLibraryData {
+        val byId = fresh.associateBy { it.id }
+        return data.mapTracks { if (it.isPointer) byId[it.id] ?: it else it }
+    }
+
+    /** Artis yang paling sering muncul di favorit + riwayat (bahan rekomendasi). Stasiun radio & Audius tidak dihitung. */
     fun topArtists(data: MusicLibraryData, max: Int = 3): List<String> =
         (data.favorites + data.recent)
+            .filter { it.audioKind == AudioKind.PREVIEW || it.audioKind == AudioKind.FULL }
             .map { it.artist.trim() }
             .filter { it.isNotEmpty() && it != "Artis tidak diketahui" }
             .groupingBy { it }.eachCount()
@@ -91,7 +115,7 @@ class MusicStore internal constructor(private val file: File) {
                 runCatching {
                     file.parentFile?.mkdirs()
                     val tmp = File(file.parentFile, file.name + ".tmp")
-                    tmp.writeText(musicJson.encodeToString(MusicLibraryData.serializer(), _data.value))
+                    tmp.writeText(musicJson.encodeToString(MusicLibraryData.serializer(), MusicLibraryOps.forDisk(_data.value)))
                     if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
                 }
             }

@@ -26,10 +26,19 @@ Aplikasi Android (Kotlin + Jetpack Compose) untuk memantau promo mall, gratis/gi
 - **Tampilan**: tema terang/gelap/otomatis, efek Liquid Glass, dan Pixel Worlds sebagai bonus interaktif.
 - **Gerak (UI tidak statis)**: cincin aurora berputar di avatar chatbot saat AI berpikir, titik "mengetik" bergelombang, jawaban muncul seperti mesin ketik, hitung mundur melingkar saat menunggu AI gratis, perisai "gratis saja" yang bergoyang saat penyedia dinonaktifkan, gelembung chat memantul dari ekornya, dan kartu miring 3D mengikuti jari (`ui/motion/AiFx.kt`, matematika geraknya diuji di `AiFxMathTest`). Kartu muncul berurutan dengan pegas, memantul saat ditekan, bergeser halus saat urutan/filter berubah, skeleton berkilau saat memuat, angka jumlah postingan bergulir, dan transisi tab Tersimpan. Semua efek ada di `ui/motion/MotionKit.kt` dan otomatis mati bila "Hapus animasi" aktif di Android. Detail sentuhan: getar halus saat simpan/bagikan/ubah status, ikon bookmark memantul saat disimpan, angka berlebar tetap (tidak bergeser saat berubah), dan label TalkBack pada kartu.
 - **Mode Ringan Otomatis**: saat aplikasi terukur tersendat di HP (≥20% frame lebih lambat dari 32 ms pada dua pengukuran berturut-turut), blur kaca dan hiasan feed dimatikan sendiri. Hasil ukur hanya disimpan di HP. Bisa dimatikan di Pengaturan (`ui/motion/SmoothnessMonitor.kt`).
-- **Musik (menu ⋯ → Musik)**: pencarian otomatis saat mengetik (tanpa input manual per lagu), Beranda (baru diputar, trending, rekomendasi dari artis favorit/riwayat, genre), Cari, Discover (genre + tangga lagu), Trending, halaman Artis & Album, Koleksi (Favorit, Baru diputar, Playlist, Lagu di HP), Now Playing (sampul besar beranimasi, seek bar gelombang, visualizer, acak/ulang) dan Antrean (lompat, naik/turun, hapus). Latar gelap "liquid glass": permukaan kaca, gradien dinamis dari warna sampul, blur (Android 12+), bottom navigation dengan indikator cair, mini player melayang. Pemutaran tetap lewat `PlaybackService` Media3: jalan di latar belakang, kontrol di notifikasi & layar kunci.
-  - **Sumber legal**: metadata (judul, artis, album, sampul, durasi, genre, tahun) dari **Deezer API** publik, cadangan otomatis **iTunes Search API** + Apple Marketing Tools RSS bila Deezer gagal. Keduanya tanpa API key. Audio online hanya **pratinjau resmi ±30 detik** yang disediakan API tersebut (berlabel "30 dtk", ada tombol buka di sumber); lagu penuh hanya dari file milik pengguna di HP. Tidak ada scraping, unduhan audio, atau pembobolan DRM.
-  - Metadata disimpan di cache (memori + `cacheDir/music-meta`, TTL 1–6 jam, genre 7 hari) dan dipakai saat offline; pencarian memakai pagination. Favorit, playlist, dan riwayat disimpan di `filesDir/music/library.json`. URL pratinjau Deezer yang kedaluwarsa diambil ulang otomatis sekali saat gagal diputar.
-  - Visualizer dan bentuk gelombang seek bar adalah animasi dekoratif (bentuk stabil per lagu), bukan analisis sinyal audio, karena itu butuh izin rekam audio.
+- **Musik** (tombol *Musik* di beranda, atau menu ⋯): Beranda, Cari, Radio, Discover, dan Koleksi (Favorit, Baru diputar, Playlist, Lagu di HP), halaman Artis & Album, serta Antrean. Pemutaran lewat `PlaybackService` Media3: tetap jalan di latar belakang, kontrolnya ada di notifikasi & layar kunci.
+  - **Radio**: ratusan stasiun Indonesia (dangdut & koplo, pop, kenangan, jazz, Islami, rohani, berita, dll.) dan pencarian stasiun sedunia dari **Radio Browser**. Judul lagu yang sedang disiarkan tampil bila stasiunnya mengirimkannya. Hanya siaran `https` yang bisa diputar.
+  - **Lagu penuh gratis**: lagu utuh yang diunggah sendiri oleh musisinya di **Audius**. Nama musisi dan tautan ke lagunya selalu tampil; isinya tidak disimpan ke HP (syarat API Audius).
+  - **Suara tenang**: hujan, ombak, sungai, angin, api unggun, jangkrik, guntur, dan kipas angin. Dihitung langsung oleh aplikasi, jadi tidak butuh internet dan tidak ada berkas suara. Bisa dicampur, dan bisa diputar bersama lagu.
+  - **Lirik** dari **LRCLIB**, berjalan mengikuti lagu bila ada versi bertanda waktu; ketuk baris untuk lompat. Hanya diambil saat panel lirik dibuka dan tidak disimpan ke HP.
+  - **Suara**: equalizer 5 pita + 8 preset, tempo, nada, lewati jeda hening, dan **timer tidur** yang mengecilkan suara pelan-pelan.
+  - **Visualizer** kini mengikuti suara yang benar-benar terdengar (batang, cermin, gelombang, lampu, dan hero menari), dibaca di dalam pemutar tanpa izin mikrofon. Bentuk gelombang di seek bar tetap hiasan.
+  - **Katalog**: judul, artis, album, sampul, dan pratinjau resmi ±30 detik (berlabel "30 dtk") dari **Deezer API** publik, cadangan **iTunes Search API** + Apple Marketing Tools RSS. Semua sumber musik tanpa API key. Tidak ada scraping, unduhan lagu, atau pembobolan DRM.
+  - Metadata Deezer/iTunes disimpan di cache (memori + `cacheDir/music-meta`, TTL 1–6 jam, genre 7 hari) dan dipakai saat offline. Favorit, playlist, dan riwayat disimpan di `filesDir/music/library.json`.
+- **Alat** (tombol *Alat* di beranda, `ui/tools/`):
+  - **Hitung diskon**: diskon bertingkat (50% + 20% = 60%, bukan 70%), batas potongan, voucher, pajak & servis resto, dan patungan. Kalau promonya punya batas potongan, aplikasi memberi tahu belanja paling pas. Hasilnya bisa dibagikan.
+  - **Roda makan**: putar atau sentil rodanya untuk memilih menu sendiri atau promo makan yang masih berlaku, lalu buka promonya atau cari tempat terdekat di aplikasi peta.
+  - **Gosok kejutan**: satu promo acak yang belum habis, ditutup lapisan perak. Bukan undian dan tidak ada hadiah tambahan.
 - **Penyimpanan lokal**: Room + DataStore. Tidak ada backend milik aplikasi ini. Database tidak lagi dihapus saat update skema: setiap perubahan `PromoEntity` wajib disertai migrasi (lihat `AppDatabase.kt`), dan skema diekspor ke `app/schemas/`.
 
 ## Radar Global (berita AI, Linux, GitHub, keamanan & teknologi)
@@ -96,16 +105,18 @@ belakang mereka.
 
 ![Hulk diangkat, dibawa, lalu dijatuhkan ke tombol +](avengers-13/anim/preview/hero_desktop_angkat.gif)
 
+![Serangan, spesial, dan ultimate Captain America, Iron Man, dan Thor di mode terang dan gelap](avengers-13/anim/preview/hero_aksi_baru.gif)
+
 | Kejadian | Reaksi |
 |---|---|
 | Tidak disentuh | Hero berdiri berjalan, berlari, berbalik, berhenti, dan meloncat naik-turun ke tombol. Hero terbang melayang dan sesekali memutari layar. |
-| Tap hero | Tap pertama menyerang, tap berikutnya jurus spesial, dan 5 tap cepat memicu ultimate. 5 tap ke Hulk membuat semua hero ikut menyerang. |
+| Tap hero | Tap pertama menyerang, tap berikutnya jurus spesial, dan 5 tap cepat memicu ultimate. 5 tap ke Hulk membuat semua hero ikut menyerang. 5 tap ke Doctor Strange memutar adegan bersilanya, bergantian dengan ultimate biasanya. |
 | **Tahan hero lalu seret** | Hero terangkat dan mengikuti jari. Saat dilepas, hero terlempar: jatuh kena gravitasi, memantul, lalu mendarat di navigasi bawah, tombol, atau kartu di bawahnya. |
 | **Bawa Black Widow ke kartu promo** | Bidikan pixel muncul di jari. Kalau dilepas di atas kartu, kartunya dipindai lalu detail promonya terbuka. |
 | Pindah tab | Penjaga tab berlari ke ikon tabnya: Semua → Iron Man, Mall → Black Panther, Promo → Black Widow, Makan → Thor, Gratisan → Hulk, AI → Vision, Tersimpan → Captain America |
 | Promo disimpan | Captain America berlari ke ikon Simpan |
 | Item baru masuk setelah sinkronisasi | Vision menyorot; kalau ada 5 item atau lebih, Spider-Man ikut |
-| Sinkronisasi dimulai | Thor menyambar |
+| **Feed di-refresh** (tarik ke bawah atau tombol sinkron) | Doctor Strange memainkan adegan bersilanya, lalu berkata "Aku sudah melihat 19 juta kemungkinan". Kalau ia sedang tidak dipilih di toolbar, ia datang sebentar lalu pergi lagi. Thor menyambar. |
 | Feed digulir cepat | Hero terbang ikut melesat |
 | Sesekali | Duet dua hero, dan ultimate dari **hero hari ini**. Ke-13 hero mendapat giliran dalam 13 hari. |
 | Malam (22.00–05.00), mode hemat daya, atau baterai ≤15% | Hero lebih santai, tanpa duet dan ultimate otomatis. Saat hemat baterai, animasinya 15 fps. |
@@ -124,8 +135,10 @@ Keterangan:
 - **"Hapus animasi" aktif:** gerak awalnya Santai, dan reaksi otomatis mati.
 - **File gambar hero tidak diubah.** Semua piksel berasal dari `assets/atlas/` dan sheet di [`avengers-13/anim/`](avengers-13/anim/README.md), diperbesar dengan kelipatan bulat tanpa penghalusan.
 - **Frame serangan utuh.** Di atlas, badan hero pada 83 frame serangan dan spesial terpotong atau melar. Aplikasi menampilkan versi utuhnya dari `assets/atlas/utuh/`, yang disusun ulang dari sprite asli hero yang sama ([sebelum dan sesudah](avengers-13/anim/preview/frame_utuh.png)).
+- **Serangan baru Captain America, Iron Man, dan Thor.** Serangan, spesial, dan ultimate ketiganya memakai 111 frame dari gambar gerakan pemilik repo (`assets/atlas/aksi/`): perisai terlempar lalu kembali, sinar dan misil Iron Man, kapak dan petir Thor. Efeknya menjangkau jauh, jadi di dekat tepi layar hero berbalik ke sisi yang lapang.
+- **Adegan Doctor Strange.** Ia bersila, mata ketiganya terbuka, tangannya menjadi banyak, dan sihir waktunya berputar: 80 frame dari lembar gerakan pemilik repo ([pratinjau](avengers-13/anim/doctor-strange/out/aksi/doctor_strange_scene.gif)), 6,2 detik. Pada gerak Otomatis adegannya juga tampil sendiri kira-kira tiap 45 detik.
 - **GIF di atas** direkam dari tampilan aplikasi yang dirender di komputer (Robolectric), bukan dari HP.
-- **Kode:** `ui/components/desktop/` (gerak di `DesktopHeroWorld.kt`, gambar di `DesktopHeroStage.kt`, toolbar di `HeroDock.kt`) dan `ui/components/HeroStageInteraction.kt`. Tesnya `DesktopHeroWorldTest`, `HeroStageTouchTest`, dan `DesktopHeroStageUiTest`.
+- **Kode:** `ui/components/desktop/` (gerak di `DesktopHeroWorld.kt`, gambar di `DesktopHeroStage.kt`, toolbar di `HeroDock.kt`) dan `ui/components/HeroStageInteraction.kt`. Tesnya `DesktopHeroWorldTest`, `HeroStageTouchTest`, `HeroSpeechBubbleTest`, dan `DesktopHeroStageUiTest`.
 
 ## Rust
 
@@ -189,7 +202,8 @@ RUN_LIVE_SCRAPER_TESTS=true ./gradlew testDebugUnitTest --tests "id.hpdealfinder
 - Isi dan ketersediaan sumber di luar Threads (Google Berita, katalogpromosi.com) diatur pemiliknya. Selalu cek syarat dan masa berlaku di tautan aslinya.
 - Pertanyaan ke AI Kilo boleh disimpan dan dipakai melatih AI oleh penyedianya. Jangan tulis data pribadi di chat.
 - APK cepat dan debug cocok untuk pemakaian pribadi; belum ditandatangani untuk rilis Play Store.
-- Musik online hanya pratinjau ±30 detik dari Deezer/iTunes; ketersediaan, isi, dan masa berlaku pratinjau diatur penyedia. Proyek ini tidak berafiliasi dengan Deezer atau Apple.
+- Lagu dari Deezer/iTunes hanya pratinjau ±30 detik; ketersediaan, isi, dan masa berlakunya diatur penyedia. Radio, lagu Audius, dan lirik LRCLIB juga layanan pihak luar yang bisa berubah atau berhenti kapan saja. Proyek ini tidak berafiliasi dengan mereka atau dengan stasiun radionya.
+- Radio dan lagu penuh online memakai kuota data selama diputar: siaran 128 kbps menghabiskan sekitar 60 MB per jam.
 - Proyek ini tidak berafiliasi dengan Meta/Threads, Firebase, atau merek yang muncul di konten promo.
 
 ## Dokumentasi

@@ -8,6 +8,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -51,8 +52,11 @@ enum class DesktopMode(val label: String) {
 
 enum class BodyPhase { STAND, WALK, HOP, FLY, HELD, AIR }
 
-/** Cara melangkah satu hero, dalam px sprite: [speed] per detik, [cycle] = jarak satu putaran sheet jalan. */
-data class Gait(val speed: Float, val cycle: Float)
+/**
+ * Cara melangkah satu hero, dalam px sprite: [speed] per detik, [cycle] = jarak satu putaran sheet jalan (dua langkah),
+ * [lift] = tinggi badan terangkat di tengah langkah; hero berat lebih rendah.
+ */
+data class Gait(val speed: Float, val cycle: Float, val lift: Float = 3f)
 
 /** Tubuh satu hero. x,y = titik pijak (hero berdiri) atau pusat badan (hero terbang), dalam px layar. */
 class HeroBody(val flyer: Boolean, val gait: Gait) {
@@ -66,8 +70,35 @@ class HeroBody(val flyer: Boolean, val gait: Gait) {
     var running = false
     var targetX = 0f
 
-    /** Jarak yang sudah ditempuh (px sprite). Frame langkah diambil dari sini, jadi kaki tidak meluncur. */
+    /** Jarak yang sudah ditempuh (px sprite). */
     var walked = 0f
+
+    /**
+     * Langkah yang sedang diambil. [x] bergerak rata, sedangkan gambarnya ([footX]) diam di [stepFrom] selama telapak
+     * menapak dan baru pindah ke [stepTo] saat kakinya terangkat. Telapak di sheet tidak pernah maju-mundur, jadi
+     * hanya dengan cara ini kaki tidak meluncur di lantai.
+     */
+    private var drawX = 0f
+    var lift = 0f
+    var stepFrom = 0f
+    var stepTo = 0f
+    var stepLen = 0f
+    var stepAt = 0f
+    var stepAim = 0f
+
+    /** Banyaknya langkah yang sudah mendarat; genap dan ganjil = kaki yang berbeda. */
+    var steps = 0
+
+    /** Selisih gambar dari [x] (px layar); sisanya dihaluskan bila langkahnya terpotong. */
+    var slip = 0f
+
+    /** Titik pijak tempat gambarnya berdiri. */
+    val footX: Float get() = if (phase == BodyPhase.WALK && stepLen > 0f) drawX else x + slip
+
+    fun drawAt(px: Float) {
+        drawX = px
+        slip = px - x
+    }
     var waitMs = 0f
 
     /** Tombol yang akan dinaiki setelah sampai di titik ancang-ancang. */
@@ -97,6 +128,9 @@ class HeroBody(val flyer: Boolean, val gait: Gait) {
     val routeY = FloatArray(MAX_ROUTE)
     var routeLen = 0
     var routeAt = 0
+
+    /** Ultimate berikutnya memakai adegan panjangnya (hero yang punya), lalu bergantian dengan ultimate biasa. */
+    var sceneNext = true
 
     /** Baru dilempar: melayang bebas dulu sebelum terbang pulang. */
     var glideMs = 0f
@@ -188,12 +222,24 @@ class DesktopHeroWorld(
 
     private var nextUltimateMs = 7_000f
     private var nextLapMs = 5_000f
+    private var nextSceneMs = FIRST_SCENE_MS
     private var nextDuetMs = HeroStageMath.FIRST_DUET_MS.toFloat()
     private var duetCount = 0
     private var duet: HeroStageMath.Duet? = null
     private var duetPartnerAtMs = 0f
     private var duetDeadlineMs = 0f
     private var assembleUntilMs = 0f
+
+    /** Hero yang sedang melihat masa depan karena feed di-refresh; -1 bila tidak ada. */
+    private var seer = -1
+
+    /** Hero yang sedang mengatakan hasilnya (balon ucapan tampil di atasnya); -1 bila tidak ada. */
+    var speaker = -1
+        private set
+    private var speechEndsMs = 0f
+
+    /** Hero tamu: tidak dipilih di toolbar, tampil hanya selama adegan refresh. */
+    private var guest = -1
 
     // ------------------------------------------------------------------ dunia
 
@@ -248,7 +294,9 @@ class DesktopHeroWorld(
 
     /** Hero yang tampil: 0 (sembunyi), 3, 6, atau semua. Hero yang baru dipanggil turun dari atas. */
     fun setRoster(count: Int) {
-        val next = rosterOf(count, states.map { it.def.id })
+        val chosen = rosterOf(count, states.map { it.def.id })
+        if (guest in chosen || chosen.isEmpty()) guest = -1
+        val next = if (guest >= 0) (chosen + guest).sorted() else chosen
         if (next == roster) return
         if (held >= 0 && held !in next) held = -1
         val added = next - roster.toSet()
@@ -283,6 +331,7 @@ class DesktopHeroWorld(
             b.phase = BodyPhase.STAND
             b.ledge = floor.id
             b.x = slotX(n, walkers.size)
+            b.slip = 0f
             b.y = floor.topAt(b.x)
             b.facingLeft = n % 2 == 1
             b.waitMs = 200f + n * 160f
@@ -327,6 +376,7 @@ class DesktopHeroWorld(
             for (i in roster) if (bodies[i].flyer) stepFlyer(i, dt) else stepWalker(i, dt)
         }
         direct()
+        speak()
         for (i in roster) think(i)
     }
 
@@ -351,6 +401,7 @@ class DesktopHeroWorld(
             BodyPhase.AIR -> dropStep(i, dtMs / 1000f)
             BodyPhase.HELD, BodyPhase.FLY -> Unit
         }
+        if (b.phase != BodyPhase.WALK) endStep(b, dtMs / 1000f)
     }
 
     /** Ikut naik-turun bersama pijakannya. Pijakan yang berpindah jauh membuat hero meloncat menyusul atau jatuh. */
@@ -369,14 +420,18 @@ class DesktopHeroWorld(
 
     private fun walkStep(i: Int, l: Ledge, dt: Float) {
         val b = bodies[i]
-        val gap = clampOn(l, b.targetX) - b.x
+        val aim = clampOn(l, b.targetX)
+        val gap = aim - b.x
+        if (b.stepLen <= 0f || abs(aim - b.stepAim) > unit || (gap < 0f) != b.facingLeft) startStep(b, aim)
         val top = b.gait.speed * (if (b.running) RUN else 1f) * unit
         b.vx += (top * sign(gap) - b.vx) * min(1f, dt * 10f)
         val move = b.vx * dt
         if (abs(gap) <= max(abs(move), 0.4f * unit)) {
+            val at = b.footX
             b.x += gap
             b.y = l.topAt(b.x)
             b.walked += abs(gap) / unit
+            b.drawAt(at)
             arrive(i)
             return
         }
@@ -384,6 +439,44 @@ class DesktopHeroWorld(
         b.x += move
         b.y = l.topAt(b.x)
         b.walked += abs(move) / unit
+        b.stepAt += (if (b.facingLeft) -move else move) / unit
+        if (b.stepAt >= b.stepLen) {
+            b.steps++
+            b.drawAt(b.stepTo)
+            startStep(b, aim)
+        }
+        val f = airborne(b)
+        b.drawAt(b.stepFrom + (b.stepTo - b.stepFrom) * f)
+        b.lift = 4f * f * (1f - f) * b.gait.lift * (if (b.running) RUN_LIFT else 1f) * min(1f, b.stepLen * 2f / b.gait.cycle)
+    }
+
+    /** Langkah baru dari tempat gambarnya sekarang. Sisa jarak dibagi rata, jadi langkah terakhir mendarat tepat di tujuan. */
+    private fun startStep(b: HeroBody, aim: Float) {
+        val from = b.footX
+        val left = abs(aim - b.x) / unit
+        val ideal = b.gait.cycle / 2f * (if (b.running) RUN_STRIDE else 1f)
+        b.facingLeft = aim < b.x
+        b.stepLen = left / max(1, (left / ideal).roundToInt())
+        b.stepAt = 0f
+        b.stepAim = aim
+        b.stepFrom = from
+        b.stepTo = b.x + (if (b.facingLeft) -b.stepLen else b.stepLen) * unit
+        b.drawAt(from)
+    }
+
+    /** Berhenti melangkah: gambar kembali ke titik pijaknya; sisa langkah yang terpotong dihaluskan sebentar. */
+    private fun endStep(b: HeroBody, dt: Float) {
+        b.stepLen = 0f
+        b.stepAt = 0f
+        b.lift = 0f
+        b.slip = if (b.phase == BodyPhase.STAND && abs(b.slip) >= 0.5f) b.slip * max(0f, 1f - dt * 14f) else 0f
+    }
+
+    /** 0 selama telapak menapak, lalu 0..1 selama kakinya terangkat. */
+    private fun airborne(b: HeroBody): Float {
+        if (b.stepLen <= 0f) return 0f
+        val plant = if (b.running) RUN_PLANT else PLANT
+        return (((b.stepAt / b.stepLen).coerceIn(0f, 1f) - plant) / (1f - plant)).coerceAtLeast(0f)
     }
 
     private fun arrive(i: Int) {
@@ -659,6 +752,9 @@ class DesktopHeroWorld(
         if (mode == DesktopMode.AUTO && !quiet && nowMs >= nextLapMs && roster.none { bodies[it].flyer && bodies[it].running }) {
             nextLapMs = nowMs + LAP_GAP_MS * (0.8f + 0.5f * rnd.nextFloat())
             lap(i)
+        } else if (mode == DesktopMode.AUTO && !quiet && nowMs >= nextSceneMs && states[i].def.scene != null) {
+            bodies[i].sceneNext = true
+            act(i, AnimType.ULTIMATE)
         } else if (r < 0.76f || mode == DesktopMode.WALK) {
             flyTo(i, freeSkyX(i), laneTop + (laneBottom - laneTop) * rnd.nextFloat())
         } else {
@@ -757,8 +853,9 @@ class DesktopHeroWorld(
     /**
      * Mainkan satu aksi atlas di tempat hero berada sekarang. MOVEMENT = benar-benar bergerak:
      * hero terbang keliling layar, hero berdiri meloncat di tempat.
+     * [aim] = boleh berbalik supaya aksi yang menjangkau jauh tidak keluar layar.
      */
-    fun act(i: Int, type: AnimType) {
+    fun act(i: Int, type: AnimType, aim: Boolean = true) {
         if (i !in roster || i == held) return
         val b = bodies[i]
         if (b.phase == BodyPhase.HOP || b.phase == BodyPhase.AIR) return
@@ -770,8 +867,24 @@ class DesktopHeroWorld(
             if (b.flyer) lap(i) else startHop(i, b.ledge)
             return
         }
-        states[i].play(type, force = true)
+        if (type == AnimType.ULTIMATE && b.sceneNext && states[i].playScene()) {
+            b.sceneNext = false
+            nextSceneMs = nowMs + SCENE_GAP_MS
+        } else {
+            states[i].play(type, force = true)
+            if (type == AnimType.ULTIMATE) b.sceneNext = true
+        }
+        if (aim) faceOpenSide(i)
         onAct(i, type)
+    }
+
+    /** Aksi dengan sheet sendiri menjangkau jauh ke depan: hero dekat tepi layar menghadap ke sisi yang lapang. */
+    private fun faceOpenSide(i: Int) {
+        val anim = states[i].current
+        if (anim.atlasKey == states[i].def.idle.atlasKey) return
+        val b = bodies[i]
+        val ahead = if (b.facingLeft) b.x else width - b.x
+        if (ahead < (anim.frameWidth - anim.pivotX) * unit && ahead < width / 2f) b.facingLeft = !b.facingLeft
     }
 
     // ------------------------------------------------------------------ sutradara: ultimate, duet, kumpul
@@ -781,7 +894,7 @@ class DesktopHeroWorld(
     /** Bebas diperintah: tampil, tidak dipegang, tidak sedang beraksi, dan tidak di udara. */
     private fun ready(i: Int): Boolean {
         val phase = bodies[i].phase
-        return i in roster && i != held && !busy(i) && bodies[i].glideMs <= 0f &&
+        return i in roster && i != held && i != seer && !busy(i) && bodies[i].glideMs <= 0f &&
             (phase == BodyPhase.STAND || phase == BodyPhase.WALK || phase == BodyPhase.FLY)
     }
 
@@ -824,7 +937,7 @@ class DesktopHeroWorld(
         duet = d
         duetPartnerAtMs = -1f
         duetDeadlineMs = nowMs + 5_000f
-        val gap = DUET_GAP * unit
+        val gap = d.gap * unit
         val low = restLeft + gap
         val mid = ((a.x + b.x) / 2f).coerceIn(low, max(low, restRight - gap))
         val side = if (a.x <= b.x) -1f else 1f
@@ -846,10 +959,10 @@ class DesktopHeroWorld(
             if (nowMs <= duetDeadlineMs && !(settled(lead) && settled(partner))) return
             a.facingLeft = b.x < a.x
             b.facingLeft = a.x < b.x
-            act(lead, d.leadAnim)
+            act(lead, d.leadAnim, aim = false)
             duetPartnerAtMs = nowMs + d.delayMs
         } else if (nowMs >= duetPartnerAtMs) {
-            act(partner, d.partnerAnim)
+            act(partner, d.partnerAnim, aim = false)
             duet = null
         }
     }
@@ -893,6 +1006,61 @@ class DesktopHeroWorld(
         if (mode == DesktopMode.REST) act(who, type) else goTo(who, x, type)
     }
 
+    /**
+     * Feed di-refresh: hero yang punya adegan panjang (Doctor Strange) memainkannya di tempat, lalu mengatakan apa yang
+     * dilihatnya ([speaker]). Kalau tidak dipilih di toolbar, ia datang sebagai tamu dan pergi lagi setelah selesai.
+     */
+    fun foresee() {
+        val i = states.indexOfFirst { it.def.scene != null }
+        if (!placed || i < 0 || roster.isEmpty() || i == held || assembleUntilMs > 0f) return
+        val b = bodies[i]
+        if (i !in roster) {
+            guest = i
+            roster = (roster + i).sorted()
+            b.halt()
+            b.phase = BodyPhase.FLY
+            b.x = freeSkyX(i)
+            b.y = (laneTop + laneBottom) / 2f
+        }
+        if (inDuet(i)) duet = null
+        b.glideMs = 0f
+        if (states[i].current !== states[i].def.scene) {
+            b.sceneNext = true
+            act(i, AnimType.ULTIMATE)
+        }
+        // Tetap di tempat sampai selesai bicara.
+        b.waitMs = SPEECH_MS + 400f
+        seer = i
+        speaker = -1
+        speechEndsMs = 0f
+    }
+
+    /** Bicara begitu sihir waktunya mereda, sampai sebentar setelah adegannya selesai. Diganggu = berhenti bicara. */
+    private fun speak() {
+        val i = seer
+        if (i >= 0) {
+            val inScene = states[i].current === states[i].def.scene
+            when {
+                i !in roster || i == held || bodies[i].routing || (busy(i) && !inScene) -> hush()
+                inScene -> if (states[i].frameIndex >= SPEECH_FRAME) {
+                    speaker = i
+                    speechEndsMs = nowMs + SPEECH_MS
+                }
+                nowMs >= speechEndsMs -> hush()
+            }
+        }
+        if (guest >= 0 && seer < 0 && guest != held && !busy(guest)) {
+            onAct(guest, AnimType.SPECIAL)
+            roster = roster - guest
+            guest = -1
+        }
+    }
+
+    private fun hush() {
+        seer = -1
+        speaker = -1
+    }
+
     /** Feed dilempar: hero terbang ikut melesat ke atas lalu kembali; hero di kartu jatuh sendiri. */
     fun swoop() {
         if (!placed || mode == DesktopMode.REST) return
@@ -922,11 +1090,12 @@ class DesktopHeroWorld(
         return -1
     }
 
-    /** Terbang di belakang, lalu yang di tombol/kartu, lalu yang di lantai, dan yang dipegang paling depan. */
+    /** Terbang di belakang, lalu yang di tombol/kartu, yang di lantai, yang sedang melihat masa depan, dan yang dipegang. */
     fun drawOrder(): List<Int> = roster.sortedBy { i ->
         val b = bodies[i]
         when {
-            i == held -> 3
+            i == held -> 4
+            i == seer -> 3
             b.flyer -> 0
             b.ledge != floor.id -> 1
             else -> 2
@@ -973,14 +1142,18 @@ class DesktopHeroWorld(
 
     // ------------------------------------------------------------------ tampilan
 
-    /** Frame sheet jalan dari jarak yang sudah ditempuh. */
+    /** Frame sheet jalan untuk langkah sekarang: menapak, mendorong, terangkat, turun; kaki kiri dan kanan bergantian. */
     fun walkFrame(i: Int, frames: Int): Int {
         val b = bodies[i]
-        return (b.walked / b.gait.cycle * frames).toInt().mod(frames)
+        val f = airborne(b)
+        val pose = when {
+            f > 0.72f -> 3
+            f > 0f -> 2
+            b.stepAt > b.stepLen * PUSH -> 1
+            else -> 0
+        }
+        return (if (frames >= 8) STRIP_POSES else ROW_POSES)[b.steps % 2 * 4 + pose]
     }
-
-    /** Fase langkah 0..1 dalam satu putaran sheet jalan. */
-    fun stride(i: Int): Float = (bodies[i].walked / bodies[i].gait.cycle).mod(1f)
 
     /** Naik-turun halus hero terbang (px layar). */
     fun bob(i: Int): Float {
@@ -1005,6 +1178,19 @@ class DesktopHeroWorld(
         /** Jarak pusat hero terbang dari tepi layar, supaya sayap dan jaringnya tidak terpotong. */
         const val FLY_EDGE = 32f
         const val RUN = 2.3f
+
+        /** Lari: langkah lebih panjang, lebih tinggi, dan menapak lebih singkat. */
+        const val RUN_STRIDE = 1.6f
+        const val RUN_LIFT = 1.5f
+        const val RUN_PLANT = 0.24f
+
+        /** Bagian langkah saat telapak menapak, dan saat tumit mulai mendorong. */
+        const val PLANT = 0.4f
+        const val PUSH = 0.16f
+
+        /** Urutan frame dua langkah: strip jalan 8 frame, dan baris MOVEMENT atlas (frame 1 dan 4 = menapak). */
+        private val STRIP_POSES = intArrayOf(0, 1, 2, 3, 4, 5, 6, 7)
+        private val ROW_POSES = intArrayOf(1, 1, 2, 3, 4, 4, 5, 0)
         const val GRAVITY = 1_150f
         const val MAX_THROW = 900f
         const val TUMBLE_SPEED = 300f
@@ -1016,7 +1202,6 @@ class DesktopHeroWorld(
         /** Selisih tinggi terbesar yang bisa diloncati sekali jalan. */
         const val MAX_CLIMB = 84f
         const val TAKEOFF = 38f
-        const val DUET_GAP = 21f
         const val LANE_LOW = 84f
         const val LANE_HIGH = 150f
         const val SWOOP = 150f
@@ -1024,12 +1209,20 @@ class DesktopHeroWorld(
         const val LAND_POSE_MS = 900f
         const val ULTIMATE_GAP_MS = 12_000f
         const val LAP_GAP_MS = 26_000f
+
+        /** Adegan panjang tampil sendiri: pertama kali tidak lama setelah aplikasi dibuka, lalu sesekali. */
+        const val FIRST_SCENE_MS = 9_000f
+        const val SCENE_GAP_MS = 45_000f
+
+        /** Frame adegan saat sihir waktunya mereda dan hero mulai bicara, dan lama balonnya tampil setelah adegan. */
+        const val SPEECH_FRAME = 58
+        const val SPEECH_MS = 2_800f
         private val LANES = floatArrayOf(0.15f, 0.9f, 0.4f, 1f, 0f)
 
         private fun gaitOf(id: Int): Gait = when (id) {
-            HeroStageMath.ID_HULK -> Gait(speed = 24f, cycle = 30f)
-            HeroStageMath.ID_THOR -> Gait(speed = 22f, cycle = 24f)
-            HeroStageMath.ID_BLACK_PANTHER -> Gait(speed = 34f, cycle = 27f)
+            HeroStageMath.ID_HULK -> Gait(speed = 24f, cycle = 30f, lift = 2f)
+            HeroStageMath.ID_THOR -> Gait(speed = 22f, cycle = 24f, lift = 2f)
+            HeroStageMath.ID_BLACK_PANTHER -> Gait(speed = 34f, cycle = 27f, lift = 2f)
             HeroStageMath.ID_HAWKEYE -> Gait(speed = 28f, cycle = 25f)
             HeroStageMath.ID_BLACK_WIDOW -> Gait(speed = 30f, cycle = 24f)
             HeroStageMath.ID_SPIDER_MAN -> Gait(speed = 56f, cycle = 30f)

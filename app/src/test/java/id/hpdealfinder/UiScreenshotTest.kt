@@ -309,6 +309,7 @@ class UiScreenshotTest {
             QuickAction("Swipe", MhIcons.LocalFireDepartmentFilled, CategoryStyles.Promo, "q1") {},
             QuickAction("Kalender", MhIcons.CalendarMonth, CategoryStyles.Gratis, "d") {},
                     QuickAction("Musik", MhIcons.MusicNote, CategoryStyles.Ai, "q2") {},
+                    QuickAction("Alat", id.hpdealfinder.ui.tools.ToolIcons.Calculator, CategoryStyles.Makan, "q6") {},
             QuickAction("Radar", MhIcons.Public, CategoryStyles.Mall, "q3") {},
             QuickAction("Pixel", MhIcons.AutoAwesome, CategoryStyles.Saved, "q5") {}
         )

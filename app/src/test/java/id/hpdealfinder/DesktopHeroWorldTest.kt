@@ -99,19 +99,46 @@ class DesktopHeroWorldTest {
         assertTrue("langkah terukur: $steps", steps > 2_000)
     }
 
+    /** Telapak di sheet jalan tidak pernah maju-mundur, jadi gambarnya harus diam total selama telapak menapak. */
     @Test
-    fun walkFramesFollowTheDistanceSoFeetDoNotSlide() {
+    fun feetNeverSlideBecauseTheBodyOnlyMovesWhileAFootIsUp() {
         val world = world()
         world.mode = DesktopMode.WALK
-        val i = idx(HeroStageMath.ID_CAPTAIN_AMERICA)
-        val cycle = world.bodies[i].gait.cycle
-        val seen = mutableSetOf<Int>()
-        world.run(20_000) {
-            val f = world.walkFrame(i, 8)
-            assertEquals((world.bodies[i].walked / cycle * 8).toInt() % 8, f)
-            seen += f
+        val drawn = FloatArray(13)
+        val steps = IntArray(13)
+        val planted = BooleanArray(13)
+        val walking = BooleanArray(13)
+        val frames = walkers.associateWith { mutableSetOf<Int>() }
+        var still = 0
+        var moved = 0
+        // 16 ms = satu sub-langkah dunia, jadi tidak ada pendaratan yang terlewat di antara dua pemeriksaan.
+        world.run(120_000, step = 16) {
+            for (i in walkers) {
+                val b = world.bodies[i]
+                val name = world.states[i].def.name
+                val walks = b.phase == BodyPhase.WALK
+                val down = walks && b.lift == 0f
+                if (down && planted[i] && b.steps == steps[i]) {
+                    still++
+                    assertEquals("$name meluncur saat menapak", drawn[i], b.footX, 0f)
+                }
+                if (walks && b.footX != drawn[i] && walking[i] && b.steps == steps[i]) {
+                    moved++
+                    assertTrue("$name pindah tanpa mengangkat kaki", b.lift > 0f)
+                }
+                if (walks) {
+                    frames.getValue(i) += world.walkFrame(i, 8)
+                    assertTrue("$name tertinggal dari posisinya", abs(b.footX - b.x) <= b.gait.cycle * u)
+                }
+                if (walking[i] && b.phase == BodyPhase.STAND) assertEquals("$name berhenti tepat di tujuan", b.x, b.footX, 2f * u)
+                drawn[i] = b.footX
+                steps[i] = b.steps
+                planted[i] = down
+                walking[i] = walks
+            }
         }
-        assertEquals("semua frame sheet jalan terpakai", 8, seen.size)
+        assertTrue("menapak: $still, melangkah: $moved", still > 2_000 && moved > 2_000)
+        for ((i, seen) in frames) assertEquals("${world.states[i].def.name}: semua frame jalan terpakai", 8, seen.size)
     }
 
     @Test
@@ -267,13 +294,14 @@ class DesktopHeroWorldTest {
     @Test
     fun duetHeroesMeetFaceToFace() {
         val world = world()
+        val gap = HeroStageMath.DUETS.first().gap
         var met = false
         world.run(16_000) {
             val cap = world.bodies[idx(HeroStageMath.ID_CAPTAIN_AMERICA)]
             val thor = world.bodies[idx(HeroStageMath.ID_THOR)]
             if (world.states[idx(HeroStageMath.ID_CAPTAIN_AMERICA)].current.type == AnimType.ATTACK &&
                 world.states[idx(HeroStageMath.ID_THOR)].current.type == AnimType.SPECIAL &&
-                abs(abs(cap.x - thor.x) - 2 * DesktopHeroWorld.DUET_GAP * u) < 6f * u
+                abs(abs(cap.x - thor.x) - 2 * gap * u) < 6f * u
             ) {
                 met = true
                 assertEquals(thor.x < cap.x, cap.facingLeft)
@@ -281,6 +309,28 @@ class DesktopHeroWorldTest {
             }
         }
         assertTrue("duet Cap & Thor berhadapan", met)
+    }
+
+    /** Lemparan perisai menjangkau 82 px sprite ke depan: di dekat tepi layar Cap berbalik supaya tetap terlihat. */
+    @Test
+    fun farReachingAttacksFaceTheOpenSideOfTheScreen() {
+        val world = world()
+        val cap = idx(HeroStageMath.ID_CAPTAIN_AMERICA)
+        val hulk = idx(HeroStageMath.ID_HULK)
+        fun attackFrom(i: Int, x: Float, facingLeft: Boolean): Boolean {
+            val b = world.bodies[i]
+            b.halt()
+            b.phase = BodyPhase.STAND
+            b.x = x
+            b.facingLeft = facingLeft
+            world.act(i, AnimType.ATTACK)
+            return b.facingLeft
+        }
+        assertTrue("dekat tepi kanan: berbalik ke kiri", attackFrom(cap, w - dp(30f), facingLeft = false))
+        assertFalse("dekat tepi kiri: berbalik ke kanan", attackFrom(cap, dp(30f), facingLeft = true))
+        assertFalse("cukup ruang: arah tetap", attackFrom(cap, w / 2f, facingLeft = false))
+        assertTrue("cukup ruang: arah tetap", attackFrom(cap, w / 2f, facingLeft = true))
+        assertFalse("serangan pendek tidak perlu berbalik", attackFrom(hulk, w - dp(30f), facingLeft = false))
     }
 
     @Test
@@ -292,6 +342,132 @@ class DesktopHeroWorldTest {
         world.run(6_500)
         assertEquals("semua hero beraksi", 13, acts.map { it.first }.toSet().size)
         assertTrue("hero hari ini mengeluarkan ultimate", acts.any { it == 7 to AnimType.ULTIMATE })
+    }
+
+    @Test
+    fun doctorStrangeTakesTurnsBetweenHisSceneAndHisUltimate() {
+        val world = world().apply { mode = DesktopMode.REST }
+        val i = idx(HeroStageMath.ID_DOCTOR_STRANGE)
+        val state = world.states[i]
+        repeat(2) {
+            world.act(i, AnimType.ULTIMATE)
+            assertEquals(state.def.scene, state.current)
+            val x = world.bodies[i].x
+            world.run(5_500)
+            assertEquals("adegannya tidak terpotong", state.def.scene, state.current)
+            assertEquals("diam di tempat selama adegan", x, world.bodies[i].x, u)
+            world.run(1_500)
+            assertEquals(AnimType.IDLE, state.current.type)
+            world.act(i, AnimType.ULTIMATE)
+            assertEquals(state.def.animations[AnimType.ULTIMATE], state.current)
+            world.run(3_000)
+        }
+        // Hero lain tidak berubah.
+        world.act(idx(HeroStageMath.ID_THOR), AnimType.ULTIMATE)
+        assertEquals(AnimType.ULTIMATE, world.states[idx(HeroStageMath.ID_THOR)].current.type)
+    }
+
+    @Test
+    fun doctorStrangeShowsHisSceneByHimselfNowAndThen() {
+        val world = world()
+        val state = world.states[idx(HeroStageMath.ID_DOCTOR_STRANGE)]
+        var started = 0
+        var finished = 0
+        var playing = false
+        world.run(180_000) {
+            val now = state.current == state.def.scene
+            if (now && !playing) started++
+            if (!now && playing && state.current.type == AnimType.IDLE) finished++
+            playing = now
+        }
+        assertTrue("tampil $started kali dalam 3 menit", started in 3..5)
+        assertTrue("$finished dari $started selesai", finished >= started - 1)
+        world.quiet = true
+        world.run(60_000) { if (world.nowMs > 190_000f) assertNotEquals(state.def.scene, state.current) }
+    }
+
+    @Test
+    fun refreshingTheFeedMakesDoctorStrangeLookAheadThenSaysWhatHeSaw() {
+        for (mode in listOf(DesktopMode.AUTO, DesktopMode.REST)) {
+            val world = world().apply { this.mode = mode }
+            val i = idx(HeroStageMath.ID_DOCTOR_STRANGE)
+            val state = world.states[i]
+            val b = world.bodies[i]
+            world.run(3_000)
+            world.foresee()
+            assertEquals("langsung mulai", state.def.scene, state.current)
+            assertEquals("tidak tertutup hero lain", i, world.drawOrder().last())
+            val (x, y) = b.x to b.y
+            var t = 0
+            var from = -1
+            var until = -1
+            var sceneEnd = -1
+            world.run(12_000) {
+                t += 33
+                if (world.speaker == i) {
+                    if (from < 0) from = t
+                    until = t
+                    assertEquals("$mode diam selama bicara", x, b.x, u)
+                    assertEquals("$mode diam selama bicara", y, b.y, u)
+                }
+                if (sceneEnd < 0 && state.current != state.def.scene) sceneEnd = t
+            }
+            assertTrue("$mode mulai bicara di $from ms", from in 3_800..4_400)
+            assertTrue("$mode adegan selesai di $sceneEnd ms", sceneEnd in 6_000..6_600)
+            assertTrue("$mode bicara sampai $until ms", until - sceneEnd in 2_500..3_100)
+            assertEquals(-1, world.speaker)
+        }
+    }
+
+    @Test
+    fun touchingDoctorStrangeWhileHeLooksAheadStopsHisSpeech() {
+        val i = idx(HeroStageMath.ID_DOCTOR_STRANGE)
+        val tapped = world()
+        tapped.run(2_000)
+        tapped.foresee()
+        tapped.run(1_500)
+        tapped.act(i, AnimType.ATTACK)
+        tapped.run(6_000) { assertEquals(-1, tapped.speaker) }
+
+        val carried = world()
+        carried.run(2_000)
+        carried.foresee()
+        carried.run(5_000)
+        assertEquals(i, carried.speaker)
+        assertTrue(carried.pickUp(i))
+        carried.run(100)
+        assertEquals("diangkat saat bicara", -1, carried.speaker)
+        carried.release(0f, 0f)
+        carried.run(20_000)
+        assertTrue(i in carried.roster)
+    }
+
+    @Test
+    fun doctorStrangeVisitsForTheRefreshWhenHeWasNotChosen() {
+        val i = idx(HeroStageMath.ID_DOCTOR_STRANGE)
+        for (count in listOf(3, 6)) {
+            val world = world(count)
+            val chosen = world.roster
+            assertFalse(i in chosen)
+            world.run(3_000)
+            world.foresee()
+            var spoke = false
+            world.run(8_000) {
+                world.setRoster(count) // dipanggil lagi setiap kali layar disusun ulang
+                assertTrue("tampil selama adegannya", i in world.roster)
+                val b = world.bodies[i]
+                assertTrue("di layar: ${b.x},${b.y}", b.x in 0f..w && b.y in dp(120f)..bar.top)
+                spoke = spoke || world.speaker == i
+            }
+            assertTrue(spoke)
+            world.run(3_000)
+            assertEquals("pergi lagi", chosen, world.roster)
+        }
+        // Hero disembunyikan: tidak ada yang datang.
+        val hidden = world(0)
+        hidden.foresee()
+        hidden.run(3_000)
+        assertEquals(emptyList<Int>(), hidden.roster)
     }
 
     @Test
