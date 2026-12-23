@@ -96,7 +96,7 @@ belakang mereka.
 | Kejadian | Reaksi |
 |---|---|
 | Tidak disentuh | Hero berdiri berjalan, berlari, berbalik, berhenti, dan meloncat naik-turun ke tombol. Hero terbang melayang dan sesekali memutari layar. |
-| Tap hero | Tap pertama menyerang, tap berikutnya jurus spesial, dan 5 tap cepat memicu ultimate. 5 tap ke Hulk membuat semua hero ikut menyerang. |
+| Tap hero | Tap pertama menyerang, tap berikutnya jurus spesial, dan 5 tap cepat memicu ultimate. 5 tap ke Hulk membuat semua hero ikut menyerang. 5 tap ke Doctor Strange memutar adegan bersilanya, bergantian dengan ultimate biasanya. |
 | **Tahan hero lalu seret** | Hero terangkat dan mengikuti jari. Saat dilepas, hero terlempar: jatuh kena gravitasi, memantul, lalu mendarat di navigasi bawah, tombol, atau kartu di bawahnya. |
 | **Bawa Black Widow ke kartu promo** | Bidikan pixel muncul di jari. Kalau dilepas di atas kartu, kartunya dipindai lalu detail promonya terbuka. |
 | Pindah tab | Penjaga tab berlari ke ikon tabnya: Semua → Iron Man, Mall → Black Panther, Promo → Black Widow, Makan → Thor, Gratisan → Hulk, AI → Vision, Tersimpan → Captain America |
@@ -122,6 +122,7 @@ Keterangan:
 - **File gambar hero tidak diubah.** Semua piksel berasal dari `assets/atlas/` dan sheet di [`avengers-13/anim/`](avengers-13/anim/README.md), diperbesar dengan kelipatan bulat tanpa penghalusan.
 - **Frame serangan utuh.** Di atlas, badan hero pada 83 frame serangan dan spesial terpotong atau melar. Aplikasi menampilkan versi utuhnya dari `assets/atlas/utuh/`, yang disusun ulang dari sprite asli hero yang sama ([sebelum dan sesudah](avengers-13/anim/preview/frame_utuh.png)).
 - **Serangan baru Captain America, Iron Man, dan Thor.** Serangan, spesial, dan ultimate ketiganya memakai 111 frame dari gambar gerakan pemilik repo (`assets/atlas/aksi/`): perisai terlempar lalu kembali, sinar dan misil Iron Man, kapak dan petir Thor. Efeknya menjangkau jauh, jadi di dekat tepi layar hero berbalik ke sisi yang lapang.
+- **Adegan Doctor Strange.** Ia bersila, mata ketiganya terbuka, tangannya menjadi banyak, dan sihir waktunya berputar: 80 frame dari lembar gerakan pemilik repo ([pratinjau](avengers-13/anim/doctor-strange/out/aksi/doctor_strange_scene.gif)), 6,2 detik. Pada gerak Otomatis adegannya juga tampil sendiri kira-kira tiap 45 detik.
 - **GIF di atas** direkam dari tampilan aplikasi yang dirender di komputer (Robolectric), bukan dari HP.
 - **Kode:** `ui/components/desktop/` (gerak di `DesktopHeroWorld.kt`, gambar di `DesktopHeroStage.kt`, toolbar di `HeroDock.kt`) dan `ui/components/HeroStageInteraction.kt`. Tesnya `DesktopHeroWorldTest`, `HeroStageTouchTest`, dan `DesktopHeroStageUiTest`.
 

@@ -49,7 +49,8 @@ object AtlasLoader {
     ): List<String> {
         val problems = mutableListOf<String>()
         for (def in characters) {
-            for ((type, anim) in def.animations) {
+            for (anim in def.everyAnimation) {
+                val type = anim.type
                 val atlas = atlases[anim.atlasKey]
                 if (atlas == null) {
                     problems += "${def.name}/$type: atlas '${anim.atlasKey}' tidak ada"

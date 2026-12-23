@@ -26,6 +26,10 @@ sesuai pose asli, dan tidak ada warna RGB baru.
 | Iron Man | ![](iron-man/out/aksi/iron_man_attack.gif) | ![](iron-man/out/aksi/iron_man_special.gif) | ![](iron-man/out/aksi/iron_man_ultimate.gif) |
 | Thor | ![](thor/out/aksi/thor_attack.gif) | ![](thor/out/aksi/thor_special.gif) | ![](thor/out/aksi/thor_ultimate.gif) |
 
+**Adegan Doctor Strange** (80 frame dari lembar gerakan pemilik repo, latar hitamnya sudah bening):
+
+![](doctor-strange/out/aksi/doctor_strange_scene.gif)
+
 **Hero berjalan di atas ikon aplikasi** (tampilan aplikasi yang dirender di komputer; lihat [README utama](../../README.md#hero-berjalan-di-atas-ikon-aplikasi)):
 
 ![Hero berjalan di atas navigasi bawah](preview/hero_desktop_jalan.gif)
@@ -49,6 +53,7 @@ sesuai pose asli, dan tidak ada warna RGB baru.
 | attack | captain-america, iron-man, thor | 9, 8, 9 | 850 ms, sekali main |
 | special | captain-america, iron-man, thor | 12, 12, 12 | 1,1–1,35 detik, sekali main |
 | ultimate | captain-america, iron-man, thor | 16, 16, 17 | 1,55–1,85 detik, sekali main |
+| scene | doctor-strange | 80 | 6,2 detik, sekali main |
 
 **`iron-man-standing` (Tony berdiri) adalah pose baru**, karena sprite Iron Man asli berpose mendarat. Isinya
 digabung dari pixel yang sudah ada (lihat `iron-man-standing/make_stand.py`):
@@ -64,7 +69,7 @@ Isi folder setiap karakter:
   - `<nama>_idle.json`: ukuran frame, posisi x/y/w/h, ms, dan loop
   - `frames/idle_NN.png` (1x) dan `idle_NN_4x.png`
   - `<nama>_idle.gif`: pratinjau, warnanya dikompres
-- `out/aksi/` (khusus captain-america, iron-man, thor), per aksi `attack`, `special`, `ultimate`:
+- `out/aksi/` (khusus captain-america, iron-man, thor: `attack`, `special`, `ultimate`; doctor-strange: `scene`), per aksi:
   - `<nama>_<aksi>_sheet_1x.png` dan `_4x.png`: sprite sheet transparan, 6 kolom
   - `<nama>_<aksi>.json`: ukuran dan posisi frame, titik pijak (`foot_x`, `foot_y`), dan urutan main dengan lama tahan tiap frame (`play`)
   - `<nama>_<aksi>.gif`: pratinjau
@@ -104,6 +109,12 @@ Tampilkan dengan filter **nearest-neighbor / Point**, tanpa smoothing.
   - Latar abu-abu dan label nomor frame dibuang. Ujung sinar yang terpotong tepi gambar dibulatkan.
   - Tidak ada pose tambahan di antara frame. Yang diatur hanya lama tahan tiap frame: ancang-ancang lebih lama, benturan ditahan sebentar.
   - Aplikasi memakai salinannya di `app/src/main/assets/atlas/aksi/`; urutan mainnya di `pixelengine/data/HeroActionSheets.kt`.
+- **scene Doctor Strange** (`out/aksi/doctor_strange_scene*`):
+  - Asalnya satu gambar JPG berisi 80 pose berlatar hitam (10 kolom, 8 baris) yang dikirim pemilik repo. Semua pose dipakai dengan urutan yang sama; tidak ada pose tambahan.
+  - Pose pertamanya sama dengan sprite diam di atlas, jadi ukuran piksel aslinya dicari dengan mencocokkan keduanya. Hasilnya 1 piksel sheet = 1 piksel sprite aplikasi, dan ukuran badannya tidak berubah saat adegan mulai.
+  - Latar hitam dibuat bening. Lingkaran emas dan sihir hijau menjadi cahaya tembus pandang, sehingga cocok di mode terang dan gelap.
+  - Derau JPG diredam per piksel sepanjang waktu supaya pose yang diam tidak berkedip.
+  - Pada frame 1–14 ujung jubahnya terpotong batas sel gambar. Ujungnya diambil dari sprite diam di atlas, yang jubahnya sama persis.
 
 ## Aset aplikasi (Mode Swipe)
 

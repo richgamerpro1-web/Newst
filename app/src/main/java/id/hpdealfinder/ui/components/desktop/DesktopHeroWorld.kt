@@ -129,6 +129,9 @@ class HeroBody(val flyer: Boolean, val gait: Gait) {
     var routeLen = 0
     var routeAt = 0
 
+    /** Ultimate berikutnya memakai adegan panjangnya (hero yang punya), lalu bergantian dengan ultimate biasa. */
+    var sceneNext = true
+
     /** Baru dilempar: melayang bebas dulu sebelum terbang pulang. */
     var glideMs = 0f
 
@@ -219,6 +222,7 @@ class DesktopHeroWorld(
 
     private var nextUltimateMs = 7_000f
     private var nextLapMs = 5_000f
+    private var nextSceneMs = FIRST_SCENE_MS
     private var nextDuetMs = HeroStageMath.FIRST_DUET_MS.toFloat()
     private var duetCount = 0
     private var duet: HeroStageMath.Duet? = null
@@ -734,6 +738,9 @@ class DesktopHeroWorld(
         if (mode == DesktopMode.AUTO && !quiet && nowMs >= nextLapMs && roster.none { bodies[it].flyer && bodies[it].running }) {
             nextLapMs = nowMs + LAP_GAP_MS * (0.8f + 0.5f * rnd.nextFloat())
             lap(i)
+        } else if (mode == DesktopMode.AUTO && !quiet && nowMs >= nextSceneMs && states[i].def.scene != null) {
+            bodies[i].sceneNext = true
+            act(i, AnimType.ULTIMATE)
         } else if (r < 0.76f || mode == DesktopMode.WALK) {
             flyTo(i, freeSkyX(i), laneTop + (laneBottom - laneTop) * rnd.nextFloat())
         } else {
@@ -846,7 +853,13 @@ class DesktopHeroWorld(
             if (b.flyer) lap(i) else startHop(i, b.ledge)
             return
         }
-        states[i].play(type, force = true)
+        if (type == AnimType.ULTIMATE && b.sceneNext && states[i].playScene()) {
+            b.sceneNext = false
+            nextSceneMs = nowMs + SCENE_GAP_MS
+        } else {
+            states[i].play(type, force = true)
+            if (type == AnimType.ULTIMATE) b.sceneNext = true
+        }
         if (aim) faceOpenSide(i)
         onAct(i, type)
     }
@@ -1126,6 +1139,10 @@ class DesktopHeroWorld(
         const val LAND_POSE_MS = 900f
         const val ULTIMATE_GAP_MS = 12_000f
         const val LAP_GAP_MS = 26_000f
+
+        /** Adegan panjang tampil sendiri: pertama kali tidak lama setelah aplikasi dibuka, lalu sesekali. */
+        const val FIRST_SCENE_MS = 9_000f
+        const val SCENE_GAP_MS = 45_000f
         private val LANES = floatArrayOf(0.15f, 0.9f, 0.4f, 1f, 0f)
 
         private fun gaitOf(id: Int): Gait = when (id) {

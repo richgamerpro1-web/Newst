@@ -345,6 +345,48 @@ class DesktopHeroWorldTest {
     }
 
     @Test
+    fun doctorStrangeTakesTurnsBetweenHisSceneAndHisUltimate() {
+        val world = world().apply { mode = DesktopMode.REST }
+        val i = idx(HeroStageMath.ID_DOCTOR_STRANGE)
+        val state = world.states[i]
+        repeat(2) {
+            world.act(i, AnimType.ULTIMATE)
+            assertEquals(state.def.scene, state.current)
+            val x = world.bodies[i].x
+            world.run(5_500)
+            assertEquals("adegannya tidak terpotong", state.def.scene, state.current)
+            assertEquals("diam di tempat selama adegan", x, world.bodies[i].x, u)
+            world.run(1_500)
+            assertEquals(AnimType.IDLE, state.current.type)
+            world.act(i, AnimType.ULTIMATE)
+            assertEquals(state.def.animations[AnimType.ULTIMATE], state.current)
+            world.run(3_000)
+        }
+        // Hero lain tidak berubah.
+        world.act(idx(HeroStageMath.ID_THOR), AnimType.ULTIMATE)
+        assertEquals(AnimType.ULTIMATE, world.states[idx(HeroStageMath.ID_THOR)].current.type)
+    }
+
+    @Test
+    fun doctorStrangeShowsHisSceneByHimselfNowAndThen() {
+        val world = world()
+        val state = world.states[idx(HeroStageMath.ID_DOCTOR_STRANGE)]
+        var started = 0
+        var finished = 0
+        var playing = false
+        world.run(180_000) {
+            val now = state.current == state.def.scene
+            if (now && !playing) started++
+            if (!now && playing && state.current.type == AnimType.IDLE) finished++
+            playing = now
+        }
+        assertTrue("tampil $started kali dalam 3 menit", started in 3..5)
+        assertTrue("$finished dari $started selesai", finished >= started - 1)
+        world.quiet = true
+        world.run(60_000) { if (world.nowMs > 190_000f) assertNotEquals(state.def.scene, state.current) }
+    }
+
+    @Test
     fun restModeKeepsHeroesInPlaceAndWalkModeNeverAttacks() {
         val world = world()
         world.mode = DesktopMode.REST

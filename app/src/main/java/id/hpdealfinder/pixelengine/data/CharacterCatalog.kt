@@ -77,11 +77,12 @@ object CharacterCatalog {
                     ),
                     AnimType.ULTIMATE to ultimateAnim(key, pivot, spec.ultTick),
                 ) + HeroActionSheets.of(spec.id),
+                scene = HeroActionSheets.sceneOf(spec.id),
             )
         }
     }
 
     val atlasKeys: List<String> by lazy {
-        characters.flatMap { it.animations.values.map(SpriteAnimation::atlasKey) }.distinct()
+        characters.flatMap { it.everyAnimation.map(SpriteAnimation::atlasKey) }.distinct()
     }
 }
