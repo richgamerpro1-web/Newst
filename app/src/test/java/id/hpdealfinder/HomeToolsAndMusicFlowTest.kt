@@ -90,7 +90,7 @@ class HomeToolsAndMusicFlowTest {
     )
 
     private fun step(ms: Long) = repeat((ms / 50).toInt()) {
-        compose.mainClock.advanceTimeBy(50)
+        compose.forward(50)
         shadowOf(Looper.getMainLooper()).idle()
     }
 
@@ -126,7 +126,7 @@ class HomeToolsAndMusicFlowTest {
     private fun play(what: String, done: () -> Boolean) {
         val giveUp = System.nanoTime() + 20_000_000_000L
         while (!done() && System.nanoTime() < giveUp) {
-            compose.mainClock.advanceTimeBy(20)
+            compose.forward(20)
             shadowOf(Looper.getMainLooper()).idleFor(20, TimeUnit.MILLISECONDS)
             Thread.sleep(3)
         }

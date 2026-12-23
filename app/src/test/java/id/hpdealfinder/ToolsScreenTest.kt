@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -82,9 +83,18 @@ private fun ComposeContentTestRule.reveal(node: SemanticsNodeInteraction): Seman
             else -> return node
         }
         onNodeWithTag("tools_page").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, dy) }
-        mainClock.advanceTimeBy(700)
+        forward(700)
     }
     return node
+}
+
+/**
+ * Umumkan perubahan dari sentuhan, lalu majukan jam animasi. Di HP pengumumannya otomatis lewat antrean utama. Robolectric
+ * mengosongkan antrean itu di antara kelas tes, dan sesudahnya pengumum bawaan Compose bisa macet sampai proses tes berakhir.
+ */
+internal fun ComposeContentTestRule.forward(ms: Long) {
+    runOnIdle { Snapshot.sendApplyNotifications() }
+    mainClock.advanceTimeBy(ms)
 }
 
 /** Alat dipakai sungguhan: mengetik, menggeser, memutar, dan menggosok lewat sentuhan. */
@@ -100,14 +110,7 @@ class ToolsScreenTest {
     @Before
     fun clean() { context.getSharedPreferences("tools", Context.MODE_PRIVATE).edit().clear().commit() }
 
-    /**
-     * Majukan jam animasi. Antrean utama dijalankan dulu, karena di sanalah perubahan dari sentuhan diumumkan ke Compose
-     * (di HP terjadi sendiri; di simulator menunggu diminta).
-     */
-    private fun tick(ms: Long = 1_500) {
-        compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(ms)
-    }
+    private fun tick(ms: Long = 1_500) = compose.forward(ms)
 
     private fun show(tab: ToolTab, promos: List<PromoItem> = toolPromos, onOpen: (PromoItem, List<PromoItem>) -> Unit = { _, _ -> }, onFind: (String) -> Unit = {}, leaked: () -> Unit = {}) {
         compose.mainClock.autoAdvance = false
@@ -301,7 +304,7 @@ class ToolsScreenshotTest {
         }.onFailure { println("UI-SHOT gagal $name: " + it.stackTraceToString().lines().take(40).joinToString(" | ")) }
     }
 
-    private fun go(ms: Long) { compose.waitForIdle(); compose.mainClock.advanceTimeBy(ms) }
+    private fun go(ms: Long) = compose.forward(ms)
     private fun fillDeal() {
         compose.onNodeWithTag("deal_price").performTextReplacement("300000")
         compose.onNodeWithTag("deal_extra").performSemanticsAction(SemanticsActions.SetProgress) { it(20f) }
