@@ -1,9 +1,11 @@
 package id.hpdealfinder.data.search
 
+import id.hpdealfinder.data.DayFit
 import id.hpdealfinder.data.KategoriPromo
 import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.Places
 import id.hpdealfinder.data.PlainText
+import id.hpdealfinder.data.PromoDays
 import id.hpdealfinder.data.local.PromoItem
 import id.hpdealfinder.data.scraper.NewsFeed
 import java.util.Locale
@@ -44,6 +46,9 @@ data class SearchTerm(
 ) {
     /** Bazar, konser, festival, dan sejenisnya. */
     val isEvent: Boolean get() = !isPlace && options.any { it in PromoSearch.EVENT_WORDS }
+
+    /** Natal, tahun baru, Ramadan: acaranya tetap dicari sebagai acara. */
+    val isSeason: Boolean get() = options.any { it in PromoSearch.SEASONS }
 }
 
 /** Isi kotak cari yang sudah dipahami. */
@@ -58,7 +63,9 @@ data class SearchQuery(
     /** Kata yang berarti saja, berurutan: "ada promo mcd gak hari ini?" → "promo mcd". Dipakai untuk mencari di internet. */
     val keywords: String = raw,
     /** "Diskon atau gratisan": salah satu saja cukup. */
-    val anyDealWillDo: Boolean = false
+    val anyDealWillDo: Boolean = false,
+    /** "Akhir pekan ini", "25 desember". Hanya mengatur urutan; artinya dihitung [PromoDays.window]. */
+    val time: String? = null
 ) {
     /** Tidak ada yang bisa disaring (kosong, atau hanya "yang terbaru hari ini"). */
     val isEmpty: Boolean get() = terms.isEmpty() && deals.isEmpty() && handles.isEmpty()
@@ -68,8 +75,8 @@ data class SearchQuery(
 
     val isAiTopic: Boolean get() = terms.any { MallHuntConstants.isAiTopicText(it.typed) }
 
-    /** Mencari acara ("bazaar jakarta"), bukan barang yang didiskon. */
-    val isEventTopic: Boolean get() = terms.any { it.isEvent } && terms.all { it.isEvent || it.isPlace }
+    /** Mencari acara ("bazaar jakarta", "event tahun baru"), bukan barang yang didiskon. */
+    val isEventTopic: Boolean get() = terms.any { it.isEvent } && terms.all { it.isEvent || it.isPlace || it.isSeason }
 
     /** Hanya menyebut tempat: "gratisan bandung". */
     val isPlaceOnly: Boolean get() = terms.isNotEmpty() && terms.all { it.isPlace }
@@ -104,16 +111,27 @@ data class SearchQuery(
 /**
  * Pencarian di data HP. Berbeda dari pencocokan lama (satu sinonim cocok sudah cukup, jadi "promo kopi" menampilkan
  * semua yang berbau promo), di sini setiap kata khusus harus cocok, kata umum hanya mengatur urutan, dan kata waktu
- * ("terbaru", "hari ini") tidak pernah membuang hasil.
+ * ("terbaru", "hari ini") tidak pernah membuang hasil: yang tidak berlaku di hari itu turun ke bawah.
  */
 object PromoSearch {
-    /** [tiers]: tingkat kecocokan per id (0 paling cocok). [isPartial]: tidak ada yang cocok dengan semua kata. */
-    data class Hits(val tiers: Map<String, Int>, val isPartial: Boolean)
+    /**
+     * [tiers]: tingkat kecocokan per id (0 paling cocok). [isPartial]: tidak ada yang cocok dengan semua kata.
+     * [answers]: yang benar-benar diminta; sisanya cuma pelengkap ("konser jakarta" → festival di Jakarta).
+     * [offTime]: tanggalnya tertulis, dan bukan di hari yang ditanyakan.
+     */
+    data class Hits(val tiers: Map<String, Int>, val isPartial: Boolean, val answers: Set<String> = emptySet(), val offTime: Set<String> = emptySet()) {
+        /** Yang diminta ada, tetapi tidak satu pun di hari yang ditanyakan. */
+        val isOnlyOtherDays: Boolean get() = answers.isNotEmpty() && offTime.containsAll(answers)
+    }
 
     private const val STRONG = 0
     private const val WEAK = 1
     private const val LOOSE = 2
     private const val PARTIAL = 3
+
+    /** Bukan persis yang diminta: di bawah semua yang persis. */
+    private const val NOT_ASKED = 10
+    private const val OFF_TIME = 1_000
     private const val FEW_EVENTS = 8
     private const val FEW_OFFERS = 3
 
@@ -122,7 +140,7 @@ object PromoSearch {
     private val HANDLE = Regex("(?<![A-Za-z0-9._])@([A-Za-z0-9._]{2,30})")
 
     fun parse(raw: String): SearchQuery {
-        val lower = PlainText.unstyle(raw).lowercase(Locale.ROOT)
+        val (time, lower) = PromoDays.split(PlainText.unstyle(raw).lowercase(Locale.ROOT))
         val handles = HANDLE.findAll(lower).map { it.groupValues[1].trim('.') }.filter { it.isNotEmpty() }.distinct().toList()
         val tokens = normalize(HANDLE.replace(lower, " ")).split(' ').filter { it.isNotEmpty() }
 
@@ -135,11 +153,12 @@ object PromoSearch {
         var lastWasDeal = false
         val phrases = phrasesOf(tokens)
         // "Berita chatgpt" mencari kabar ChatGPT; judul beritanya sendiri hampir tidak pernah memuat kata "berita".
-        val hasTopic = handles.isNotEmpty() || phrases.any { it !in NEWS_WORDS && it !in TIME_WORDS && it !in FILLERS && it !in OR_WORDS }
+        val hasTopic = handles.isNotEmpty() || phrases.any { it !in NEWS_WORDS && it !in TIME_WORDS && it !in FILLERS && it !in OR_WORDS && it !in AND_WORDS }
         for (phrase in phrases) {
             val deal = DEAL_BY_WORD[phrase]
             when {
-                phrase in OR_WORDS -> {
+                // "Kopi dan roti", "Jakarta dan Bandung": satu promo jarang memuat keduanya, jadi salah satu pun jawabannya.
+                phrase in OR_WORDS || phrase in AND_WORDS -> {
                     afterOr = keywords.isNotEmpty()
                     continue
                 }
@@ -167,7 +186,7 @@ object PromoSearch {
             lastWasDeal = deal != null
             afterOr = false
         }
-        return SearchQuery(raw.trim(), terms, deals.toList(), handles, keywords.joinToString(" "), anyDealWillDo)
+        return SearchQuery(raw.trim(), terms, deals.toList(), handles, keywords.joinToString(" "), anyDealWillDo, time)
     }
 
     /** Gabungkan kata yang memang satu sebutan: "buy 1 get 1", "es krim", "blok m". */
@@ -194,20 +213,31 @@ object PromoSearch {
 
     // ------------------------------------------------------------------ mencocokkan
 
-    fun find(items: List<PromoItem>, query: SearchQuery): Hits {
+    fun find(items: List<PromoItem>, query: SearchQuery, nowMillis: Long): Hits {
+        val hits = findWords(items, query)
+        val window = query.time?.let { PromoDays.window(it, nowMillis) } ?: return hits
+        val fits = items.filter { it.id in hits.tiers }.associate { it.id to PromoDays.fit(it, window) }
+        return hits.copy(
+            tiers = hits.tiers.mapValues { (id, tier) -> tier + fits.getValue(id).let { if (it == DayFit.NO) OFF_TIME else it.ordinal } },
+            offTime = fits.filterValues { it == DayFit.NO }.keys
+        )
+    }
+
+    private fun findWords(items: List<PromoItem>, query: SearchQuery): Hits {
         if (query.isEmpty) return Hits(items.associate { it.id to STRONG }, isPartial = false)
         val docs = items.map { it.id to Doc(it) }
 
         val exact = docs.mapNotNull { (id, doc) -> exactTier(doc, query)?.let { id to it } }.toMap()
         if (exact.isNotEmpty()) {
             // Obrolan yang kebetulan memuat semua katanya, atau yang cuma menyebutnya sambil lalu, tidak dihitung sebagai jawaban.
-            val answers = docs.count { (id, doc) -> (exact[id] ?: LOOSE) < LOOSE && doc.isOffer && doc.offersWhat(query) }
+            val answers = docs.filter { (id, doc) -> (exact[id] ?: LOOSE) < LOOSE && (doc.isOffer || query.isAiTopic) && doc.offersWhat(query) }.map { it.first }.toSet()
             val more = when {
-                query.isEventTopic -> if (answers < FEW_EVENTS) otherEvents(docs, query) else emptyMap()
-                answers < FEW_OFFERS -> sameThingAnywhere(docs, query)
+                query.isEventTopic -> if (answers.size < FEW_EVENTS) otherEvents(docs, query) else emptyMap()
+                answers.size < FEW_OFFERS -> sameThingAnywhere(docs, query)
                 else -> emptyMap()
             }
-            return Hits(more + exact, isPartial = answers == 0 && more.isNotEmpty())
+            val tiers = (more + exact).mapValues { (id, tier) -> if (answers.isEmpty() || id in answers) tier else tier + NOT_ASKED }
+            return Hits(tiers, isPartial = answers.isEmpty() && more.isNotEmpty(), answers = answers)
         }
 
         // Kata terakhir mungkin belum selesai diketik, atau ada salah ketik satu huruf.
@@ -223,7 +253,7 @@ object PromoSearch {
         val wantedCities = places.map { term -> term.words.map { Places.mallAndCity(it).second }.filter { it != Places.NATIONWIDE }.distinct() }.filter { it.isNotEmpty() }
         val partial = docs.mapNotNull { (id, doc) ->
             val otherEvents = subjects.count { doc.level(it) == null && it.isEvent && doc.isEvent }
-            val missingSubjects = subjects.count { doc.level(it) == null } - otherEvents
+            val missingSubjects = subjects.count(doc::lacks) - otherEvents
             val missingPlaces = places.count { doc.level(it) == null }
             val offersDeal = doc.offersWhat(query)
             val isRelated = when {
@@ -256,9 +286,16 @@ object PromoSearch {
         }.associate { it.first to WEAK }
     }
 
+    /** Yang diminta tetapi tidak tertulis di [item]: "konser", "jakarta", "gratis". Kosong = semuanya ada. */
+    fun missingIn(item: PromoItem, query: SearchQuery): List<String> {
+        val doc = Doc(item)
+        val deals = if (doc.offersWhat(query)) emptyList() else query.deals.filterNot(doc::offers)
+        return query.terms.filter(doc::lacks).map { it.typed } + deals.map { it.words.first() }
+    }
+
     /** Untuk konteks chatbot dan jawaban offline: yang paling cocok dulu, lalu yang terbaru. */
-    fun ranked(items: List<PromoItem>, query: SearchQuery): List<PromoItem> {
-        val tiers = find(items, query).tiers
+    fun ranked(items: List<PromoItem>, query: SearchQuery, nowMillis: Long): List<PromoItem> {
+        val tiers = find(items, query, nowMillis).tiers
         return items.filter { it.id in tiers }
             .sortedWith(compareBy<PromoItem> { tiers.getValue(it.id) }.thenByDescending { it.eventTimestampMillis })
     }
@@ -327,10 +364,17 @@ object PromoSearch {
         val allWords: List<String> by lazy { (strong + weak).split(' ').filter { it.isNotEmpty() }.distinct() }
 
         fun level(term: SearchTerm): Int? = when {
-            term.words.any { containsWord(strong, it) || inJoined(it) } || isSectionOf(term) -> STRONG
-            term.words.any { containsWord(weak, it) } -> WEAK
+            term.words.any { holds(strong, it, term) || inJoined(it) } || isSectionOf(term) -> STRONG
+            term.words.any { holds(weak, it, term) } -> WEAK
             else -> null
         }
+
+        /** Promo kopi yang menyebut "acara" sambil lalu bukan acara. */
+        fun lacks(term: SearchTerm): Boolean = level(term).let { it == null || (it == WEAK && term.isEvent && !isEvent) }
+
+        /** Pop-up "untuk menyambut konser" menyebut konser, tetapi bukan konsernya. */
+        private fun holds(text: String, word: String, term: SearchTerm): Boolean = containsWord(text, word) &&
+            (!term.isEvent || containsWord(ONLY_MENTIONS.fold(text) { left, before -> left.replace(" $before $word", " $before") }, word))
 
         val isOffer: Boolean get() = item.cachedSection != "SOSIAL" && item.cachedSection != "AI"
         val isEvent: Boolean by lazy { item.kategori == KategoriPromo.EVENT || EVENT_WORDS.any { containsWord(strong, it) } }
@@ -413,21 +457,19 @@ object PromoSearch {
 
     // ------------------------------------------------------------------ kosakata
 
-    private val TIME_WORDS = setOf(
-        "hari ini", "malam ini", "nanti malam", "sekarang", "saat ini", "besok", "lusa", "kemarin", "minggu ini",
-        "pekan ini", "akhir pekan", "akhir pekan ini", "weekend", "weekend ini", "minggu depan", "bulan ini", "bulan depan",
-        "tahun ini", "terbaru", "terkini", "baru", "update", "today", "tonight", "tomorrow", "latest", "new"
-    )
+    /** Kata waktu tanpa tanggal tertentu; "besok" dan sejenisnya sudah dipisahkan [PromoDays.split]. */
+    private val TIME_WORDS = setOf("kemarin", "tahun ini", "terbaru", "terkini", "baru", "update", "latest", "new")
 
     private val FILLERS = setOf(
-        "yang", "yg", "di", "ke", "dari", "dan", "untuk", "buat", "dengan", "ada", "adakah", "apa", "apakah", "aja",
+        "yang", "yg", "di", "ke", "dari", "untuk", "buat", "dengan", "ada", "adakah", "apa", "apakah", "aja",
         "saja", "ini", "itu", "dong", "nih", "sih", "ya", "tolong", "cari", "cariin", "carikan", "info", "infonya", "daftar",
-        "list", "rekomendasi", "dekat", "terdekat", "daerah", "sekitar", "mana", "dimana", "kapan", "berapa", "paling", "bisa",
+        "list", "rekomendasi", "dekat", "terdekat", "daerah", "sekitar", "sekitarnya", "mana", "dimana", "kapan", "berapa", "paling", "bisa",
         "mau", "lagi", "aku", "saya", "gue", "gw", "kamu", "bro", "kak", "min", "semua", "hari", "masih", "berlaku", "aktif", "ga", "gak",
         "nggak", "tidak", "gimana", "bagaimana", "kasih", "tau", "tahu", "jelaskan", "ringkas", "rangkum", "buatkan", "terus", "pas",
-        "the", "a", "an", "in", "of", "for", "is", "are", "me", "and", "any", "near"
+        "the", "a", "an", "in", "of", "for", "is", "are", "me", "any", "near"
     )
     internal val OR_WORDS = setOf("atau", "or")
+    private val AND_WORDS = setOf("dan", "sama", "ama", "serta", "and")
     internal val NEWS_WORDS = setOf("berita", "beritanya", "kabar", "news")
 
     /** Sama artinya, berlaku dua arah. */
@@ -454,7 +496,8 @@ object PromoSearch {
         listOf("bazaar", "bazar"), listOf("pameran", "expo", "exhibition"), listOf("festival", "fest"),
         listOf("pop up", "popup", "pop up store"), listOf("event", "acara"), listOf("game", "games", "gaming"),
         listOf("liburan", "wisata", "travel", "traveling"), listOf("pesawat", "flight"), listOf("kereta", "kai"), listOf("lari", "running", "fun run"),
-        listOf("natal", "christmas", "xmas"), listOf("tahun baru", "new year"), listOf("ramadan", "ramadhan", "puasa", "bukber"),
+        listOf("natal", "christmas", "xmas"), listOf("tahun baru", "new year", "malam tahun baru", "pergantian tahun", "malam pergantian tahun", "nye"),
+        listOf("nataru", "natal dan tahun baru", "natal tahun baru"), listOf("jumat berkah", "jumberkah"), listOf("ramadan", "ramadhan", "puasa", "bukber"),
         listOf("lebaran", "idul fitri"),
         // Kota
         listOf("jakarta", "jkt"), listOf("yogyakarta", "jogja", "yogya", "jogjakarta"), listOf("bandung", "bdg"), listOf("surabaya", "sby"),
@@ -511,6 +554,9 @@ object PromoSearch {
         "game" to listOf("steam", "playstation", "ps5", "nintendo", "mobile legends", "roblox", "epic games"),
         "liburan" to listOf("hotel", "pesawat", "staycation", "traveloka", "tiket com", "dufan", "ancol", "garuda", "airasia"),
         "hotel" to listOf("staycation", "villa", "resort"),
+        "natal" to listOf("nataru"),
+        "tahun baru" to listOf("nataru"),
+        "nataru" to listOf("natal", "christmas", "tahun baru", "new year", "pergantian tahun"),
         "pesawat" to listOf("garuda", "airasia", "citilink", "lion air", "traveloka"),
         "kereta" to listOf("whoosh", "lrt", "mrt"),
         "ojol" to listOf("gojek", "goride", "grab", "maxim"),
@@ -539,8 +585,12 @@ object PromoSearch {
         (SAME.flatten() + NARROWER.keys + NARROWER.values.flatten() + DEAL_BY_WORD.keys + TIME_WORDS).filterTo(HashSet()) { ' ' in it }
     private val MAX_PHRASE_WORDS = KNOWN_PHRASES.maxOf { phrase -> phrase.count { it == ' ' } + 1 }
 
+    private val ONLY_MENTIONS = setOf("menyambut", "jelang", "menjelang", "sebelum", "setelah", "sesudah", "usai", "habis", "pulang")
+
     /** Semua sebutan acara; yang satu termasuk hasil "mendekati" untuk yang lain. */
     internal val EVENT_WORDS: Set<String> = (sameWords("event") + NARROWER.getValue("event").flatMap(::sameWords)).toSet()
+
+    internal val SEASONS: Set<String> = listOf("natal", "tahun baru", "nataru", "ramadan", "lebaran").flatMap(::sameWords).toSet()
 
     private val INDEXED_WORDS: List<String> = (SAME.flatten() + NARROWER.values.flatten()).distinct().filter { it.length >= 3 }
 

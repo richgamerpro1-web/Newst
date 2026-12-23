@@ -151,7 +151,7 @@ class PromoRepository(
         return Result.success(
             SyncOutcome(
                 fetchedPosts = scraped.posts.size,
-                detectedPromos = if (query != null) PromoSearch.find(items, query).tiers.size else items.count { it.kategori != KategoriPromo.SOSIAL },
+                detectedPromos = if (query != null) PromoSearch.find(items, query, now).tiers.size else items.count { it.kategori != KategoriPromo.SOSIAL },
                 diagnostic = scraped.diagnosticMessage,
                 newItems = newItems
             )

@@ -78,7 +78,7 @@ object NewsFeed {
     fun parse(xml: String, query: SearchQuery?, nowMillis: Long, parseDate: (String) -> Long): List<RawThreadPost> {
         val seenTitles = HashSet<String>()
         return Jsoup.parse(xml, "", Parser.xmlParser()).select("item").asSequence().mapNotNull { item ->
-            val publisher = item.selectFirst("source")?.text()?.trim().orEmpty().ifBlank { "Google Berita" }
+            val publisher = publisherName(item.selectFirst("source")?.text().orEmpty())
             val title = withoutPublisher(Jsoup.parse(item.selectFirst("title")?.text().orEmpty()).text().trim(), publisher)
             val link = item.selectFirst("link")?.text()?.trim().orEmpty()
             val publishedAt = parseDate(item.selectFirst("pubDate")?.text()?.trim().orEmpty())
@@ -102,6 +102,10 @@ object NewsFeed {
         }.sortedByDescending { it.takenAtMillis }.groupBy { it.author }.values.flatMap { it.take(MAX_PER_PUBLISHER) }
             .sortedByDescending { it.takenAtMillis }.take(MAX_PER_FEED)
     }
+
+    /** Sebagian media tercatat sebagai alamat: "https://www.contoh.co.id/" → "contoh.co.id". */
+    private fun publisherName(source: String): String =
+        source.trim().replace(Regex("^https?://(?:www\\.)?", RegexOption.IGNORE_CASE), "").trimEnd('/').ifBlank { "Google Berita" }
 
     /** Google menulis "Judul - Media", dan sebutan medianya sering sedikit berbeda: "kumparan.com" dan "Kumparan". */
     internal fun withoutPublisher(title: String, publisher: String): String {

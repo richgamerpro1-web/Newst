@@ -47,6 +47,8 @@ class NewsFeedTest {
         assertEquals("Promo kopi akhir tahun", NewsFeed.withoutPublisher("Promo kopi akhir tahun - Kabar Uji", "Kabar Uji"))
         assertEquals("Promo kopi akhir tahun", NewsFeed.withoutPublisher("Promo kopi akhir tahun - kabaruji - Kabaruji.com", "Kabaruji"))
         assertEquals("Promo kopi - khusus member", NewsFeed.withoutPublisher("Promo kopi - khusus member", "Kabar Uji"))
+        val byAddress = read(null, item("Promo kopi akhir tahun di gerai Jakarta", publisher = "https://www.contoh.co.id/", suffix = " - contoh.co.id")).single()
+        assertEquals("contoh.co.id" to "Promo kopi akhir tahun di gerai Jakarta", byAddress.author to byAddress.text)
     }
 
     @Test

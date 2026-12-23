@@ -11,7 +11,7 @@ import org.junit.Test
 /** Hasil pencarian harus soal yang diketik, bukan sekadar berbau promo. */
 class PromoSearchTest {
 
-    private fun find(query: String, vararg cards: id.hpdealfinder.data.local.PromoItem) = PromoSearch.find(cards.toList(), PromoSearch.parse(query))
+    private fun find(query: String, vararg cards: id.hpdealfinder.data.local.PromoItem) = PromoSearch.find(cards.toList(), PromoSearch.parse(query), TUESDAY_NOON)
 
     private val coffee = card("kopi", "Fore Coffee diskon 50%", benefit = "Diskon 50%")
     private val shoes = card("sepatu", "Promo sepatu lari Nike", benefit = "Diskon 30%")
@@ -31,7 +31,9 @@ class PromoSearchTest {
     fun timeWordsAndSmallTalkNeverRemoveResults() {
         val plain = find("promo kopi", coffee, shoes, chat)
         listOf("promo kopi terbaru", "ada promo kopi gak hari ini?", "PROMO KOPI 2026", "cariin promo kopi dong yang masih berlaku").forEach {
-            assertEquals(it, plain, find(it, coffee, shoes, chat))
+            val hits = find(it, coffee, shoes, chat)
+            assertEquals(it, plain.tiers.keys, hits.tiers.keys)
+            assertTrue(it, hits.tiers.getValue("kopi") < hits.tiers.getValue("obrolan"))
         }
         assertEquals("promo mcd", PromoSearch.parse("ada promo mcd gak hari ini?").keywords)
         assertTrue(PromoSearch.parse("yang terbaru hari ini").isEmpty)
@@ -80,7 +82,11 @@ class PromoSearchTest {
         assertEquals("yang berlaku di mana saja ikut, di bawah yang memang di Bandung", setOf("bdg", "semua"), found.tiers.keys)
         assertTrue(found.tiers.getValue("bdg") < found.tiers.getValue("semua"))
         val many = (1..3).map { card("bdg$it", "Promo kopi ${it}0rb", city = "Bandung") }
-        assertEquals("kalau di Bandung sudah cukup, tidak perlu ditambah", many.map { it.id }.toSet(), PromoSearch.find(many + anywhere, PromoSearch.parse("promo kopi bandung")).tiers.keys)
+        assertEquals("kalau di Bandung sudah cukup, tidak perlu ditambah", many.map { it.id }.toSet(), PromoSearch.find(many + anywhere, PromoSearch.parse("promo kopi bandung"), TUESDAY_NOON).tiers.keys)
+
+        val mention = card("sambil", "Promo kopi bulan Desember", text = "Cocok untuk acara kantor")
+        val festival = card("festival", "Festival kuliner nusantara", kategori = KategoriPromo.EVENT, section = "MALL")
+        assertEquals("yang mendekati event adalah event", setOf("festival"), find("event surabaya", mention, festival).tiers.keys)
 
         // Cerita jalan-jalan yang menyebut semua katanya bukan jawaban.
         val story = card("cerita", "Ke Bandung selalu beli kopi ini", section = "SOSIAL", kategori = KategoriPromo.SOSIAL, city = "Bandung")
@@ -116,6 +122,34 @@ class PromoSearchTest {
     }
 
     @Test
+    fun whatWasAskedComesBeforeWhatIsOnlySimilar() {
+        val popUp = card("popup", "Pop-up foto di Jakarta", text = "Dibuka untuk menyambut konser grup band", kategori = KategoriPromo.EVENT, section = "MALL", city = "Jakarta Pusat", ageHours = 1)
+        val concert = card("konser", "Konser amal di Jakarta", kategori = KategoriPromo.EVENT, section = "MALL", city = "Jakarta Pusat", ageHours = 40)
+        val hits = find("konser jakarta", popUp, concert)
+        assertEquals("menyambut konser bukan konsernya", setOf("konser"), hits.answers)
+        assertEquals(setOf("akhiran"), find("konser jakarta", card("akhiran", "Menyambut konser: tiket konsernya dibagikan", city = "Jakarta"), coffee).answers)
+        assertTrue(hits.tiers.getValue("konser") < hits.tiers.getValue("popup"))
+
+        val freeEntry = card("gratis", "Festival film, masuk gratis", kategori = KategoriPromo.EVENT, section = "MALL", city = "Jakarta Pusat", ageHours = 40)
+        assertEquals("gratis", PromoSearch.ranked(listOf(popUp, concert, freeEntry), PromoSearch.parse("event gratis jakarta"), TUESDAY_NOON).first().id)
+        val asked = PromoSearch.parse("konser gratis jakarta")
+        assertEquals(listOf("konser", "gratis"), PromoSearch.missingIn(popUp, asked))
+        assertEquals(listOf("gratis"), PromoSearch.missingIn(concert, asked))
+        assertEquals(emptyList<String>(), PromoSearch.missingIn(coffee, PromoSearch.parse("promo kopi")))
+    }
+
+    @Test
+    fun holidaysAreFoundHoweverTheyAreWritten() {
+        val countdown = card("malam", "Countdown pergantian tahun di Bundaran HI", kategori = KategoriPromo.EVENT, section = "MALL", city = "Jakarta Pusat")
+        val train = card("kereta", "Naik kereta Rp1 spesial Nataru", city = "Jakarta")
+        val lunch = card("berkah", "Jumberkah, nasi kotak gratis", kategori = KategoriPromo.FREEBIES, section = "GRATISAN")
+        listOf("tahun baru", "malam tahun baru", "nataru").forEach { assertEquals(it, setOf("malam", "kereta"), find(it, countdown, train, lunch, coffee).tiers.keys) }
+        assertEquals(setOf("berkah"), find("jumat berkah", countdown, train, lunch, coffee).tiers.keys)
+        assertTrue("dicari sebagai acara", PromoSearch.parse("event tahun baru jakarta").isEventTopic)
+        assertFalse(PromoSearch.parse("promo tahun baru").isEventTopic)
+    }
+
+    @Test
     fun eitherOneIsEnoughAfterAtau() {
         val bag = card("tas", "Promo tas ransel 99rb")
         assertEquals(setOf("sepatu", "tas"), find("promo sepatu atau tas", shoes, bag, coffee).tiers.keys)
@@ -129,6 +163,11 @@ class PromoSearchTest {
 
         val free = card("gratis", "Tote bag gratis", kategori = KategoriPromo.FREEBIES, section = "GRATISAN")
         assertEquals(setOf("gratis", "sepatu"), find("diskon atau gratisan", free, card("sepatu", "Sepatu diskon 30%"), chat).tiers.keys)
+        // "Kopi dan roti": promo kopi saja juga jawabannya. Beda jenis tetap harus dua-duanya.
+        val bread = card("roti", "Promo roti sobek 10rb")
+        listOf("promo kopi dan roti", "promo kopi sama roti dong").forEach { assertEquals(it, setOf("kopi", "roti"), find(it, coffee, bread, shoes).answers) }
+        assertEquals("event jakarta", PromoSearch.parse("event jakarta dan sekitarnya").keywords)
+        assertEquals(listOf("kopi", "jakarta"), PromoSearch.parse("kopi dan jakarta").terms.map { it.typed })
         // Kalimat yang dipahami bisa dipahami lagi dengan arti yang sama.
         val once = PromoSearch.parse("ada promo sepatu atau tas di bandung gak?")
         assertEquals("promo sepatu atau tas bandung", once.keywords)
@@ -150,7 +189,7 @@ class PromoSearchTest {
         val old = card("lama", "Promo kopi 10rb", ageHours = 30)
         val fresh = card("baru", "Promo kopi 12rb", ageHours = 1)
         val mention = card("sebut", "Bazaar akhir tahun", text = "Ada stan kopi juga", ageHours = 0)
-        assertEquals(listOf("baru", "lama", "sebut"), PromoSearch.ranked(listOf(mention, old, fresh), PromoSearch.parse("promo kopi")).map { it.id })
+        assertEquals(listOf("baru", "lama", "sebut"), PromoSearch.ranked(listOf(mention, old, fresh), PromoSearch.parse("promo kopi"), TUESDAY_NOON).map { it.id })
     }
 
     @Test

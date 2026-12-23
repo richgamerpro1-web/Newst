@@ -39,7 +39,7 @@ class FeedOrderTest {
             card("kopilama", "Promo kopi 10rb", ageHours = 30),
             card("kopibaru", "Promo kopi 12rb", ageHours = 2)
         )
-        val tiers = PromoSearch.find(cards.toList(), PromoSearch.parse("promo kopi")).tiers
+        val tiers = PromoSearch.find(cards.toList(), PromoSearch.parse("promo kopi"), TUESDAY_NOON).tiers
         assertEquals(listOf("kopibaru", "kopilama", "sebut"), sort(*cards, tiers = tiers))
         assertEquals("tanpa pencarian: murni yang terbaru", listOf("sebut", "kopibaru", "kopilama"), sort(*cards))
     }

@@ -305,12 +305,12 @@ internal object FactCheck {
     )
 
     /** Judul atau manfaat yang hampir semua katanya tidak ada di teks berarti AI salah paham ("blookes" jadi "biskuit"). */
-    fun isAbout(written: String, source: String): Boolean {
+    fun isAbout(written: String, source: String, minPercent: Int = 40): Boolean {
         val words = contentWords(written)
         if (words.isEmpty()) return true
         val haystack = squeeze(source)
         val found = words.count { it.take(5) in haystack }
-        return found * 5 >= words.size * 2
+        return found * 100 >= words.size * minPercent
     }
 
     /** Kata yang menerangkan isinya: nama, merek, barang, tempat. */

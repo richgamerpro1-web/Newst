@@ -498,7 +498,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                     showSpotlight = feed.searchQuery.isBlank() && feed.activeTab != AppTab.AI,
                                     searchQuery = feed.searchQuery,
                                     isSearchingOnline = feed.isSearchingOnline,
-                                    searchIsPartial = feed.searchIsPartial,
+                                    searchNote = feed.searchNote,
                                     onClearSearch = { viewModel.updateSearchQuery("") },
                                     showFreeAiOffer = feed.offersFreeAiInFeed,
                                     onAcceptFreeAi = { viewModel.setGatewayAccepted(true) },

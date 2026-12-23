@@ -153,15 +153,15 @@ class AiChatbotRepository(
         }
 
         // Jawaban offline bisa memuat postingan akun pribadi pengguna, jadi isinya tidak ikut dikirim sebagai riwayat.
-        val recent = finished.takeLast(HISTORY_MESSAGES)
-            .map { it.copy(text = if (OfflineDigest.isFromPhone(it.modelUsed)) "(dijawab dari data di HP, tanpa AI)" else PlainText.excerpt(it.text, HISTORY_CHARS)) }
+        val shareable = finished.takeLast(HISTORY_MESSAGES)
+            .map { if (OfflineDigest.isFromPhone(it.modelUsed)) it.copy(text = "(dijawab dari data di HP, tanpa AI)") else it }
         // Ringkasan 30 hari (gaya skill last30days): bahannya dibatasi 30 hari, hitungan pastinya dari HP.
         val isLast30 = OfflineDigest.isLast30DaysRequest(userPrompt)
         val askedAt = clock()
         val contextFeed = if (isLast30) OfflineDigest.withinWindow(allFeedItems, askedAt) else allFeedItems
         val groundedPrompt = if (isLast30) {
             userPrompt + "\n\nHITUNGAN PASTI DARI APLIKASI (pakai angka ini):\n" +
-                OfflineDigest.last30Days(allFeedItems.filter(ChatContext::isShareable), savedItems.filter(ChatContext::isShareable), askedAt)
+                OfflineDigest.last30Days(allFeedItems.filter(ChatContext::isShareable), savedItems.filter(ChatContext::isShareable), askedAt, countsOnly = true)
         } else {
             userPrompt
         }
@@ -188,6 +188,7 @@ class AiChatbotRepository(
             )
             val excerptChars = if (provider.costRoute == CostRoute.KEYLESS_NO_ACCOUNT) KEYLESS_EXCERPT_CHARS else EXCERPT_CHARS
             val systemPrompt = ChatContext.systemPrompt(material, contextFeed.size, now, excerptChars)
+            val recent = ChatContext.historyFor(shareable, material).map { it.copy(text = PlainText.excerpt(it.text, HISTORY_CHARS)) }
             val attempt = when (provider.costRoute) {
                 CostRoute.FIREBASE_SPARK_ONLY -> chatWithFirebase(systemPrompt, recent, groundedPrompt, onChunk)
                 CostRoute.KEYLESS_GATEWAY -> chatWithGateway(systemPrompt, recent, groundedPrompt)
@@ -197,7 +198,7 @@ class AiChatbotRepository(
                 // Jawaban keyless datang utuh (tanpa streaming); UI menampilkannya dengan efek mesin ketik.
                 is ChatAttempt.Success -> {
                     val doneAt = clock()
-                    val answer = ChatContext.finish(attempt.text, material, doneAt)
+                    val answer = ChatContext.finish(attempt.text, material, doneAt, shown = "$systemPrompt\n$groundedPrompt")
                     val isReusable = ChatContext.isSelfContained(userPrompt, finished)
                     guardStore.updateGuard {
                         val healthy = FreeAiRecovery.recordSuccess(it, provider, doneAt)

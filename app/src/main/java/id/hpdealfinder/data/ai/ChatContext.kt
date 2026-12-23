@@ -1,9 +1,12 @@
 package id.hpdealfinder.data.ai
 
+import id.hpdealfinder.data.DayFit
+import id.hpdealfinder.data.DayWindow
 import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.Places
 import id.hpdealfinder.data.PlainText
 import id.hpdealfinder.data.PromoDateParser
+import id.hpdealfinder.data.PromoDays
 import id.hpdealfinder.data.PromoPeriod
 import id.hpdealfinder.data.local.PromoItem
 import id.hpdealfinder.data.scraper.NewsFeed
@@ -33,7 +36,13 @@ object ChatContext {
         /** Tidak ada yang cocok dengan semua kata, jadi ini yang mendekati. */
         val isPartial: Boolean = false,
         /** Berita dan postingan akun pribadi yang cocok tetapi tidak dikirim ke AI cloud. */
-        val withheld: Int = 0
+        val withheld: Int = 0,
+        /** Hari yang ditanyakan. [items] sudah bersih dari yang tidak berlaku di hari itu, kecuali [isOffTime]. */
+        val window: DayWindow? = null,
+        /** Yang diminta ada, tetapi tidak satu pun di hari yang ditanyakan. */
+        val isOffTime: Boolean = false,
+        /** Per id: yang diminta tetapi tidak tertulis di situ, misalnya "gratis". HP yang memeriksa, supaya AI tidak menebak. */
+        val missing: Map<String, List<String>> = emptyMap()
     )
 
     private const val ENDING_SOON_DAYS = 3
@@ -76,10 +85,15 @@ object ChatContext {
             "(?:segera|sebentar lagi|mau|hampir)\\s+(?:berakhir|habis|hangus)|(?:hari ini|besok)\\s+(?:terakhir|berakhir)",
         RegexOption.IGNORE_CASE
     )
+    private val ENDS = Regex("(?<!\\p{L})(?:berakhir|habis|hangus|deadline)(?!\\p{L})", RegexOption.IGNORE_CASE)
     private val FOLLOW_UP = Regex("^(?:kalau|kalo|klo|terus|trus|dan|yang|yg|khusus|ada yang|cuma|selain|itu|ini)(?![a-z])", RegexOption.IGNORE_CASE)
 
-    /** "Apa kabar?" bukan minta berita. */
-    private val ASKS_NEWS = Regex("(?<!\\p{L})(?:berita(?:nya)?|(?<!apa )kabar|news)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    private val NEWS_WORD = Regex("(?<!\\p{L})(?:berita(?:nya)?|news)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    private val KABAR = Regex("(?<!\\p{L})(?<!apa )kabar(?!\\p{L})", RegexOption.IGNORE_CASE)
+
+    /** "Apa kabar?" bukan minta berita, "ada kabar promo kopi?" mencari promonya, dan "promo, event, dan berita AI" campurannya. */
+    private fun asksForNews(prompt: String): Boolean = kindsIn(prompt).isEmpty() &&
+        (NEWS_WORD.containsMatchIn(prompt) || (KABAR.containsMatchIn(prompt) && PromoSearch.parse(prompt).deals.isEmpty()))
 
     /** Topik percakapan hanya mengikuti beberapa pertanyaan terakhir. */
     private const val TOPIC_MESSAGES = 3
@@ -96,27 +110,49 @@ object ChatContext {
             things.ifEmpty { oldThings }.map { it.typed } +
             places.ifEmpty { oldPlaces }.map { it.typed } +
             asked.handles.ifEmpty { before.handles }.map { "@$it" }
-        return PromoSearch.parse(words.joinToString(" "))
+        return PromoSearch.parse(words.joinToString(" ")).copy(time = asked.time ?: before.time)
     }
 
     private fun isFollowUp(prompt: String, asked: SearchQuery): Boolean =
         FOLLOW_UP.containsMatchIn(prompt.trim()) || (asked.deals.isEmpty() && asked.terms.isNotEmpty() && asked.terms.all { it.isPlace })
 
-    private fun parse(prompt: String): SearchQuery = PromoSearch.parse(CHAT_WORDS.replace(ITEM_NUMBER.replace(prompt, " "), " "))
+    private fun parse(prompt: String): SearchQuery {
+        // Waktunya dibaca dulu: "akhir" di "akhir pekan" dan "malam" di "malam ini" bukan basa-basi.
+        val (time, rest) = PromoDays.split(prompt)
+        return PromoSearch.parse(CHAT_WORDS.replace(ITEM_NUMBER.replace(rest, " "), " ")).copy(time = time)
+    }
+
+    private val KINDS = setOf("event", "acara", "ai", "mall", "mal")
+    private val LIST_BREAK = Regex("[,;&/+]|(?<!\\p{L})(?:dan|sama|serta)(?!\\p{L})", RegexOption.IGNORE_CASE)
+
+    /**
+     * "Ringkas promo, gratisan, event, dan berita AI" minta campurannya, bukan satu postingan yang sekaligus semuanya.
+     * Kosong bila pertanyaannya bukan daftar jenis seperti itu ("promo kopi dan roti"). Tempatnya tidak ikut di sini.
+     */
+    private fun kindsIn(prompt: String): List<SearchQuery> {
+        val (time, rest) = PromoDays.split(prompt)
+        val kinds = rest.split(LIST_BREAK).map(::parse)
+            .map { part -> part.copy(terms = part.terms.filterNot { it.isPlace }, time = time) }.filterNot { it.isEmpty }
+        val isList = kinds.size >= 2 && kinds.any { it.terms.isNotEmpty() } &&
+            kinds.all { kind -> kind.handles.isEmpty() && kind.terms.all { it.typed in KINDS } }
+        return if (isList) kinds else emptyList()
+    }
 
     private fun understand(prompt: String, before: SearchQuery?): SearchQuery {
         val asked = parse(prompt)
         return when {
+            // "Promo dan event di Jakarta" = semua yang ada di Jakarta.
+            kindsIn(prompt).isNotEmpty() -> asked.copy(terms = asked.terms.filter { it.isPlace }, deals = emptyList(), keywords = asked.placeText)
             before == null -> asked
-            // "Itu sampai kapan?": masih membahas yang tadi. "Ringkas yang terbaru" memulai topik baru.
-            asked.isEmpty -> if (OfflineDigest.isSummaryRequest(prompt)) asked else before
+            // "Itu sampai kapan?" atau "kalau besok?": masih membahas yang tadi. "Ringkas yang terbaru" memulai topik baru.
+            asked.isEmpty -> if (OfflineDigest.isSummaryRequest(prompt)) asked else before.copy(time = asked.time ?: before.time)
             isFollowUp(prompt, asked) -> combine(before, asked)
             else -> asked
         }
     }
 
     private fun topicSoFar(history: List<ApkChatMessage>): SearchQuery? = history.filter { it.isUser }.takeLast(TOPIC_MESSAGES)
-        .fold(null as SearchQuery?) { topic, message -> understand(message.text, topic).takeUnless { it.isEmpty } }
+        .fold(null as SearchQuery?) { topic, message -> understand(message.text, topic).takeUnless { it.isEmpty && it.time == null } }
 
     /** false bila artinya bergantung pada percakapan sebelumnya ("yang di Jakarta ada?"), jadi jawabannya tidak bisa dipakai ulang. */
     fun isSelfContained(prompt: String, history: List<ApkChatMessage>): Boolean {
@@ -124,7 +160,8 @@ object ChatContext {
         if (ITEM_NUMBER.containsMatchIn(prompt)) return false
         val alone = understand(prompt, null)
         if (alone.isEmpty) return OfflineDigest.isSummaryRequest(prompt)
-        return understand(prompt, topicSoFar(history)).keywords == alone.keywords
+        val inContext = understand(prompt, topicSoFar(history))
+        return inContext.keywords == alone.keywords && inContext.time == alone.time
     }
 
     /**
@@ -173,32 +210,64 @@ object ChatContext {
             val isAllowed = !shareOutside || isShareable(item)
             return Material(Kind.DETAIL, topic = "", items = if (isAllowed) listOf(item) else emptyList(), withheld = if (isAllowed) 0 else 1)
         }
-        if (ENDING_SOON.containsMatchIn(prompt)) {
+        val asksWhatEnds = ENDING_SOON.containsMatchIn(prompt) || (ENDS.containsMatchIn(prompt) && PromoDays.split(prompt).first != null)
+        if (asksWhatEnds) {
             // "Yang segera berakhir?" setelah "promo kopi" berarti promo kopi; pertanyaan utuh berarti semua promo.
             val topic = understand(prompt, before.takeIf { FOLLOW_UP.containsMatchIn(prompt.trim()) })
-            val pool = if (topic.isEmpty) public else PromoSearch.ranked(public, topic)
-            return Material(Kind.ENDING_SOON, topic.keywords, endingSoon(pool, nowMillis, today).take(maxItems))
+            val pool = if (topic.isEmpty) public else PromoSearch.ranked(public, topic, nowMillis)
+            // "Yang berakhir besok?" bukan semua yang berakhir dalam tiga hari, kecuali besok memang tidak ada.
+            val window = topic.time?.let { PromoDays.window(it, nowMillis) }?.takeIf { days -> pool.any { it.tanggalBerakhir in days } }
+            val asked = if (window == null) pool else pool.filter { it.tanggalBerakhir in window }
+            val maxDays = if (window == null) ENDING_SOON_DAYS else Int.MAX_VALUE
+            return Material(Kind.ENDING_SOON, topic.keywords, endingSoon(asked, nowMillis, today, maxDays).take(maxItems), window = window)
         }
         val query = understand(prompt, before)
-        if (query.isEmpty) return Material(Kind.OVERVIEW, "", overview(public, today, maxItems))
+        val window = query.time?.let { PromoDays.window(it, nowMillis) }
+        val hits = PromoSearch.find(public, query, nowMillis)
+        if (query.isEmpty) {
+            val wanted = kindsIn(prompt).ifEmpty { listOf(query) }
+                .flatMap { kind -> PromoSearch.find(public, kind, nowMillis).let { it.answers.ifEmpty { it.tiers.keys } - it.offTime } }.toSet()
+            return Material(Kind.OVERVIEW, "", overview(public.filter { it.id in wanted }, nowMillis, minOf(maxItems, OVERVIEW_ITEMS)), window = window)
+        }
 
-        val hits = PromoSearch.find(public, query)
         val matches = public.filter { it.id in hits.tiers }
             .sortedWith(
-                compareBy<PromoItem> { shelf(it, today) }
+                compareBy<PromoItem> { shelf(it, today, query.isAiTopic) }
+                    .thenBy { hits.answers.isNotEmpty() && it.id !in hits.answers }
                     .thenBy { hits.tiers.getValue(it.id) }
                     .thenByDescending { it.eventTimestampMillis }
             )
         // Yang sudah lewat hanya disertakan sedikit, supaya AI bisa bilang "sudah berakhir" bila tidak ada yang lain.
         val (ended, stillOn) = matches.partition { PromoPeriod.hasEnded(it, today) }
-        val active = if (query.isAiTopic) spreadAuthors(talkedAboutFirst(stillOn, nowMillis)) else stillOn
+        // "Event akhir pekan ini": yang selesai sebelum Sabtu bukan jawaban, kecuali memang tidak ada yang lain.
+        val (otherDays, onTime) = stillOn.partition { it.id in hits.offTime }
+        val isOffTime = stillOn.isNotEmpty() && (onTime.isEmpty() || hits.isOnlyOtherDays)
+        val chosen = when {
+            !isOffTime -> onTime
+            onTime.isEmpty() -> stillOn
+            // "Konser besok": besok tidak ada, tetapi Sabtu ada. Itu dulu, baru acara lain yang ada besok.
+            else -> otherDays.filter { it.id in hits.answers } + onTime
+        }
+        // "Kabar Claude hari ini": yang terbit hari ini dulu, bukan yang paling ramai sejak kemarin.
+        val freshFrom = window?.takeIf { today in it }?.let { MallHuntConstants.parseIsoDateToWibStartMillis(it.startIso) } ?: (nowMillis - FRESH_MS)
+        // Bila yang persis sudah cukup, yang cuma mirip tidak ikut: AI gratis sering salah pilih di antaranya. Tidak ada yang
+        // persis ("promo kopi jakarta")? Yang paling mendekati saja: promo kopi, bukan promo mal di Jakarta yang menyebut kopi.
+        val nearest = if (hits.isPartial) chosen.minOfOrNull { hits.tiers.getValue(it.id) } else null
+        val relevant = chosen.filter { if (nearest == null) it.id in hits.answers else hits.tiers.getValue(it.id) == nearest }
+            .takeIf { it.size >= if (nearest == null) ENOUGH_ANSWERS else ENOUGH_NEAR } ?: chosen
+        val active = if (query.isAiTopic) spreadAuthors(talkedAboutFirst(relevant, freshFrom)) else relevant
+        val maxEnded = if (active.isEmpty()) 5 else if (window == null) 2 else 0
+        val items = (active.take(maxItems) + ended.take(maxEnded)).take(maxItems)
         return Material(
             kind = Kind.SEARCH,
             topic = query.keywords.ifBlank { query.raw },
-            items = (active.take(maxItems) + ended.take(if (active.isEmpty()) 5 else 2)).take(maxItems),
+            items = items,
             // "Nomor 2 syaratnya apa?" membahas yang tadi; di situ sudah disebut bahwa hasilnya cuma mendekati.
             isPartial = hits.isPartial && !parse(prompt).isEmpty,
-            withheld = PromoSearch.find(private, query).let { if (it.isPartial) 0 else it.tiers.size }
+            withheld = PromoSearch.find(private, query, nowMillis).let { if (it.isPartial) 0 else it.tiers.size - it.offTime.size },
+            window = window,
+            isOffTime = isOffTime,
+            missing = if (hits.isPartial || hits.answers.isNotEmpty()) items.associate { it.id to PromoSearch.missingIn(it, query) }.filterValues { it.isNotEmpty() } else emptyMap()
         )
     }
 
@@ -207,15 +276,15 @@ object ChatContext {
      * ada beritanya di HP. Judulnya tidak boleh dikirim ke AI cloud, jadi HP sendiri yang menjawab.
      */
     fun selectNews(prompt: String, history: List<ApkChatMessage>, feed: List<PromoItem>, saved: List<PromoItem>, nowMillis: Long, maxItems: Int): Material? {
-        if (!ASKS_NEWS.containsMatchIn(prompt)) return null
+        if (!asksForNews(prompt)) return null
         val news = (saved + feed).filter { it.sourceChannel == NewsFeed.CHANNEL }
         return select(prompt, history, news, emptyList(), nowMillis, maxItems, shareOutside = false)
             .takeIf { (it.kind == Kind.SEARCH || it.kind == Kind.OVERVIEW) && !it.isPartial && it.items.isNotEmpty() }
     }
 
-    /** Kabar AI dua hari terakhir diurutkan dari yang paling ramai: di situ beritanya, bukan di obrolan semenit lalu. */
-    private fun talkedAboutFirst(items: List<PromoItem>, nowMillis: Long): List<PromoItem> {
-        val (fresh, older) = items.partition { nowMillis - it.eventTimestampMillis <= FRESH_MS }
+    /** Kabar AI yang masih segar diurutkan dari yang paling ramai: di situ beritanya, bukan di obrolan semenit lalu. */
+    private fun talkedAboutFirst(items: List<PromoItem>, freshFromMillis: Long): List<PromoItem> {
+        val (fresh, older) = items.partition { it.eventTimestampMillis >= freshFromMillis }
         return fresh.sortedByDescending { it.likeCount + it.replyCount * 2 + it.repostCount * 3 } + older
     }
 
@@ -231,31 +300,46 @@ object ChatContext {
         return first + rest
     }
 
-    /** Penawaran yang masih berlaku dulu, lalu obrolan, terakhir yang sudah lewat. */
-    private fun shelf(item: PromoItem, today: String): Int = when {
+    /** Penawaran yang masih berlaku dulu, lalu obrolan (dan kabar AI bila bukan itu yang dicari), terakhir yang sudah lewat. */
+    private fun shelf(item: PromoItem, today: String, isAiTopic: Boolean): Int = when {
         PromoPeriod.hasEnded(item, today) -> 2
-        item.cachedSection == "SOSIAL" -> 1
+        item.cachedSection == "SOSIAL" || (item.cachedSection == "AI" && !isAiTopic) -> 1
         else -> 0
     }
 
-    private fun endingSoon(items: List<PromoItem>, nowMillis: Long, today: String): List<PromoItem> = items
+    private fun endingSoon(items: List<PromoItem>, nowMillis: Long, today: String, maxDays: Int): List<PromoItem> = items
         .filterNot { PromoPeriod.hasEnded(it, today) }
-        .mapNotNull { item -> PromoDateParser.daysUntil(item.tanggalBerakhir, nowMillis)?.takeIf { it in 0..ENDING_SOON_DAYS }?.let { item to it } }
+        .mapNotNull { item -> PromoDateParser.daysUntil(item.tanggalBerakhir, nowMillis)?.takeIf { it in 0..maxDays }?.let { item to it } }
         .sortedWith(compareBy<Pair<PromoItem, Int>> { it.second }.thenByDescending { it.first.eventTimestampMillis })
         .map { it.first }
 
     /** Ringkasan umum: yang terbaru dan masih berlaku dari tiap bagian, bukan hanya bagian yang paling ramai. */
-    private fun overview(items: List<PromoItem>, today: String, maxItems: Int): List<PromoItem> {
-        val active = spreadAuthors(items.filterNot { PromoPeriod.hasEnded(it, today) }.sortedByDescending { it.eventTimestampMillis })
-        val sections = listOf("PROMO", "GRATISAN", "MALL", "AI").map { section -> active.filter { it.cachedSection == section } }
-        val picked = LinkedHashSet<PromoItem>()
-        var round = 0
-        while (picked.size < maxItems && sections.any { round < it.size }) {
-            sections.forEach { section -> section.getOrNull(round)?.let { if (picked.size < maxItems) picked.add(it) } }
-            round++
+    private fun overview(items: List<PromoItem>, nowMillis: Long, maxItems: Int): List<PromoItem> {
+        val today = MallHuntConstants.currentWibDateIso(nowMillis)
+        val active = items.filterNot { PromoPeriod.hasEnded(it, today) }.sortedByDescending { it.eventTimestampMillis }
+        val sections = listOf("PROMO", "GRATISAN", "MALL", "AI").map { section ->
+            val own = active.filter { it.cachedSection == section }
+            spreadAuthors(if (section == "AI") talkedAboutFirst(own, nowMillis - FRESH_MS) else own).toMutableList()
         }
-        return picked.toList()
+        val picked = mutableListOf<PromoItem>()
+        while (picked.size < maxItems && sections.any { it.isNotEmpty() }) {
+            sections.forEach { section ->
+                // "Transjakarta Rp1" dan "Naik MRT, Transjakarta Rp1": satu kabar cukup sekali.
+                section.removeAll { next -> picked.any { isSameDeal(it, next) } }
+                if (picked.size < maxItems) section.removeFirstOrNull()?.let(picked::add)
+            }
+        }
+        return picked
     }
+
+    /** Judulnya berbagi dua hal: merek dan harganya, atau dua nama. Kalau keliru, yang tampil cuma kabar berikutnya. */
+    private fun isSameDeal(one: PromoItem, other: PromoItem): Boolean = (titleMarks(one) intersect titleMarks(other)).size >= 2
+
+    private fun titleMarks(item: PromoItem): Set<String> =
+        FactCheck.contentWords(item.namaEvent) - HOLIDAY_WORDS + PRICE.findAll(item.namaEvent.lowercase(Locale.ROOT)).map { it.value }
+
+    private val PRICE = Regex("rp ?[\\d.]+|\\d+ ?%")
+    private val HOLIDAY_WORDS = setOf("natal", "tahun", "baru", "nataru", "akhir")
 
     /**
      * Kata yang perlu dicari dulu di internet: pertanyaannya menyebut hal tertentu, tetapi di HP belum ada cukup
@@ -266,7 +350,7 @@ object ChatContext {
         if (material.kind != Kind.SEARCH || PromoSearch.parse(material.topic).terms.isEmpty()) return null
         val today = MallHuntConstants.currentWibDateIso(nowMillis)
         val fresh = material.items.count { nowMillis - it.eventTimestampMillis <= FRESH_MS && !PromoPeriod.hasEnded(it, today) && it.cachedSection != "SOSIAL" }
-        return material.topic.takeIf { material.isPartial || fresh < MIN_FRESH_MATCHES }
+        return material.topic.takeIf { material.isPartial || material.isOffTime || fresh < MIN_FRESH_MATCHES }
     }
 
     // ------------------------------------------------------------------ menulis bahan untuk AI
@@ -275,22 +359,24 @@ object ChatContext {
     fun systemPrompt(material: Material, totalItems: Int, nowMillis: Long, excerptChars: Int = 420): String = buildString {
         append("Kamu asisten di aplikasi MallHunt AI (Newst): pencari promo, gratisan, acara mall, dan berita AI di Indonesia.\n")
         append("Sekarang: ").append(MallHuntConstants.formatDayWib(nowMillis)).append(" pukul ").append(MallHuntConstants.formatClockWib(nowMillis)).append(" WIB.\n\n")
+        val today = MallHuntConstants.currentWibDateIso(nowMillis)
         append(
             "Sebelum menjawab, kerjakan berurutan di dalam kepala (jangan ditulis):\n" +
                 "1. Apa tepatnya yang dicari pengguna: barang atau merek, tempat, waktu, atau ringkasan? Pertanyaan pendek biasanya melanjutkan yang sebelumnya.\n" +
                 "2. Baca DATA satu per satu, pilih hanya yang benar-benar cocok. Kata yang mirip belum tentu cocok.\n" +
                 "3. Lihat baris Berlaku. Yang SUDAH LEWAT jangan direkomendasikan; sebut hanya bila tidak ada yang lain, dan bilang sudah lewat.\n" +
-                "4. Dahulukan yang masih berlaku dan paling baru. Yang terakhir hari ini MASIH bisa dipakai: beri tahu supaya buru-buru.\n" +
+                "4. Dahulukan yang masih berlaku dan paling baru." +
+                (if (material.items.any { it.tanggalBerakhir == today }) " Yang terakhir hari ini MASIH bisa dipakai: beri tahu supaya buru-buru.\n" else "\n") +
                 "5. Isi tiap poin hanya dari satu nomor DATA. Jangan mencampur harga, tanggal, atau tempat dari nomor lain.\n\n" +
                 "Cara menjawab:\n" +
                 "- Bahasa Indonesia santai dan singkat, teks biasa tanpa tanda bintang, pagar, atau tabel. Langsung ke isinya, tanpa kalimat pembuka.\n" +
                 "- Pengguna tidak melihat DATA. Jangan menyebut kata DATA atau nomornya; bilang \"di aplikasi\".\n" +
                 "- Kalau pengguna cuma menyapa atau berterima kasih, balas singkat saja tanpa daftar.\n" +
-                "- Paling banyak 5 poin. Setiap poin wajib punya tautannya sendiri, jadi bentuknya dua baris:\n"
+                "- Paling banyak ${if (material.kind == Kind.OVERVIEW) OVERVIEW_ITEMS else ENOUGH_ANSWERS} poin. Setiap poin wajib punya tautannya sendiri, jadi bentuknya dua baris:\n"
         )
         val isNews = { item: PromoItem -> item.cachedSection == "AI" || item.cachedSection == "SOSIAL" }
         if (material.items.isEmpty() || !material.items.all(isNews)) {
-            append("  • Nama promo: keuntungannya, tempatnya bila ada, masa berlakunya, dan syarat pentingnya.\n  https://... (alamat utuh dari baris Tautan)\n")
+            append("  • Nama promo: keuntungannya, tempatnya bila ada, masa berlakunya, dan syarat pentingnya bila tertulis di DATA.\n  https://... (alamat utuh dari baris Tautan)\n")
         }
         if (material.items.any(isNews)) {
             append("  Untuk berita AI: pilih kabar yang ada isinya (produk, fitur, harga, kejadian), lewati curhat dan obrolan. ")
@@ -310,18 +396,34 @@ object ChatContext {
             append("- Kali ini tidak ada yang cocok dengan semua kata \"${material.topic}\". Bilang itu di kalimat pertama, lalu tawarkan yang mendekati apa adanya. ")
             append("Jangan mengaku promonya ada di tempat yang diminta kalau DATA-nya tidak menyebut tempat itu.\n")
         }
-        if (material.kind == Kind.OVERVIEW) append("- Ini permintaan ringkasan: campur jenisnya (promo, gratisan, acara mall, berita AI), jangan semuanya dari satu jenis.\n")
+        // Untuk "hari ini" saja baris Berlaku sudah cukup jelas.
+        val askedDays = material.window?.takeIf { material.kind != Kind.ENDING_SOON && (material.isOffTime || it.startIso != today || it.endIso != today) }
+        askedDays?.let { days ->
+            append("- Pengguna menanyakan ${days.words}, yaitu ${days.dates}. ")
+            append(
+                if (material.isOffTime) {
+                    "Yang seperti itu tidak ada di hari itu. Bilang itu di kalimat pertama, lalu tawarkan yang ada beserta tanggal aslinya.\n"
+                } else {
+                    "Yang tidak berlaku di hari itu sudah dibuang. Dahulukan yang tertulis \"bisa ${days.words}\"; yang \"belum pasti\" taruh paling akhir dan bilang tanggalnya belum pasti.\n"
+                }
+            )
+        }
+        if (material.missing.isNotEmpty()) {
+            append("- Baris \"Tidak disebut\" berarti yang diminta memang tidak tertulis di DATA itu. Taruh setelah yang cocok, dan bilang terus terang.\n")
+        }
+        if (material.kind == Kind.OVERVIEW) append("- Ini permintaan ringkasan: campur jenisnya seperti di DATA (promo, gratisan, acara mall, berita AI). Jenis yang ada di DATA jangan sampai terlewat.\n")
         append('\n')
         append(
             when (material.kind) {
-                Kind.SEARCH -> "DATA: ${material.items.size} dari $totalItems postingan, " + (if (material.isPartial) "yang mendekati" else "dipilih untuk") + " \"${material.topic}\""
-                Kind.ENDING_SOON -> "DATA: ${material.items.size} promo yang berakhir dalam $ENDING_SOON_DAYS hari ini, yang paling cepat berakhir di atas"
+                Kind.SEARCH -> "DATA: ${material.items.size} dari $totalItems postingan, " + (if (material.isPartial) "yang mendekati" else "dipilih untuk") + " \"${material.topic}\"" +
+                    material.window?.let { ", ${it.words}" }.orEmpty()
+                Kind.ENDING_SOON -> "DATA: ${material.items.size} promo yang berakhir ${endingIn(material)}, yang paling cepat berakhir di atas"
                 Kind.DETAIL -> "DATA: postingan yang ditanyakan"
-                Kind.OVERVIEW -> "DATA: ${material.items.size} postingan terbaru yang masih berlaku, dari $totalItems postingan"
+                Kind.OVERVIEW -> "DATA: ${material.items.size} postingan terbaru yang masih berlaku, dipilih dari $totalItems postingan"
             }
         ).append(":\n")
         if (material.items.isEmpty()) append("(kosong: belum ada postingan yang cocok di aplikasi)\n")
-        material.items.forEachIndexed { index, item -> append(describe(index + 1, item, nowMillis, excerptChars)) }
+        material.items.forEachIndexed { index, item -> append(describe(index + 1, item, nowMillis, excerptChars, askedDays, material.missing[item.id].orEmpty())) }
         if (material.withheld > 0) {
             append("\nCatatan: ada ${material.withheld} hasil lain yang cocok (berita atau postingan dari akun Threads pengguna sendiri) yang tidak disertakan di sini. ")
             append("Sebutkan bahwa pengguna bisa melihatnya lewat kolom pencarian.\n")
@@ -330,12 +432,26 @@ object ChatContext {
 
     private val UNKNOWN_VALUES = setOf(Places.UNKNOWN_MALL, Places.NATIONWIDE, "Threads", "Belum disebutkan", "Tidak disebutkan", PromoDateParser.NOT_MENTIONED)
 
-    private fun describe(number: Int, item: PromoItem, nowMillis: Long, excerptChars: Int): String = buildString {
+    /** "besok (Kamis 24 Des 2026)", atau tiga hari ke depan bila harinya tidak disebut. */
+    internal fun endingIn(material: Material): String = material.window?.let { "${it.words} (${it.dates})" } ?: "dalam $ENDING_SOON_DAYS hari ini"
+
+    private fun describe(number: Int, item: PromoItem, nowMillis: Long, excerptChars: Int, window: DayWindow? = null, missing: List<String> = emptyList()): String = buildString {
         val isInformational = item.cachedSection == "AI" || item.cachedSection == "SOSIAL"
         append('\n').append(number).append(". [").append(item.kategori.label).append("] ").append(PlainText.excerpt(item.namaEvent, 110)).append('\n')
+        if (missing.isNotEmpty()) append("   Tidak disebut: ").append(missing.joinToString(", ") { "\"$it\"" }).append('\n')
         if (!isInformational) {
             item.freeItem.takeIf { it.isNotBlank() && it != item.namaEvent }?.let { append("   Keuntungan: ").append(PlainText.excerpt(it, 140)).append('\n') }
-            append("   Berlaku: ").append(validity(item, nowMillis)).append('\n')
+            append("   Berlaku: ").append(validity(item, nowMillis))
+            window?.let {
+                append(
+                    when (PromoDays.fit(item, it)) {
+                        DayFit.MADE_FOR_IT, DayFit.YES -> ", bisa "
+                        DayFit.UNKNOWN -> ", belum pasti bisa "
+                        DayFit.NO -> ", TIDAK berlaku "
+                    }
+                ).append(it.words)
+            }
+            append('\n')
         }
         append("   Diposting: ").append(MallHuntConstants.formatDayWib(item.eventTimestampMillis)).append(" oleh ").append(item.authorHandle).append('\n')
         listOf(item.namaMall, item.kotaLokasi).filter { it.isNotBlank() && it !in UNKNOWN_VALUES }.distinct()
@@ -344,8 +460,6 @@ object ChatContext {
             item.syaratKlaim.filterNot { isInformational || it.startsWith("Buka ") }.take(3)
                 .takeIf { it.isNotEmpty() }?.let { append("   Syarat: ").append(PlainText.excerpt(it.joinToString("; "), 240)).append('\n') }
             append("   Isi: ").append(PlainText.excerpt(item.ringkasan.replace(Regex("\\s+"), " "), excerptChars)).append('\n')
-        } else {
-            append("   Syarat: baca di tautannya\n")
         }
         linkOf(item)?.let { append("   Tautan: ").append(it).append('\n') }
     }
@@ -371,16 +485,56 @@ object ChatContext {
     private val UNSURE = Regex("(?<![a-z])(?:belum|tidak|tak|nggak|gak|ga|bukan|cek|pastikan|tanyakan?|apakah|kalau|jika|mungkin|selain)(?![a-z])")
     private val CLAUSE_BREAK = Regex("[.,;:()\\n—]")
     private const val MAX_INTRO_CHARS = 240
+    private const val MAX_FALLBACK_POINTS = 5
+
+    /** Ringkasan: dua untuk tiap jenis. Lebih dari itu, AI gratis berhenti sebelum sampai ke berita AI. */
+    private const val OVERVIEW_ITEMS = 8
+
+    /** Jawaban chat paling banyak lima poin. */
+    private const val ENOUGH_ANSWERS = 5
+    private const val ENOUGH_NEAR = 3
+
+    /** "Tidak ada yang cocok. Coba kata kunci lain." sudah dikatakan [nearestOnly]. */
+    private val SAYS_NONE = Regex("(?<![a-z])(?:(?:tidak|belum|tak|nggak|gak|ga) (?:ada|menemukan)|coba (?:kata kunci|cari|ketik|pakai))(?![a-z])")
+
+    /**
+     * Percakapan sebelumnya untuk AI. Promo di jawaban lamanya yang tidak ada lagi di [material] tidak diikutkan: HP sudah
+     * menilainya tidak cocok ("kalau hari Jumat?"), sedangkan AI cenderung mengulang jawabannya sendiri.
+     */
+    fun historyFor(history: List<ApkChatMessage>, material: Material): List<ApkChatMessage> = history.map { message ->
+        if (message.isUser) return@map message
+        val points = message.text.split(POINT_BREAK)
+        val kept = points.filter { point -> linksIn(point).let { links -> if (links.isEmpty()) !point.startsWith("• ") else links.all { itemAt(it, material) != null } } }
+        when {
+            kept.size == points.size -> message
+            kept.any(LINK::containsMatchIn) -> message.copy(text = kept.joinToString("\n\n"))
+            else -> message.copy(text = "(promo di jawaban ini tidak cocok dengan pertanyaan sekarang)")
+        }
+    }
 
     /**
      * Jawaban siap tampil. Poin yang angka atau kotanya tidak ada di postingan yang ditautkannya (AI mencampur dua promo,
-     * atau menebak) diganti catatan dari HP, dan hasil yang cuma mendekati selalu disebut mendekati.
+     * atau menebak) diganti catatan dari HP, dan hasil yang cuma mendekati selalu disebut mendekati. Poin tanpa tautan
+     * hanya tampil bila isinya memang ada di [shown], yaitu semua yang diperlihatkan ke AI.
      */
-    fun finish(answer: String, material: Material, nowMillis: Long): String {
+    fun finish(answer: String, material: Material, nowMillis: Long, shown: String = systemPrompt(material, material.items.size, nowMillis)): String {
         val today = MallHuntConstants.currentWibDateIso(nowMillis)
-        val points = clean(answer, material).split(POINT_BREAK).map { withSource(it, material) }.map { point ->
-            val item = sourceOf(point, material)
-            if (item == null || unsupported(point, item, material, nowMillis).isEmpty()) point else OfflineDigest.line(item, today, withStats = false)
+        val written = clean(answer, material).split(POINT_BREAK).map { withSource(it, material) }
+        val shownNumbers by lazy { FactCheck.explicitNumbersIn(shown) + askedNumbers(material) + written.count { it.startsWith("• ") }.toLong() }
+        // Penjelasan syarat ("caranya follow dulu") memang kalimat sendiri; nama promo tidak boleh dari ingatan AI.
+        fun isProven(point: String): Boolean = FactCheck.unknownNumbers(point, shownNumbers).isEmpty() && unknownCities(point, shown).isEmpty() &&
+            (material.kind == Kind.DETAIL || !point.startsWith("• ") || FactCheck.isAbout(point, shown, minPercent = 60))
+        val points = written.mapNotNull { point ->
+            val sources = linksIn(point).mapNotNull { itemAt(it, material) }.distinct()
+            when {
+                sources.isEmpty() -> point.takeIf(::isProven)
+                unsupported(point, sources, material, nowMillis).isEmpty() -> point
+                else -> sources.joinToString("\n\n") { OfflineDigest.line(it, today, withStats = false) }
+            }
+        }.ifEmpty {
+            // Tidak satu pun bisa dibuktikan: lebih baik catatan dari HP daripada karangan.
+            material.items.take(MAX_FALLBACK_POINTS).map { OfflineDigest.line(it, today, withStats = false) }
+                .ifEmpty { listOf("Belum ada postingan di aplikasi yang cocok dengan \"${material.topic}\". Coba kata kunci lain di kolom pencarian.") }
         }
         val text = points.joinToString("\n\n")
         if (material.kind == Kind.DETAIL) {
@@ -388,11 +542,23 @@ object ChatContext {
             return if (url == null || LINK.containsMatchIn(text)) text else "$text\n$url"
         }
         val firstPoint = points.indexOfFirst { it.startsWith("• ") }
-        if (!material.isPartial || firstPoint < 0) return text
+        val isExact = !material.isPartial && !material.isOffTime
+        if (isExact || firstPoint < 0) return text
         // Pembuka dari AI diganti: kadang "Ada, ini yang di Jakarta:" padahal tidak satu pun menyebut Jakarta.
-        val opening = points.take(firstPoint).joinToString("\n\n")
-        val kept = if (opening.length <= MAX_INTRO_CHARS && !LINK.containsMatchIn(opening)) points.drop(firstPoint) else points
-        return "Belum ada yang persis untuk \"${material.topic}\". Ini yang mendekati:\n\n${kept.joinToString("\n\n")}"
+        val opening = points.take(firstPoint).filterNot { SAYS_NONE.containsMatchIn(it.lowercase(Locale.ROOT)) && !LINK.containsMatchIn(it) }
+        val isJustIntro = opening.sumOf { it.length } <= MAX_INTRO_CHARS && opening.none(LINK::containsMatchIn)
+        val kept = if (isJustIntro) points.drop(firstPoint) else opening + points.drop(firstPoint)
+        return "${nearestOnly(material)}\n\n${kept.joinToString("\n\n")}"
+    }
+
+    /** Pembuka jujur bila hasilnya cuma mendekati. */
+    internal fun nearestOnly(material: Material): String {
+        val days = material.window?.takeIf { material.isOffTime }
+        return when {
+            days == null -> "Belum ada yang persis untuk \"${material.topic}\". Ini yang mendekati:"
+            material.isPartial -> "Belum ada yang persis untuk \"${material.topic}\" ${days.words} (${days.dates}). Ini yang mendekati:"
+            else -> "Belum ada \"${material.topic}\" yang tanggalnya pas untuk ${days.words} (${days.dates}). Ini yang ada:"
+        }
     }
 
     /** Poin tanpa tautan diberi tautan postingan yang isinya jelas sama, supaya selalu bisa dicek ke sumbernya. */
@@ -417,35 +583,46 @@ object ChatContext {
     internal fun clean(answer: String, material: Material): String {
         val known = material.items.flatMap { it.sourceLinks }.map { it.url.substringBefore('?').trimEnd('/').lowercase(Locale.ROOT) }.toSet()
         fun isKnown(url: String) = url.substringBefore('?').trimEnd('/', '.', ',', ';', ':').lowercase(Locale.ROOT) in known
+        val texts by lazy { material.items.joinToString("\n", transform = ::textOf) }
+        /** "Reservasi di tiket.contoh.com" memang tertulis di postingannya: tetap disebut, sebagai teks biasa. */
+        fun addressInPost(url: String): String =
+            url.substringAfter("://").trimEnd('/', '.', ',', ';', ':').takeIf { texts.contains(it, ignoreCase = true) }.orEmpty()
         val flat = answer
             .replace(MARKDOWN_LINK) { if (isKnown(it.groupValues[2])) it.groupValues[2] else it.groupValues[1] }
-            .replace(LINK) { if (isKnown(it.value)) it.value else "" }
+            .replace(LINK) { if (isKnown(it.value)) it.value else addressInPost(it.value) }
             .replace(Regex("\\*\\*([^*\\n]+)\\*\\*"), "$1")
             .replace(Regex("(?m)^\\s*#{1,6}\\s+"), "")
             .replace(Regex("(?m)^\\s*(?:[*-]|\\d{1,2}[.)])\\s+(?=\\S)"), "• ")
         return tidy(flat)
     }
 
-    /** Postingan yang ditautkan sebuah poin. null bila tanpa tautan, atau bila merangkum beberapa postingan sekaligus. */
-    private fun sourceOf(point: String, material: Material): PromoItem? {
-        val url = LINK.findAll(point).map { it.value.substringBefore('?') }.distinct().singleOrNull() ?: return null
-        return material.items.firstOrNull { item -> item.sourceLinks.any { it.url.substringBefore('?').equals(url, ignoreCase = true) } }
+    private fun linksIn(point: String): List<String> = LINK.findAll(point).map { it.value.substringBefore('?') }.distinct().toList()
+
+    private fun itemAt(url: String, material: Material): PromoItem? {
+        val plain = url.trimEnd('/', '.', ',', ';', ':')
+        return material.items.firstOrNull { item -> item.sourceLinks.any { it.url.substringBefore('?').trimEnd('/').equals(plain, ignoreCase = true) } }
     }
 
-    /** Angka dan kota di [point] yang tidak ada di postingan sumbernya. Kosong = cocok. */
-    internal fun unsupported(point: String, item: PromoItem, material: Material, nowMillis: Long): Set<String> {
+    /** Angka dan kota di [point] yang tidak ada di postingan yang ditautkannya. Kosong = cocok. */
+    internal fun unsupported(point: String, linked: List<PromoItem>, material: Material, nowMillis: Long): Set<String> {
         val written = LINK.replace(point, " ")
         // Satu pengumuman kadang dipecah jadi beberapa postingan beruntun oleh akun yang sama. Artikel katalog selalu berdiri sendiri.
-        val sources = material.items.filter {
-            it.sourceChannel != PromoCatalog.CHANNEL && it.authorHandle == item.authorHandle &&
-                abs(it.eventTimestampMillis - item.eventTimestampMillis) <= SAME_ANNOUNCEMENT_MS
-        } + item
-        val numbers = FactCheck.unknownNumbers(written, known = sources.flatMap { numbersOf(it, nowMillis) }.toSet())
-        val sourceText = sources.joinToString("\n") { "${it.namaMall}\n${it.kotaLokasi}\n${textOf(it)}" }
-        val knownCities = Places.citiesIn(sourceText)
-        val cities = written.split(CLAUSE_BREAK).filterNot { UNSURE.containsMatchIn(it.lowercase(Locale.ROOT)) }.flatMap(Places::citiesIn)
-            .filterNot { city -> knownCities.any { it == city || it.startsWith("$city ") } || Places.isCityMentioned(city, sourceText) }
-        return numbers.map { it.toString() }.toSet() + cities
+        val sources = linked + material.items.filter { item ->
+            item.sourceChannel != PromoCatalog.CHANNEL && linked.any {
+                it.authorHandle == item.authorHandle && abs(it.eventTimestampMillis - item.eventTimestampMillis) <= SAME_ANNOUNCEMENT_MS
+            }
+        }
+        val numbers = FactCheck.unknownNumbers(written, known = sources.flatMap { numbersOf(it, nowMillis) }.toSet() + askedNumbers(material))
+        return numbers.map { it.toString() }.toSet() + unknownCities(written, sources.joinToString("\n") { "${it.namaMall}\n${it.kotaLokasi}\n${textOf(it)}" })
+    }
+
+    private fun askedNumbers(material: Material): List<Long> =
+        material.window?.let { FactCheck.numbersInDate(it.startIso) + FactCheck.numbersInDate(it.endIso) }.orEmpty()
+
+    private fun unknownCities(written: String, source: String): List<String> {
+        val known = Places.citiesIn(source)
+        return written.split(CLAUSE_BREAK).filterNot { UNSURE.containsMatchIn(it.lowercase(Locale.ROOT)) }.flatMap(Places::citiesIn)
+            .filterNot { city -> known.any { it == city || it.startsWith("$city ") } || Places.isCityMentioned(city, source) }
     }
 
     private fun textOf(item: PromoItem): String =
@@ -467,18 +644,22 @@ object ChatContext {
         RegexOption.IGNORE_CASE
     )
 
+    private val DATA_SAYS = Regex("(?<!\\p{L})DATA(?:-?nya)?(?= (?:tidak|belum|tak|nggak|gak|ga|cuma|hanya|menyebut|ini|itu|juga|memang)(?!\\p{L}))")
+
     private val LINK_AFTER_TEXT = Regex("(?m)^([^\\n]*\\S)[ \\t]+[(\\[]?(https?://\\S+?)[)\\].,;]*[ \\t]*$")
 
     /** Tautan di barisnya sendiri dan satu baris kosong antar poin, supaya enak dibaca di layar HP. */
     private fun tidy(text: String): String = bullets(text
         .replace(LINK_LABEL, "")
         .replace(SAYS_DATA) {
-            when (it.groupValues[1].lowercase(Locale.ROOT)) {
+            val word = it.groupValues[1]
+            when (word.lowercase(Locale.ROOT)) {
                 "" -> "postingan di aplikasi"
-                "dari", "menurut" -> "${it.groupValues[1]} aplikasi"
-                else -> "di aplikasi"
+                "dari", "menurut" -> "$word aplikasi"
+                else -> if (word.first().isUpperCase()) "Di aplikasi" else "di aplikasi"
             }
         }
+        .replace(DATA_SAYS, "postingannya")
         .replace(LINK_AFTER_TEXT) { "${it.groupValues[1].trimEnd(' ', ',', ';', ':', '—', '–', '-')}\n${it.groupValues[2]}" }
         .lines().map { it.trim().trimEnd(' ', ';', '—', '–') }
         .joinToString("\n")

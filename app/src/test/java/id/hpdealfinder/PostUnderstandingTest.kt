@@ -23,7 +23,8 @@ class PostUnderstandingTest {
             "Diskon 50% untuk pembelian kedua, periode 20-31 Desember 2026",
             "GIVEAWAY! Follow, like, dan tag 2 teman. Hadiah voucher belanja 100rb",
             "Bazaar kuliner akhir pekan ini di lantai 1, masuk gratis mulai jam 10.00",
-            "Jangan lupa klaim voucher belanja, kode : SERBUHEMAT23"
+            "Jangan lupa klaim voucher belanja, kode : SERBUHEMAT23",
+            "Yang kayak gini lagi promo di toko sebelah, buruan sebelum besok"
         )
         offers.forEach { assertTrue(it, PostJudge.isRealOffer(it, isOfficial = false)) }
 
@@ -34,7 +35,11 @@ class PostUnderstandingTest {
             "Dijual voucher makan 100rb nego, minat dm",
             "Rumah subsidi promo dp 0 rupiah free akad, cluster baru",
             "Lowongan kerja barista, promo jabatan cepat",
-            "Katanya promo, ternyata zonk. Kapok aku"
+            "Katanya promo, ternyata zonk. Kapok aku",
+            "Nyetok skincare pas promo itu hemat. Please infoin aku toko yang lagi banyak promo di Malang",
+            "Butuh yg bisa diskonin hotel buat hari ini, dm ya",
+            "Singa agung kok malah dibikin kayak katalog warna toko cat yang lagi promo cuci gudang akhir tahun",
+            "Jawabnya sambil senyum seolah sedang promo serial terbarunya di toko"
         )
         chatter.forEach { assertFalse(it, PostJudge.isRealOffer(it, isOfficial = false)) }
     }
@@ -102,6 +107,13 @@ class PostUnderstandingTest {
         assertNull(PostJudge.headlineBenefit("Festival Uji Kembali Hadir di Bandung"))
         assertNull("deretan tagar bukan kalimat", PostJudge.offerSentence("Lihat ini\n#promo #gratis #bandung"))
         assertEquals("Gratis 1 lusin donat J.CO tiap beli 2 lusin", PostJudge.offerSentence("Halo semua! Gratis 1 lusin donat J.CO tiap beli 2 lusin. Buruan"))
+        assertEquals("Es krim ukuran besar diskon sampai 31 Des", PostJudge.offerSentence("PROMO NATAL GA ADA MIN? Ada dong!\nEs krim ukuran besar diskon sampai 31 Des"))
+        assertEquals("Mau diskon 50%", PostJudge.offerSentence("Mau diskon 50%? Belanja di toko kami, ada promo"))
+        // Kalimat panjang: yang terpotong ceritanya, bukan promonya.
+        val story = "Nemuin bakso yang baru buka di Surabaya, uratnya melimpah, dan ada promo beli 1 gratis 1 sampai 31 Desember"
+        assertEquals("…dan ada promo beli 1 gratis 1 sampai 31 Desember", PostJudge.shortBenefit(story, 60))
+        assertEquals(story, PostJudge.shortBenefit(story, 200))
+        assertEquals("Diskon 50% untuk semua…", PostJudge.shortBenefit("Diskon 50% untuk semua sepatu, tas, dan jaket", 24))
 
         fun benefitOf(p: id.hpdealfinder.data.scraper.RawThreadPost) = FreeAiRouter(clock = { TUESDAY_NOON }).extractOfflineInstant(p, InstantClassifier.classify(p)).freeItem
         val fair = post("Bazaar akhir tahun 26-28 Desember di Kota Kasablanka, mulai jam 10.00, yuk datang")
@@ -115,6 +127,9 @@ class PostUnderstandingTest {
         assertEquals("Es kopi cuma…", PlainText.excerpt("Es kopi cuma 10K sampai besok", 14))
         assertEquals("pendek", PlainText.excerpt("pendek", 14))
         assertEquals("tanpaspasi…", PlainText.excerpt("tanpaspasisamasekali", 10))
+        // "…setiap Selasa dan…" menyesatkan.
+        assertEquals("Kopi mulai Rp12.000 untuk member…", PlainText.excerptAtClause("Kopi mulai Rp12.000 untuk member, setiap Selasa dan Kamis", 50))
+        assertEquals("Kopi, teh, dan roti mulai…", PlainText.excerptAtClause("Kopi, teh, dan roti mulai Rp12.000 untuk member", 30))
     }
 
     @Test

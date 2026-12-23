@@ -250,7 +250,8 @@ internal fun RadarFeedList(
     /** Isi kotak cari; kosong = tidak sedang mencari. */
     searchQuery: String = "",
     isSearchingOnline: Boolean = false,
-    searchIsPartial: Boolean = false,
+    /** Kenapa hasilnya bukan persis yang dicari; null = sudah persis. */
+    searchNote: String? = null,
     onClearSearch: () -> Unit = {},
     showFreeAiOffer: Boolean = false,
     onAcceptFreeAi: () -> Unit = {},
@@ -337,7 +338,7 @@ internal fun RadarFeedList(
     val spotlight = remember(items, showSpotlight) { if (showSpotlight) pickSpotlight(items) else emptyList() }
 
     // Baris sebelum kartu pertama: pintasan, info referral, korsel, dan ringkasan urutan.
-    val headerRows = 1 + listOf(showFreeAiOffer, quickActions.isNotEmpty(), isReferral, spotlight.size >= 3, searchIsPartial).count { it }
+    val headerRows = 1 + listOf(showFreeAiOffer, quickActions.isNotEmpty(), isReferral, spotlight.size >= 3, searchNote != null).count { it }
     ScrollToArticle(scrollTo, items, headerRows, listState, onScrolled)
 
     LazyColumn(
@@ -366,10 +367,10 @@ internal fun RadarFeedList(
                 SpotlightCarousel(spotlight, onOpen = onCardClick, modifier = Modifier.padding(bottom = 14.dp))
             }
         }
-        if (searchIsPartial) {
+        if (searchNote != null) {
             item(key = "search_partial", contentType = "notice") {
                 Text(
-                    text = "Tidak ada yang cocok dengan semua katanya. Ini yang paling mendekati.",
+                    text = searchNote,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp).testTag("search_partial_hint")

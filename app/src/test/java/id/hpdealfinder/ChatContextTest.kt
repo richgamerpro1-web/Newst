@@ -58,6 +58,138 @@ class ChatContextTest {
     }
 
     @Test
+    fun aListOfKindsIsAMix() {
+        val free = card("gratis", "Es krim gratis", kategori = KategoriPromo.FREEBIES, section = "GRATISAN", ageHours = 90)
+        val chatter = card("curhat", "Libur tahun ini di rumah saja", kategori = KategoriPromo.SOSIAL, section = "SOSIAL", likes = 9_000)
+        val all = feed + events + free + chatter
+        val month = select(OfflineDigest.LAST30_PROMPT, items = all)
+        assertEquals("bukan satu postingan yang sekaligus promo, gratisan, event, dan AI", ChatContext.Kind.OVERVIEW, month.kind)
+        assertEquals(setOf("PROMO", "GRATISAN", "MALL", "AI"), month.items.map { it.cachedSection }.toSet())
+        val many = (1..6).map { card("p$it", "Promo toko$it", ageHours = 1) } + (1..6).map { card("a$it", "Kabar AI nomor $it", kategori = KategoriPromo.AI, ageHours = it.toLong(), likes = it) }
+        val mix = select(OfflineDigest.LAST30_PROMPT, items = all + many).items
+        assertEquals("cukup delapan, supaya berita AI kebagian", 8, mix.size)
+        assertEquals("yang ramai dibahas dulu, bukan obrolan semenit lalu", listOf("ai", "a6"), mix.filter { it.cachedSection == "AI" }.map { it.id })
+        val train = listOf(card("rp1", "Promo Transjakarta tarif Rp1", ageHours = 1), card("rp1lagi", "Naik MRT dan Transjakarta cuma Rp1", ageHours = 2), card("lain", "Promo sepatu Nike", ageHours = 3))
+        assertEquals("satu kabar cukup sekali", listOf("rp1", "lain"), select("ringkas promo dan berita AI", items = train).items.map { it.id })
+        assertEquals(setOf("MALL", "AI"), select("ringkas event dan berita AI", items = all).items.map { it.cachedSection }.toSet())
+        val headline = card("judul", "OpenAI merilis fitur baru", kategori = KategoriPromo.AI, channel = NewsFeed.CHANNEL)
+        assertNull("campuran, bukan daftar judul berita", ChatContext.selectNews(OfflineDigest.LAST30_PROMPT, emptyList(), all + headline, emptyList(), now, maxItems = 5))
+        assertNotNull(ChatContext.selectNews("berita AI hari ini", emptyList(), all + headline, emptyList(), now, maxItems = 5))
+
+        val inJakarta = select("promo dan event di jakarta", items = all)
+        assertEquals("jakarta", inJakarta.topic)
+        assertTrue(inJakarta.items.map { it.id }.containsAll(listOf("kopijkt", "lampu", "bazar")))
+        assertTrue(inJakarta.missing.isEmpty())
+        assertEquals("promo kopi atau sepatu", select("promo kopi dan sepatu", items = all).topic)
+    }
+
+    @Test
+    fun nearMissesKeepTheSubject() {
+        val anywhere = (1..3).map { card("k$it", "Promo kopi susu $it", ageHours = 30L + it) }
+        val otherInTown = card("mal", "Promo akhir tahun di Bandung", text = "27 tenant: salon, sepatu, dan kopi", city = "Bandung", ageHours = 1)
+        val material = select("promo kopi bandung", items = anywhere + otherInTown)
+        assertTrue(material.isPartial)
+        assertEquals("promo kopi tanpa nama kota, bukan promo mal yang menyebut kopi", setOf("k1", "k2", "k3"), material.items.map { it.id }.toSet())
+        assertTrue(material.missing.values.all { it == listOf("bandung") })
+        // Cuma ada satu promo kopi: yang di Bandung ikut sebagai pelengkap.
+        assertEquals(listOf("k1", "mal"), select("promo kopi bandung", items = listOf(otherInTown, anywhere.first())).items.map { it.id })
+    }
+
+    // Hari ini Selasa 22 Desember 2026.
+    private val xmasLights = card("lampu", "Festival cahaya Bundaran HI", text = "Festival cahaya 22-27 Desember 2026", ends = "2026-12-27", city = "Jakarta Pusat", kategori = KategoriPromo.EVENT, section = "MALL", ageHours = 5)
+    private val garden = card("taman", "Festival taman Lapangan Banteng", text = "Berlangsung 22-23 Desember 2026", ends = "2026-12-23", city = "Jakarta Pusat", kategori = KategoriPromo.EVENT, section = "MALL", ageHours = 1)
+    private val concert = card("konser", "Konser musik di Senayan", text = "Sabtu, 26 Desember 2026 pukul 19.00", ends = "2026-12-26", city = "Jakarta Pusat", kategori = KategoriPromo.EVENT, section = "MALL", ageHours = 20)
+    private val fair = card("bazar", "Bazar buku Jakarta", text = "Bazar buku, tempatnya diumumkan nanti", city = "Jakarta", kategori = KategoriPromo.EVENT, section = "MALL", ageHours = 30)
+    private val events = listOf(xmasLights, garden, concert, fair)
+
+    @Test
+    fun askedDayDecidesWhatFits() {
+        val weekend = select("event akhir pekan ini di jakarta apa aja?", items = events)
+        assertEquals("yang cuma Sabtu itu dulu, yang tanggalnya tidak tertulis terakhir, yang selesai besok tidak ikut", listOf("konser", "lampu", "bazar"), weekend.items.map { it.id })
+        val prompt = ChatContext.systemPrompt(weekend, events.size, now)
+        assertTrue(prompt, "akhir pekan ini, yaitu Sabtu 26 Des 2026 sampai Minggu 27 Des 2026" in prompt)
+        assertTrue(prompt, "bisa akhir pekan ini" in prompt && "belum pasti bisa akhir pekan ini" in prompt)
+
+        val history = listOf(user("event akhir pekan ini di jakarta apa aja?"), bot("Ada."))
+        assertEquals("harinya diganti, topiknya tetap", listOf("taman", "lampu", "bazar"), select("kalau besok?", history, events).items.map { it.id })
+        assertEquals("topiknya diganti, harinya tetap", "akhir pekan ini", select("yang konser?", history, events).window?.words)
+        assertFalse(ChatContext.isSelfContained("kalau besok?", history))
+        assertTrue("untuk akhir pekan ini (Sabtu 26 Des 2026 sampai Minggu 27 Des 2026)" in OfflineDigest.answer("event akhir pekan ini di jakarta", events, emptyList(), now))
+        val tomorrow = OfflineDigest.answer("besok ada apa aja?", events, emptyList(), now)
+        assertTrue(tomorrow, tomorrow.startsWith("🔎 3 postingan di HP yang cocok untuk besok (Rabu 23 Des 2026):"))
+        assertFalse("konsernya baru Sabtu", "Senayan" in tomorrow)
+        // Boleh menyebut tanggal yang ditanyakan walau postingannya hanya menulis rentang.
+        val answer = "• Festival cahaya, bisa Sabtu 26 Desember\n${linkOf("lampu")}"
+        assertEquals(answer, finish(answer, weekend))
+    }
+
+    @Test
+    fun nothingOnThatDayIsSaidPlainly() {
+        val material = select("event minggu depan di jakarta", items = listOf(xmasLights, garden))
+        assertTrue(material.isOffTime && material.items.size == 2)
+        assertTrue("Yang seperti itu tidak ada di hari itu" in ChatContext.systemPrompt(material, 2, now))
+        val opening = "Belum ada \"event jakarta\" yang tanggalnya pas untuk minggu depan (Senin 28 Des 2026 sampai Minggu 3 Jan 2027). Ini yang ada:"
+        assertTrue(finish("Ada, ini event minggu depan:\n\n• Festival cahaya\n${linkOf("lampu")}", material).startsWith(opening))
+        assertTrue(opening in OfflineDigest.answer("event minggu depan di jakarta", listOf(xmasLights, garden), emptyList(), now))
+        val twice = "Tidak ada event minggu depan di Jakarta.\n\nCoba kata kunci lain di kolom pencarian.\n\n• Festival cahaya\n${linkOf("lampu")}"
+        assertEquals("cukup sekali bilang tidak ada", "$opening\n\n• Festival cahaya\n${linkOf("lampu")}", finish(twice, material))
+        assertEquals("cari dulu di internet", "event jakarta", ChatContext.missingTopic("event minggu depan di jakarta", emptyList(), listOf(xmasLights, garden), now))
+    }
+
+    @Test
+    fun theRealThingOnAnotherDayBeatsSomethingElseThatDay() {
+        val material = select("konser besok di jakarta", items = events)
+        assertTrue("konsernya Sabtu; besok cuma ada festival", material.isOffTime)
+        assertEquals("konser", material.items.first().id)
+        assertTrue(material.items.map { it.id }.containsAll(listOf("lampu", "taman")))
+        val answer = finish("Besok ada:\n\n• Konser musik di Senayan, Sabtu 26 Desember 2026\n${linkOf("konser")}", material)
+        assertTrue(answer, answer.startsWith("Belum ada \"konser jakarta\" yang tanggalnya pas untuk besok (Rabu 23 Des 2026). Ini yang ada:"))
+        assertFalse("ada konser di hari itu", select("konser hari sabtu di jakarta", items = events).isOffTime)
+    }
+
+    @Test
+    fun thePhoneMarksWhatIsMissing() {
+        val freeEntry = card("masukgratis", "Festival film, masuk gratis", text = "Sabtu 26 Desember 2026", ends = "2026-12-26", city = "Jakarta Pusat", kategori = KategoriPromo.EVENT, section = "MALL", ageHours = 50)
+        val material = select("event gratis akhir pekan ini di jakarta", items = events + freeEntry)
+        assertEquals("masukgratis", material.items.first().id)
+        assertEquals(mapOf("konser" to listOf("gratis"), "lampu" to listOf("gratis"), "bazar" to listOf("gratis")), material.missing)
+        val prompt = ChatContext.systemPrompt(material, 5, now)
+        assertEquals(3, prompt.lines().count { it.trim() == "Tidak disebut: \"gratis\"" })
+        assertFalse("Tidak disebut" in ChatContext.systemPrompt(select("event jakarta", items = events), 5, now))
+
+        // Lima yang persis sudah cukup, jadi yang cuma mirip tidak ikut dikirim.
+        val coffees = (1..5).map { card("k$it", "Promo kopi susu $it", ageHours = 30L + it) }
+        assertEquals(coffees.map { it.id }.toSet(), select("promo kopi", items = coffees + card("cerita", "Kopi pagi di rumah", ageHours = 1, section = "SOSIAL", kategori = KategoriPromo.SOSIAL)).items.map { it.id }.toSet())
+    }
+
+    @Test
+    fun endingOnTheAskedDayOnly() {
+        val today = card("hariini", "Diskon roti", ends = "2026-12-22")
+        val all = listOf(today, garden, coffeeJakarta, xmasLights)
+        assertEquals(listOf("taman"), select("yang berakhir besok apa aja?", items = all).items.map { it.id })
+        assertEquals(listOf("hariini", "taman", "kopijkt"), select("yang segera berakhir apa aja?", items = all).items.map { it.id })
+        assertEquals(listOf("taman"), select("event yang habis tanggal 23", items = all).items.map { it.id })
+        assertEquals("lebih dari tiga hari pun, bila itu yang ditanya", listOf("hariini", "taman", "kopijkt", "lampu"), select("yang berakhir minggu ini", items = all).items.map { it.id })
+    }
+
+    @Test
+    fun todayMeansPostedTodayForNews() {
+        val loud = card("ramai", "Claude ramai dibahas kemarin", kategori = KategoriPromo.AI, ageHours = 20, likes = 9_000)
+        val fresh = card("segar", "Claude dapat fitur baru pagi ini", kategori = KategoriPromo.AI, ageHours = 3, likes = 5)
+        assertEquals(listOf("segar", "ramai"), select("kabar claude hari ini", items = listOf(loud, fresh)).items.map { it.id })
+        assertEquals("tanpa menyebut hari: yang paling ramai dua hari ini", listOf("ramai", "segar"), select("claude", items = listOf(loud, fresh)).items.map { it.id })
+        val summary = ChatContext.systemPrompt(select("Ringkas yang terbaru hari ini"), feed.size, now)
+        assertFalse("tidak perlu diingatkan soal hari ini di tiap promo", "bisa hari ini" in summary)
+    }
+
+    @Test
+    fun aiChatterIsNotAPromo() {
+        val aiFree = card("aigratis", "Claude versi gratis cukup kok", kategori = KategoriPromo.AI, ageHours = 0)
+        assertEquals("sepatu", select("promo besok", items = listOf(aiFree, shoes)).items.first().id)
+        assertEquals("aigratis", select("claude gratis", items = listOf(aiFree, shoes)).items.first().id)
+    }
+
+    @Test
     fun numberPointsAtThePreviousAnswer() {
         val answer = "Ada dua:\n\n• Kopi di Kokas\n${linkOf("kopijkt")}\n\n• Kopi Kenangan\n${linkOf("kopi")}"
         val history = listOf(user("promo kopi"), bot(answer))
@@ -191,6 +323,7 @@ class ChatContextTest {
         chat().streamApkSummaryReply("promo sepatu", listOf(user("berita chatgpt terbaru"), bot(answer, label)), all, emptyList(), AiProviderId.AI_10) { _, _ -> }
         assertFalse("lewat suara" in server.sent.last { it.path.endsWith("/completions") }.body)
 
+        assertNull("mencari promonya, bukan beritanya", OfflineDigest.answerAboutWithheld("ada kabar promo kopi?", emptyList(), all, emptyList(), now))
         assertNull("menyapa, bukan minta berita", OfflineDigest.answerAboutWithheld("apa kabar?", emptyList(), all, emptyList(), now))
         assertNull("tidak ada beritanya: dijawab AI seperti biasa", OfflineDigest.answerAboutWithheld("berita sepatu", emptyList(), all, emptyList(), now))
         assertEquals("beritanya belum cukup: cari dulu", "gemini", ChatContext.missingTopic("berita gemini terbaru", emptyList(), all, now))
@@ -219,7 +352,49 @@ class ChatContextTest {
     private val coffee = select("promo kopi")
 
     @Test
+    fun oldAnswersDoNotLeakIntoANewQuestion() = runBlocking {
+        val friday = card("jumat", "Semua kopi 5rb", text = "Setiap Senin, Rabu, dan Jumat, 14-31 Desember 2026", ends = "2026-12-31")
+        val thursday = card("kamis", "Kopi gula aren 12rb", text = "Berlaku setiap hari Selasa dan Kamis hingga 31 Desember 2026", ends = "2026-12-31")
+        val items = listOf(friday, thursday)
+        val history = listOf(user("promo kopi"), bot("Ini promonya:\n\n• Semua kopi 5rb\n${linkOf("jumat")}\n\n• Kopi gula aren 12rb\n${linkOf("kamis")}"))
+        chat().streamApkSummaryReply("kalau hari jumat?", history, items, emptyList(), AiProviderId.AI_10) { _, _ -> }
+        val body = server.sent.last { it.path.endsWith("/completions") }.body
+        assertTrue(body, "Semua kopi 5rb" in body && "promo kopi" in body)
+        assertFalse("tidak berlaku hari Jumat, jadi AI tidak perlu mengingatnya", "gula aren" in body)
+
+        // Masih membahas hal yang sama: jawaban lamanya tetap utuh.
+        val same = select("yang paling murah mana?", history, items)
+        assertEquals(history, ChatContext.historyFor(history, same))
+        assertEquals(listOf("promo kopi", "(promo di jawaban ini tidak cocok dengan pertanyaan sekarang)"), ChatContext.historyFor(history, select("promo sepatu", history)).map { it.text })
+    }
+
+    @Test
+    fun pointsWithoutALinkNeedProof() {
+        val real = "• Kopi Kenangan beli 1 gratis 1\n${linkOf("kopi")}"
+        listOf(
+            "• Kedai Khayalan diskon 70%, cuma Rp33.000",
+            "• Kedai Khayalan bagi roti gratis",
+            "• Ada juga promo kopi di Surabaya",
+            "Kalau mau yang lain, cek juga Kedai Khayalan yang diskon 70%."
+        ).forEach { assertEquals(it, real, finish("$real\n\n$it", coffee)) }
+        listOf("Berikut promo kopi hari ini, Selasa 22 Des 2026:", "Semuanya masih berlaku.").forEach { assertEquals("$it\n\n$real", finish("$it\n\n$real", coffee)) }
+
+        // Hitungan dari aplikasi ikut diperlihatkan ke AI, jadi boleh diulang.
+        val counts = "• Dalam 30 hari ini ada 43 promo dan 12 gratisan"
+        assertFalse("43" in finish("$counts\n\n$real", coffee))
+        assertTrue(counts in ChatContext.finish("$counts\n\n$real", coffee, now, shown = ChatContext.systemPrompt(coffee, 3, now) + "\n30 hari: 43 promo, 12 gratisan"))
+
+        assertEquals("Biaya masuknya: postingannya tidak menyebutkan.\n\n$real", finish("Biaya masuknya: DATA tidak menyebutkan.\n\n$real", coffee))
+        val nothingLeft = finish("• Kedai Khayalan diskon 70%", coffee)
+        assertTrue("diganti catatan dari HP: $nothingLeft", linkOf("kopi") in nothingLeft && "Khayalan" !in nothingLeft)
+        assertTrue("Belum ada postingan di aplikasi" in finish("• Kedai Khayalan diskon 70%", select("promo payung", items = listOf(shoes))))
+    }
+
+    @Test
     fun inventedLinksAndMarkdownAreRemoved() {
+        val park = card("taman2", "Masuk gratis ke taman", text = "Masuk gratis 24-25 Desember. Reservasi di https://tiket.contoh.com")
+        val withAddress = "• Masuk gratis, reservasi lewat https://tiket.contoh.com atau https://palsu.contoh.com\n${linkOf("taman2")}"
+        assertTrue("alamat di postingannya tetap disebut, yang dikarang tidak", "reservasi lewat tiket.contoh.com atau\n" in finish(withAddress, select("taman gratis", items = listOf(park))))
         val answer = finish("## Promo\n1. **Kopi Kenangan** beli 1 gratis 1 [lihat](${linkOf("kopi")})\n2. Kopi lain https://contoh.com/palsu", coffee)
         assertTrue(linkOf("kopi") in answer)
         listOf("contoh.com", "**", "##", "[lihat]").forEach { assertFalse(it, it in answer) }

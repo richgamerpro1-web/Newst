@@ -15,10 +15,10 @@ object PromoPeriod {
 
     data class Period(val startIso: String?, val endIso: String?)
 
-    private const val END =
+    internal const val END =
         "(?:s/d|s\\.d\\.?|sd|sampai(?:\\s+dengan)?|hingga|until|till|berakhir|terakhir|deadline|" +
             "batas(?:\\s*(?:nya|waktu(?:nya)?|akhir(?:nya)?))?|ends?|tutup)"
-    private const val START = "(?:(?:di)?mulai(?:\\s+(?:dari|pada))?|(?:di)?buka(?:\\s+pada)?|sejak|start(?:s|ing|ed)?|from|per|dari)"
+    internal const val START = "(?:(?:di)?mulai(?:\\s+(?:dari|pada))?|(?:di)?buka(?:\\s+pada)?|sejak|start(?:s|ing|ed)?|from|per|dari)"
     private const val DAY_NAME = "(?:senin|selasa|rabu|kamis|jum'?at|sabtu|minggu|ahad)"
     private const val NEAR = "hari\\s+ini|malam\\s+ini|nanti\\s+malam|today|tonight|besok|tomorrow"
     private const val THIS_PERIOD = "akhir\\s+pekan\\s+ini|weekend\\s+ini|(?:minggu|pekan)\\s+ini|bulan\\s+ini"
@@ -49,6 +49,14 @@ object PromoPeriod {
     private val NUMERIC_RANGE = Regex("(?<![\\d/])(\\d{1,2})/(\\d{1,2})\\s*(?:-|–|—|s/d|sd|sampai|hingga)\\s*(\\d{1,2})/(\\d{1,2})(?![/\\d])")
     private val DAY_RANGE = Regex("(?<!\\d)(\\d{1,2})\\s*(?:-|–|—|s/d|sd|sampai|hingga)\\s*(\\d{1,2})\\s+([a-z]{3,9})(?:\\s+(20\\d{2}))?")
     private val DATE_RANGE = Regex("($DATE)\\s*(?:-|–|—|s/d|sd|sampai|hingga)\\s*($DATE)")
+    private const val WORD_DATE =
+        "\\d{1,2}\\s+(?:jan|feb|mar|apr|mei|may|jun|jul|agu|ags|agt|aug|sep|okt|oct|nov|des|dec)[a-z]*(?:\\s+20\\d{2})?"
+
+    /** "24-25 Desember 2026 dan 3 Januari 2027": tanggal 3 berlaku lagi, jadi belum habis tanggal 25. */
+    private val DATE_LIST = Regex(
+        "$WORD_DATE(?:(?:\\s*(?:,|&|dan|serta))+\\s*(?:(?:pada|tanggal|tgl\\.?|$DAY_NAME)[\\s,]*)*(?:\\d{1,2}\\s*(?:-|–|—)\\s*)?$WORD_DATE)+"
+    )
+    private val ONE_WORD_DATE = Regex(WORD_DATE)
     private val END_WITH_DATE = Regex("(?<![a-z])$END\\s*:?\\s*(?:hari\\s+)?(?:$DAY_NAME\\s*,?\\s*)?(?:pada|tgl\\.?|tanggal)?\\s*\\d{1,4}(?:[/.-]\\d|\\s+[a-z]{3,9})")
 
     private val END_WHEN = Regex("(?<![a-z])$END\\s*:?\\s*(?:di\\s+|pada\\s+)?$WHEN(?![a-z])")
@@ -94,7 +102,7 @@ object PromoPeriod {
 
         val clauses = lower.split(CLAUSE_BREAK).map { it.replace(Regex("\\s+"), " ").trim() }.filter { it.isNotEmpty() }
         val end = if (written != null && hasClearEnd) {
-            written
+            lastInSameList(written, normalized, postedAtMillis)
         } else {
             relativeEnd(clauses, posted)
                 // Tanggal sebelum postingan dibuat tanpa kata "sampai" adalah cerita masa lalu, bukan masa berlaku.
@@ -116,6 +124,10 @@ object PromoPeriod {
         iso.length == 10 && iso[4] == '-' && iso[0].isDigit() && iso < todayWibIso
 
     // ---------------------------------------------------------------- bagian-bagian pembacaan
+
+    private fun lastInSameList(endIso: String, text: String, postedAtMillis: Long): String = DATE_LIST.findAll(text)
+        .map { list -> ONE_WORD_DATE.findAll(list.value).mapNotNull { PromoDateParser.normalizeToIso(it.value, postedAtMillis) }.toList() }
+        .filter { endIso in it }.mapNotNull { it.maxOrNull() }.maxOrNull() ?: endIso
 
     private fun relativeEnd(clauses: List<String>, posted: Day): String? {
         val found = mutableListOf<Day>()
@@ -171,8 +183,9 @@ object PromoPeriod {
     }
 
     /** Satu hari kalender WIB (UTC+7, tanpa jam musim panas, jadi cukup ditambah kelipatan 24 jam). */
-    private class Day(val startMillis: Long) {
+    internal class Day(val startMillis: Long) {
         val iso: String get() = MallHuntConstants.currentWibDateIso(startMillis)
+        val dayOfWeek: Int get() = calendar().get(Calendar.DAY_OF_WEEK)
 
         private fun calendar(): Calendar =
             Calendar.getInstance(MallHuntConstants.WIB_TIME_ZONE, Locale.US).apply { timeInMillis = startMillis }
@@ -180,12 +193,9 @@ object PromoPeriod {
         fun plusDays(days: Int) = Day(startMillis + days * MallHuntConstants.MILLIS_PER_DAY)
 
         /** Hari [dayOfWeek] terdekat, termasuk hari ini. */
-        private fun nextOrSame(dayOfWeek: Int): Day {
-            val ahead = (dayOfWeek - calendar().get(Calendar.DAY_OF_WEEK) + 7) % 7
-            return plusDays(ahead)
-        }
+        fun nextOrSame(dayOfWeek: Int): Day = plusDays((dayOfWeek - this.dayOfWeek + 7) % 7)
 
-        private fun endOfMonth(): Day {
+        fun endOfMonth(): Day {
             val cal = calendar()
             return plusDays(cal.getActualMaximum(Calendar.DAY_OF_MONTH) - cal.get(Calendar.DAY_OF_MONTH))
         }
@@ -214,8 +224,14 @@ object PromoPeriod {
             }
         }
 
-        private fun weekday(phrase: String): Day? {
-            val dayOfWeek = when (phrase.substringBefore(' ').replace("'", "")) {
+        /** "Sabtu ini" → Sabtu terdekat, "Sabtu depan" → seminggu setelahnya. */
+        fun weekday(phrase: String): Day? {
+            val nearest = nextOrSame(dayOfWeek(phrase.substringBefore(' ')) ?: return null)
+            return if (phrase.endsWith("depan")) nearest.plusDays(7) else nearest
+        }
+
+        companion object {
+            fun dayOfWeek(name: String): Int? = when (name.replace("'", "")) {
                 "senin" -> Calendar.MONDAY
                 "selasa" -> Calendar.TUESDAY
                 "rabu" -> Calendar.WEDNESDAY
@@ -223,13 +239,9 @@ object PromoPeriod {
                 "jumat" -> Calendar.FRIDAY
                 "sabtu" -> Calendar.SATURDAY
                 "minggu", "ahad" -> Calendar.SUNDAY
-                else -> return null
+                else -> null
             }
-            val nearest = nextOrSame(dayOfWeek)
-            return if (phrase.endsWith("depan")) nearest.plusDays(7) else nearest
-        }
 
-        companion object {
             fun of(millis: Long): Day? =
                 MallHuntConstants.parseIsoDateToWibStartMillis(MallHuntConstants.currentWibDateIso(millis))?.let(::Day)
         }

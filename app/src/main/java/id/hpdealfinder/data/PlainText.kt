@@ -32,6 +32,13 @@ object PlainText {
         return cut.take(if (end > limit / 2) end else limit).trimEnd(' ', ',', '-', ':', '\n') + "…"
     }
 
+    /** Seperti [excerpt], tetapi berhenti di koma: "…setiap Selasa dan…" menyesatkan, lebih baik tidak disebut. */
+    fun excerptAtClause(text: String, limit: Int): String {
+        if (text.length <= limit) return text
+        val end = text.take(limit).lastIndexOf(", ")
+        return if (end > limit / 2) text.take(end) + "…" else excerpt(text, limit)
+    }
+
     private fun mayBeStyled(c: Char): Boolean = c == '\uD835' || c in '\uFF01'..'\uFF5E' || c in '\u24B6'..'\u24E9'
 
     private fun isStyled(codePoint: Int): Boolean =

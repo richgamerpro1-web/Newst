@@ -24,7 +24,7 @@ object FeedPicker {
     fun pick(all: List<FeedCandidate>, query: SearchQuery?, nowMillis: Long): List<FeedCandidate> {
         val today = MallHuntConstants.currentWibDateIso(nowMillis)
         val current = all.filter { isCurrent(it.item, nowMillis) && !InstantClassifier.isBotReply(it.post) }
-        val tiers = query?.let { PromoSearch.find(current.map(FeedCandidate::item), it).tiers }.orEmpty()
+        val tiers = query?.let { PromoSearch.find(current.map(FeedCandidate::item), it, nowMillis).tiers }.orEmpty()
         val (accepted, rejected) = current.partition { InstantClassifier.belongsInFeed(it.post, it.local, matchesSearch = it.item.id in tiers) }
         val (ended, valid) = accepted.partition { PromoPeriod.hasEnded(it.item, today) && it.post.sourceChannel !in MallHuntConstants.PERSONAL_CHANNELS }
 

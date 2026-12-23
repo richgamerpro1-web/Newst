@@ -20,6 +20,7 @@ import java.util.TimeZone
  */
 object OfflineDigest {
     const val WINDOW_DAYS = 30
+    private const val OFTEN = 3
     const val BADGE = "Mode Offline · disusun dari data di HP, bukan AI generatif"
 
     /** AI-nya tidak sedang bermasalah: jawabannya memang ada di HP, dan isinya tidak boleh dikirim ke AI cloud. */
@@ -127,8 +128,8 @@ object OfflineDigest {
         }.trim()
     }
 
-    /** Statistik + sorotan 30 hari terakhir. Deterministik, tanpa jaringan. */
-    fun last30Days(feed: List<PromoItem>, saved: List<PromoItem>, nowMillis: Long): String {
+    /** Statistik + sorotan 30 hari terakhir. Deterministik, tanpa jaringan. [countsOnly]: hitungannya saja, sebagai pegangan AI. */
+    fun last30Days(feed: List<PromoItem>, saved: List<PromoItem>, nowMillis: Long, countsOnly: Boolean = false): String {
         val all = (feed + saved).distinctBy { it.id }
         val window = withinWindow(all, nowMillis)
         if (window.isEmpty()) {
@@ -138,11 +139,14 @@ object OfflineDigest {
         val today = MallHuntConstants.currentWibDateIso(nowMillis)
         val active = window.filterNot { PromoPeriod.hasEnded(it, today) }
         val soon = active.count { item -> PromoDateParser.daysUntil(item.tanggalBerakhir, nowMillis)?.let { it in 0..3 } == true }
-        val places = window.filter { it.cachedSection != "SOSIAL" && it.cachedSection != "AI" }.map { it.namaMall }.filter { it !in NO_PLACE }
-            .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(3)
-        val authors = window.groupingBy { it.authorHandle }.eachCount().entries.sortedByDescending { it.value }.take(3)
-        val top = active.sortedWith(compareByDescending<PromoItem> { it.likeCount + it.replyCount * 2 + it.repostCount * 3 }
-            .thenByDescending { it.eventTimestampMillis }).take(5)
+        // "Tersering" baru berarti bila memang berkali-kali. Katalog dan situs berita bukan akun yang aktif.
+        fun mostOften(names: List<String>) = names.groupingBy { it }.eachCount().entries.filter { it.value >= OFTEN }.sortedByDescending { it.value }.take(3)
+        val places = mostOften(window.filter { it.cachedSection != "SOSIAL" && it.cachedSection != "AI" }.map { it.namaMall }.filter { it !in NO_PLACE })
+        val authors = mostOften(window.filterNot { it.sourceChannel == PromoCatalog.CHANNEL || it.sourceChannel == NewsFeed.CHANNEL }.map { it.authorHandle })
+        // Curhat yang viral tetap curhat. Satu akun cukup sekali, kecuali katalog: isinya promo banyak toko.
+        val top = active.filter { it.cachedSection != "SOSIAL" }
+            .sortedWith(compareByDescending<PromoItem> { it.likeCount + it.replyCount * 2 + it.repostCount * 3 }.thenByDescending { it.eventTimestampMillis })
+            .distinctBy { if (it.sourceChannel == PromoCatalog.CHANNEL) it.id else it.authorHandle }.take(5)
         val enriched = window.count { isCloudEnriched(it) }
         val savedInWindow = window.count { it.isSaved }
         return buildString {
@@ -152,6 +156,7 @@ object OfflineDigest {
             if (places.isNotEmpty()) appendLine("Lokasi tersering: " + places.joinToString(", ") { "${it.key} (${it.value})" } + ".")
             if (authors.isNotEmpty()) appendLine("Akun paling aktif: " + authors.joinToString(", ") { "${it.key} (${it.value})" } + ".")
             if (soon > 0) appendLine("⏰ $soon segera berakhir (≤ 3 hari).")
+            if (countsOnly) return@buildString
             appendLine()
             if (top.isNotEmpty()) {
                 appendLine("Paling ramai dan masih berlaku:")
@@ -162,6 +167,9 @@ object OfflineDigest {
         }.trim()
     }
 
+    /** "Besok ada apa aja?" minta yang berlaku besok, bukan ringkasan sebulan. */
+    private fun ChatContext.Material.asksForOtherDay(today: String): Boolean = window != null && items.isNotEmpty() && (window.startIso != today || window.endIso != today)
+
     /** Jawaban tanpa AI generatif: ringkasan (bila diminta) atau pencarian di data HP, yang masih berlaku dulu. */
     fun answer(prompt: String, feed: List<PromoItem>, saved: List<PromoItem>, nowMillis: Long, history: List<ApkChatMessage> = emptyList()): String {
         if (isLast30DaysRequest(prompt)) return last30Days(feed, saved, nowMillis)
@@ -169,16 +177,16 @@ object OfflineDigest {
         val today = MallHuntConstants.currentWibDateIso(nowMillis)
         if (material.kind != ChatContext.Kind.DETAIL) newsAnswer(prompt, history, feed, saved, nowMillis, today)?.let { return it }
         return when {
-            material.kind == ChatContext.Kind.OVERVIEW -> last30Days(feed, saved, nowMillis)
+            material.kind == ChatContext.Kind.OVERVIEW && !material.asksForOtherDay(today) -> last30Days(feed, saved, nowMillis)
             material.kind == ChatContext.Kind.DETAIL -> details(material.items.first(), today)
             material.items.isEmpty() -> "Tidak ada postingan di HP yang cocok dengan \"${prompt.take(60)}\". " +
                 "Coba kata kunci lain, atau tanyakan lagi saat AI cloud gratis pulih."
             else -> buildString {
                 appendLine(
                     when {
-                        material.kind == ChatContext.Kind.ENDING_SOON -> "⏰ ${material.items.size} promo di HP yang segera berakhir (cocok dengan pertanyaanmu):"
-                        material.isPartial -> "🔎 Tidak ada yang cocok dengan semua katanya. Ini ${material.items.size} yang mendekati:"
-                        else -> "🔎 ${material.items.size} postingan di HP yang cocok:"
+                        material.kind == ChatContext.Kind.ENDING_SOON -> "⏰ ${material.items.size} promo di HP yang berakhir ${ChatContext.endingIn(material)}:"
+                        material.isPartial || material.isOffTime -> "🔎 ${ChatContext.nearestOnly(material)}"
+                        else -> "🔎 ${material.items.size} postingan di HP yang cocok" + material.window?.let { " untuk ${it.words} (${it.dates})" }.orEmpty() + ":"
                     }
                 )
                 material.items.forEach { appendLine().appendLine(line(it, today)) }

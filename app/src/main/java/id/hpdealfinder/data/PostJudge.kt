@@ -34,6 +34,10 @@ object PostJudge {
             "\\d{1,2}\\s*(?:-|–|—|s/d|sampai)\\s*\\d{1,2}\\s+$MONTH|(?<![a-z])(?:sampai|hingga|sampe|until|mulai)\\s+(?:tanggal\\s+|tgl\\.?\\s*)?\\d{1,2}\\s+$MONTH"
     )
     private val ONGOING = Regex("(?<![a-z])(?:lagi|sedang|masih)\\s+(?:ada\\s+|banyak\\s+)?(?:promo|diskon|disc|sale|bazar|bazaar|event|b1g1)(?![a-z])")
+    /** "Senyum seolah sedang promo film", "kayak toko cat yang lagi promo cuci gudang": perumpamaan, bukan promo. */
+    private val AS_IF_ON_SALE = Regex(
+        "(?<![a-z])(?:seolah(?:[- ]olah)?|seakan(?:[- ]akan)?|ibarat|bagaikan|layaknya|kayak|seperti)(?![a-z]| (?:gini|gitu|begini|begitu|ini|itu)(?![a-z]))[^.,:!?\\n]{0,60}(?<![a-z])(?:lagi|sedang)\\s+(?:promo|diskon|sale|obral)(?![a-z])"
+    )
     private val MARKER = Regex("[📍🗓📅📆⏰🕒🎟]")
     private val DAY_OR_HOUR = Regex("(?<!\\d)\\d{1,2}\\s+$MONTH|(?<![a-z])(?:jam|pukul)\\s*\\d|(?<!\\d)\\d{1,2}[.:]\\d{2}(?!\\d)|(?<![a-z])(?:hari ini|besok|weekend ini|akhir pekan)(?![a-z])")
     private val CALL_TO_ACTION = Regex(
@@ -121,7 +125,8 @@ object PostJudge {
         val hasAmount = BENEFIT_WITH_AMOUNT.containsMatchIn(t)
         val hasBogo = BUY_ONE_GET_ONE.containsMatchIn(t)
         val hasPeriod = PERIOD.containsMatchIn(t)
-        val isOngoing = ONGOING.containsMatchIn(t)
+        val isFigurative = !hasAmount && !hasBogo && !hasPeriod && AS_IF_ON_SALE.containsMatchIn(t)
+        val isOngoing = !isFigurative && ONGOING.containsMatchIn(t)
         val hasWhen = hasPeriod || isOngoing || DAY_OR_HOUR.containsMatchIn(t)
         val hasRules = GIVEAWAY_RULE.findAll(t).map { it.value }.distinct().count() >= 2
         val hasAction = CALL_TO_ACTION.containsMatchIn(t)
@@ -153,7 +158,7 @@ object PostJudge {
         if (t.endsWith("?") && t.length < 160 && !hasBogo) score -= 2
         if (REPLY_OPENING.containsMatchIn(t) && t.length < 160) score -= 3
         if (COMPLAINT.containsMatchIn(t)) score -= 3
-        if (HYPOTHETICAL.containsMatchIn(t)) score -= 2
+        if (HYPOTHETICAL.containsMatchIn(t) || isFigurative) score -= 2
         // Orang yang membagikan promo juga sering bercerita; ceritanya baru mencurigakan bila tidak ada isi promonya.
         val story = STORY.findAll(t).count()
         val hasSubstance = hasAmount || hasBogo || hasPeriod
@@ -195,7 +200,8 @@ object PostJudge {
         "(?<![a-z])(?:(?:ada|adakah) (?:promo|diskon|voucher|yang|yg|info)[^.\\n?]{0,60}(?<![a-z])(?:ga|gak|nggak|ngga|gk|kah|enggak)(?:(?: ya+| sih| kak| min| kk| guys)* *(?:\\?|$))|" +
             "(?:ada|siapa|warga) (?:yang|yg) (?:punya|tau|tahu|jual|mau|ngasih|pernah)|infokan|info(?:nya|in)? [^.\\n]{0,40}(?:do+ng[a-z]*|donk|pls|please)|" +
             "(?:spill|bagi|share|kasih|minta)(?:in)? [^.\\n]{0,40}(?:dong|donk|pls|please)|(?:mau|pengen|numpang|izin) (?:tanya|nanya)|apa a?ja ya|drop di ?sini|" +
-            "(?:minta|bantu|mohon) (?:info+|rekomendasi|reco)|cari info)(?![a-z])"
+            "(?:minta|bantu|mohon) (?:info+|rekomendasi|reco)|cari info|(?:please|pls|plis|tolong) (?:info(?:in|kan)?|spill|kasih ?tau)|" +
+            "butuh (?:yang|yg) (?:bisa|punya|jual))(?![a-z])"
     )
     private val ENDS_ASKING = Regex("\\?[^\\p{L}\\p{N}]*$")
     private const val ONE_REMARK_CHARS = 200
@@ -221,13 +227,29 @@ object PostJudge {
     fun namesDeal(text: String): Boolean = DEAL_WORD.containsMatchIn(PlainText.unstyle(text).lowercase(Locale.ROOT))
 
     /** Kalimat yang paling jelas menyebut keuntungannya, untuk ditampilkan di kartu. null bila tidak ada. */
-    fun offerSentence(text: String): String? = PlainText.unstyle(text).split(SENTENCE_BREAK)
+    fun offerSentence(text: String): String? = PlainText.unstyle(text).replace("?", "$ASKED?").split(SENTENCE_BREAK)
         .map { it.trim().trimStart('-', '*', ' ') }
         // Deretan tagar ("#promo #gratis #bandung") bukan kalimat.
         .filter { lettersIn(it) >= 6 }
-        .map { it to clarity(it) }
+        // "Promo Natal ga ada min?" lalu "Diskon es krim sampai 31 Des": jawabannya yang berisi, bukan pertanyaannya.
+        .map { it.removeSuffix(ASKED) to clarity(it) * 2 - (if (it.endsWith(ASKED)) 1 else 0) }
         .filter { it.second > 0 }
         .maxByOrNull { it.second }?.first
+
+    private const val ASKED = "\u0001"
+    private val PART_START = Regex(",\\s+(?=\\p{L})|\\s+(?=(?:dan|jadi|trus|terus|tapi) )|\\s[-–—]\\s")
+
+    /**
+     * Memendekkan [sentence] tanpa kehilangan keuntungannya: "Nemuin bakso baru di Surabaya, uratnya melimpah, dan ada promo
+     * beli 1 gratis 1" yang terpotong di tengah justru membuang promonya.
+     */
+    fun shortBenefit(sentence: String, limit: Int): String {
+        val short = PlainText.excerpt(sentence, limit)
+        val whole = clarity(sentence)
+        if (short.length >= sentence.length || clarity(short) >= whole) return short
+        val start = PART_START.findAll(sentence).map { it.range.last + 1 }.lastOrNull { clarity(sentence.substring(it)) == whole } ?: return short
+        return "…" + PlainText.excerpt(sentence.substring(start), limit - 1)
+    }
 
     private fun clarity(sentence: String): Int {
         val lower = sentence.lowercase(Locale.ROOT)

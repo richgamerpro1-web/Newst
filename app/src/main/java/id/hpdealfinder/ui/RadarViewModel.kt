@@ -122,8 +122,8 @@ data class RadarScreenState(
     val uploadsLast30sCount: Int = 0,
     val isLiveAutoSyncing: Boolean = false,
     val isThreadsLoggedIn: Boolean = false,
-    /** Tidak ada yang cocok dengan semua kata pencarian; yang tampil adalah yang mendekati. */
-    val searchIsPartial: Boolean = false,
+    /** Kenapa yang tampil bukan persis yang dicari: cuma mendekati, atau adanya di hari lain. null = sudah persis. */
+    val searchNote: String? = null,
     /** Sedang mencari isi kotak cari di internet. */
     val isSearchingOnline: Boolean = false,
     val nowMillis: Long = System.currentTimeMillis()
@@ -295,7 +295,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
             matchEffort && matchStock && matchCity && matchAllFree && matchMyThreads && matchFresh
         }
         // Pencarian terakhir, karena paling berat: cukup untuk yang lolos saringan lain.
-        val hits = PromoSearch.find(filteredFeed, query)
+        val hits = PromoSearch.find(filteredFeed, query, now)
         val baseFilteredFeed = if (query.isEmpty) filteredFeed else filteredFeed.filter { it.id in hits.tiers }
 
         val mallItems = baseFilteredFeed.filter { it.cachedSection == "MALL" }
@@ -322,9 +322,9 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        val sortedFeed = sortFeedItems(tabFeed, activeSortMode, now, activePersonalHandle, if (query.isEmpty) emptyMap() else hits.tiers)
+        val sortedFeed = sortFeedItems(tabFeed, activeSortMode, now, activePersonalHandle, if (query.isEmpty && query.time == null) emptyMap() else hits.tiers)
 
-        val visibleSaved = if (query.isEmpty) saved else PromoSearch.find(saved, query).tiers.let { found -> saved.filter { it.id in found } }
+        val visibleSaved = if (query.isEmpty) saved else PromoSearch.find(saved, query, now).tiers.let { found -> saved.filter { it.id in found } }
 
         val uploads1m = baseFilteredFeed.count { it.eventTimestampMillis >= oneMinCutoff }
         val uploads30s = baseFilteredFeed.count { it.eventTimestampMillis >= thirtySecCutoff }
@@ -353,7 +353,12 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
             uploadsLast30sCount = uploads30s,
             isLiveAutoSyncing = autoSyncing,
             isThreadsLoggedIn = cookieLoggedIn || prefs.activeAccount != null,
-            searchIsPartial = hits.isPartial && baseFilteredFeed.isNotEmpty(),
+            searchNote = when {
+                baseFilteredFeed.isEmpty() -> null
+                hits.isPartial -> "Tidak ada yang cocok dengan semua katanya. Ini yang paling mendekati."
+                hits.isOnlyOtherDays -> "Belum ada yang tanggalnya pas untuk ${query.time}. Yang di hari lain ada di bawah."
+                else -> null
+            },
             isSearchingOnline = status.searchingOnline,
             nowMillis = now
         )
@@ -770,7 +775,11 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         val offlineByChoice = prefs.preferredAiProvider == AiProviderId.AI_OFFLINE
         // Jawaban lama soal "terbaru hari ini" sudah basi; data di HP lebih segar.
         val cached = AiAnswerCache.lookup(prefs.freeAiGuard, prompt, now)
-            ?.takeIf { now - it.atMillis <= CACHED_ANSWER_FRESH_MS && ChatContext.isSelfContained(prompt, history) }
+            ?.takeIf {
+                // "Besok" yang dijawab sebelum tengah malam sudah berarti hari lain.
+                val isSameDay = MallHuntConstants.currentWibDateIso(it.atMillis) == MallHuntConstants.currentWibDateIso(now)
+                isSameDay && now - it.atMillis <= CACHED_ANSWER_FRESH_MS && ChatContext.isSelfContained(prompt, history)
+            }
         val (body, label) = if (cached != null) {
             cached.answer to "Jawaban tersimpan · ${cached.provider} · ${MallHuntConstants.formatClockWib(cached.atMillis)} WIB (bukan jawaban baru)"
         } else {
