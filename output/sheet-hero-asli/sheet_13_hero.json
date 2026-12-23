@@ -1,0 +1,343 @@
+{
+ "sel": [
+  77,
+  71
+ ],
+ "tumpu": [
+  38,
+  61
+ ],
+ "baris": [
+  "kanan",
+  "kiri"
+ ],
+ "kolom": [
+  "black-panther",
+  "black-widow",
+  "captain-america",
+  "doctor-strange",
+  "falcon",
+  "hawkeye",
+  "hulk",
+  "iron-man",
+  "scarlet-witch",
+  "spider-man",
+  "thor",
+  "vision",
+  "war-machine"
+ ],
+ "bingkai": {
+  "black-panther_kanan": {
+   "x": 0,
+   "y": 0,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    24,
+    9,
+    29,
+    53
+   ]
+  },
+  "black-panther_kiri": {
+   "x": 0,
+   "y": 71,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    24,
+    80,
+    29,
+    53
+   ]
+  },
+  "black-widow_kanan": {
+   "x": 77,
+   "y": 0,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    100,
+    17,
+    31,
+    45
+   ]
+  },
+  "black-widow_kiri": {
+   "x": 77,
+   "y": 71,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    100,
+    88,
+    31,
+    45
+   ]
+  },
+  "captain-america_kanan": {
+   "x": 154,
+   "y": 0,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    176,
+    16,
+    33,
+    46
+   ]
+  },
+  "captain-america_kiri": {
+   "x": 154,
+   "y": 71,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    176,
+    87,
+    33,
+    46
+   ]
+  },
+  "doctor-strange_kanan": {
+   "x": 231,
+   "y": 0,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    237,
+    4,
+    65,
+    63
+   ]
+  },
+  "doctor-strange_kiri": {
+   "x": 231,
+   "y": 71,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    237,
+    75,
+    65,
+    63
+   ]
+  },
+  "falcon_kanan": {
+   "x": 308,
+   "y": 0,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    312,
+    4,
+    69,
+    58
+   ]
+  },
+  "falcon_kiri": {
+   "x": 308,
+   "y": 71,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    312,
+    75,
+    69,
+    58
+   ]
+  },
+  "hawkeye_kanan": {
+   "x": 385,
+   "y": 0,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    407,
+    21,
+    33,
+    41
+   ]
+  },
+  "hawkeye_kiri": {
+   "x": 385,
+   "y": 71,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    407,
+    92,
+    33,
+    41
+   ]
+  },
+  "hulk_kanan": {
+   "x": 462,
+   "y": 0,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    480,
+    6,
+    41,
+    56
+   ]
+  },
+  "hulk_kiri": {
+   "x": 462,
+   "y": 71,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    480,
+    77,
+    41,
+    56
+   ]
+  },
+  "iron-man_kanan": {
+   "x": 539,
+   "y": 0,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    563,
+    29,
+    30,
+    33
+   ]
+  },
+  "iron-man_kiri": {
+   "x": 539,
+   "y": 71,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    563,
+    100,
+    30,
+    33
+   ]
+  },
+  "scarlet-witch_kanan": {
+   "x": 616,
+   "y": 0,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    628,
+    6,
+    54,
+    58
+   ]
+  },
+  "scarlet-witch_kiri": {
+   "x": 616,
+   "y": 71,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    627,
+    77,
+    54,
+    58
+   ]
+  },
+  "spider-man_kanan": {
+   "x": 693,
+   "y": 0,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    709,
+    23,
+    46,
+    39
+   ]
+  },
+  "spider-man_kiri": {
+   "x": 693,
+   "y": 71,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    709,
+    94,
+    46,
+    39
+   ]
+  },
+  "thor_kanan": {
+   "x": 770,
+   "y": 0,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    781,
+    9,
+    58,
+    57
+   ]
+  },
+  "thor_kiri": {
+   "x": 770,
+   "y": 71,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    779,
+    80,
+    58,
+    57
+   ]
+  },
+  "vision_kanan": {
+   "x": 847,
+   "y": 0,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    865,
+    15,
+    41,
+    47
+   ]
+  },
+  "vision_kiri": {
+   "x": 847,
+   "y": 71,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    865,
+    86,
+    41,
+    47
+   ]
+  },
+  "war-machine_kanan": {
+   "x": 924,
+   "y": 0,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    935,
+    28,
+    53,
+    39
+   ]
+  },
+  "war-machine_kiri": {
+   "x": 924,
+   "y": 71,
+   "w": 77,
+   "h": 71,
+   "gambar": [
+    937,
+    99,
+    53,
+    39
+   ]
+  }
+ }
+}
