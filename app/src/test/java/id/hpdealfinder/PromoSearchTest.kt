@@ -1,6 +1,7 @@
 package id.hpdealfinder
 
 import id.hpdealfinder.data.KategoriPromo
+import id.hpdealfinder.data.scraper.NewsFeed
 import id.hpdealfinder.data.search.PromoSearch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -76,11 +77,42 @@ class PromoSearchTest {
         val exact = card("bdg", "Promo kopi 8rb", city = "Bandung")
         val found = find("promo kopi bandung", anywhere, surabaya, shoesBandung, exact)
         assertFalse(found.isPartial)
-        assertEquals(setOf("bdg"), found.tiers.keys)
+        assertEquals("yang berlaku di mana saja ikut, di bawah yang memang di Bandung", setOf("bdg", "semua"), found.tiers.keys)
+        assertTrue(found.tiers.getValue("bdg") < found.tiers.getValue("semua"))
+        val many = (1..3).map { card("bdg$it", "Promo kopi ${it}0rb", city = "Bandung") }
+        assertEquals("kalau di Bandung sudah cukup, tidak perlu ditambah", many.map { it.id }.toSet(), PromoSearch.find(many + anywhere, PromoSearch.parse("promo kopi bandung")).tiers.keys)
+
+        // Cerita jalan-jalan yang menyebut semua katanya bukan jawaban.
+        val story = card("cerita", "Ke Bandung selalu beli kopi ini", section = "SOSIAL", kategori = KategoriPromo.SOSIAL, city = "Bandung")
+        assertTrue(find("promo kopi bandung", story, anywhere).isPartial)
+        val passing = card("bus", "Naik bus ke Bandung diskon 40rb", text = "Dapat kopi gratis di jalan", city = "Bandung")
+        val both = find("promo kopi bandung", passing, anywhere)
+        assertTrue(both.isPartial && both.tiers.getValue("semua") < both.tiers.getValue("bus"))
 
         // "Gratisan bandung": gratisan yang berlaku di mana saja masih mendekati, sepatu diskon di Bandung tidak.
         val free = card("gratis", "Es krim gratis", kategori = KategoriPromo.FREEBIES, section = "GRATISAN")
         assertEquals(setOf("gratis"), find("gratisan bandung", free, surabaya).tiers.keys)
+    }
+
+    @Test
+    fun askingForNewsIsNotAWordToMatch() {
+        val news = card("berita", "OpenAI rilis fitur baru ChatGPT", kategori = KategoriPromo.AI, channel = NewsFeed.CHANNEL)
+        assertEquals(setOf("berita"), find("berita chatgpt terbaru", news, coffee).tiers.keys)
+        assertEquals("chatgpt", PromoSearch.parse("berita chatgpt terbaru").keywords)
+        assertEquals(setOf("berita"), find("berita hari ini", news, coffee).tiers.keys)
+        assertTrue(PromoSearch.parse("berita hari ini").isNewsOnly)
+        assertFalse(PromoSearch.parse("berita promo").isNewsOnly)
+    }
+
+    @Test
+    fun otherEventsInTheCityFollowTheOneThatWasAsked() {
+        val bazaar = card("bazar", "Bazaar kuliner akhir tahun", kategori = KategoriPromo.EVENT, section = "MALL", city = "Jakarta Selatan", ageHours = 20)
+        val fair = card("pameran", "Pameran seni kota", kategori = KategoriPromo.EVENT, section = "MALL", city = "Jakarta Pusat")
+        val far = card("jauh", "Pameran seni kota", kategori = KategoriPromo.EVENT, section = "MALL", city = "Medan")
+        val hits = find("bazaar jakarta", bazaar, fair, far, coffee)
+        assertFalse(hits.isPartial)
+        assertEquals(setOf("bazar", "pameran"), hits.tiers.keys)
+        assertTrue("yang diminta tetap di atas", hits.tiers.getValue("bazar") < hits.tiers.getValue("pameran"))
     }
 
     @Test

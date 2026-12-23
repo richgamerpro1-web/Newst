@@ -102,6 +102,7 @@ data class SourcePlan(
                     catalogs = plans.flatMap { it.catalogs }.distinct()
                 )
             }
+            if (query.isNewsOnly) return SourcePlan(searches = emptyList(), handles = emptyList(), news = listOf(DEAL_NEWS, AI_NEWS), depth = depth)
             val accounts = OfficialAccounts.matching(query)
             val searches = searchesFor(query)
             return if (depth == SyncDepth.LIGHT) {

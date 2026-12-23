@@ -71,6 +71,11 @@ class PromoPeriodTest {
         assertEquals("2026-12-31", end("Mulai hari ini sampai 31 Desember"))
         assertEquals("2026-12-31", end("Launching besok! Promo opening sampai akhir bulan"))
         assertEquals("2026-12-15", end("Diskon s/d 15 Desember")) // postingan ulang promo lama: memang sudah berakhir
+        // "25-27 Desember" bukan tanggal 25 bulan 27, walau didahului "dari tgl" atau "mulai".
+        val christmas = PromoPeriod.read("Beli 1 gratis 1 dari tgl 25-27 Desember 2026", wednesday)
+        assertEquals("2026-12-25" to "2026-12-27", christmas.startIso to christmas.endIso)
+        assertEquals("2026-12-20", end("Berlaku mulai 18-20 Des di semua outlet"))
+        assertNull("jam buka toko bukan masa promonya", end("Beli 1 gratis 1 selama 3 minggu!\nJam buka:\n17-23 Des 15.00-24.00\nMulai 24 Des 08.00-24.00"))
     }
 
     @Test

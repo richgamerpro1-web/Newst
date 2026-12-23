@@ -33,9 +33,11 @@ object AiNewsJudge {
     private val FIRST_PERSON = words("i|i['’](?:m|ve|ll)|my|me|mine|we|aku|gw|gue|gua|saya|ku|kita")
     private val SECOND_PERSON = words("you['’]re|yall|y['’]all|your|you|u|lo|lu|kamu")
     private val REPLY_OPENING = Regex(
-        "^(?:@[a-z0-9_.]+[\\s-]+)?(?:kak|iya+|oh+|o+h+|wah|well|yes|yo|no|tbf|so|weew|woah|wow|maaf|kl|kalo|dua-duanya|betul|bener|udah|belum|" +
+        "^(?:@[a-z0-9_.]+[\\s-]+)?(?:kak|tapi|tp|iya+|oh+|o+h+|wah|well|yes|yo|no|tbf|so|weew|woah|wow|maaf|kl|kalo|dua-duanya|betul|bener|udah|belum|" +
             "that['’]s|it['’]s|is it)(?![a-z])"
     )
+    /** "Comment “AI” for prompt", "ketik 'mau' nanti aku kirim": pancingan komentar, isinya tidak ada. */
+    private val BAIT = Regex("(?<![a-z])(?:comment|komen|ketik|type|reply)\\s+[\"“”'‘’][^\"“”'‘’\\n]{1,30}[\"“”'‘’]")
     private val ENDS_ASKING = Regex("\\?[^\\p{L}\\p{N}]*$")
 
     private const val SHORT_CHARS = 60
@@ -60,11 +62,24 @@ object AiNewsJudge {
 
         if (t.length < SHORT_CHARS) score -= 1
         if (ENDS_ASKING.containsMatchIn(t) || ('?' in t && t.length < BRIEF_CHARS && !isHowTo)) score -= if (t.length < ESSAY_CHARS) 3 else 1
+        if (!isHowTo && t.count { it == '?' } >= 2) score -= 1
         if (REPLY_OPENING.containsMatchIn(t)) score -= 2
+        if (BAIT.containsMatchIn(t)) score -= 3
         if (firstPerson > 0) score -= if (firstPerson <= 2) 1 else 2
         if (LAUGHTER.containsMatchIn(t)) score -= 1
         if (!isHowTo && SECOND_PERSON.containsMatchIn(t)) score -= 1
         return score
+    }
+
+    private val PRODUCTS = listOf(
+        "ChatGPT", "Gemini", "Claude", "Copilot", "DeepSeek", "Grok", "Perplexity", "Midjourney", "NotebookLM", "Qwen", "Mistral", "Llama", "Kimi", "Codex", "Cursor",
+        "Sora", "Veo", "Runway", "ElevenLabs", "Stable Diffusion", "Hugging Face", "OpenAI", "Anthropic"
+    ).map { it to words(Regex.escape(it.lowercase(Locale.ROOT))) }
+
+    /** Produk AI yang pertama disebut, ditulis seperti nama aslinya. null bila tidak ada. */
+    fun productIn(text: String): String? {
+        val lower = PlainText.unstyle(text).lowercase(Locale.ROOT)
+        return PRODUCTS.mapNotNull { (name, pattern) -> pattern.find(lower)?.let { name to it.range.first } }.minByOrNull { it.second }?.first
     }
 
     /** Link referral resmi Claude selalu layak: punya tempatnya sendiri di tab AI. */

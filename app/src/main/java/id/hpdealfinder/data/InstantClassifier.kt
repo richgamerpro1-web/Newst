@@ -122,6 +122,10 @@ object InstantClassifier {
         else -> offerScore(post) >= PostJudge.OFFER_THRESHOLD - 1
     }
 
+    /** Jawaban bot @meta.ai untuk orang lain: pertanyaannya tidak ikut terambil, dan isinya karangan AI. */
+    fun isBotReply(post: RawThreadPost): Boolean =
+        (post.sourceChannel == "PUBLIC" || post.sourceChannel == "AI_FEED") && post.author.trimStart('@').equals("meta.ai", ignoreCase = true)
+
     /** Obrolan yang masih pantas ditampilkan bila pencarian hampir tidak menemukan penawaran. */
     fun isReadableChatter(post: RawThreadPost): Boolean =
         !PostJudge.isAsking(post.text) && !PostJudge.isReply(post.text) &&

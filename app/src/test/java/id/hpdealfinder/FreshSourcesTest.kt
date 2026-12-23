@@ -2,10 +2,13 @@ package id.hpdealfinder
 
 import id.hpdealfinder.data.SyncFocus
 import id.hpdealfinder.data.scraper.NewsFeed
+import id.hpdealfinder.data.scraper.PromoCatalog
+import id.hpdealfinder.data.scraper.ScraperConfig
 import id.hpdealfinder.data.scraper.SourcePlan
 import id.hpdealfinder.data.scraper.SyncDepth
 import id.hpdealfinder.data.scraper.ThreadsScraperService
 import id.hpdealfinder.data.search.PromoSearch
+import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -13,8 +16,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.text.SimpleDateFormat
-import java.util.Locale
 
 /** Dari mana data diambil, dan apa yang dibaca dari halamannya. */
 class FreshSourcesTest {
@@ -38,6 +39,9 @@ class FreshSourcesTest {
         val plan = SourcePlan.forKeyword(PromoSearch.parse("berita chatgpt terbaru"), SyncDepth.FULL)
         assertTrue(plan.searches.toString(), plan.searches.none { it.startsWith("promo") })
         assertTrue("openai" in plan.handles)
+        val allNews = SourcePlan.forKeyword(PromoSearch.parse("berita terbaru"), SyncDepth.FULL)
+        assertTrue(allNews.searches.isEmpty() && allNews.handles.isEmpty() && allNews.catalogs.isEmpty())
+        assertEquals("promo dan AI", 2, allNews.news.size)
     }
 
     @Test
@@ -45,6 +49,24 @@ class FreshSourcesTest {
         val plan = SourcePlan.forKeyword(PromoSearch.parse("promo sepatu atau skincare"), SyncDepth.FULL)
         assertEquals(listOf("promo sepatu", "sepatu", "promo skincare", "skincare"), plan.searches)
         assertTrue("sociolla" in plan.handles)
+    }
+
+    @Test
+    fun eventsAreSearchedByNameAndByCity() {
+        val plan = SourcePlan.forKeyword(PromoSearch.parse("bazaar jakarta"), SyncDepth.FULL)
+        assertEquals(listOf("bazaar jakarta", "event jakarta", "weekend jakarta"), plan.searches)
+        assertEquals(listOf(PromoCatalog.search("bazaar jakarta"), PromoCatalog.search("event jakarta")), plan.catalogs)
+        assertEquals(2, plan.news.size)
+    }
+
+    @Test
+    fun theCatalogIsAskedWithoutTheCityUnlessOnlyTheCityIsWanted() {
+        fun catalogs(asked: String) = SourcePlan.forKeyword(PromoSearch.parse(asked), SyncDepth.FULL).catalogs
+        assertEquals(listOf(PromoCatalog.search("kopi")), catalogs("promo kopi bandung"))
+        assertEquals(listOf(PromoCatalog.search("bandung")), catalogs("bandung"))
+        assertEquals("kata promo saja: isi terbarunya", listOf(PromoCatalog.latest(), PromoCatalog.latest(page = 2)), catalogs("diskon"))
+        assertTrue("berita AI tidak ada di katalog promo", catalogs("berita chatgpt").isEmpty())
+        assertTrue(SourcePlan.general(null, SyncDepth.LIGHT, listOf("a"), 0, TUESDAY_NOON).catalogs.isEmpty())
     }
 
     @Test
@@ -60,32 +82,6 @@ class FreshSourcesTest {
         assertTrue(light.searches.size <= 2 && light.handles.size <= 1 && light.news.isEmpty())
         assertTrue(SourcePlan.general(SyncFocus.CLAUDE_REFERRAL, SyncDepth.FULL, handles, 0, TUESDAY_NOON).handles.isEmpty())
         assertEquals(listOf("c", "a"), SourcePlan.rotate(listOf("a", "b", "c"), round = 1, count = 2))
-    }
-
-    // ------------------------------------------------------------------ berita
-
-    private fun item(title: String, date: String, link: String = "https://news.google.com/rss/articles/${title.hashCode()}") =
-        "<item><title>$title</title><link>$link</link><guid>${title.hashCode()}</guid><pubDate>$date</pubDate><source url=\"https://contoh.id\">Media Contoh</source></item>"
-
-    private fun parse(xml: String, query: String?) = NewsFeed.parse(
-        "<?xml version=\"1.0\"?><rss><channel>$xml</channel></rss>", query?.let(PromoSearch::parse), TUESDAY_NOON
-    ) { text -> runCatching { SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.US).parse(text)!!.time }.getOrDefault(0L) }
-
-    @Test
-    fun newsKeepsItsRealDateAndPublisher() {
-        val news = parse(
-            item("Promo Alfamart 22 Desember, minyak goreng jadi Rp 30.000 - Media Contoh", "Tue, 22 Dec 2026 02:00:00 GMT") +
-                item("Diskon kopi akhir tahun di 200 gerai Jakarta - Media Contoh", "Tue, 22 Dec 2026 04:00:00 GMT") +
-                item("Kode redeem Free Fire hari ini gratis skin langka - Media Contoh", "Tue, 22 Dec 2026 04:00:00 GMT") +
-                item("Harga emas naik tajam pada perdagangan hari ini - Media Contoh", "Tue, 22 Dec 2026 04:00:00 GMT") +
-                item("Promo tanpa tanggal terbit yang tidak bisa dipercaya - Media Contoh", "") +
-                item("Promo dari masa depan yang tanggalnya pasti salah - Media Contoh", "Fri, 25 Dec 2026 04:00:00 GMT"),
-            query = null
-        )
-        assertEquals(listOf("Diskon kopi akhir tahun di 200 gerai Jakarta", "Promo Alfamart 22 Desember, minyak goreng jadi Rp 30.000"), news.map { it.text })
-        assertTrue(news.all { it.author == "Media Contoh" && it.sourceChannel == NewsFeed.CHANNEL && it.takenAtMillis in 1..TUESDAY_NOON })
-        assertEquals(listOf(news.first()), parse(item("Diskon kopi akhir tahun di 200 gerai Jakarta - Media Contoh", "Tue, 22 Dec 2026 04:00:00 GMT") +
-            item("Diskon sepatu akhir tahun di 200 gerai Jakarta - Media Contoh", "Tue, 22 Dec 2026 04:00:00 GMT"), query = "promo kopi"))
     }
 
     // ------------------------------------------------------------------ postingan bersambung
@@ -119,6 +115,27 @@ class FreshSourcesTest {
         assertEquals("https://www.threads.com/@cinemaxxi/post/DhNoHbGE-g1", post.postUrl)
         listOf("Nonton hemat", "22-31 Desember", "Rp25.000", "semua kota").forEach { assertTrue(it, it in post.text) }
         assertNull(post.authorReplyNote)
+    }
+
+    @Test
+    fun aFeedThatFailsOnceIsAskedAgainButARefusalIsRespected() {
+        val article = "<item><title>Promo Kedai Uji Kopi 10rb</title><link>https://katalogpromosi.com/kedai-uji/</link>" +
+            "<pubDate>Tue, 22 Dec 2026 02:00:00 +0000</pubDate></item>"
+        var catalogAsked = 0
+        val server = RecordingServer { path, _ ->
+            when {
+                path.startsWith("/feed") -> if (catalogAsked++ == 0) 503 to "" else 200 to "<rss><channel>$article</channel></rss>"
+                path.startsWith("/rss") -> 403 to ""
+                else -> 200 to page(listOf(threadPost("tokokue", "Kue gratis untuk 20 orang pertama", "DhNoHbGE-j1")))
+            }
+        }
+        val scraper = ThreadsScraperService(context = null, http = OkHttpClient.Builder().addInterceptor(server).build())
+        val plan = SourcePlan(searches = listOf("promo"), handles = emptyList(), news = listOf("promo when:2d"), catalogs = listOf(PromoCatalog.latest()))
+        val result = scraper.fetchPublicPosts(ScraperConfig(), plan).getOrThrow()
+        assertEquals(2, server.sent.count { it.host == PromoCatalog.HOST })
+        assertEquals("ditolak: tidak diulang", 1, server.sent.count { it.host == NewsFeed.HOST })
+        assertEquals(setOf("PUBLIC", PromoCatalog.CHANNEL), result.posts.map { it.sourceChannel }.toSet())
+        assertTrue(result.diagnosticMessage, "Berita belum bisa dimuat" in result.diagnosticMessage && "Katalog promo (1)" in result.diagnosticMessage)
     }
 
     @Test

@@ -78,6 +78,9 @@ object ChatContext {
     )
     private val FOLLOW_UP = Regex("^(?:kalau|kalo|klo|terus|trus|dan|yang|yg|khusus|ada yang|cuma|selain|itu|ini)(?![a-z])", RegexOption.IGNORE_CASE)
 
+    /** "Apa kabar?" bukan minta berita. */
+    private val ASKS_NEWS = Regex("(?<!\\p{L})(?:berita(?:nya)?|(?<!apa )kabar|news)(?!\\p{L})", RegexOption.IGNORE_CASE)
+
     /** Topik percakapan hanya mengikuti beberapa pertanyaan terakhir. */
     private const val TOPIC_MESSAGES = 3
 
@@ -142,12 +145,15 @@ object ChatContext {
 
     // ------------------------------------------------------------------ memilih postingan
 
-    /**
-     * Boleh dikirim ke AI cloud? Beranda, yang diikuti, dan profil bisa memuat akun terkunci; berita hanya untuk dibaca.
-     * Dari katalog promo hanya faktanya yang dikirim (judul, keuntungan, masa berlaku, tempat), bukan kutipan artikelnya.
-     */
+    /** Boleh dikirim ke AI cloud? Beranda, yang diikuti, dan profil bisa memuat akun terkunci; berita hanya untuk dibaca. */
     fun isShareable(item: PromoItem): Boolean =
         item.sourceChannel !in MallHuntConstants.PERSONAL_CHANNELS && item.sourceChannel != NewsFeed.CHANNEL
+
+    /**
+     * Isi dan syaratnya juga boleh dikirim? Dari katalog promo hanya fakta di kartunya: judul, satu kalimat keuntungan,
+     * masa berlaku, tempat, dan tautan.
+     */
+    fun isFullyShareable(item: PromoItem): Boolean = isShareable(item) && item.sourceChannel != PromoCatalog.CHANNEL
 
     fun select(
         prompt: String,
@@ -194,6 +200,17 @@ object ChatContext {
             isPartial = hits.isPartial && !parse(prompt).isEmpty,
             withheld = PromoSearch.find(private, query).let { if (it.isPartial) 0 else it.tiers.size }
         )
+    }
+
+    /**
+     * "Berita chatgpt terbaru": judul berita yang cocok, yang terbaru dulu. null bila bukan itu yang diminta, atau tidak
+     * ada beritanya di HP. Judulnya tidak boleh dikirim ke AI cloud, jadi HP sendiri yang menjawab.
+     */
+    fun selectNews(prompt: String, history: List<ApkChatMessage>, feed: List<PromoItem>, saved: List<PromoItem>, nowMillis: Long, maxItems: Int): Material? {
+        if (!ASKS_NEWS.containsMatchIn(prompt)) return null
+        val news = (saved + feed).filter { it.sourceChannel == NewsFeed.CHANNEL }
+        return select(prompt, history, news, emptyList(), nowMillis, maxItems, shareOutside = false)
+            .takeIf { (it.kind == Kind.SEARCH || it.kind == Kind.OVERVIEW) && !it.isPartial && it.items.isNotEmpty() }
     }
 
     /** Kabar AI dua hari terakhir diurutkan dari yang paling ramai: di situ beritanya, bukan di obrolan semenit lalu. */
@@ -245,7 +262,7 @@ object ChatContext {
      * postingan baru yang masih berlaku. null = data di HP sudah cukup.
      */
     fun missingTopic(prompt: String, history: List<ApkChatMessage>, feed: List<PromoItem>, nowMillis: Long): String? {
-        val material = select(prompt, history, feed, emptyList(), nowMillis, maxItems = 12)
+        val material = selectNews(prompt, history, feed, emptyList(), nowMillis, maxItems = 12) ?: select(prompt, history, feed, emptyList(), nowMillis, maxItems = 12)
         if (material.kind != Kind.SEARCH || PromoSearch.parse(material.topic).terms.isEmpty()) return null
         val today = MallHuntConstants.currentWibDateIso(nowMillis)
         val fresh = material.items.count { nowMillis - it.eventTimestampMillis <= FRESH_MS && !PromoPeriod.hasEnded(it, today) && it.cachedSection != "SOSIAL" }
@@ -323,12 +340,12 @@ object ChatContext {
         append("   Diposting: ").append(MallHuntConstants.formatDayWib(item.eventTimestampMillis)).append(" oleh ").append(item.authorHandle).append('\n')
         listOf(item.namaMall, item.kotaLokasi).filter { it.isNotBlank() && it !in UNKNOWN_VALUES }.distinct()
             .takeIf { it.isNotEmpty() }?.let { append("   Tempat: ").append(it.joinToString(", ")).append('\n') }
-        if (!isInformational) {
-            item.syaratKlaim.filterNot { it.startsWith("Buka ") }.take(3)
+        if (isFullyShareable(item)) {
+            item.syaratKlaim.filterNot { isInformational || it.startsWith("Buka ") }.take(3)
                 .takeIf { it.isNotEmpty() }?.let { append("   Syarat: ").append(PlainText.excerpt(it.joinToString("; "), 240)).append('\n') }
-        }
-        if (item.sourceChannel != PromoCatalog.CHANNEL) {
             append("   Isi: ").append(PlainText.excerpt(item.ringkasan.replace(Regex("\\s+"), " "), excerptChars)).append('\n')
+        } else {
+            append("   Syarat: baca di tautannya\n")
         }
         linkOf(item)?.let { append("   Tautan: ").append(it).append('\n') }
     }

@@ -36,8 +36,13 @@ object PromoPeriod {
     private val MONTH = MONTH_NAMES.joinToString("|", "(", ")")
     private const val DATE = "(?:20\\d{2}-\\d{1,2}-\\d{1,2}|\\d{1,2}[/.-]\\d{1,2}(?:[/.-]\\d{2,4})?|\\d{1,2}\\s+[a-z]{3,9}(?:\\s+20\\d{2})?)"
 
-    /** "mulai 20 Desember": tanggal mulai, jangan terbaca sebagai tanggal berakhir. */
-    private val START_DATE = Regex("(?<![a-z])$START\\s*:?\\s*(?:hari\\s+)?(?:$DAY_NAME\\s*,?\\s*)?(?:tgl\\.?|tanggal)?\\s*($DATE)(?!\\s*(?:-|–|—)\\s*\\d)")
+    /** "mulai 20 Desember": tanggal mulai, jangan terbaca sebagai tanggal berakhir. "Dari tgl 25-27 Desember" bukan tanggal 25 bulan 27. */
+    private val START_DATE = Regex(
+        "(?<![a-z])$START\\s*:?\\s*(?:hari\\s+)?(?:$DAY_NAME\\s*,?\\s*)?(?:tgl\\.?|tanggal)?\\s*($DATE)" +
+            "(?!\\d|\\s*(?:-|–|—)\\s*\\d|\\s+(?:jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec))"
+    )
+    /** "Jam buka: 1-7 Des 15.00-24.00" adalah jadwal toko, bukan akhir promonya. */
+    private val OPENING_HOURS = Regex("(?<![a-z])jam\\s+(?:buka|operasional)(?:nya)?\\s*:?\\s*\\d{1,2}\\s*(?:-|–|—)\\s*\\d{1,2}\\s+[a-z]{3,9}(?:\\s+20\\d{2})?")
     private val START_WHEN = Regex("(?<![a-z])$START\\s*:?\\s*$WHEN(?![a-z])")
 
     /** "20/12 - 31/12" tanpa tahun: tanggal kedua adalah akhir. */
@@ -78,6 +83,7 @@ object PromoPeriod {
         if (text.isNullOrBlank()) return Period(null, null)
         val lower = PlainText.unstyle(text).lowercase(Locale.ROOT)
             .replace(Regex("(?<![a-z])(?:sampe|smpe|smp)(?![a-z])"), "sampai")
+            .replace(OPENING_HOURS, " ")
         val posted = Day.of(postedAtMillis) ?: return Period(null, null)
 
         val withoutStart = START_DATE.replace(lower, " ")

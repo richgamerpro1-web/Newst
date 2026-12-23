@@ -15,6 +15,7 @@ import id.hpdealfinder.data.ai.InMemoryFreeAiGuardStore
 import id.hpdealfinder.data.ai.OfflineDigest
 import id.hpdealfinder.data.local.PromoItem
 import id.hpdealfinder.data.scraper.NewsFeed
+import id.hpdealfinder.data.scraper.PromoCatalog
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -131,19 +132,73 @@ class ChatContextTest {
         assertTrue(select("promo kopi", items = all, shareOutside = false).items.map { it.id }.containsAll(listOf("rahasia", "berita")))
     }
 
+    private val server = RecordingServer { path, _ ->
+        200 to if (path.endsWith("/models")) {
+            """{"data":[{"id":"maker/satu:free","isFree":true,"pricing":{"prompt":"0","completion":"0"},"supported_parameters":["temperature"]}]}"""
+        } else {
+            """{"choices":[{"message":{"content":"• Kopi Kenangan beli 1 gratis 1\n${linkOf("kopi")}"}}]}"""
+        }
+    }
+    private val store = InMemoryFreeAiGuardStore(FreeAiGuardState(gateway = GatewayState(accepted = true)))
+
+    private suspend fun chat(): AiChatbotRepository {
+        val client = FreeAiHttp.keylessClient(testResponder = server)
+        return AiChatbotRepository(store, { now }, client, FreeGateway(store, { now }, client).apply { refreshCatalogIfDue() })
+    }
+
+    private val article = card(
+        "artikel", "Promo Kedai Uji Beli 1 Gratis 1", text = "Periode: berlaku 22-24 Desember 2026.\nLokasi: semua gerai kecuali bandara", benefit = "Semua kopi susu ukuran besar",
+        ends = "2026-12-24", author = PromoCatalog.HOST, channel = PromoCatalog.CHANNEL, steps = listOf("Minimal belanja Rp50.000", "Khusus member")
+    )
+
+    @Test
+    fun onlyTheFactsOfACatalogArticleReachTheCloud() = runBlocking {
+        val all = feed + article
+        val prompt = ChatContext.systemPrompt(select("promo kopi", items = all), all.size, now)
+        listOf("Promo Kedai Uji Beli 1 Gratis 1", "Keuntungan: Semua kopi susu ukuran besar", "masih berlaku sampai Kamis 24 Des 2026", linkOf("artikel", PromoCatalog.HOST))
+            .forEach { assertTrue(it, it in prompt) }
+
+        // Pertanyaan tentang artikelnya dijawab lengkap dari HP, tanpa request sama sekali.
+        val history = listOf(user("promo kopi"), bot("• Promo Kedai Uji\n${linkOf("artikel", PromoCatalog.HOST)}\n\n• Kopi Kenangan\n${linkOf("kopi")}"))
+        val (answer, label) = chat().streamApkSummaryReply("nomor 1 syaratnya apa?", history, all, emptyList(), AiProviderId.AI_10) { _, _ -> }
+        assertEquals(OfflineDigest.PHONE_BADGE, label)
+        listOf("Minimal belanja Rp50.000", "Khusus member", "semua gerai kecuali bandara").forEach { assertTrue(it, it in answer) }
+        assertTrue(server.sent.none { it.path.endsWith("/completions") })
+
+        chat().streamApkSummaryReply("nomor 2 syaratnya apa?", history, all, emptyList(), AiProviderId.AI_10) { _, _ -> }
+        chat().streamApkSummaryReply(OfflineDigest.LAST30_PROMPT, emptyList(), listOf(article.copy(freeItem = "")), emptyList(), AiProviderId.AI_10) { _, _ -> }
+        val bodies = server.sent.filter { it.path.endsWith("/completions") }.map { it.body } + prompt
+        assertEquals(3, bodies.size)
+        bodies.forEach { body -> listOf("Rp50.000", "Khusus member", "kecuali bandara").forEach { assertFalse(it, it in body) } }
+    }
+
+    @Test
+    fun newsQuestionsAreAnsweredByThePhone() = runBlocking {
+        val voice = card("suara", "ChatGPT bisa dipanggil lewat suara", kategori = KategoriPromo.AI, mall = NewsFeed.LABEL, author = "Media Uji", channel = NewsFeed.CHANNEL, ageHours = 1)
+        val car = card("mobil", "Gemini hadir di layar mobil", kategori = KategoriPromo.AI, author = "Media Lain", channel = NewsFeed.CHANNEL, ageHours = 30)
+        val all = feed + news + voice + car
+        val (answer, label) = chat().streamApkSummaryReply("berita chatgpt terbaru", emptyList(), all, emptyList(), AiProviderId.AI_10) { _, _ -> }
+        assertEquals(OfflineDigest.PHONE_BADGE, label)
+        assertTrue(answer, "dipanggil lewat suara · hari ini 11:00 · Media Uji" in answer)
+        assertFalse("yang ditanyakan ChatGPT", "Gemini" in answer)
+        assertFalse("bukan postingan orang", "merilis fitur baru" in answer)
+
+        val everything = OfflineDigest.answerAboutWithheld("berita hari ini apa aja?", emptyList(), all, emptyList(), now).orEmpty()
+        listOf("lewat suara", "layar mobil", "Diskon kopi di 200 gerai").forEach { assertTrue(it, it in everything) }
+        assertTrue(server.sent.none { it.path.endsWith("/completions") })
+
+        // Judulnya juga tidak ikut terkirim sebagai riwayat di pertanyaan berikutnya.
+        chat().streamApkSummaryReply("promo sepatu", listOf(user("berita chatgpt terbaru"), bot(answer, label)), all, emptyList(), AiProviderId.AI_10) { _, _ -> }
+        assertFalse("lewat suara" in server.sent.last { it.path.endsWith("/completions") }.body)
+
+        assertNull("menyapa, bukan minta berita", OfflineDigest.answerAboutWithheld("apa kabar?", emptyList(), all, emptyList(), now))
+        assertNull("tidak ada beritanya: dijawab AI seperti biasa", OfflineDigest.answerAboutWithheld("berita sepatu", emptyList(), all, emptyList(), now))
+        assertEquals("beritanya belum cukup: cari dulu", "gemini", ChatContext.missingTopic("berita gemini terbaru", emptyList(), all, now))
+    }
+
     @Test
     fun offlineAnswersAreNotSentAsHistory() = runBlocking {
-        val server = RecordingServer { path, _ ->
-            200 to if (path.endsWith("/models")) {
-                """{"data":[{"id":"maker/satu:free","isFree":true,"pricing":{"prompt":"0","completion":"0"},"supported_parameters":["temperature"]}]}"""
-            } else {
-                """{"choices":[{"message":{"content":"• Kopi Kenangan beli 1 gratis 1\n${linkOf("kopi")}"}}]}"""
-            }
-        }
-        val client = FreeAiHttp.keylessClient(testResponder = server)
-        val store = InMemoryFreeAiGuardStore(FreeAiGuardState(gateway = GatewayState(accepted = true)))
-        val gateway = FreeGateway(store, { now }, client).apply { refreshCatalogIfDue() }
-        val chat = AiChatbotRepository(store, { now }, client, gateway)
+        val chat = chat()
         val all = feed + private + news
         val offline = bot(OfflineDigest.answer("promo kopi", all, emptyList(), now), OfflineDigest.BADGE)
         assertTrue("jawaban offline memang memuatnya", "teman dekat" in offline.text)

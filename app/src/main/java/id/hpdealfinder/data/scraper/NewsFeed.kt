@@ -25,12 +25,13 @@ object NewsFeed {
 
     /** Situs terjemahan otomatis menerbitkan puluhan judul per jam; satu media tidak boleh memenuhi daftarnya. */
     private const val MAX_PER_PUBLISHER = 2
+    private val AUTO_TRANSLATED = setOf("vietnam.vn", "news.lavx.hu")
 
     fun url(query: String): String =
         "https://$HOST/rss/search?q=${URLEncoder.encode(query, "UTF-8")}&hl=id&gl=ID&ceid=ID:id"
 
     private val NOISE = Regex(
-        "^(?:foto|video|infografis|galeri)\\s*:|halaman \\d+|live streaming|link (?:live|nonton)|(?<![a-z])(?:codes?|kode redeem|redeem code|free fire|ff max|" +
+        "^(?:foto|video|infografis|galeri)\\s*:|halaman \\d+|terpopuler|live streaming|link (?:live|nonton)|(?<![a-z])(?:codes?|kode redeem|redeem code|free fire|ff max|" +
             "mobile legends|roblox|genshin|pubg|efootball|fc mobile|slot|togel|casino|judi|gacor|prediksi skor|drakor|sinopsis|saham|ihsg|kurs|" +
             "bitcoin|btc|zcash|crypto|kripto|altcoin|download|unduh|apk|rpg)(?![a-z])"
     )
@@ -40,8 +41,22 @@ object NewsFeed {
     /** Acara yang batal atau sudah selesai, dan berita tentang urusannya (keluhan, lalu lintas, himbauan): bukan ajakan datang. */
     private val NOT_AN_INVITATION = Regex(
         "(?<![a-z])(?:(?:di)?batal(?:kan)?|refund|ditunda|usai (?:digelar|konser|acara)|sukses (?:digelar|gelar|menggelar)|berlangsung meriah|ricuh|" +
-            "meriahkan|telah berakhir|tewas|dibubarkan|(?:di)?kritik(?:an)?|soroti|disorot|ketimpangan|kecewa|keluh(?:an|kan)?|polemik|protes|penipuan|" +
-            "calo|tersangka|(?:men)?dorong|minta|antisipasi|(?:meng)?imbau(?:an)?|cuaca|wamen[a-z]*|(?:rute|jalur) alternatif|(?:rekayasa |pengalihan )?(?:lalu lintas|lalin)|(?:ke)?macet(?:an)?)(?![a-z])"
+            "meriahkan|telah berakhir|tewas|dibubarkan|(?:di)?kritik(?:an)?|soroti|disorot|ketimpangan|kecewa|(?:di)?keluh(?:an|kan)?|polemik|protes|penipuan|" +
+            "calo|tersangka|antre(?:an)?|membeludak|padati|(?:men)?dorong|minta|antisipasi|(?:meng)?imbau(?:an)?|cuaca|wamen[a-z]*|(?:rute|jalur) alternatif|(?:rekayasa |pengalihan )?(?:lalu lintas|lalin)|(?:ke)?macet(?:an)?)(?![a-z])"
+    )
+
+    /** Judul acara yang bisa didatangi menyebut kapan, tiketnya, atau bahwa acaranya akan ada. */
+    private val INVITATION = Regex(
+        "(?<![a-z0-9])(?:akan|bakal|siap|segera|(?:di|meng)?gelar|menggelar|(?:di)?helat|(?:meng)?hadir(?:kan)?|dihadirkan|suguhkan|sajikan|tampil(?:kan)?|manggung|" +
+            "guncang|semarak(?:kan)?|kembali|dibuka|dimulai|jadwal(?:nya)?|rundown|tiket(?:nya)?|line ?up|catat|rekomendasi|daftar|deretan|gratis|promo|diskon|" +
+            "hari ini|besok|malam ini|(?:pekan|minggu|bulan) ini|akhir pekan|weekend|libur(?:an)?|nataru|natal|tahun baru|lebaran|20\\d\\d|" +
+            "\\d{1,2} (?:event|acara|konser|festival|pameran|bazaa?r|agenda|jan|feb|mar|apr|mei|jun|jul|agu|sep|okt|nov|des)[a-z]*)(?![a-z0-9])"
+    )
+
+    /** Cerita di sekitar acaranya: jasa titip antre, izin, pencurian, pejabat meninjau. */
+    private val SIDE_STORY = Regex(
+        "(?<![a-z])(?:jasa|rela|izin|tolak|penolakan|curi|pencuri(?:an)?|copet|pelaku|dugaan|diduga|viral|covid|influenza|tabungan|lamaran|kelulusan|pemenang|" +
+            "diplomasi|royalti|pajak|suvenir|merchandise|sumbangkan|omc|tinjau|kenakan|antusias|demi|kerahkan)(?![a-z])"
     )
 
     /** Layanan warga yang gratis (makan di masjid, bantuan untuk murid) adalah kabar kegiatan, bukan promo untuk dicari. */
@@ -54,6 +69,7 @@ object NewsFeed {
     /** "Terjual 4 juta kopi" menghitung eksemplar gim atau buku, bukan minuman. */
     private val COPIES_SOLD = Regex("(?<![a-z])(?:juta|jt|ribu|rb) kopi(?![a-z])")
     private const val NEARBY_WORDS = 3
+    private val YEAR = Regex("(?<!\\d)20\\d\\d(?!\\d)")
     private val SITE_ENDING = Regex("\\.(?:com|co\\.id|or\\.id|go\\.id|web\\.id|id|net|org|tv)$")
 
     /**
@@ -68,9 +84,9 @@ object NewsFeed {
             val publishedAt = parseDate(item.selectFirst("pubDate")?.text()?.trim().orEmpty())
             val lower = title.lowercase(Locale.ROOT)
             when {
-                title.length < 24 || !link.startsWith("https://") -> null
+                title.length < 24 || !link.startsWith("https://") || publisher.lowercase(Locale.ROOT) in AUTO_TRANSLATED -> null
                 publishedAt <= 0L || publishedAt > nowMillis + MallHuntConstants.MILLIS_PER_HOUR -> null
-                NOISE.containsMatchIn(lower) || !isOnTopic(lower, query) -> null
+                isAboutPastYear(title, nowMillis) || NOISE.containsMatchIn(lower) || !isOnTopic(lower, query) -> null
                 !seenTitles.add(PromoSearch.normalize(title).split(' ').take(7).joinToString(" ")) -> null
                 else -> RawThreadPost(
                     postId = "news_${(item.selectFirst("guid")?.text()?.ifBlank { null } ?: link).hashCode().toUInt()}",
@@ -102,6 +118,12 @@ object NewsFeed {
     private fun siteKey(name: String): String =
         name.trim().lowercase(Locale.ROOT).removePrefix("www.").replace(SITE_ENDING, "").filter(Char::isLetterOrDigit)
 
+    /** Artikel lama kadang muncul lagi dengan tanggal terbit baru; tahun di judulnya ("Expo 2023") yang jujur. */
+    private fun isAboutPastYear(title: String, nowMillis: Long): Boolean {
+        val latest = YEAR.findAll(title).maxOfOrNull { it.value.toInt() } ?: return false
+        return latest < MallHuntConstants.currentWibDateIso(nowMillis).take(4).toInt()
+    }
+
     /** Google juga mengembalikan berita yang cuma menyinggung; judulnya sendiri harus soal yang dicari. */
     private fun isOnTopic(lowerTitle: String, query: SearchQuery?): Boolean {
         val terms = query?.terms.orEmpty()
@@ -119,11 +141,12 @@ object NewsFeed {
         val isCommunity = COMMUNITY.containsMatchIn(lowerTitle) && !COMMUNITY.containsMatchIn(query?.keywords.orEmpty())
         if (isCommunity && !isPaidDeal && !isWantedEvent) return false
         val isDeal = isPaidDeal || FREE.containsMatchIn(lowerTitle)
+        val isInvitation = INVITATION.containsMatchIn(lowerTitle) && !SIDE_STORY.containsMatchIn(lowerTitle)
         return when {
             query == null || terms.isEmpty() -> isDeal
             !terms.all(::matches) -> false
-            query.isEventTopic -> true
-            query.isPlaceOnly -> isEvent || isDeal
+            query.isEventTopic -> isInvitation
+            query.isPlaceOnly -> (isEvent && isInvitation) || isDeal
             else -> isPaidDeal || (isDeal && isFreeThingWanted(haystack, query))
         }
     }

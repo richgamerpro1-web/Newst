@@ -5,6 +5,7 @@ import id.hpdealfinder.data.InstantClassifier
 import id.hpdealfinder.data.Places
 import id.hpdealfinder.data.PlainText
 import id.hpdealfinder.data.PostJudge
+import id.hpdealfinder.data.ai.FreeAiRouter
 import id.hpdealfinder.data.scraper.NewsFeed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,6 +37,24 @@ class PostUnderstandingTest {
             "Katanya promo, ternyata zonk. Kapok aku"
         )
         chatter.forEach { assertFalse(it, PostJudge.isRealOffer(it, isOfficial = false)) }
+    }
+
+    @Test
+    fun offersMeantForSomeoneElseAreNotPromos() {
+        val notForVisitors = listOf(
+            "Open tenant bazaar Ramadan 26-28 Februari 2027 di Blok M, target 10.000 pengunjung, diskon hingga 90%. Kamu punya brand yang mau berkolaborasi?",
+            "Butuh SPG event crew untuk bazaar akhir tahun 26 Desember, fee Rp200.000 per hari",
+            "Bansos beras 10 kg gratis untuk warga kurang mampu, ambil di balai desa mulai 23 Desember",
+            "Kalau flash sale, harganya aku naikkan dulu 50% baru dikasih diskon",
+            "Ada promo B1G1 tanpa aplikasi ga ya?"
+        )
+        notForVisitors.forEach { assertFalse(it, PostJudge.isRealOffer(it, isOfficial = false)) }
+        // Yang mirip, tetapi memang untuk pengunjung.
+        listOf(
+            "Preloved Market 26-28 Desember di Blok M, masuk gratis mulai jam 10.00",
+            "Bakso mercon cuma 10 rebuan, hari ini aja di Tebet",
+            "Ada promo lain juga: beli 1 gratis 1 semua roti sampai 31 Desember"
+        ).forEach { assertTrue(it, PostJudge.isRealOffer(it, isOfficial = false)) }
     }
 
     @Test
@@ -75,6 +94,21 @@ class PostUnderstandingTest {
     }
 
     @Test
+    fun theBenefitLineNeverInventsAnything() {
+        assertEquals("Potongan Harga hingga Cashback", PostJudge.headlineBenefit("Promo Alfamart 16-31 Desember: Potongan Harga hingga Cashback"))
+        assertEquals("daftarnya tidak terpotong", "Diskon Buku, Tas hingga Alat Tulis", PostJudge.headlineBenefit("Toko Uji Buka Cabang Baru: Diskon Buku, Tas hingga Alat Tulis"))
+        assertNull(PostJudge.headlineBenefit("Festival Uji Kembali Hadir di Bandung"))
+        assertNull("deretan tagar bukan kalimat", PostJudge.offerSentence("Lihat ini\n#promo #gratis #bandung"))
+        assertEquals("Gratis 1 lusin donat J.CO tiap beli 2 lusin", PostJudge.offerSentence("Halo semua! Gratis 1 lusin donat J.CO tiap beli 2 lusin. Buruan"))
+
+        fun benefitOf(p: id.hpdealfinder.data.scraper.RawThreadPost) = FreeAiRouter(clock = { TUESDAY_NOON }).extractOfflineInstant(p, InstantClassifier.classify(p)).freeItem
+        val fair = post("Bazaar akhir tahun 26-28 Desember di Kota Kasablanka, mulai jam 10.00, yuk datang")
+        assertEquals("acara mall belum tentu gratis", "Cek jadwal dan tempatnya di sumber", benefitOf(fair))
+        assertEquals("AI Muncul 12:00:00 WIB · ChatGPT", benefitOf(post("OpenAI merilis fitur baru di ChatGPT, kini tersedia untuk semua pengguna").copy(text = "ChatGPT kini tersedia dengan fitur baru untuk semua pengguna")))
+        assertEquals("AI Muncul 12:00:00 WIB", benefitOf(post("Cara memakai AI untuk merangkum rapat: 3 langkah dan contoh promptnya")))
+    }
+
+    @Test
     fun excerptKeepsNumbersWhole() {
         assertEquals("Es kopi cuma…", PlainText.excerpt("Es kopi cuma 10K sampai besok", 14))
         assertEquals("pendek", PlainText.excerpt("pendek", 14))
@@ -90,6 +124,11 @@ class PostUnderstandingTest {
         assertEquals(listOf("Follow, like, tag teman sesuai aturan di postingannya"), ClaimSteps.from("Giveaway! Follow akun ini, like, dan tag 2 teman"))
         // "Minuman" bukan "minimal", dan "Kode promo GOPAY" menyebut mereknya.
         assertEquals(listOf(ClaimSteps.SEE_SOURCE), ClaimSteps.from("Semua minuman 10rb. Toy Story hadir lagi! KODE PROMO GOPAY di aplikasi"))
+        // Yang ditulis penulisnya sebagai daftar dipakai apa adanya, ditambah kode promonya.
+        assertEquals(
+            listOf("Beli dua minuman ukuran besar", "Tunjukkan postingan ini ke kasir", "Pakai kode NGOPI26"),
+            ClaimSteps.from("Promo ngopi!\nCaranya:\n1. beli dua minuman ukuran besar\n2. tunjukkan postingan ini ke kasir\n\nKode promo: NGOPI26")
+        )
     }
 
     @Test
@@ -101,6 +140,12 @@ class PostUnderstandingTest {
         listOf("Nasi padang 10rb", "Main solo leveling", "Nasib malang", "Real Madrid lawan Braga nanti malam").forEach { assertNull(it, Places.cityIn(it)) }
         assertNull("banyak kota = promo nasional", Places.cityIn("Berlaku di Bandung, Surabaya, Medan, dan Bali"))
         assertEquals(setOf("Bandung", "Surabaya"), Places.citiesIn("Ada di Bandung dan Tunjungan Plaza"))
+        assertEquals("yang dikecualikan bukan tempatnya", Places.NATIONWIDE, Places.mallAndCity("Berlaku di semua gerai kecuali Ancol dan bandara").second)
+        assertEquals("sepulau bukan satu kota", Places.NATIONWIDE, Places.mallAndCity("Berlaku di Jawa, Bali & Lombok").second)
+        assertEquals("asalnya bukan tempatnya", "Jakarta Selatan", Places.cityIn("Toko kue dari Bandung buka cabang di Tebet"))
+        assertEquals("Jakarta Selatan", Places.cityIn("Christmas Market di Urban Forest Cipete"))
+        assertEquals("Lamongan", Places.cityIn("Buka cabang baru di Lamongan"))
+        listOf("Soto lamongan diskon 20%", "Paduan suara Malam Kudus", "Dodol garut beli 2 gratis 1").forEach { assertNull(it, Places.cityIn(it)) }
     }
 
     @Test

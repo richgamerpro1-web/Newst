@@ -12,7 +12,8 @@ import java.net.URLEncoder
  * per kata, tanpa kunci dan tanpa akun.
  *
  * Yang diambil hanya judul, kalimat pembuka, serta keterangan waktu, tempat, dan cara klaimnya, selalu dengan tautan ke
- * artikelnya. Kutipannya hanya ditampilkan di HP; ke AI cloud paling jauh fakta di kartunya (judul, masa berlaku, tempat).
+ * artikelnya. Isi dan syaratnya hanya ditampilkan di HP; ke AI cloud paling jauh fakta di kartunya (judul, satu kalimat
+ * keuntungan, masa berlaku, tempat, tautan).
  */
 object PromoCatalog {
     const val CHANNEL = "CATALOG"
@@ -97,7 +98,7 @@ object PromoCatalog {
     /** Paragraf pertama biasanya mengulang judulnya dulu: "Promo Kopi Beli 1 Gratis 1 berlaku 22 Desember ...". */
     private fun openingOf(lines: List<String>, title: String): String? {
         val paragraph = lines.firstOrNull { it.length >= 40 } ?: return null
-        val rest = if (paragraph.startsWith(title, ignoreCase = true)) paragraph.drop(title.length).trim(' ', ',', '.', '-', '–', ':').removePrefix("dan ") else paragraph
+        val rest = if (paragraph.startsWith(title, ignoreCase = true)) paragraph.drop(title.length).trimStart(' ', ',', '.', '-', '–', ':').removePrefix("dan ") else paragraph
         // "... Rp166.000" lalu "/orang untuk pembelian 3 tiket": potongannya hanya terbaca bersama judulnya.
         val opening = if (rest.firstOrNull()?.isLetterOrDigit() == false) paragraph else rest
         return opening.takeIf { it.length >= 12 }?.replaceFirstChar(Char::uppercase)?.let { shorten(it, MAX_OPENING_CHARS) }

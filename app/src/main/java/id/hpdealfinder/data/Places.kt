@@ -114,17 +114,39 @@ object Places {
         "batam" to "Batam", "malang" to "Malang", "solo" to "Solo", "surakarta" to "Solo", "balikpapan" to "Balikpapan",
         "samarinda" to "Samarinda", "banjarmasin" to "Banjarmasin", "pontianak" to "Pontianak", "pekanbaru" to "Pekanbaru",
         "padang" to "Padang", "lampung" to "Lampung", "manado" to "Manado", "cirebon" to "Cirebon", "kendari" to "Kendari",
-        "purwokerto" to "Purwokerto", "jember" to "Jember", "kediri" to "Kediri", "jambi" to "Jambi"
+        "purwokerto" to "Purwokerto", "jember" to "Jember", "kediri" to "Kediri", "jambi" to "Jambi",
+        "cipete" to "Jakarta Selatan", "cilandak" to "Jakarta Selatan", "fatmawati" to "Jakarta Selatan", "senopati" to "Jakarta Selatan",
+        "pondok indah" to "Jakarta Selatan", "gandaria" to "Jakarta Selatan", "lebak bulus" to "Jakarta Selatan", "pasar minggu" to "Jakarta Selatan",
+        "pejaten" to "Jakarta Selatan", "kalibata" to "Jakarta Selatan", "kebayoran" to "Jakarta Selatan",
+        "bundaran hi" to "Jakarta Pusat", "lapangan banteng" to "Jakarta Pusat", "tanah abang" to "Jakarta Pusat", "cempaka putih" to "Jakarta Pusat",
+        "kebon jeruk" to "Jakarta Barat", "kalideres" to "Jakarta Barat", "cengkareng" to "Jakarta Barat", "meruya" to "Jakarta Barat",
+        "tanjung duren" to "Jakarta Barat", "glodok" to "Jakarta Barat", "daan mogot" to "Jakarta Barat",
+        "pluit" to "Jakarta Utara", "sunter" to "Jakarta Utara", "muara karang" to "Jakarta Utara",
+        "rawamangun" to "Jakarta Timur", "duren sawit" to "Jakarta Timur", "cakung" to "Jakarta Timur", "kramat jati" to "Jakarta Timur",
+        "ciputat" to "Tangerang & BSD", "pamulang" to "Tangerang & BSD", "cinere" to "Depok", "margonda" to "Depok",
+        "lembang" to "Bandung", "buah batu" to "Bandung", "cihampelas" to "Bandung", "gubeng" to "Surabaya",
+        "prambanan" to "Yogyakarta", "bantul" to "Yogyakarta", "jimbaran" to "Bali", "nusa dua" to "Bali", "sanur" to "Bali",
+        "garut" to "Garut", "tasikmalaya" to "Tasikmalaya", "sukabumi" to "Sukabumi", "karawang" to "Karawang", "purwakarta" to "Purwakarta",
+        "cianjur" to "Cianjur", "salatiga" to "Salatiga", "pekalongan" to "Pekalongan", "magelang" to "Magelang", "tegal" to "Tegal", "kudus" to "Kudus",
+        "klaten" to "Klaten", "madiun" to "Madiun", "mojokerto" to "Mojokerto", "gresik" to "Gresik", "lamongan" to "Lamongan", "banyuwangi" to "Banyuwangi",
+        "tulungagung" to "Tulungagung", "blitar" to "Blitar", "probolinggo" to "Probolinggo", "lombok" to "Lombok", "mataram" to "Lombok",
+        "kupang" to "Kupang", "jayapura" to "Jayapura", "banda aceh" to "Banda Aceh", "bengkulu" to "Bengkulu", "gorontalo" to "Gorontalo", "cilegon" to "Cilegon"
     )
 
-    /** Juga kata biasa ("nasib malang", "solo leveling", "nasi padang", "medan perang"): baru dihitung kota bila konteksnya tempat. */
-    private val AMBIGUOUS = setOf("malang", "solo", "padang", "medan", "braga")
+    /**
+     * Juga kata biasa atau nama masakan ("nasib malang", "solo leveling", "nasi padang", "medan perang", "soto lamongan",
+     * "malam kudus"): baru dihitung kota bila konteksnya tempat.
+     */
+    private val AMBIGUOUS = setOf(
+        "malang", "solo", "padang", "medan", "braga", "garut", "cianjur", "tegal", "kudus", "madiun", "gresik", "lamongan", "banyuwangi", "blitar", "lombok"
+    )
     private const val PLACE_CUE =
         "(?:di|ke|dari|area|kota|cabang|gerai|outlet|store|toko|mall|mal|plaza|hotel|daerah|sekitar|se|warga+|khusus|wilayah|domisili|anak|orang|asli|hypermart|promo|event|kol)"
 
     /** "Nasi padang", "nasib malang", "main solo": bukan tempat walau berada di akhir kalimat. */
     private const val NOT_A_PLACE_AFTER =
-        "(?<!(?:nasi|nasib|masakan|makan|sate|rendang|bumbu|kari|main|debut|album|penyanyi|artis|mode|rank|player|traveling|travelling|vs|lawan) )"
+        "(?<!(?:nasi|nasib|masakan|makan|sate|rendang|bumbu|kari|soto|pecel|lele|dodol|tahu|bubur|rujak|ayam|bebek|malam|roh|" +
+            "main|debut|album|penyanyi|artis|mode|rank|player|traveling|travelling|vs|lawan) )"
 
     private class City(val name: String, val pattern: Regex)
 

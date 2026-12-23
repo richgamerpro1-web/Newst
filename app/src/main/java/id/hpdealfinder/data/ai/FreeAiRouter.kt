@@ -9,6 +9,7 @@ import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import id.hpdealfinder.core.TextCore
+import id.hpdealfinder.data.AiNewsJudge
 import id.hpdealfinder.data.ClaimSteps
 import id.hpdealfinder.data.ClaudeReferral
 import id.hpdealfinder.data.EffortLevel
@@ -634,7 +635,7 @@ class FreeAiRouter(
             mallRaw
         }
         val freeBenefit = when (kategori) {
-            KategoriPromo.AI -> "AI Muncul ${MallHuntConstants.formatClockWib(postTimestamp)} WIB · ${extractAiHighlight(raw.text)}"
+            KategoriPromo.AI -> "AI Muncul ${MallHuntConstants.formatClockWib(postTimestamp)} WIB" + AiNewsJudge.productIn(raw.text)?.let { " · $it" }.orEmpty()
             KategoriPromo.SOSIAL -> "Media Sosial ($platformLabel) · ${MallHuntConstants.formatClockWib(postTimestamp)} WIB"
             else -> extractBenefitLocally(raw, kategori)
         }
@@ -766,18 +767,6 @@ class FreeAiRouter(
             url.contains("threads.com/") || url.contains("threads.net/") -> "Threads"
             raw.sourceMethod.isNotBlank() -> raw.sourceMethod
             else -> "Media Sosial"
-        }
-    }
-
-    private fun extractAiHighlight(text: String): String {
-        val cleaned = text.replace(Regex("\\s+"), " ").trim()
-        val matchedBrand = MallHuntConstants.AI_BRAND_AND_TECH_TERMS.firstOrNull {
-            cleaned.lowercase(Locale.ROOT).contains(it)
-        }
-        return if (matchedBrand != null) {
-            matchedBrand.replaceFirstChar { it.uppercase() }
-        } else {
-            cleaned.take(64).ifEmpty { "Update AI Terbaru" }
         }
     }
 

@@ -29,7 +29,7 @@ import id.hpdealfinder.ui.icons.MhIcons
 
 /** Yang perlu diketahui pengguna sebelum mengizinkan; dipakai kartu tawaran dan Pengaturan AI supaya bunyinya sama. */
 internal const val GATEWAY_CONSENT_TEXT =
-    "Yang dikirim: teks postingan publik, judul promo dari katalog, teks yang kamu tempel sendiri, dan pertanyaan chat-mu. Kilo dan pembuat modelnya boleh " +
+    "Yang dikirim: teks postingan publik, judul dan fakta singkat promo dari katalog, teks yang kamu tempel sendiri, dan pertanyaan chat-mu. Kilo dan pembuat modelnya boleh " +
         "menyimpan teks itu dan memakainya untuk melatih AI, jadi jangan tulis data pribadi di chat. Postingan dari akun Threads-mu " +
         "tidak dikirim. Khusus 18 tahun ke atas."
 

@@ -6,6 +6,8 @@ import id.hpdealfinder.data.PlainText
 import id.hpdealfinder.data.PromoDateParser
 import id.hpdealfinder.data.PromoPeriod
 import id.hpdealfinder.data.local.PromoItem
+import id.hpdealfinder.data.scraper.NewsFeed
+import id.hpdealfinder.data.scraper.PromoCatalog
 import id.hpdealfinder.data.scraper.articleLabel
 import java.util.Calendar
 import java.util.Locale
@@ -20,8 +22,13 @@ object OfflineDigest {
     const val WINDOW_DAYS = 30
     const val BADGE = "Mode Offline · disusun dari data di HP, bukan AI generatif"
 
+    /** AI-nya tidak sedang bermasalah: jawabannya memang ada di HP, dan isinya tidak boleh dikirim ke AI cloud. */
+    const val PHONE_BADGE = "Langsung dari data di HP · tidak dikirim ke AI"
+
     /** Pertanyaan cepat di chatbot. */
     const val LAST30_PROMPT = "Ringkas 30 hari terakhir: tren promo, gratisan, event, dan berita AI di APK ini."
+
+    fun isFromPhone(modelLabel: String?): Boolean = modelLabel == BADGE || modelLabel == PHONE_BADGE
 
     private val LAST30_HINTS = listOf("30 hari", "last30", "last 30", "sebulan", "bulan terakhir", "30 days")
     private val SUMMARY_HINTS = listOf("ringkas", "rangkum", "rekap", "kesimpulan", "simpulkan", "summary", "tren")
@@ -49,7 +56,8 @@ object OfflineDigest {
         return String.format(Locale.ROOT, "%02d/%02d", cal.get(Calendar.DAY_OF_MONTH), cal.get(Calendar.MONTH) + 1)
     }
 
-    private val NO_PLACE = setOf("", "Belum disebutkan", Places.UNKNOWN_MALL, Places.NATIONWIDE, "Threads")
+    /** Untuk kabar AI dan obrolan, kolom tempatnya berisi nama sumbernya. */
+    private val NO_PLACE = setOf("", "Belum disebutkan", Places.UNKNOWN_MALL, Places.NATIONWIDE, "Threads", NewsFeed.LABEL, PromoCatalog.LABEL)
 
     /** Satu poin jawaban yang seluruhnya dari data kartu: judul, keuntungan, tempat, masa berlaku, tautan. */
     internal fun line(item: PromoItem, today: String, withStats: Boolean = true): String {
@@ -57,7 +65,7 @@ object OfflineDigest {
         val isOffer = item.cachedSection != "AI" && item.cachedSection != "SOSIAL"
         val benefit = item.freeItem.takeIf { isOffer && it.isNotBlank() && it != "Belum disebutkan" && it.take(30) !in item.namaEvent }
         // Tanpa keuntungan yang jelas ("Yuk, tulis ceritamu!"), sebagian isinya lebih berguna daripada judulnya saja.
-        val about = benefit ?: item.ringkasan.replace(Regex("\\s+"), " ").replace(item.namaEvent.trimEnd('.', '…', ' '), " ").trim(' ', '.', '!', '?', ',', '-')
+        val about = benefit ?: item.ringkasan.takeIf { item.sourceChannel != PromoCatalog.CHANNEL }.orEmpty().replace(Regex("\\s+"), " ").replace(item.namaEvent.trimEnd('.', '…', ' '), " ").trim(' ', '.', '!', '?', ',', '-')
             .takeIf { it.length >= 20 }?.let { PlainText.excerpt(it, 140) }
         val until = when {
             PromoPeriod.hasEnded(item, today) -> " · SUDAH LEWAT"
@@ -67,14 +75,56 @@ object OfflineDigest {
         val link = item.sourceLinks.firstOrNull { it.url.startsWith("https://") }?.url?.let { "\n${it.substringBefore('?')}" } ?: " · ${item.authorHandle}"
         return "• ${PlainText.excerpt(item.namaEvent, 80)}${about?.let { " — $it" }.orEmpty()}" +
             (if (place.isNotBlank()) " ($place)" else "") + until +
-            (if (withStats) " · diposting ${dateWib(item.eventTimestampMillis)}" + (if (articleLabel(item.sourceChannel) == null) " · ♥ ${item.likeCount}" else "") else "") + link
+            (if (withStats) " · ${postedAt(item, today)}" + stats(item) else "") + link
+    }
+
+    private fun postedAt(item: PromoItem, today: String): String = if (MallHuntConstants.currentWibDateIso(item.eventTimestampMillis) == today) {
+        "hari ini ${MallHuntConstants.formatClockWib(item.eventTimestampMillis).take(5)}"
+    } else {
+        "diposting ${dateWib(item.eventTimestampMillis)}"
+    }
+
+    /** Tautan Google Berita tidak memuat nama medianya, jadi ditulis di sini. */
+    private fun stats(item: PromoItem): String = when {
+        item.sourceChannel == NewsFeed.CHANNEL -> " · ${item.authorHandle}"
+        articleLabel(item.sourceChannel) == null -> " · ♥ ${item.likeCount}"
+        else -> ""
     }
 
     /** Keterangan lengkap satu postingan, untuk "nomor 2 syaratnya apa?". */
     private fun details(item: PromoItem, today: String): String = buildString {
         append(line(item, today))
+        // Artikel katalog menulis waktu dan tempatnya dalam kalimat utuh.
+        if (item.sourceChannel == PromoCatalog.CHANNEL && item.ringkasan != item.freeItem) append("\n\n").append(item.ringkasan)
         val steps = item.syaratKlaim.filterNot { it.startsWith("Buka ") }
-        append("\n\n").append(if (steps.isEmpty()) "Syaratnya tidak disebut di postingannya. Buka tautannya untuk memastikan." else "Syarat:\n" + steps.joinToString("\n") { "- $it" })
+        append("\n\n").append(
+            when {
+                steps.isNotEmpty() -> "Syarat:\n" + steps.joinToString("\n") { "- $it" }
+                item.sourceChannel == NewsFeed.CHANNEL -> "Di HP hanya ada judulnya. Buka tautannya untuk membaca beritanya."
+                else -> "Syaratnya tidak disebut di postingannya. Buka tautannya untuk memastikan."
+            }
+        )
+    }
+
+    /**
+     * Jawaban untuk hal yang isinya tidak dikirim ke AI cloud padahal ada di HP: "nomor 2 syaratnya apa?" tentang artikel
+     * atau postingan dari akun pengguna, dan "berita chatgpt terbaru". null bila pertanyaannya bukan tentang itu.
+     */
+    fun answerAboutWithheld(prompt: String, history: List<ApkChatMessage>, feed: List<PromoItem>, saved: List<PromoItem>, nowMillis: Long): String? {
+        val today = MallHuntConstants.currentWibDateIso(nowMillis)
+        val material = ChatContext.select(prompt, history, feed, saved, nowMillis, maxItems = 1, shareOutside = false)
+        if (material.kind != ChatContext.Kind.DETAIL) return newsAnswer(prompt, history, feed, saved, nowMillis, today)
+        return material.items.firstOrNull()?.takeIf { !ChatContext.isFullyShareable(it) }?.let { details(it, today) }
+    }
+
+    private fun newsAnswer(prompt: String, history: List<ApkChatMessage>, feed: List<PromoItem>, saved: List<PromoItem>, nowMillis: Long, today: String): String? {
+        val news = ChatContext.selectNews(prompt, history, feed, saved, nowMillis, maxItems = 6) ?: return null
+        return buildString {
+            append("📰 ").append(news.items.size).append(" berita terbaru")
+            if (news.topic.isNotBlank()) append(" soal \"").append(news.topic).append('"')
+            appendLine(":")
+            news.items.forEach { appendLine().appendLine(line(it, today)) }
+        }.trim()
     }
 
     /** Statistik + sorotan 30 hari terakhir. Deterministik, tanpa jaringan. */
@@ -117,6 +167,7 @@ object OfflineDigest {
         if (isLast30DaysRequest(prompt)) return last30Days(feed, saved, nowMillis)
         val material = ChatContext.select(prompt, history, feed, saved, nowMillis, maxItems = 5, shareOutside = false)
         val today = MallHuntConstants.currentWibDateIso(nowMillis)
+        if (material.kind != ChatContext.Kind.DETAIL) newsAnswer(prompt, history, feed, saved, nowMillis, today)?.let { return it }
         return when {
             material.kind == ChatContext.Kind.OVERVIEW -> last30Days(feed, saved, nowMillis)
             material.kind == ChatContext.Kind.DETAIL -> details(material.items.first(), today)

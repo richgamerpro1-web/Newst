@@ -51,7 +51,7 @@ object PostJudge {
 
     private val PRIVATE_SALE = Regex(
         "(?<![a-z])(?:wts|wtb|wtt|dijual|kujual|aku jual|saya jual|jual (?:voucher|tiket|akun|kupon|rugi|murah)|jastip|titip|nitip|open po|" +
-            "ready\\s?stock|restock|cod|disewakan|di sewa|sewa|nego|for sale|slot kosong|akun private|preloved|second|bekas|jasdor|joki|" +
+            "ready\\s?stock|restock|cod|disewakan|di sewa|sewa|nego|for sale|slot kosong|akun private|preloved(?! (?:market|bazaa?r|fest))|second|bekas|jasdor|joki|" +
             "kosan|kost|slot (?:bazaar|bazar|tenant|\\d+ hari)|jaga stand)(?![a-z])"
     )
     /** Iklan rumah, tanah, dan kendaraan sering memakai kata "promo", tetapi bukan yang dicari pembaca Newst. */
@@ -61,11 +61,11 @@ object PostJudge {
     )
     /** Mencari pekerja, penyewa stan, atau rekan promosi. Lengkap dengan tanggal dan lokasi, tetapi bukan untuk pengunjung. */
     private val RECRUITING = Regex(
-        "(?<![a-z])(?:loker|lowongan|lamaran|recruitment|rekrut(?:men)?|hiring|kol|barter|content creators?|kolaborasi|collab|volunteer|freelancer?|" +
+        "(?<![a-z])(?:loker|lowongan|lamaran|recruitment|rekrut(?:men)?|hiring|kol|barter|content creators?|(?:ber)?kolaborasi|collab(?:oration)?s?|volunteer|freelancer?|" +
             "(?:cari|mencari|nyari|need|butuh|dicari|dibutuhkan|membutuhkan) (?:\\d+ )?(?:orang )?(?:tenant|talent|reseller|customer|spg|spb|usher|crew|kru|mc|host|kasir|barista|waiter|" +
             "waitress|karyawan(?:ti)?|staff?|penjaga|vendor)|open (?:tenant|booth|stand|reseller|volunteer|part[- ]?time)|event crew|jaga(?:in)? (?:booth|stand|stan|tenant)|" +
             "(?:tenant|booth|stand|stan) (?:masih )?(?:tersedia|available|kosong|terbatas)|sewa (?:tenant|booth|stand|stan)|owner (?:brand|umkm)|slot tenant|" +
-            "business owners?|(?:drop|isi|kirim) (?:nama )?brand|(?:mau|buat|untuk) brand (?:kamu|kalian|anda)|(?:dapat|dapet|ada) tenant|tenant fee)(?![a-z])"
+            "business owners?|(?:drop|isi|kirim|komen|tulis) (?:nama )?brand|join tenan[a-z]*|(?:mau|buat|untuk) brand (?:kamu|kalian|anda)|(?:kamu|kalian) punya brand|(?:dapat|dapet|ada) tenant|tenant fee)(?![a-z])"
     )
     /** Bantuan sosial dan layanan pemerintah memang gratis, tetapi penerimanya sudah ditentukan. */
     private val SOCIAL_AID = Regex(
@@ -82,7 +82,7 @@ object PostJudge {
     )
     /** "Apalagi kalo ada promo 55%": berandai-andai, tidak ada promo yang dibagikan. */
     private val HYPOTHETICAL = Regex(
-        "(?<![a-z])(?:kalo|kalau|klo|nunggu|nungguin|tunggu|semoga|andai(?:kan)?|coba|misal(?:nya)?)(?: pas| lagi| ada| dapat| dapet| nemu)* (?:promo|diskon|voucher|sale)(?! lain)(?![a-z])"
+        "(?<![a-z])(?:kalo|kalau|klo|nunggu|nungguin|tunggu|semoga|andai(?:kan)?|coba|misal(?:nya)?)(?: pas| lagi| ada| dapat| dapet| nemu)* (?:promo|diskon|voucher|(?:flash )?sale)(?! lain)(?![a-z])"
     )
     private val PLEA = Regex(
         "(?<![a-z])(?:ada yang (?:punya|tau|tahu|jual|mau)|siapa yang|infokan|info(?:nya)? (?:dong|donk|pls|please)|(?:share|minta|mintanya|bagi)[^.\\n]{0,24}(?:dong|donk|pls|please|min|kak|kooh)|" +
@@ -144,11 +144,12 @@ object PostJudge {
 
         if (PRIVATE_SALE.containsMatchIn(t)) score -= 4
         if (PROPERTY.containsMatchIn(t)) score -= 7
-        if (RECRUITING.containsMatchIn(t)) score -= 6
+        score -= when (RECRUITING.findAll(t).take(2).count()) { 0 -> 0; 1 -> 6; else -> 9 }
         if (SOCIAL_AID.containsMatchIn(t)) score -= 4
         if (POLITICS.containsMatchIn(t)) score -= 4
         if (WINNER_OR_THANKS.containsMatchIn(t) && !hasRules) score -= 3
-        if (PLEA.containsMatchIn(t) && !hasAmount) score -= 2
+        // "Ada promo B1G1 tanpa aplikasi ga ya?" menyebut promonya, tetapi yang menulis justru sedang mencari.
+        if (isAsking(t) && !hasAction && !hasRules && !hasPeriod) score -= 4 else if (PLEA.containsMatchIn(t) && !hasAmount) score -= 2
         if (t.endsWith("?") && t.length < 160 && !hasBogo) score -= 2
         if (REPLY_OPENING.containsMatchIn(t) && t.length < 160) score -= 3
         if (COMPLAINT.containsMatchIn(t)) score -= 3
@@ -194,7 +195,7 @@ object PostJudge {
         "(?<![a-z])(?:(?:ada|adakah) (?:promo|diskon|voucher|yang|yg|info)[^.\\n?]{0,60}(?<![a-z])(?:ga|gak|nggak|ngga|gk|kah|enggak)(?:(?: ya+| sih| kak| min| kk| guys)* *(?:\\?|$))|" +
             "(?:ada|siapa|warga) (?:yang|yg) (?:punya|tau|tahu|jual|mau|ngasih|pernah)|infokan|info(?:nya|in)? [^.\\n]{0,40}(?:do+ng[a-z]*|donk|pls|please)|" +
             "(?:spill|bagi|share|kasih|minta)(?:in)? [^.\\n]{0,40}(?:dong|donk|pls|please)|(?:mau|pengen|numpang|izin) (?:tanya|nanya)|apa a?ja ya|drop di ?sini|" +
-            "(?:minta|bantu) (?:info|rekomendasi|reco)|cari info)(?![a-z])"
+            "(?:minta|bantu|mohon) (?:info+|rekomendasi|reco)|cari info)(?![a-z])"
     )
     private val ENDS_ASKING = Regex("\\?[^\\p{L}\\p{N}]*$")
     private const val ONE_REMARK_CHARS = 200
@@ -240,8 +241,13 @@ object PostJudge {
      * "Promo Alfamart 16-31 Desember: Potongan Harga hingga Cashback" → "Potongan Harga hingga Cashback". null bila judul
      * beritanya tidak punya bagian seperti itu; judulnya sendiri sudah tampil di kartu.
      */
-    fun headlineBenefit(headline: String): String? = headline.split(CLAUSE_BREAK).drop(1).map(String::trim)
-        .filter { lettersIn(it) >= 10 && clarity(it) > 0 }.maxByOrNull(::clarity)
+    fun headlineBenefit(headline: String): String? {
+        val starts = CLAUSE_BREAK.findAll(headline).map { it.range.last + 1 }.toList()
+        return starts.filter { start -> clarity(headline.substring(start).split(CLAUSE_BREAK).first()) > 0 }
+            // Bagian sesudahnya ikut: "Diskon Buku, Tas hingga Alat Tulis" satu daftar yang sama.
+            .maxByOrNull { start -> clarity(headline.substring(start).split(CLAUSE_BREAK).first()) }
+            ?.let { headline.substring(it).trim() }?.takeIf { lettersIn(it) >= 10 }
+    }
 
     private val GREETING = Regex(
         "^\\P{L}*(?:selamat |good )?(?:pagi|siang|sore|malam|morning|afternoon|evening|night|halo+|hai+|hi+|hello|hey+|hola|assalam\\p{L}*|permisi|guys+|gaes+|gais+)(?![a-z])[^\\n]{0,28}$"

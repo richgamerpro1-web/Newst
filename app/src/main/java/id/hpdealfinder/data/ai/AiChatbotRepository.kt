@@ -136,6 +136,8 @@ class AiChatbotRepository(
         preferredProvider: AiProviderId = AiProviderId.AUTO,
         onChunk: (accumulatedText: String, modelName: String) -> Unit
     ): Pair<String, String> {
+        val finished = history.filter { !it.isStreaming && it.text.isNotBlank() }
+        OfflineDigest.answerAboutWithheld(userPrompt, finished, allFeedItems, savedItems, clock())?.let { return it to OfflineDigest.PHONE_BADGE }
         if (preferredProvider == AiProviderId.AI_OFFLINE) {
             throw NoFreeAiAvailableException(
                 retryAtMillis = null,
@@ -150,10 +152,9 @@ class AiChatbotRepository(
             )
         }
 
-        val finished = history.filter { !it.isStreaming && it.text.isNotBlank() }
         // Jawaban offline bisa memuat postingan akun pribadi pengguna, jadi isinya tidak ikut dikirim sebagai riwayat.
         val recent = finished.takeLast(HISTORY_MESSAGES)
-            .map { it.copy(text = if (it.modelUsed == OfflineDigest.BADGE) "(dijawab dari data di HP, tanpa AI)" else PlainText.excerpt(it.text, HISTORY_CHARS)) }
+            .map { it.copy(text = if (OfflineDigest.isFromPhone(it.modelUsed)) "(dijawab dari data di HP, tanpa AI)" else PlainText.excerpt(it.text, HISTORY_CHARS)) }
         // Ringkasan 30 hari (gaya skill last30days): bahannya dibatasi 30 hari, hitungan pastinya dari HP.
         val isLast30 = OfflineDigest.isLast30DaysRequest(userPrompt)
         val askedAt = clock()

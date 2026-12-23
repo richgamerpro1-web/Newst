@@ -93,7 +93,7 @@ data class ScraperConfig(
  * active account cookies (Home / Following / My Profile), optional external scraper bridge, Google News RSS, and [PromoCatalog].
  * Halaman mana yang dibuka ditentukan [SourcePlan].
  */
-class ThreadsScraperService(private val context: Context? = null) {
+class ThreadsScraperService(private val context: Context? = null, http: OkHttpClient = OkHttpClient()) {
 
     private companion object {
         /** Dibagi semua pemanggil (layar dan worker) supaya giliran topik terus maju. Awalnya dari jam supaya tidak selalu mulai dari topik yang sama. */
@@ -110,7 +110,7 @@ class ThreadsScraperService(private val context: Context? = null) {
         }
     }
 
-    private val client = OkHttpClient.Builder()
+    private val client = http.newBuilder()
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .callTimeout(14, TimeUnit.SECONDS)
@@ -253,7 +253,7 @@ class ThreadsScraperService(private val context: Context? = null) {
                     if (page != null) submitPage(SourceKind.PERSONAL, page, activeHandle?.let { "@$it" } ?: "@threads", channel)
                 }
             }
-            val topic = query?.takeIf { !it.isEmpty }
+            val topic = query?.takeIf { !it.isEmpty && !it.isNewsOnly }
             plan.catalogs.forEach { url -> submit(SourceKind.CATALOG) { fetchFeed(url, http) { xml, now -> PromoCatalog.parse(xml, now, ::parseRfcDateToMillis) } } }
             plan.news.forEach { q ->
                 submit(SourceKind.NEWS) { fetchFeed(NewsFeed.url(q), http) { xml, now -> NewsFeed.parse(xml, topic, now, ::parseRfcDateToMillis) } }
