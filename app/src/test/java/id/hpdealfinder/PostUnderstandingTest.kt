@@ -25,6 +25,8 @@ class PostUnderstandingTest {
             "Bazaar kuliner akhir pekan ini di lantai 1, masuk gratis mulai jam 10.00",
             "Jangan lupa klaim voucher belanja, kode : SERBUHEMAT23",
             "Yang kayak gini lagi promo di toko sebelah, buruan sebelum besok",
+            "Kami lagi ada promo beli 2 gratis 1, bisa buat hampers juga. Info lebih lanjut bisa DM atau WA ya",
+            "Harga jual 100rb jadi 50rb sampai 31 Desember di semua gerai",
             "Voucher Tahun Baru jam 09.00 WIB, diskon 50% s/d 20rb. Klaim di s.shopee.co.id/abc123"
         )
         offers.forEach { assertTrue(it, PostJudge.isRealOffer(it, isOfficial = false)) }
@@ -40,6 +42,10 @@ class PostUnderstandingTest {
             "Nyetok skincare pas promo itu hemat. Please infoin aku toko yang lagi banyak promo di Malang",
             "Butuh yg bisa diskonin hotel buat hari ini, dm ya",
             "Voucher 600k ku jual 250k nih kak",
+            "Diskon hotel 40% khusus hari ini, minat dm",
+            "Still open ya guys, diskon hotel up to 40% seluruh kota. Sistemnya check in dulu baru tf",
+            "Kloter ke 2 yuk. Ready voucher mainan 95k dapat 700 koin",
+            "Voucher hotel 4 hari 3 malam, aku beli 1,5jt, jual 1jt aja, dipakai sebelum 10 Januari",
             "Iy bner kak, sampai hari ini ga bisa dipakai padahal ada cashback 10k",
             "Gak semua gate dibuka ya, sudah bagi bagi pintu masuk sesuai kategorinya",
             "https://shp.ee/abc123 klik langsung ya, bisa dapat voucher sampai 40.000",

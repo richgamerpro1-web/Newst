@@ -58,8 +58,10 @@ object PostJudge {
     private val PLACE = Regex("(?<![a-z])(?:mall|mal|plaza|square|city|outlet|gerai|cabang|store|toko|booth|resto|restoran|cafe|kafe|lantai|lt\\.?\\s*\\d)(?![a-z])")
 
     private val PRIVATE_SALE = Regex(
-        "(?<![a-z])(?:wts|wtb|wtt|dijual|ku ?jual|aku jual|saya jual|jual (?:voucher|tiket|akun|kupon|rugi|murah)|jastip|titip|nitip|open po|" +
-            "ready\\s?stock|restock|cod|disewakan|di sewa|sewa|nego|for sale|slot kosong|akun private|preloved(?! (?:market|bazaa?r|fest))|second|bekas|jasdor|joki|" +
+        "(?<![a-z])(?:wts|wtb|wtt|dijual|ku ?jual|(?:aku|saya|gue|gua|gw) jual|jual (?:voucher|tiket|akun|kupon|rugi|murah)|(?<!harga )jual \\d[\\d.,]*(?: ?(?:rb|ribu|k|jt|juta))?|jastip(?:an)?|titip|nitip|open po|" +
+            // "Diskon hotel 40%, minat DM", "check in dulu baru tf": diskonnya dijual perorangan, bukan dari hotelnya.
+            "minat (?:dm|chat|wa|pm|hub(?:ungi)?)|(?:dm|chat|wa|pm) (?:kalau|kalo|klo|bila|jika) (?:minat|berminat)|(?:baru|tinggal) tf|tf dulu|(?:nomor|nomer|no) (?:aku|saya|gue|gw)|" +
+            "ready\\s?(?:stock|voucher|tiket)|restock|cod|disewakan|di sewa|sewa|nego|for sale|slot kosong|akun private|preloved(?! (?:market|bazaa?r|fest))|second|bekas|jasdor|joki|" +
             "kosan|kost|slot (?:bazaar|bazar|tenant|\\d+ hari)|jaga stand)(?![a-z])"
     )
     /** "Klik langsung ya, bisa dapat voucher" dengan tautan afiliasi: isinya cuma pancingan, promonya tidak disebut. */
