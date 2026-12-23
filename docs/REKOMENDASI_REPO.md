@@ -38,6 +38,29 @@ Yang **sudah dibuat sendiri** di Newst (kode orisinal, tanpa dependensi baru):
 |---|---|---|
 | [mvanhorn/last30days-skill](https://github.com/mvanhorn/last30days-skill) | MIT | **Sudah ditambahkan** di `.claude/skills/last30days` (hanya sumber gratis tanpa kunci). Di aplikasi: tombol "📰 Ringkasan 30 Hari" di chatbot. |
 
+## Pencarian 22–23 Desember 2026: musik, animasi, dan fitur
+
+Dicari lagi lewat GitHub Search; bintang & lisensi di bawah dicek 23 Desember 2026. **Tidak ada library yang ditambahkan**:
+semua fitur baru (musik, visualizer, equalizer, suara alam, roda, kartu gosok, kalkulator) ditulis sendiri, jadi tidak ada
+kode pihak ketiga baru di APK dan tidak ada celah virus dari paket luar.
+
+| Repo | ★ | Lisensi | Kegunaan | Keputusan |
+|---|---|---|---|---|
+| [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) | 5.257 | Apache-2.0 | Efek kaca cair | Tidak perlu, sudah ada `ui/glasmio/` |
+| [skydoves/Balloon](https://github.com/skydoves/Balloon) | 4.020 | Apache-2.0 | Balon petunjuk | Layak kalau nanti butuh tur fitur |
+| [DanielMartinus/Konfetti](https://github.com/DanielMartinus/Konfetti) | 3.394 | ISC | Konfeti | Tidak perlu, sudah ada konfeti pixel (`PixelFx`) |
+| [patrykandpatrick/vico](https://github.com/patrykandpatrick/vico) | 3.218 | Apache-2.0 | Grafik | Layak kalau nanti ada statistik hemat |
+| [Calvin-LL/Reorderable](https://github.com/Calvin-LL/Reorderable) | 1.397 | Apache-2.0 | Seret untuk mengurutkan daftar | Layak untuk antrean lagu; sekarang memakai tombol naik/turun |
+| [skydoves/FlexibleBottomSheet](https://github.com/skydoves/FlexibleBottomSheet) | 1.129 | Apache-2.0 | Lembar bawah bertingkat | Tidak perlu |
+| [alexzhirkevich/compottie](https://github.com/alexzhirkevich/compottie) | 706 | MIT | Animasi Lottie | Ditunda: butuh berkas animasi yang lisensinya jelas |
+
+Aplikasi musik lain hanya dibaca daftar fiturnya sebagai bahan ide (equalizer, timer tidur, lirik berjalan, tempo & nada).
+Lisensinya GPL-3.0, jadi **tidak ada kodenya yang disalin**: [PixelPlayer](https://github.com/PixelPlayerHQ/PixelPlayer)
+(7.150 ★), [APlayer](https://github.com/rRemix/APlayer) (1.895 ★), [Revo](https://github.com/meltmeltix/Revo) (29 ★).
+
+Sumber data musik yang dipilih, gratis dan tanpa key: [Radio Browser](https://www.radio-browser.info),
+[Audius](https://docs.audius.co), dan [LRCLIB](https://lrclib.net). Syaratnya ada di `THIRD_PARTY_NOTICES.md` bagian 13.
+
 ## Catatan lisensi
 
 - Apache-2.0 / MIT / ISC: boleh dipakai di APK; cantumkan di `THIRD_PARTY_NOTICES.md`.

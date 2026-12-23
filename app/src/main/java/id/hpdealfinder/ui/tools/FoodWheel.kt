@@ -50,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -166,20 +167,20 @@ internal fun FoodWheelPage(
     }
     var wantPromo by rememberSaveable { mutableStateOf(false) }
     val fromPromo = wantPromo && food.size >= WheelMenu.MIN
-    // Isi roda dibekukan selama berputar: promo baru dari sinkronisasi tidak boleh menggeser hasilnya.
+    // Isi roda dibekukan selama berputar dan selama hasilnya tampil: promo baru dari sinkronisasi tidak boleh menggesernya.
     var spinning by remember { mutableStateOf(false) }
+    var winner by remember { mutableStateOf<Int?>(null) }
     val frozen = remember { arrayOf(food) }
-    if (!spinning) frozen[0] = food
+    if (!spinning && winner == null) frozen[0] = food
     val wheelPromos = frozen[0]
     val labels = if (fromPromo) wheelPromos.map { wheelLabel(it.namaEvent, PROMO_LABEL) } else menu
-    var winner by remember(labels) { mutableStateOf<Int?>(null) }
     var wins by remember { mutableIntStateOf(0) }
     var celebrated by remember { mutableIntStateOf(0) }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ToolChip("Menu sendiri", { if (!spinning) wantPromo = false }, selected = !fromPromo)
-            ToolChip(if (food.size >= WheelMenu.MIN) "Promo makan (${food.size})" else "Promo makan belum ada", { if (!spinning) wantPromo = true }, selected = fromPromo, modifier = Modifier.testTag("wheel_promos"))
+            ToolChip("Menu sendiri", { if (!spinning) { wantPromo = false; winner = null } }, selected = !fromPromo)
+            ToolChip(if (food.size >= WheelMenu.MIN) "Promo makan (${food.size})" else "Promo makan belum ada", { if (!spinning) { wantPromo = true; winner = null } }, selected = fromPromo, modifier = Modifier.testTag("wheel_promos"))
         }
         BoxWithConstraints(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
             SpinWheel(
@@ -219,7 +220,7 @@ internal fun FoodWheelPage(
                 }
             }
         }
-        if (!fromPromo) MenuEditor(menu, enabled = !spinning) { menu = it; WheelMenu.save(context, it) }
+        if (!fromPromo) MenuEditor(menu, enabled = !spinning) { menu = it; winner = null; WheelMenu.save(context, it) }
     }
 }
 
@@ -405,6 +406,7 @@ private fun SpinWheel(labels: List<String>, winner: Int?, diameter: Dp, onStart:
                             if (!dragging && abs(turned) * PI.toFloat() / 180f * size.width / 2f < viewConfiguration.touchSlop) continue
                             dragging = true
                             change.consume()
+                            if (step != 0f) state.direction = if (step < 0f) -1f else 1f
                             scope.launch { rotation.snapTo(rotation.value + step) }
                         }
                     }
@@ -432,11 +434,13 @@ private fun SpinWheel(labels: List<String>, winner: Int?, diameter: Dp, onStart:
 private fun WheelRim(rotation: () -> Float, spinning: Boolean) {
     val reduceMotion = rememberReduceMotion()
     val idle = if (reduceMotion) null else rememberSteppedPhase(periodMs = 1_400, fps = 4)
+    // Hanya digambar ulang saat lampunya berganti, bukan di setiap frame putaran.
+    val blink by remember(spinning, idle) { derivedStateOf { if (spinning) (abs(rotation()) / 15f).toInt() else ((idle?.value ?: 0f) * 2).toInt() } }
     Canvas(Modifier.fillMaxSize().graphicsLayer()) {
         val r = size.minDimension / 2
         drawCircle(Brush.verticalGradient(listOf(Color(0xFF343A5E), Color(0xFF14172A))), r)
         drawCircle(Color.White.copy(alpha = 0.18f), r - 1.dp.toPx(), style = Stroke(1.dp.toPx()))
-        val step = if (spinning) (abs(rotation()) / 15f).toInt() else ((idle?.value ?: 0f) * 2).toInt()
+        val step = blink
         val bulbs = 24
         for (i in 0 until bulbs) {
             val a = 2 * PI.toFloat() * (i + 0.5f) / bulbs

@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,13 +52,14 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Canvas as BitmapCanvas
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.PaintingStyle
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -73,6 +75,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.hpdealfinder.data.local.PromoItem
@@ -85,6 +88,7 @@ import id.hpdealfinder.ui.icons.MhIcons
 import id.hpdealfinder.ui.motion.ACCENT_FPS
 import id.hpdealfinder.ui.motion.rememberReduceMotion
 import id.hpdealfinder.ui.motion.rememberSteppedPhase
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /** Sebagian kartu yang harus tergosok sebelum sisanya terbuka sendiri. */
@@ -153,7 +157,7 @@ internal fun ScratchPage(promos: List<PromoItem>, onOpenPromo: (PromoItem, List<
 private fun SurpriseFace(promo: PromoItem, readable: Boolean) {
     val style = CategoryStyles.of(promo)
     Box(Modifier.fillMaxSize().then(if (readable) Modifier else Modifier.clearAndSetSemantics { })) {
-        MeshBackdrop(listOf(style.start, style.end, lerp(style.end, style.glow, 0.25f), lerp(style.start, Color.Black, 0.4f)), running = true, modifier = Modifier.matchParentSize())
+        MeshBackdrop(listOf(style.start, style.end, lerp(style.end, style.glow, 0.25f), lerp(style.start, Color.Black, 0.4f)), running = readable, modifier = Modifier.matchParentSize())
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(style.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
@@ -203,13 +207,37 @@ private class Flakes(private val capacity: Int = 54) {
 }
 
 /**
- * Lapisan perak yang bisa digosok. Goresan disimpan sebagai satu garis tebal lalu dihapus dari lapisannya sendiri,
- * jadi isi kartu di bawahnya tidak ikut digambar ulang selama menggosok.
+ * Bekas gosokan sebagai gambar kecil (1 titik per dp). Tiap gerakan jari hanya menambah satu ruas garis, jadi ringannya
+ * sama saja di awal maupun setelah kartu digosok lama.
+ */
+private class ScratchMask {
+    var image: ImageBitmap? = null
+        private set
+    private var canvas: BitmapCanvas? = null
+    private var scale = 1f
+    private val paint = Paint().apply { color = Color.Black; strokeCap = StrokeCap.Round; style = PaintingStyle.Stroke; isAntiAlias = true }
+
+    fun rub(from: Offset, to: Offset, radius: Float, width: Int, height: Int, density: Float) {
+        if (width <= 0 || height <= 0) return
+        val target = canvas ?: run {
+            scale = 1f / density.coerceAtLeast(1f)
+            val bitmap = ImageBitmap((width * scale).roundToInt().coerceAtLeast(1), (height * scale).roundToInt().coerceAtLeast(1))
+            image = bitmap
+            BitmapCanvas(bitmap).also { canvas = it }
+        }
+        paint.strokeWidth = radius * 2 * scale
+        target.drawLine(from * scale, to * scale, paint)
+    }
+}
+
+/**
+ * Lapisan perak yang bisa digosok. Hiasannya punya lapisan sendiri yang tidak pernah digambar ulang selama menggosok;
+ * yang berubah hanya gambar bekas gosokan yang melubanginya.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun ScratchFoil(revealed: Boolean, onReveal: () -> Unit) {
-    val path = remember { Path() }
+    val mask = remember { ScratchMask() }
     val grid = remember { ScratchGrid() }
     val strokes = remember { mutableIntStateOf(0) }
     val fade = remember { Animatable(if (revealed) 0f else 1f) }
@@ -221,8 +249,6 @@ private fun ScratchFoil(revealed: Boolean, onReveal: () -> Unit) {
     val isRevealed by rememberUpdatedState(revealed)
     val reduceMotion = rememberReduceMotion()
     val view = LocalView.current
-    val measurer = rememberTextMeasurer()
-    val family = MaterialTheme.typography.titleSmall.fontFamily
     val sheen = if (touched || revealed || reduceMotion) null else rememberSteppedPhase(periodMs = 2_600, fps = ACCENT_FPS)
 
     LaunchedEffect(revealed) {
@@ -244,47 +270,14 @@ private fun ScratchFoil(revealed: Boolean, onReveal: () -> Unit) {
         }
         falling = false
     }
-    if (fade.value > 0f || !revealed) Box(
+    val gone by remember { derivedStateOf { fade.value <= 0f } }
+    if (!gone || !revealed) Box(
         Modifier.fillMaxSize()
             .graphicsLayer {
                 compositingStrategy = CompositingStrategy.Offscreen
                 alpha = fade.value
                 val s = 1f + (1f - fade.value) * 0.12f
                 scaleX = s; scaleY = s
-            }
-            .drawWithCache {
-                val radius = 27.dp.toPx()
-                val silver = Brush.linearGradient(
-                    0f to Color(0xFFB9BFCC), 0.22f to Color(0xFFEFF2F7), 0.45f to Color(0xFFA9B0C0), 0.7f to Color(0xFFE2E6EE), 1f to Color(0xFF9BA3B4),
-                    start = Offset.Zero, end = Offset(size.width, size.height)
-                )
-                val mark = measurer.measure("%", TextStyle(fontFamily = family, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF5A6278).copy(alpha = 0.16f)))
-                val title = measurer.measure("GOSOK DI SINI", TextStyle(fontFamily = family, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp, color = Color(0xFF353B50)))
-                val hint = measurer.measure("ada promo di baliknya", TextStyle(fontFamily = family, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF454C63)))
-                val rub = Stroke(radius * 2, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                val gap = 58.dp.toPx()
-                onDrawBehind {
-                    strokes.intValue
-                    drawRect(silver)
-                    rotate(-18f) {
-                        var row = 0
-                        var y = -size.height * 0.2f
-                        while (y < size.height * 1.2f) {
-                            var x = -size.width * 0.2f + if (row % 2 == 0) 0f else gap / 2
-                            while (x < size.width * 1.2f) { drawText(mark, topLeft = Offset(x, y)); x += gap }
-                            y += gap * 0.8f; row++
-                        }
-                    }
-                    if (sheen != null) {
-                        val at = size.width * (-0.6f + 2.4f * sheen.value)
-                        drawRect(
-                            Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.6f), Color.Transparent), start = Offset(at, 0f), end = Offset(at + size.width * 0.4f, size.height * 0.3f))
-                        )
-                    }
-                    drawText(title, topLeft = Offset((size.width - title.size.width) / 2, size.height / 2 - title.size.height))
-                    drawText(hint, topLeft = Offset((size.width - hint.size.width) / 2, size.height / 2 + 4.dp.toPx()))
-                    drawPath(path, Color.Black, style = rub, blendMode = BlendMode.Clear)
-                }
             }
             .pointerInput(Unit) {
                 val radius = 27.dp.toPx()
@@ -297,11 +290,10 @@ private fun ScratchFoil(revealed: Boolean, onReveal: () -> Unit) {
                     touched = true
                     var at = down.position
                     fun rubTo(p: Offset) {
-                        path.lineTo(p.x, p.y)
+                        mask.rub(at, p, radius, size.width, size.height, unit)
                         grid.rub(at.x, at.y, p.x, p.y, radius, size.width.toFloat(), size.height.toFloat())
                         at = p
                     }
-                    path.moveTo(at.x, at.y)
                     // Garis sepanjang nol tidak digambar; geser sedikit supaya ketukan pun meninggalkan bekas.
                     rubTo(at + Offset(0.5f, 0f))
                     strokes.intValue++
@@ -321,7 +313,18 @@ private fun ScratchFoil(revealed: Boolean, onReveal: () -> Unit) {
             }
             .testTag("scratch_foil")
             .clearAndSetSemantics { contentDescription = "Kartu gosok"; onClick("Buka kejutan") { done(); true } }
-    )
+    ) {
+        FoilArt(Modifier.fillMaxSize().graphicsLayer())
+        Canvas(Modifier.fillMaxSize()) {
+            if (sheen != null) {
+                val at = size.width * (-0.6f + 2.4f * sheen.value)
+                drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.45f), Color.Transparent), start = Offset(at, 0f), end = Offset(at + size.width * 0.4f, size.height * 0.3f)))
+            }
+            if (strokes.intValue > 0) mask.image?.let {
+                drawImage(it, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), blendMode = BlendMode.DstOut)
+            }
+        }
+    }
     if (falling) Canvas(Modifier.fillMaxSize().graphicsLayer()) {
         flakeTick.intValue
         for (i in flakes.x.indices) if (flakes.life[i] > 0f) rotate(flakes.turn[i], Offset(flakes.x[i], flakes.y[i])) {
@@ -329,4 +332,37 @@ private fun ScratchFoil(revealed: Boolean, onReveal: () -> Unit) {
             drawRect(Color(0xFFD5DAE4).copy(alpha = flakes.life[i].coerceIn(0f, 1f)), Offset(flakes.x[i] - s, flakes.y[i] - s / 2), Size(s * 2, s))
         }
     }
+}
+
+/** Lembaran perak dengan pola % dan ajakan menggosok. */
+@Composable
+private fun FoilArt(modifier: Modifier) {
+    val measurer = rememberTextMeasurer()
+    val family = MaterialTheme.typography.titleSmall.fontFamily
+    Spacer(
+        modifier.drawWithCache {
+            val silver = Brush.linearGradient(
+                0f to Color(0xFFB9BFCC), 0.22f to Color(0xFFEFF2F7), 0.45f to Color(0xFFA9B0C0), 0.7f to Color(0xFFE2E6EE), 1f to Color(0xFF9BA3B4),
+                start = Offset.Zero, end = Offset(size.width, size.height)
+            )
+            val mark = measurer.measure("%", TextStyle(fontFamily = family, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF5A6278).copy(alpha = 0.16f)))
+            val title = measurer.measure("GOSOK DI SINI", TextStyle(fontFamily = family, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp, color = Color(0xFF353B50)))
+            val hint = measurer.measure("ada promo di baliknya", TextStyle(fontFamily = family, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF454C63)))
+            val gap = 58.dp.toPx()
+            onDrawBehind {
+                drawRect(silver)
+                rotate(-18f) {
+                    var row = 0
+                    var y = -size.height * 0.2f
+                    while (y < size.height * 1.2f) {
+                        var x = -size.width * 0.2f + if (row % 2 == 0) 0f else gap / 2
+                        while (x < size.width * 1.2f) { drawText(mark, topLeft = Offset(x, y)); x += gap }
+                        y += gap * 0.8f; row++
+                    }
+                }
+                drawText(title, topLeft = Offset((size.width - title.size.width) / 2, size.height / 2 - title.size.height))
+                drawText(hint, topLeft = Offset((size.width - hint.size.width) / 2, size.height / 2 + 4.dp.toPx()))
+            }
+        }
+    )
 }

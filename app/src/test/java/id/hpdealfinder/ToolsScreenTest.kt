@@ -88,6 +88,8 @@ private fun ComposeContentTestRule.reveal(node: SemanticsNodeInteraction): Seman
 
 /** Alat dipakai sungguhan: mengetik, menggeser, memutar, dan menggosok lewat sentuhan. */
 @RunWith(RobolectricTestRunner::class)
+// Bekas gosokan memakai Bitmap sungguhan, yang hanya ada di mode grafis asli.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
 class ToolsScreenTest {
     @get:Rule
@@ -97,7 +99,14 @@ class ToolsScreenTest {
     @Before
     fun clean() { context.getSharedPreferences("tools", Context.MODE_PRIVATE).edit().clear().commit() }
 
-    private fun tick(ms: Long = 1_500) = compose.mainClock.advanceTimeBy(ms)
+    /**
+     * Majukan jam animasi. Antrean utama dijalankan dulu, karena di sanalah perubahan dari sentuhan diumumkan ke Compose
+     * (di HP terjadi sendiri; di simulator menunggu diminta).
+     */
+    private fun tick(ms: Long = 1_500) {
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(ms)
+    }
 
     private fun show(tab: ToolTab, promos: List<PromoItem> = toolPromos, onOpen: (PromoItem, List<PromoItem>) -> Unit = { _, _ -> }, onFind: (String) -> Unit = {}, leaked: () -> Unit = {}) {
         compose.mainClock.autoAdvance = false
@@ -256,7 +265,7 @@ class ToolsScreenshotTest {
         }.onFailure { println("UI-SHOT gagal $name: " + it.stackTraceToString().lines().take(40).joinToString(" | ")) }
     }
 
-    private fun go(ms: Long) = compose.mainClock.advanceTimeBy(ms)
+    private fun go(ms: Long) { compose.waitForIdle(); compose.mainClock.advanceTimeBy(ms) }
     private fun fillDeal() {
         compose.onNodeWithTag("deal_price").performTextReplacement("300000")
         compose.onNodeWithTag("deal_extra").performSemanticsAction(SemanticsActions.SetProgress) { it(20f) }
