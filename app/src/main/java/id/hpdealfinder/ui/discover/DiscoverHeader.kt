@@ -8,12 +8,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -36,6 +38,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -43,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import id.hpdealfinder.data.local.PromoItem
 import id.hpdealfinder.ui.icons.MhIcons
@@ -83,11 +87,13 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composa
 /** Deretan pintasan: fitur yang dulu tersembunyi di menu titik tiga kini satu ketukan. */
 @Composable
 fun QuickActionRow(actions: List<QuickAction>, modifier: Modifier = Modifier) {
+    // Di HP sempit tulisannya dikecilkan satu tingkat supaya "Kalender" tetap utuh.
+    val label = if (LocalConfiguration.current.screenWidthDp < 350) MaterialTheme.typography.labelMedium.copy(fontSize = 10.5.sp) else MaterialTheme.typography.labelMedium
     Row(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 10.dp)
+            .padding(horizontal = 8.dp)
     ) {
         actions.forEach { action ->
             Column(
@@ -96,7 +102,7 @@ fun QuickActionRow(actions: List<QuickAction>, modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .weight(1f)
                     .pressScale(0.92f)
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .clickable(role = Role.Button, onClick = action.onClick)
                     .padding(vertical = 4.dp)
                     .testTag(action.testTag)
@@ -104,7 +110,10 @@ fun QuickActionRow(actions: List<QuickAction>, modifier: Modifier = Modifier) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(56.dp)
+                        // Enam tombol di HP sempit: kotaknya mengecil tapi tetap persegi.
+                        .widthIn(max = 56.dp)
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
                         .clip(RoundedCornerShape(20.dp))
                         .background(action.style.brush)
                 ) {
@@ -112,7 +121,7 @@ fun QuickActionRow(actions: List<QuickAction>, modifier: Modifier = Modifier) {
                 }
                 Text(
                     text = action.label,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = label,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

@@ -151,6 +151,8 @@ import id.hpdealfinder.ui.discover.CategoryStyles
 import id.hpdealfinder.ui.discover.PixelFx
 import id.hpdealfinder.ui.discover.PixelFxId
 import id.hpdealfinder.ui.discover.QuickAction
+import id.hpdealfinder.ui.tools.ToolIcons
+import id.hpdealfinder.ui.tools.ToolsScreen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 
@@ -211,6 +213,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
     var showMusic by rememberSaveable { mutableStateOf(false) }
     var showSwipeDeck by rememberSaveable { mutableStateOf(false) }
     var showCalendar by rememberSaveable { mutableStateOf(false) }
+    var showTools by rememberSaveable { mutableStateOf(false) }
     // Promo di tanggal yang sama dengan artikel yang dibuka dari kalender; null = dibuka dari feed.
     var calendarNeighbors by remember { mutableStateOf<List<PromoItem>?>(null) }
     val musicState by MusicPlayer.state.collectAsStateWithLifecycle()
@@ -319,6 +322,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
             QuickAction("Swipe", MhIcons.LocalFireDepartmentFilled, CategoryStyles.Promo, "quick_swipe") { showSwipeDeck = true },
             QuickAction("Kalender", MhIcons.CalendarMonth, CategoryStyles.Gratis, "quick_calendar") { showCalendar = true },
             QuickAction("Musik", MhIcons.MusicNote, CategoryStyles.Ai, "quick_music") { showMusic = true },
+            QuickAction("Alat", ToolIcons.Calculator, CategoryStyles.Makan, "quick_tools") { showTools = true },
             QuickAction("Radar", MhIcons.Public, CategoryStyles.Mall, "quick_radar") { showGlobalRadar = true },
             QuickAction("Pixel", MhIcons.AutoAwesome, CategoryStyles.Saved, "quick_pixel") { showPixelWorlds = true }
         )
@@ -350,7 +354,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
     // Tab Tersimpan muncul dengan pudar; feed yang memudar tetap memakai isi terakhirnya, bukan daftar kosong.
     val lastFeed = remember { arrayOf(state) }
     if (state.activeTab != AppTab.SAVED) lastFeed[0] = state
-    val covered = readerCovers || showSwipeDeck || showCalendar
+    val covered = readerCovers || showSwipeDeck || showCalendar || showTools
     val navBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     // Panggung hero di feed ikut bereaksi pada kejadian feed (lihat HeroStageController).
@@ -896,6 +900,26 @@ fun MallHuntApp(viewModel: RadarViewModel) {
             },
             modifier = if (readerCovers) Modifier.clearAndSetSemantics { } else Modifier
         )
+    }
+
+    if (showTools) {
+        val promos by viewModel.calendarPromos.collectAsStateWithLifecycle()
+        CompositionLocalProvider(LocalAmbientPaused provides readerCovers) {
+            ToolsScreen(
+                promos = promos,
+                onClose = { showTools = false },
+                onOpenPromo = { item, others ->
+                    calendarNeighbors = others
+                    viewModel.openDetail(item)
+                },
+                onFindFood = { food ->
+                    showTools = false
+                    viewModel.selectTab(AppTab.MAKAN)
+                    viewModel.updateSearchQuery(food)
+                },
+                modifier = if (readerCovers) Modifier.clearAndSetSemantics { } else Modifier
+            )
+        }
     }
 
     selectedPromo?.let { promo ->
