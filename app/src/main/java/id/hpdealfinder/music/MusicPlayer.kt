@@ -70,6 +70,7 @@ object MusicPlayer {
     private const val PREFS = "music_player"
     private const val KEY_USED = "used"
     internal const val EXTRA_TRACK = "id.hpdealfinder.music.TRACK"
+    private const val RADIO_NEIGHBORS = 25
 
     private var future: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
@@ -91,7 +92,7 @@ object MusicPlayer {
     val position: StateFlow<PlaybackPosition> = _position.asStateFlow()
 
     private val listener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) = refresh()
+        override fun onEvents(player: Player, events: Player.Events) = refresh(queueChanged = events.contains(Player.EVENT_TIMELINE_CHANGED))
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val track = mediaItem?.let { trackOf(it) } ?: return
@@ -159,8 +160,12 @@ object MusicPlayer {
             return
         }
         markUsed(context)
-        val index = start?.let { s -> playable.indexOfFirst { it.id == s.id } }?.takeIf { it >= 0 } ?: 0
-        val items = playable.map { it.toMediaItem() }
+        val chosen = start?.let { s -> playable.indexOfFirst { it.id == s.id } }?.takeIf { it >= 0 } ?: 0
+        // Radio: cukup stasiun di sekitar pilihan. Antrean ratusan stasiun berat dan tidak ada gunanya.
+        val from = if (start?.audioKind == AudioKind.RADIO) (chosen - RADIO_NEIGHBORS).coerceAtLeast(0) else 0
+        val to = if (start?.audioKind == AudioKind.RADIO) (chosen + RADIO_NEIGHBORS + 1).coerceAtMost(playable.size) else playable.size
+        val index = chosen - from
+        val items = playable.subList(from, to).map { it.toMediaItem() }
         _state.value = _state.value.copy(errorMessage = null)
         withController(context) { c ->
             c.shuffleModeEnabled = shuffle
@@ -303,12 +308,13 @@ object MusicPlayer {
     /** Posisi tepat saat ini (untuk lirik yang mengikuti lagu). Hanya dari thread utama. */
     fun positionNow(): Long = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
 
-    private fun refresh() {
+    /** [queueChanged] false = isi antrean sama, jadi tidak perlu disusun ulang (antrean lagu di HP bisa ratusan). */
+    private fun refresh(queueChanged: Boolean = true) {
         val c = controller ?: return
         refreshPosition()
         val md = c.mediaMetadata
         val prev = _state.value
-        val queue = buildQueue(c)
+        val queue = if (queueChanged || prev.queue.size != c.mediaItemCount) buildQueue(c) else prev.queue
         val current = c.currentMediaItem
         _state.value = MusicUiState(
             connected = true,

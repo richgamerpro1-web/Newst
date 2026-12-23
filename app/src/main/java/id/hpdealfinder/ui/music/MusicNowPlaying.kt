@@ -1,5 +1,6 @@
 package id.hpdealfinder.ui.music
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -38,36 +39,56 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
 import id.hpdealfinder.music.AudioKind
+import id.hpdealfinder.music.LyricsQuery
+import id.hpdealfinder.music.LyricsResult
 import id.hpdealfinder.music.MusicPlayer
 import id.hpdealfinder.music.MusicUiState
 import id.hpdealfinder.music.Track
+import id.hpdealfinder.music.audio.MusicAudio
+import id.hpdealfinder.music.audio.SleepTimer
+import id.hpdealfinder.music.audio.SoundSettings
 import id.hpdealfinder.music.formatDuration
 import id.hpdealfinder.ui.icons.MhIcons
+import id.hpdealfinder.ui.motion.pressScale
 import id.hpdealfinder.ui.motion.tabularNumbers
 import kotlinx.coroutines.delay
 
-/** Posisi seek bar diperbarui dua kali per detik selama lagu diputar. */
+/** Perbarui [MusicPlayer.position] selama lagu diputar dan layar terlihat. */
 @Composable
-internal fun PollPlaybackPosition(isPlaying: Boolean) {
-    LaunchedEffect(isPlaying) {
-        while (isPlaying) {
-            MusicPlayer.refreshPosition()
-            delay(500)
+internal fun PollPlaybackPosition(isPlaying: Boolean, everyMs: Long = 500) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(isPlaying, everyMs, lifecycle) {
+        if (!isPlaying) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                MusicPlayer.refreshPosition()
+                delay(everyMs)
+            }
         }
     }
 }
@@ -78,19 +99,19 @@ internal fun GlassRoundButton(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
-    size: androidx.compose.ui.unit.Dp,
+    size: Dp,
     modifier: Modifier = Modifier,
     filled: Color? = null,
     tint: Color = MusicColors.Text
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.9f else 1f, spring(dampingRatio = 0.5f, stiffness = 600f), label = "press")
+    val scale = animateFloatAsState(if (pressed) 0.9f else 1f, spring(dampingRatio = 0.5f, stiffness = 600f), label = "press")
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(size)
-            .scale(scale)
+            .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
             .clip(CircleShape)
             .background(filled ?: Color.White.copy(alpha = 0.10f))
             .clickable(interactionSource = source, indication = null, onClickLabel = label, onClick = onClick)
@@ -98,6 +119,9 @@ internal fun GlassRoundButton(
         Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(size * 0.42f))
     }
 }
+
+/** Panel yang terbuka di atas layar Sedang Diputar. */
+internal enum class NowPanel { LYRICS, SOUND, TIMER }
 
 /** Layar Sedang Diputar. */
 @Composable
@@ -110,17 +134,46 @@ internal fun NowPlayingScreen(
     onAddToPlaylist: (Track) -> Unit,
     onOpenArtist: (String, String) -> Unit,
     onOpenAlbum: (String, String) -> Unit,
-    onOpenSource: (Track) -> Unit
+    onOpenSource: (Track) -> Unit,
+    loadLyrics: suspend (LyricsQuery) -> LyricsResult = { LyricsResult.NotFound },
+    startPanel: NowPanel? = null
 ) {
-    PollPlaybackPosition(state.isPlaying)
+    PollPlaybackPosition(state.isPlaying && !state.endless)
     val track = state.currentTrack
     val artwork = track?.artworkUrl ?: state.artworkUri?.toString()
     val accent = rememberArtworkAccent(artwork)
+    val sound by MusicAudio.settings.collectAsStateWithLifecycle()
+    var panel by rememberSaveable { mutableStateOf(startPanel) }
+    // Tertutup panel: piringan melambat lalu berhenti, supaya panelnya digulir tanpa beban.
+    val moving = state.isPlaying && panel == null
+    val stage = rememberMusicStage(moving)
+    val skippable = track?.audioKind != AudioKind.AMBIENT
+
+    val art: @Composable (Dp) -> Unit = { size ->
+        if (track?.audioKind == AudioKind.AMBIENT) {
+            CalmScene(sound, moving, Modifier.size(size).clip(RoundedCornerShape(32.dp)))
+        } else {
+            SwipeToSkip(MusicPlayer::previous, MusicPlayer::next, onClose) {
+                AnimatedArtwork(
+                    artwork, state.currentMediaId, state.isPlaying, size, accent, stage, disc = sound.disc,
+                    modifier = Modifier
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() }, indication = null,
+                            onClickLabel = if (sound.disc) "Tampilkan sampul kotak" else "Tampilkan piringan"
+                        ) { MusicAudio.update { it.copy(disc = !it.disc) } }
+                        .testTag("music_artwork")
+                )
+            }
+        }
+    }
+    val details: @Composable () -> Unit = {
+        NowPlayingDetails(state, track, isFavorite, accent, stage, sound, skippable, { panel = it }, onToggleFavorite, onAddToPlaylist, onOpenArtist, onOpenAlbum, onOpenSource)
+    }
+
     Box(Modifier.fillMaxSize().testTag("music_now_playing")) {
-        DynamicBackdrop(artwork, accent)
+        DynamicBackdrop(artwork, accent, animate = moving)
         BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             val wide = maxWidth > 600.dp && maxWidth > maxHeight
-            val artSize = if (wide) minOf(maxHeight * 0.7f, maxWidth * 0.4f) else minOf(maxWidth * 0.78f, maxHeight * 0.42f)
             Column(Modifier.fillMaxSize()) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
                     IconButton(onClick = onClose) { Icon(MusicIcons.ChevronDown, contentDescription = "Tutup", tint = MusicColors.Text) }
@@ -136,31 +189,35 @@ internal fun NowPlayingScreen(
                 }
                 if (wide) {
                     Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            AnimatedArtwork(artwork, state.currentMediaId, state.isPlaying, artSize, accent)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            NowPlayingDetails(state, track, isFavorite, accent, onToggleFavorite, onAddToPlaylist, onOpenArtist, onOpenAlbum, onOpenSource)
-                        }
+                        BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) { art(minOf(maxHeight * 0.86f, maxWidth * 0.8f)) }
+                        Column(Modifier.weight(1f)) { details() }
                     }
                 } else {
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        AnimatedArtwork(artwork, state.currentMediaId, state.isPlaying, artSize, accent)
+                    // Ukuran sampul mengikuti ruang yang tersisa, jadi tidak pernah menimpa tombol di HP kecil.
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        art(minOf(maxWidth * 0.8f, maxHeight * 0.94f))
                     }
-                    Column(Modifier.padding(horizontal = 24.dp)) {
-                        NowPlayingDetails(state, track, isFavorite, accent, onToggleFavorite, onAddToPlaylist, onOpenArtist, onOpenAlbum, onOpenSource)
-                    }
+                    Column(Modifier.padding(horizontal = 24.dp)) { details() }
                     Spacer(Modifier.height(12.dp))
                 }
             }
         }
+        BackHandler(enabled = panel != null) { panel = null }
+        MusicSheet(panel == NowPanel.LYRICS, { panel = null }, heightFraction = 0.9f) {
+            LyricsPanel(state, accent, loadLyrics) { panel = null }
+        }
+        MusicSheet(panel == NowPanel.SOUND, { panel = null }) { SoundPanel(sound, state.endless, accent) }
+        MusicSheet(panel == NowPanel.TIMER, { panel = null }, heightFraction = null) { SleepPanel(state.endless, accent) }
     }
 }
 
-private fun sourceText(track: Track?): String = when {
-    track == null -> "Musik"
-    track.audioKind == AudioKind.FULL -> "File di HP · lagu penuh"
-    else -> "Pratinjau 30 detik · ${track.source}"
+private fun sourceText(track: Track?): String = when (track?.audioKind) {
+    null -> "Musik"
+    AudioKind.FULL -> "File di HP · lagu penuh"
+    AudioKind.STREAM -> "Lagu penuh gratis · ${track.source}"
+    AudioKind.RADIO -> "Radio langsung"
+    AudioKind.AMBIENT -> "Suara tenang · tanpa internet"
+    AudioKind.PREVIEW -> "Pratinjau 30 detik · ${track.source}"
 }
 
 @Composable
@@ -169,6 +226,10 @@ private fun NowPlayingDetails(
     track: Track?,
     isFavorite: Boolean,
     accent: Color,
+    stage: MusicStageState,
+    sound: SoundSettings,
+    skippable: Boolean,
+    openPanel: (NowPanel) -> Unit,
     onToggleFavorite: (Track) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
     onOpenArtist: (String, String) -> Unit,
@@ -194,14 +255,8 @@ private fun NowPlayingDetails(
                 )
             }
         }
-        if (track != null) {
-            IconButton(onClick = { onToggleFavorite(track) }, modifier = Modifier.testTag("music_np_favorite")) {
-                Icon(
-                    if (isFavorite) MhIcons.FavoriteFilled else MhIcons.Favorite,
-                    contentDescription = if (isFavorite) "Hapus dari favorit" else "Tambah ke favorit",
-                    tint = if (isFavorite) MusicColors.Danger else MusicColors.Text
-                )
-            }
+        if (track != null && skippable) {
+            HeartButton(isFavorite, { onToggleFavorite(track) }, Modifier.testTag("music_np_favorite"))
         }
     }
     val meta = listOfNotNull(
@@ -218,36 +273,21 @@ private fun NowPlayingDetails(
         )
     }
     Spacer(Modifier.height(10.dp))
-
-    var previewFraction by remember { mutableFloatStateOf(-1f) }
-    val duration = state.durationMs.coerceAtLeast(1L)
-    val progress = (state.positionMs.toFloat() / duration).coerceIn(0f, 1f)
-    WaveformSeekBar(
-        seed = state.currentMediaId ?: state.title,
-        progress = progress,
-        accent = accent,
-        onSeekPreview = { previewFraction = it },
-        onSeek = { f -> MusicPlayer.seekTo((f * duration).toLong()); previewFraction = -1f }
-    )
-    val shownPos = if (previewFraction >= 0f) (previewFraction * duration).toLong() else state.positionMs
-    Row(Modifier.fillMaxWidth()) {
-        Text(formatDuration(shownPos), color = MusicColors.TextDim, style = androidx.compose.ui.text.TextStyle(fontSize = 12.sp).tabularNumbers())
-        Spacer(Modifier.weight(1f))
-        if (state.isBuffering) Text("Memuat…", color = MusicColors.TextFaint, fontSize = 12.sp)
-        Spacer(Modifier.weight(1f))
-        Text(formatDuration(state.durationMs), color = MusicColors.TextDim, style = androidx.compose.ui.text.TextStyle(fontSize = 12.sp).tabularNumbers())
-    }
+    if (state.endless) LiveStrip(state, track?.audioKind == AudioKind.RADIO) else SeekSection(state, accent)
     Spacer(Modifier.height(10.dp))
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = if (state.endless) Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally) else Arrangement.SpaceBetween,
         modifier = Modifier.fillMaxWidth()
     ) {
-        IconButton(onClick = MusicPlayer::toggleShuffle) {
-            Icon(MhIcons.Shuffle, contentDescription = if (state.shuffle) "Acak: aktif" else "Acak: mati",
-                tint = if (state.shuffle) accent else MusicColors.TextDim)
+        if (!state.endless) {
+            IconButton(onClick = MusicPlayer::toggleShuffle) {
+                Icon(MhIcons.Shuffle, contentDescription = if (state.shuffle) "Acak: aktif" else "Acak: mati",
+                    tint = if (state.shuffle) accent else MusicColors.TextDim)
+            }
         }
-        GlassRoundButton(MhIcons.SkipPreviousFilled, "Lagu sebelumnya", MusicPlayer::previous, 56.dp)
+        val unit = if (track?.audioKind == AudioKind.RADIO) "Stasiun" else "Lagu"
+        if (skippable) GlassRoundButton(MhIcons.SkipPreviousFilled, "$unit sebelumnya", MusicPlayer::previous, 56.dp)
         GlassRoundButton(
             if (state.isPlaying) MhIcons.PauseFilled else MhIcons.PlayArrowFilled,
             if (state.isPlaying) "Jeda" else "Putar",
@@ -255,30 +295,115 @@ private fun NowPlayingDetails(
             modifier = Modifier.testTag("music_toggle"),
             filled = Color.White, tint = Color.Black
         )
-        GlassRoundButton(MhIcons.SkipNextFilled, "Lagu berikutnya", MusicPlayer::next, 56.dp)
-        IconButton(onClick = MusicPlayer::cycleRepeat) {
-            val (icon, label) = when (state.repeatMode) {
-                Player.REPEAT_MODE_ONE -> MhIcons.RepeatOne to "Ulang: satu lagu"
-                Player.REPEAT_MODE_ALL -> MhIcons.RepeatAll to "Ulang: semua"
-                else -> MhIcons.RepeatAll to "Ulang: mati"
+        if (skippable) GlassRoundButton(MhIcons.SkipNextFilled, "$unit berikutnya", MusicPlayer::next, 56.dp)
+        if (!state.endless) {
+            IconButton(onClick = MusicPlayer::cycleRepeat) {
+                val (icon, label) = when (state.repeatMode) {
+                    Player.REPEAT_MODE_ONE -> MhIcons.RepeatOne to "Ulang: satu lagu"
+                    Player.REPEAT_MODE_ALL -> MhIcons.RepeatAll to "Ulang: semua"
+                    else -> MhIcons.RepeatAll to "Ulang: mati"
+                }
+                Icon(icon, contentDescription = label, tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) accent else MusicColors.TextDim)
             }
-            Icon(icon, contentDescription = label, tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) accent else MusicColors.TextDim)
         }
     }
     Spacer(Modifier.height(10.dp))
-    VisualizerBars(state.isPlaying, accent)
-    if (track != null) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PillButton("Playlist", MusicIcons.ListPlus, { onAddToPlaylist(track) })
-            if (track.sourceUrl != null) PillButton(track.source, MhIcons.OpenInNew, { onOpenSource(track) })
+    val style = VisualStyle.of(sound.visual)
+    StageVisualizer(
+        stage, style, accent,
+        Modifier
+            .fillMaxWidth()
+            .height(60.dp)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Ganti gaya visualizer ke ${style.next.label}") {
+                MusicAudio.update { it.copy(visual = style.next.ordinal) }
+            }
+            .testTag("music_visualizer")
+    )
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        val m = Modifier.weight(1f)
+        if (track != null && skippable) ActionTile("Lirik", MusicIcons.Lyrics, m.testTag("music_open_lyrics")) { openPanel(NowPanel.LYRICS) }
+        ActionTile("Suara", MusicIcons.Sliders, m.testTag("music_open_sound"), active = sound.eqOn || sound.tempoChanged, accent = accent) { openPanel(NowPanel.SOUND) }
+        TimerTile(accent, m.testTag("music_open_timer")) { openPanel(NowPanel.TIMER) }
+        if (track != null && skippable) ActionTile("Playlist", MusicIcons.ListPlus, m) { onAddToPlaylist(track) }
+        if (track?.sourceUrl != null) ActionTile(if (track.audioKind == AudioKind.RADIO) "Situs" else track.source, MhIcons.OpenInNew, m) { onOpenSource(track) }
+    }
+}
+
+/** Posisi lagu. Satu-satunya bagian layar ini yang diperbarui terus selama lagu berjalan. */
+@Composable
+private fun SeekSection(state: MusicUiState, accent: Color) {
+    val live by MusicPlayer.position.collectAsStateWithLifecycle()
+    val fresh = live.mediaId != null && live.mediaId == state.currentMediaId
+    val position = if (fresh) live.positionMs else state.positionMs
+    val duration = (if (fresh && live.durationMs > 0) live.durationMs else state.durationMs).coerceAtLeast(1L)
+    var previewFraction by remember { mutableFloatStateOf(-1f) }
+    WaveformSeekBar(
+        seed = state.currentMediaId ?: state.title,
+        progress = { position.toFloat() / duration },
+        accent = accent,
+        onSeekPreview = { previewFraction = it },
+        onSeek = { f -> MusicPlayer.seekTo((f * duration).toLong()); previewFraction = -1f }
+    )
+    val shownPos = if (previewFraction >= 0f) (previewFraction * duration).toLong() else position
+    val style = TextStyle(fontSize = 12.sp).tabularNumbers()
+    Row(Modifier.fillMaxWidth()) {
+        Text(formatDuration(shownPos), color = MusicColors.TextDim, style = style)
+        Spacer(Modifier.weight(1f))
+        if (state.isBuffering) Text("Memuat…", color = MusicColors.TextFaint, fontSize = 12.sp)
+        Spacer(Modifier.weight(1f))
+        Text(formatDuration(if (duration <= 1L) 0L else duration), color = MusicColors.TextDim, style = style)
+    }
+}
+
+/** Pengganti seek bar untuk siaran yang tidak punya akhir. */
+@Composable
+private fun LiveStrip(state: MusicUiState, radio: Boolean) {
+    GlassSurface(Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(18.dp)) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            LiveDot(active = state.isPlaying && !state.isBuffering, color = if (radio) MusicColors.Danger else MusicColors.SecondAccent)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                when {
+                    radio && state.isBuffering -> "Menyambung ke stasiun…"
+                    radio && state.isPlaying -> "SIARAN LANGSUNG"
+                    radio -> "Dijeda. Lanjutkan untuk kembali ke siaran langsung."
+                    state.isPlaying -> "Dibuat langsung di HP kamu, tanpa henti"
+                    else -> "Dijeda"
+                },
+                color = MusicColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
         }
     }
+}
+
+/** Tombol ikon + tulisan kecil; semuanya sama lebar, jadi tidak ada yang tersembunyi di luar layar. */
+@Composable
+private fun ActionTile(label: String, icon: ImageVector, modifier: Modifier, active: Boolean = false, accent: Color = MusicColors.DefaultAccent, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = modifier
+            .pressScale(0.94f)
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (active) accent.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.08f))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 8.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = MusicColors.Text, modifier = Modifier.size(20.dp))
+        Text(label, color = MusicColors.Text, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Tombol timer tidur; selama aktif menampilkan sisa waktunya. */
+@Composable
+private fun TimerTile(accent: Color, modifier: Modifier, onClick: () -> Unit) {
+    val mode by SleepTimer.mode.collectAsStateWithLifecycle()
+    ActionTile(sleepLabel(mode) ?: "Timer", MusicIcons.Moon, modifier, active = mode != null, accent = accent, onClick = onClick)
 }
 
 /** Antrean: lompat ke lagu, pindah urutan, hapus. */
 @Composable
 internal fun QueueScreen(state: MusicUiState, onClose: () -> Unit) {
-    PollPlaybackPosition(state.isPlaying)
     val accent = rememberArtworkAccent(state.currentTrack?.artworkUrl ?: state.artworkUri?.toString())
     Box(Modifier.fillMaxSize().testTag("music_queue")) {
         DynamicBackdrop(state.currentTrack?.artworkUrl ?: state.artworkUri?.toString(), accent, animate = false)
@@ -316,9 +441,10 @@ internal fun QueueScreen(state: MusicUiState, onClose: () -> Unit) {
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(q.title, color = if (current) accent else MusicColors.Text, fontWeight = FontWeight.SemiBold,
+                            Text(q.title, color = if (current) lerp(accent, Color.White, 0.45f) else MusicColors.Text, fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(q.artist + if (q.isPreview) " · 30 dtk" else "", color = MusicColors.TextDim, fontSize = 12.5.sp, maxLines = 1)
+                            Text(listOf(q.artist, if (q.kind == AudioKind.FULL) "" else q.kind.badge).filter { it.isNotBlank() }.joinToString(" · "),
+                                color = MusicColors.TextDim, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         IconButton(onClick = { MusicPlayer.moveInQueue(i, i - 1) }, enabled = i > 0, modifier = Modifier.size(36.dp)) {
                             Icon(MhIcons.ExpandLess, contentDescription = "Naikkan", tint = MusicColors.TextDim)

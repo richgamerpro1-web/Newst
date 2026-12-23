@@ -22,6 +22,9 @@ data class SoundSettings(
     val ambient: Map<String, Float> = AmbientScene.HUJAN_MALAM.levels.mapKeys { it.key.name },
     /** Suara alam ikut berbunyi di bawah lagu / radio, bukan hanya di "Suara tenang". */
     val ambientOverMusic: Boolean = false,
+    /** Gaya visualizer (urutan VisualStyle) dan sampul berbentuk piringan. */
+    val visual: Int = 0,
+    val disc: Boolean = false,
     // Tempo & nada sengaja tidak disimpan: lagu tidak tiba-tiba terdengar aneh saat aplikasi dibuka lagi.
     @Transient val speed: Float = 1f,
     @Transient val semitones: Int = 0

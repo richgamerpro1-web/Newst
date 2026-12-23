@@ -392,7 +392,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
         }
     }
 
-    CompositionLocalProvider(LocalAmbientPaused provides covered) {
+    CompositionLocalProvider(LocalAmbientPaused provides (covered || showMusic)) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()

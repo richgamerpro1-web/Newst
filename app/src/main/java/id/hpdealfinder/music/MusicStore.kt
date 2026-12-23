@@ -21,11 +21,11 @@ object MusicLibraryOps {
 
     fun toggleFavorite(data: MusicLibraryData, track: Track): MusicLibraryData =
         if (isFavorite(data, track.id)) data.copy(favorites = data.favorites.filterNot { it.id == track.id })
-        else data.copy(favorites = listOf(track) + data.favorites)
+        else data.copy(favorites = listOf(track.copy(rank = null)) + data.favorites)
 
-    /** Lagu terbaru di depan, tanpa duplikat, maksimal [max]. */
+    /** Lagu terbaru di depan, tanpa duplikat, maksimal [max]. Peringkat tangga lagu tidak ikut disimpan karena cepat basi. */
     fun addRecent(data: MusicLibraryData, track: Track, max: Int = MAX_RECENT): MusicLibraryData =
-        data.copy(recent = (listOf(track) + data.recent.filterNot { it.id == track.id }).take(max))
+        data.copy(recent = (listOf(track.copy(rank = null)) + data.recent.filterNot { it.id == track.id }).take(max))
 
     fun clearRecent(data: MusicLibraryData): MusicLibraryData = data.copy(recent = emptyList())
 

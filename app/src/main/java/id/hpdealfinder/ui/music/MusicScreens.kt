@@ -1,5 +1,6 @@
 package id.hpdealfinder.ui.music
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
@@ -42,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -52,8 +54,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -66,11 +71,16 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import id.hpdealfinder.music.AMBIENT_URI
+import id.hpdealfinder.music.AudioKind
 import id.hpdealfinder.music.MusicLibraryOps
 import id.hpdealfinder.music.MusicPlayer
 import id.hpdealfinder.music.MusicUiState
+import id.hpdealfinder.music.RadioGroup
 import id.hpdealfinder.music.Track
+import id.hpdealfinder.music.audio.MusicAudio
 import id.hpdealfinder.ui.icons.MhIcons
+import id.hpdealfinder.ui.motion.LocalAmbientPaused
 import kotlinx.coroutines.delay
 
 // =====================================================================================================
@@ -80,7 +90,7 @@ import kotlinx.coroutines.delay
 /** Mini player kaca yang melayang selama ada lagu di antrean. */
 @Composable
 fun MiniPlayer(state: MusicUiState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    PollPlaybackPosition(state.isPlaying)
+    PollPlaybackPosition(state.isPlaying && !state.endless)
     val artwork = state.currentTrack?.artworkUrl ?: state.artworkUri?.toString()
     val accent = rememberArtworkAccent(artwork)
     Box(
@@ -102,7 +112,8 @@ fun MiniPlayer(state: MusicUiState, onOpen: () -> Unit, modifier: Modifier = Mod
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(state.artist, color = Color.White.copy(alpha = 0.7f), fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            MiniEqualizer(state.isPlaying, Color.White.copy(alpha = 0.8f))
+            if (state.currentTrack?.audioKind == AudioKind.RADIO) LiveDot(state.isPlaying && !state.isBuffering, size = 8.dp)
+            else MiniEqualizer(state.isPlaying, Color.White.copy(alpha = 0.8f))
             IconButton(onClick = MusicPlayer::togglePlay, modifier = Modifier.testTag("music_mini_toggle")) {
                 Icon(
                     if (state.isPlaying) MhIcons.PauseFilled else MhIcons.PlayArrowFilled,
@@ -114,9 +125,17 @@ fun MiniPlayer(state: MusicUiState, onOpen: () -> Unit, modifier: Modifier = Mod
                 Icon(MhIcons.SkipNextFilled, contentDescription = "Lagu berikutnya", tint = Color.White)
             }
         }
-        val fraction = if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
-        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.15f)))
-        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(fraction).height(2.dp).background(Color.White))
+        if (!state.endless) {
+            // Posisi dibaca saat menggambar: yang diperbarui dua kali per detik hanya garis setipis ini.
+            val live = MusicPlayer.position.collectAsStateWithLifecycle()
+            val start = if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp).graphicsLayer().drawBehind {
+                val p = live.value
+                val fraction = if (p.mediaId != null && p.mediaId == state.currentMediaId) p.fraction else start
+                drawRect(Color.White.copy(alpha = 0.15f))
+                drawRect(Color.White, size = Size(size.width * fraction, size.height))
+            })
+        }
     }
 }
 
@@ -126,11 +145,12 @@ private fun lerpDark(c: Color, t: Float): Color = androidx.compose.ui.graphics.l
 // Navigasi bagian Musik
 // =====================================================================================================
 
-enum class MusicTab(val label: String) { HOME("Beranda"), SEARCH("Cari"), DISCOVER("Discover"), LIBRARY("Koleksi") }
+enum class MusicTab(val label: String) { HOME("Beranda"), SEARCH("Cari"), RADIO("Radio"), DISCOVER("Discover"), LIBRARY("Koleksi") }
 
 private fun MusicTab.icon(): ImageVector = when (this) {
     MusicTab.HOME -> MusicIcons.Home
     MusicTab.SEARCH -> MhIcons.Search
+    MusicTab.RADIO -> MusicIcons.Radio
     MusicTab.DISCOVER -> MusicIcons.Compass
     MusicTab.LIBRARY -> MusicIcons.Library
 }
@@ -140,6 +160,8 @@ sealed interface MusicRoute {
     data object Favorites : MusicRoute
     data object Recent : MusicRoute
     data object Local : MusicRoute
+    data object Free : MusicRoute
+    data object Calm : MusicRoute
     data class Artist(val id: String, val name: String) : MusicRoute
     data class Album(val id: String, val title: String) : MusicRoute
     data class Playlist(val id: String) : MusicRoute
@@ -152,7 +174,8 @@ sealed interface MusicRoute {
 @Composable
 internal fun LiquidNavBar(selected: MusicTab, onSelect: (MusicTab) -> Unit, modifier: Modifier = Modifier) {
     val tabs = MusicTab.entries
-    GlassSurface(modifier.height(66.dp).fillMaxWidth(), shape = RoundedCornerShape(33.dp), strong = true) {
+    val shape = RoundedCornerShape(33.dp)
+    GlassSurface(modifier.height(66.dp).fillMaxWidth().clip(shape).background(MusicColors.Surface.copy(alpha = 0.9f)), shape = shape, strong = true) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)) {
             val itemW: Dp = maxWidth / tabs.size
             val target = itemW * selected.ordinal
@@ -189,7 +212,7 @@ internal fun LiquidNavBar(selected: MusicTab, onSelect: (MusicTab) -> Unit, modi
                             .testTag("music_tab_${tab.name.lowercase()}")
                     ) {
                         Icon(tab.icon(), contentDescription = null, tint = if (isSel) Color.White else MusicColors.TextDim, modifier = Modifier.size(22.dp))
-                        Text(tab.label, color = if (isSel) Color.White else MusicColors.TextDim, fontSize = 11.sp,
+                        Text(tab.label, color = if (isSel) Color.White else MusicColors.TextDim, fontSize = 11.sp, maxLines = 1,
                             fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium)
                     }
                 }
@@ -219,6 +242,11 @@ internal fun MusicHubScaffold(
         Box(Modifier.fillMaxSize().statusBarsPadding()) {
             content(PaddingValues(bottom = bottomSpace))
         }
+        // Isi yang digulir memudar sebelum mencapai pemutar & bar bawah, jadi tulisannya tidak bertumpuk.
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomSpace + 24.dp)
+                .background(Brush.verticalGradient(0f to Color.Transparent, 0.45f to MusicColors.Background.copy(alpha = 0.86f), 1f to MusicColors.Background))
+        )
         Column(
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp)
                 .widthIn(max = 560.dp).fillMaxWidth(),
@@ -237,7 +265,7 @@ internal fun MusicHubScaffold(
     }
 }
 
-/** Layar Musik: Discovery online + lagu di HP, pemutar, antrean, playlist, favorit, riwayat. */
+/** Layar Musik: Discovery online, radio, lagu penuh gratis, suara tenang, lagu di HP, pemutar, antrean, playlist, favorit, riwayat. */
 @Composable
 fun MusicScreen(onClose: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(MusicTab.HOME) }
@@ -273,6 +301,15 @@ fun MusicScreen(onClose: () -> Unit) {
     }
 }
 
+/** "Lagu" untuk suara alam: hening tanpa akhir, suaranya dibuat pemroses suara sesuai setelan. */
+private val CalmTrack = Track(
+    id = "amb:tenang", title = "Suara tenang", artist = "Suara alam dari HP kamu", audioUrl = AMBIENT_URI, audioKind = AudioKind.AMBIENT, source = "MallHunt"
+)
+
+private fun Context.openWeb(url: String) {
+    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
 @Composable
 private fun MusicHub(
     tab: MusicTab,
@@ -296,6 +333,10 @@ private fun MusicHub(
     val selectedGenre by vm.selectedGenre.collectAsStateWithLifecycle()
     val genreTracks by vm.genreTracks.collectAsStateWithLifecycle()
     val search by vm.search.collectAsStateWithLifecycle()
+    val radio by vm.radio.collectAsStateWithLifecycle()
+    val free by vm.free.collectAsStateWithLifecycle()
+    val freeGenre by vm.freeGenre.collectAsStateWithLifecycle()
+    val sound by MusicAudio.settings.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         MusicPlayer.connect(context)
@@ -322,16 +363,20 @@ private fun MusicHub(
             addToPlaylist = { t -> pickerTrack = t },
             openArtist = { id, name -> setNowPlaying(false); setQueue(false); push(MusicRoute.Artist(id, name)) },
             openAlbum = { id, title -> setNowPlaying(false); setQueue(false); push(MusicRoute.Album(id, title)) },
-            openSource = { t ->
-                t.sourceUrl?.let { url ->
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                }
-            }
+            openSource = { t -> t.sourceUrl?.let(context::openWeb) }
         )
+    }
+
+    val calmPlaying = player.isPlaying && player.currentTrack?.audioKind == AudioKind.AMBIENT
+    fun toggleCalm() {
+        if (player.currentTrack?.audioKind == AudioKind.AMBIENT) MusicPlayer.togglePlay()
+        else MusicPlayer.playTracks(context, listOf(CalmTrack), 0)
     }
 
     val route = stack.lastOrNull()
     Box(Modifier.fillMaxSize()) {
+    // Tertutup layar pemutar: hiasan di belakangnya berhenti bergerak.
+    CompositionLocalProvider(LocalAmbientPaused provides (showQueue || showNowPlaying && player.hasMedia)) {
     MusicHubScaffold(tab, onSelectTab, player, onOpenNowPlaying = { setNowPlaying(true) }, toast = toast) { padding ->
         AnimatedContent(
             targetState = tab to route,
@@ -358,12 +403,21 @@ private fun MusicHub(
                         onOpenRecent = { push(MusicRoute.Recent) },
                         onOpenSearch = { onSelectTab(MusicTab.SEARCH) },
                         onRefresh = { vm.refreshHome(force = true) },
-                        contentPadding = padding
+                        contentPadding = padding,
+                        extras = HomeExtras(
+                            radio = radio.stations.takeIf { radio.group == RadioGroup.ALL }, free = free.takeIf { freeGenre == null },
+                            onOpenRadio = { onSelectTab(MusicTab.RADIO) }, onOpenFree = { push(MusicRoute.Free) }, onOpenCalm = { push(MusicRoute.Calm) },
+                            needRadio = vm::openRadio, needFree = vm::openFree
+                        )
                     )
+                    MusicTab.RADIO -> {
+                        LaunchedEffect(Unit) { vm.openRadio() }
+                        MusicRadioPage(radio, now, player.isBuffering, actions, vm::selectRadioGroup, vm::onRadioQuery, vm::retryRadio, padding)
+                    }
                     MusicTab.SEARCH -> MusicSearchPage(
                         search,
                         suggestions = (MusicLibraryOps.topArtists(library, 4) + trending.data.orEmpty().map { it.artist }).distinct().take(10),
-                        now, actions, vm::onQueryChange, vm::loadMore, vm::retrySearch, padding
+                        now, actions, vm::onQueryChange, vm::loadMore, vm::retrySearch, padding, onFull = vm::setSearchFull
                     )
                     MusicTab.DISCOVER -> MusicDiscoverPage(
                         genres, selectedGenre, genreTracks, trending, now, actions,
@@ -391,6 +445,11 @@ private fun MusicHub(
                     onClear = vm::clearRecent
                 )
                 MusicRoute.Local -> MusicLocalPage(now, actions, pop, padding)
+                MusicRoute.Free -> {
+                    LaunchedEffect(Unit) { vm.openFree() }
+                    MusicFreePage(freeGenre, free, now, actions, vm::selectFree, { vm.selectFree(freeGenre, force = true) }, context::openWeb, pop, padding)
+                }
+                MusicRoute.Calm -> MusicCalmPage(sound, calmPlaying, ::toggleCalm, pop, padding)
                 is MusicRoute.Artist -> MusicArtistPage(r.id, r.name, vm::artist, now, actions, pop, padding)
                 is MusicRoute.Album -> MusicAlbumPage(r.id, r.title, vm::album, now, actions, pop, padding)
                 is MusicRoute.Playlist -> MusicPlaylistPage(
@@ -404,7 +463,9 @@ private fun MusicHub(
             }
         }
     }
+    }
 
+    CompositionLocalProvider(LocalAmbientPaused provides showQueue) {
     AnimatedVisibility(
         visible = showNowPlaying && player.hasMedia,
         enter = slideInVertically(spring(dampingRatio = 0.82f, stiffness = 320f)) { it } + fadeIn(),
@@ -420,8 +481,10 @@ private fun MusicHub(
             onAddToPlaylist = { pickerTrack = it },
             onOpenArtist = actions.openArtist,
             onOpenAlbum = actions.openAlbum,
-            onOpenSource = actions.openSource
+            onOpenSource = actions.openSource,
+            loadLyrics = vm::lyrics
         )
+    }
     }
     AnimatedVisibility(
         visible = showQueue,
