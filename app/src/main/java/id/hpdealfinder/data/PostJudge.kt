@@ -156,7 +156,12 @@ object PostJudge {
         if (isOfficial) score += 2
 
         if (PRIVATE_SALE.containsMatchIn(t)) score -= 4
-        if (!hasWhen && AFFILIATE_LINK.containsMatchIn(t) && PlainText.withoutLinks(t).count(Char::isLetter) < TEASER_LETTERS) score -= 4
+        val isTeaser = PlainText.withoutLinks(t).count(Char::isLetter) < TEASER_LETTERS
+        if (!hasWhen && isTeaser && AFFILIATE_LINK.containsMatchIn(t)) score -= 4
+        // "BAGI-BAGI KADO DI MALL!!": apa, di mana, dan sampai kapan cuma ada di fotonya. Judul berita dan akun toko memang singkat.
+        val isVague = isTeaser && !hasAmount && !hasBogo && !hasPeriod && !hasAction
+        if (isVague && !isOfficial) score -= 2
+        if (isVague && isOfficial && PRIZE.containsMatchIn(t) && !hasWhen && !FREE_THING.containsMatchIn(t)) score -= 1
         if (PROPERTY.containsMatchIn(t)) score -= 7
         score -= when (RECRUITING.findAll(t).take(2).count()) { 0 -> 0; 1 -> 6; else -> 9 }
         if (SOCIAL_AID.containsMatchIn(t)) score -= 4

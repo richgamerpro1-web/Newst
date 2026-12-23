@@ -109,7 +109,7 @@ object NewsFeed {
 
     /** Sebagian media tercatat sebagai alamat: "https://www.contoh.co.id/" → "contoh.co.id". */
     private fun publisherName(source: String): String =
-        source.trim().replace(Regex("^https?://(?:www\\.)?", RegexOption.IGNORE_CASE), "").trimEnd('/').ifBlank { "Google Berita" }
+        source.trim(' ', '|').replace(Regex("^https?://(?:www\\.)?", RegexOption.IGNORE_CASE), "").trimEnd('/').ifBlank { "Google Berita" }
 
     /** Google menulis "Judul - Media", dan sebutan medianya sering sedikit berbeda: "kumparan.com" dan "Kumparan". */
     internal fun withoutPublisher(title: String, publisher: String): String {

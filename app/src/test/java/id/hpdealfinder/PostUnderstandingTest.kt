@@ -44,9 +44,16 @@ class PostUnderstandingTest {
             "Gak semua gate dibuka ya, sudah bagi bagi pintu masuk sesuai kategorinya",
             "https://shp.ee/abc123 klik langsung ya, bisa dapat voucher sampai 40.000",
             "Singa agung kok malah dibikin kayak katalog warna toko cat yang lagi promo cuci gudang akhir tahun",
-            "Jawabnya sambil senyum seolah sedang promo serial terbarunya di toko"
+            "Jawabnya sambil senyum seolah sedang promo serial terbarunya di toko",
+            "BAGI-BAGI KADO DI MALL‼️😆",
+            "BAGI BAGI BUAT YANG ULTAH BULAN INI, absen!!!"
         )
         chatter.forEach { assertFalse(it, PostJudge.isRealOffer(it, isOfficial = false)) }
+        // Akun bercentang pun tidak menolong bila apa, di mana, dan kapannya cuma ada di foto.
+        assertFalse(PostJudge.isRealOffer("BAGI-BAGI KADO DI MALL‼️😆", isOfficial = true))
+        listOf("Bagi-bagi tumbler gratis hari ini di semua gerai!", "PROMO WEEKEND, BELI IPHONE GRATIS CASING IPHONE 🥳", "Nikmatin kopinya pakai promo hari ini ya 😉").forEach {
+            assertTrue(it, PostJudge.isRealOffer(it, isOfficial = true))
+        }
     }
 
     @Test

@@ -69,6 +69,13 @@ private const val CIRCUIT_OPEN_MS = 120_000L
 /** Paling banyak sekian postingan per permintaan AI. */
 internal const val MAX_BATCH = 6
 
+private const val SEE_BENEFIT = "Cek keuntungannya di sumber"
+private const val SEE_SCHEDULE = "Cek jadwal dan tempatnya di sumber"
+private const val SEE_PRIZE = "Cek hadiah dan syaratnya di sumber"
+
+/** Tulisan di kartu bila postingannya tidak menyebut keuntungannya. Bukan isi promo, jadi tidak ikut dikutip di chat. */
+internal val BENEFIT_PLACEHOLDERS = setOf(SEE_BENEFIT, SEE_SCHEDULE, SEE_PRIZE)
+
 /** Cuplikan teks asli di kartu; layar detail menampilkannya utuh. */
 private const val MAX_EXCERPT_CHARS = 500
 private const val MAX_BENEFIT_CHARS = 110
@@ -857,9 +864,9 @@ class FreeAiRouter(
             else -> PostJudge.offerSentence(raw.text)?.let { PostJudge.shortBenefit(it, MAX_BENEFIT_CHARS) }
         }?.let { return it }
         return when (kategori) {
-            KategoriPromo.EVENT -> "Cek jadwal dan tempatnya di sumber"
-            KategoriPromo.GIVEAWAY -> "Cek hadiah dan syaratnya di sumber"
-            else -> "Cek keuntungannya di sumber"
+            KategoriPromo.EVENT -> SEE_SCHEDULE
+            KategoriPromo.GIVEAWAY -> SEE_PRIZE
+            else -> SEE_BENEFIT
         }
     }
 

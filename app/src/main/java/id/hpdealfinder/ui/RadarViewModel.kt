@@ -781,7 +781,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
                 isSameDay && now - it.atMillis <= CACHED_ANSWER_FRESH_MS && ChatContext.isSelfContained(prompt, history)
             }
         val (body, label) = if (cached != null) {
-            cached.answer to "Jawaban tersimpan · ${cached.provider} · ${MallHuntConstants.formatClockWib(cached.atMillis)} WIB (bukan jawaban baru)"
+            OfflineDigest.withPhoneNews(cached.answer, prompt, feedFlow.first(), now) to "Jawaban tersimpan · ${cached.provider} · ${MallHuntConstants.formatClockWib(cached.atMillis)} WIB (bukan jawaban baru)"
         } else {
             OfflineDigest.answer(prompt, sortFeedItems(feedFlow.first(), SortMode.NEWEST, now), savedFlow.first(), now, history) to
                 OfflineDigest.BADGE
@@ -930,10 +930,16 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Pertanyaannya soal hal yang belum banyak ada di HP: cari dulu di internet sebentar, baru dijawab. */
+    /** Pertanyaannya soal hal yang belum banyak ada di HP, atau datanya sudah lama: ambil dulu dari internet sebentar, baru dijawab. */
     private suspend fun searchBeforeAnswering(prompt: String, history: List<ApkChatMessage>) {
         val feed = feedFlow.first()
-        val topic = withContext(Dispatchers.Default) { ChatContext.missingTopic(prompt, history, feed, System.currentTimeMillis()) } ?: return
+        val now = System.currentTimeMillis()
+        val isStale = now - prefsFlow.first().lastSyncMillis >= FULL_SYNC_INTERVAL_MS
+        val topic = withContext(Dispatchers.Default) { ChatContext.missingTopic(prompt, history, feed, now, isStale) }
+        if (topic == null) {
+            if (isStale && withContext(Dispatchers.Default) { ChatContext.needsWholeFeed(prompt, history, feed, now) }) waitForFreshFeed()
+            return
+        }
         val (last, at) = lastOnlineSearch ?: ("" to 0L)
         // "Promo mcd" lalu "yang paling murah?" masih soal mcd, dan itu baru saja dicari.
         val isSameTopic = PromoSearch.parse(last).specificText == PromoSearch.parse(topic).specificText
@@ -943,6 +949,15 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
             val found = repository.syncFromThreads(searchKeyword = topic, depth = SyncDepth.FULL, useCloudAi = false) {}
             if (found.isSuccess) lastOnlineSearch = topic to System.currentTimeMillis()
         }
+        _chatbotState.value = ChatbotUiState.Loading()
+    }
+
+    /** Chat dibuka begitu aplikasi dibuka: tunggu sinkronisasinya sebentar, supaya "yang terbaru" bukan data kemarin. */
+    private suspend fun waitForFreshFeed() {
+        if (prefsFlow.first().periodicSyncEnabled) startSync(searchText = null, depth = SyncDepth.FULL, isQuiet = true, isPriority = false)
+        val sync = activeSyncJob?.takeIf { it.isActive } ?: return
+        _chatbotState.value = ChatbotUiState.Loading("Mengambil yang terbaru dulu...")
+        withTimeoutOrNull(CHAT_SEARCH_TIMEOUT_MS) { sync.join() }
         _chatbotState.value = ChatbotUiState.Loading()
     }
 

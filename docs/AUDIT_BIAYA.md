@@ -81,7 +81,8 @@ Berlaku untuk semua penyedia di atas. Aturannya ada di `ChatContext.isShareable`
 | Jawaban chat yang dibuat dari data di HP | — | **Tidak**: riwayatnya hanya memuat keterangan "dijawab dari data di HP" |
 
 Pertanyaan tentang isi yang tidak boleh dikirim ("berita chatgpt terbaru", atau "nomor 2 syaratnya apa?" untuk artikel dan
-postingan pribadi) dijawab langsung dari HP, tanpa request ke AI mana pun.
+postingan pribadi) dijawab langsung dari HP, tanpa request ke AI mana pun. Ringkasan dari AI ditutup dengan berita AI
+terbaru yang ditulis HP sendiri; bagian itu dibuang lagi sebelum jawabannya dikirim sebagai riwayat.
 
 ### Auto Free Cloud Recovery (pemulihan otomatis)
 

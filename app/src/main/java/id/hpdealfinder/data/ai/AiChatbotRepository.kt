@@ -12,6 +12,7 @@ import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
+import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.PlainText
 import id.hpdealfinder.data.local.PromoItem
 import kotlinx.coroutines.CancellationException
@@ -154,7 +155,7 @@ class AiChatbotRepository(
 
         // Jawaban offline bisa memuat postingan akun pribadi pengguna, jadi isinya tidak ikut dikirim sebagai riwayat.
         val shareable = finished.takeLast(HISTORY_MESSAGES)
-            .map { if (OfflineDigest.isFromPhone(it.modelUsed)) it.copy(text = "(dijawab dari data di HP, tanpa AI)") else it }
+            .map { it.copy(text = if (OfflineDigest.isFromPhone(it.modelUsed)) "(dijawab dari data di HP, tanpa AI)" else AiHeadlines.removeFrom(it.text)) }
         // Ringkasan 30 hari (gaya skill last30days): bahannya dibatasi 30 hari, hitungan pastinya dari HP.
         val isLast30 = OfflineDigest.isLast30DaysRequest(userPrompt)
         val askedAt = clock()
@@ -204,7 +205,7 @@ class AiChatbotRepository(
                         val healthy = FreeAiRecovery.recordSuccess(it, provider, doneAt)
                         if (isReusable) AiAnswerCache.put(healthy, userPrompt, answer, attempt.modelLabel, doneAt) else healthy
                     }
-                    return answer to attempt.modelLabel
+                    return AiHeadlines.appendTo(answer, material, MallHuntConstants.currentWibDateIso(doneAt)) to attempt.modelLabel
                 }
                 is ChatAttempt.Failed -> {
                     applyVerdict(provider, attempt.verdict)

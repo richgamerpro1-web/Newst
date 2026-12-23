@@ -4,6 +4,7 @@ import id.hpdealfinder.data.KategoriPromo
 import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.ai.AiAnswerCache
 import id.hpdealfinder.data.ai.AiChatbotRepository
+import id.hpdealfinder.data.ai.AiHeadlines
 import id.hpdealfinder.data.ai.AiProviderId
 import id.hpdealfinder.data.ai.ApkChatMessage
 import id.hpdealfinder.data.ai.ChatContext
@@ -241,6 +242,11 @@ class ChatContextTest {
     fun missingThingsAreSearchedOnlineFirst() {
         assertEquals("promo tas bandung", ChatContext.missingTopic("ada promo tas di bandung?", emptyList(), feed, now))
         assertNull("ringkasan memakai data di HP", ChatContext.missingTopic("Ringkas yang terbaru", emptyList(), feed, now))
+        val coffees = (1..5).map { card("k$it", "Promo kopi susu $it", ageHours = it.toLong()) }
+        assertNull(ChatContext.missingTopic("promo kopi", emptyList(), coffees, now))
+        assertEquals("datanya sudah lama: cari lagi walaupun di HP ada", "promo kopi", ChatContext.missingTopic("promo kopi", emptyList(), coffees, now, isStale = true))
+        assertTrue(ChatContext.needsWholeFeed("Ringkas yang terbaru hari ini", emptyList(), feed, now))
+        assertFalse("tentang satu postingan yang sudah ada", ChatContext.needsWholeFeed("nomor 1 sampai kapan?", listOf(user("promo kopi"), bot("• Kopi\n${linkOf("kopi")}")), feed, now))
         val plenty = (1..4).map { card("k$it", "Promo kopi ${it}0rb", ageHours = it.toLong()) }
         assertNull("sudah cukup banyak yang baru", ChatContext.missingTopic("promo kopi", emptyList(), plenty, now))
     }
@@ -327,6 +333,99 @@ class ChatContextTest {
         assertNull("menyapa, bukan minta berita", OfflineDigest.answerAboutWithheld("apa kabar?", emptyList(), all, emptyList(), now))
         assertNull("tidak ada beritanya: dijawab AI seperti biasa", OfflineDigest.answerAboutWithheld("berita sepatu", emptyList(), all, emptyList(), now))
         assertEquals("beritanya belum cukup: cari dulu", "gemini", ChatContext.missingTopic("berita gemini terbaru", emptyList(), all, now))
+    }
+
+    @Test
+    fun summariesEndWithAiNewsWrittenByThePhone() = runBlocking {
+        val voice = card("suara", "ChatGPT bisa dipanggil lewat suara", kategori = KategoriPromo.AI, mall = NewsFeed.LABEL, author = "Media Uji", channel = NewsFeed.CHANNEL, ageHours = 1)
+        val old = card("lama", "Gemini hadir di layar mobil", kategori = KategoriPromo.AI, author = "Media Lain", channel = NewsFeed.CHANNEL, ageHours = 60)
+        val law = card("uu", "DPR bahas aturan AI", kategori = KategoriPromo.AI, author = "Media Ketiga", channel = NewsFeed.CHANNEL, ageHours = 0)
+        val all = feed + news + law + voice + old
+        suspend fun ask(prompt: String, history: List<ApkChatMessage> = emptyList()) =
+            chat().streamApkSummaryReply(prompt, history, all, emptyList(), AiProviderId.AI_10) { _, _ -> }.first
+
+        val prompt = "Ringkas yang terbaru hari ini"
+        val summary = ask(prompt)
+        assertTrue(summary, "📰 Berita AI terbaru (langsung dari HP):" in summary && "dipanggil lewat suara" in summary)
+        assertFalse("beritanya sudah lewat dua hari", "layar mobil" in summary)
+        assertTrue("yang menyebut produknya dulu", summary.indexOf("lewat suara") < summary.indexOf("aturan AI"))
+        assertTrue("lewat suara" in ask(OfflineDigest.LAST30_PROMPT))
+        listOf("halo", "ringkas promo dan event", "besok ada apa aja?").forEach { assertFalse(it, "lewat suara" in ask(it)) }
+
+        // Yang disimpan jawaban AI-nya saja; beritanya ditambahkan lagi waktu dipakai ulang, jadi selalu yang terbaru.
+        val cached = AiAnswerCache.lookup(store.readGuard(), prompt, now)!!.answer
+        assertFalse(cached, "lewat suara" in cached)
+        val later = card("baru", "Anthropic merilis Claude versi baru", kategori = KategoriPromo.AI, author = "Media Keempat", channel = NewsFeed.CHANNEL, ageHours = 0)
+        assertTrue("versi baru" in OfflineDigest.withPhoneNews(cached, prompt, all + later, now))
+        assertEquals("bukan ringkasan: tidak ditambah apa-apa", "Ini.", OfflineDigest.withPhoneNews("Ini.", "promo kopi", all, now))
+
+        // Judulnya tidak pernah ikut terkirim, juga tidak sebagai riwayat jawaban sebelumnya.
+        ask("promo sepatu", listOf(user(prompt), bot(summary)))
+        val bodies = server.sent.filter { it.path.endsWith("/completions") }.map { it.body }
+        assertEquals(6, bodies.size)
+        bodies.forEach { assertFalse(it, "lewat suara" in it || "Berita AI terbaru" in it) }
+    }
+
+    private fun headline(id: String, title: String, ageHours: Long, author: String = "Media $id") =
+        card(id, title, kategori = KategoriPromo.AI, mall = NewsFeed.LABEL, author = author, channel = NewsFeed.CHANNEL, ageHours = ageHours)
+
+    @Test
+    fun aiHeadlinesPutLaunchesFirst() {
+        val law = headline("uu", "DPR bahas aturan AI untuk sekolah", 1)
+        val howTo = headline("cara", "5 cara pakai ChatGPT untuk belajar", 2)
+        val gemini = headline("gemini", "Gemini dipakai di layar mobil listrik", 3)
+        val launch = headline("rilis", "Anthropic meluncurkan Claude Sonnet versi baru", 5)
+        val again = headline("ulang", "Claude Sonnet resmi hadir di Indonesia", 6)
+        val old = headline("lama", "OpenAI meluncurkan ChatGPT versi suara", 60)
+        val news = listOf(law, howTo, gemini, launch, again, old)
+        assertEquals("satu peluncuran cukup dari satu media, dan yang lewat dua hari tidak ikut", listOf("rilis", "gemini", "uu"), AiHeadlines.forSummary(news, now).map { it.id })
+
+        val answer = OfflineDigest.answerAboutWithheld("apa berita AI terbaru?", emptyList(), news + feed, emptyList(), now).orEmpty()
+        val order = news.sortedBy { answer.indexOf(it.namaEvent) }.map { it.id }
+        assertEquals("peluncuran hari ini dulu, yang tiga hari lalu terakhir", listOf("rilis", "ulang", "gemini", "uu", "cara", "lama"), order)
+        assertTrue(answer, answer.startsWith("📰 6 berita terbaru"))
+    }
+
+    @Test
+    fun theOpeningQuestionIsAboutToday() {
+        val viral = card("viral", "Promo tanggal muda yang viral", text = "Setiap tanggal 1-31 Desember", ends = "2026-12-31", likes = 9_000, ageHours = 360)
+        val tuesday = card("selasa", "Nasi goreng 10rb", text = "Khusus setiap Selasa selama Desember 2026", ends = "2026-12-31", ageHours = 9)
+        val fresh = card("baru", "Diskon tas 20%", benefit = "Diskon 20%", ageHours = 1)
+        val prompts = card("prompt", "Prompt foto keren", text = "Prompt foto keren untuk Gemini", kategori = KategoriPromo.AI, likes = 5_000, ageHours = 2)
+        val all = listOf(viral, tuesday, fresh, prompts, aiNews, headline("rilis", "Anthropic meluncurkan Claude Sonnet versi baru", 1))
+        val prompt = "Ringkas yang terbaru hari ini"
+
+        val forAi = select(prompt, items = all)
+        assertEquals("yang memang untuk Selasa dulu, lalu yang terbaru", listOf("selasa", "baru", "viral"), forAi.items.filter { it.cachedSection == "PROMO" }.map { it.id })
+        assertEquals("beritanya sudah ditulis HP, jadi contoh prompt tidak perlu mewakili berita AI", listOf("ai"), forAi.items.filter { it.cachedSection == "AI" }.map { it.id })
+        val instructions = ChatContext.systemPrompt(forAi, all.size, now)
+        assertTrue("jangan bilang berita AI tidak ada" in instructions)
+        assertFalse("Claude Sonnet" in instructions)
+        val point = "• Nasi goreng 10rb setiap Selasa\n${linkOf("selasa")}"
+        listOf("Berita AI: belum ada berita AI di aplikasi.", "Untuk berita AI, detailnya tidak muncul jadi tidak bisa dirangkum.", "Saat ini belum ada kabar AI terbaru.").forEach { remark ->
+            assertEquals("HP menulis beritanya tepat di bawah", point, finish("$point\n\n$remark", forAi))
+        }
+        assertEquals("kalimat lainnya tetap", "Masih banyak yang berlaku.\n\n$point", finish("Masih banyak yang berlaku. Berita AI: belum ada.\n\n$point", forAi))
+        assertTrue("tanpa berita, contoh prompt masih lebih baik daripada kosong", "prompt" in select(prompt, items = all.filter { it.sourceChannel != NewsFeed.CHANNEL }).items.map { it.id })
+
+        val offline = OfflineDigest.answer(prompt, all, emptyList(), now)
+        assertTrue(offline, offline.startsWith("📰 Yang terbaru untuk hari ini (Selasa 22 Des 2026):\n\n• Nasi goreng 10rb"))
+        assertTrue(offline, offline.indexOf("Diskon tas") < offline.indexOf("yang viral") && "Claude Sonnet versi baru" in offline.substringAfter("Berita AI terbaru"))
+        assertFalse("bukan hitungan sebulan", "30 hari" in offline)
+        assertTrue(OfflineDigest.answer("halo", all, emptyList(), now).startsWith("📰 Yang terbaru di HP:"))
+        assertTrue("diminta sebulan", "Ringkasan 30 hari terakhir" in OfflineDigest.answer(OfflineDigest.LAST30_PROMPT, all, emptyList(), now))
+        assertTrue("Claude Sonnet versi baru" in OfflineDigest.answer(OfflineDigest.LAST30_PROMPT, all, emptyList(), now))
+    }
+
+    @Test
+    fun oldDataIsNotCalledNew() {
+        val old = card("lama", "Promo sepatu diskon 30%", ends = "2026-12-31", ageHours = 72)
+        val answer = OfflineDigest.answer("Ringkas yang terbaru hari ini", listOf(old), emptyList(), now)
+        assertTrue(answer, "Postingan terakhir di HP dari 19/12. Tekan Sync supaya dapat yang hari ini." in answer && "Promo sepatu" in answer)
+        assertTrue("Tekan Sync" in OfflineDigest.answer("Ringkas yang terbaru hari ini", emptyList(), emptyList(), now))
+        val vague = card("samar", "Pasar kreatif akhir tahun di Bandung", benefit = "Cek jadwal dan tempatnya di sumber")
+        assertFalse("tulisan pengisi di kartu bukan keuntungan", "di sumber" in OfflineDigest.line(vague, "2026-12-22") || "di sumber" in ChatContext.systemPrompt(select("pasar kreatif", items = listOf(vague)), 1, now))
+        assertFalse("Tekan Sync" in OfflineDigest.answer("Ringkas yang terbaru hari ini", listOf(old, shoes), emptyList(), now))
     }
 
     @Test

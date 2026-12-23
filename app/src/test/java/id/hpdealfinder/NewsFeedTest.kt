@@ -49,6 +49,7 @@ class NewsFeedTest {
         assertEquals("Promo kopi - khusus member", NewsFeed.withoutPublisher("Promo kopi - khusus member", "Kabar Uji"))
         val byAddress = read(null, item("Promo kopi akhir tahun di gerai Jakarta", publisher = "https://www.contoh.co.id/", suffix = " - contoh.co.id")).single()
         assertEquals("contoh.co.id" to "Promo kopi akhir tahun di gerai Jakarta", byAddress.author to byAddress.text)
+        assertEquals("Kabaruji", read(null, item("Promo kopi akhir tahun di gerai Bandung", publisher = "| Kabaruji", suffix = " - | Kabaruji")).single().author)
         val caption = read(null, item("Promo kopi akhir tahun di gerai Jakarta. " + "Yuk ajak teman kalian mampir. ".repeat(10))).single().text
         assertTrue("keterangan foto bukan judul: $caption", caption.length <= 141 && caption.startsWith("Promo kopi akhir tahun di gerai Jakarta") && caption.endsWith("…"))
     }

@@ -42,7 +42,8 @@ class AiNewsJudgeTest {
     fun evenVerifiedAccountsNeedSomethingAboutAi() {
         listOf(
             "Comment “plane” for prompt ✅ Made using the new AI video model, now available on their site, try it now",
-            "Culture shock di kantor baru:\n- Ditawari kopi tiap hari\n- Kerjaan diapresiasi\n- Jam kerja fleksibel\n- Makan siang disediakan\n- Boleh kerja dari rumah\n- Dapat akun AI juga"
+            "Culture shock di kantor baru:\n- Ditawari kopi tiap hari\n- Kerjaan diapresiasi\n- Jam kerja fleksibel\n- Makan siang disediakan\n- Boleh kerja dari rumah\n- Dapat akun AI juga",
+            "Culture shock di kantor baru:\n- Ditimpuk kopi tiap hari\n- Kerjaan diapresiasi\n- Waktu ibadah tidak dibatasi\n- Jam kerja fleksibel\n- Fasilitas AI pro no limit\nKalau kalian apa culture shock-nya?"
         ).forEach { assertFalse(it, AiNewsJudge.isWorthReading(it, isVerified = true)) }
         assertTrue(AiNewsJudge.isWorthReading("GPT-6 and Claude Opus 5 are now generally available in the editor.", isVerified = true))
     }

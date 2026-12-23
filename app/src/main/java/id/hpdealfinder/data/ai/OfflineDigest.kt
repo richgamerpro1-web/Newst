@@ -64,7 +64,7 @@ object OfflineDigest {
     internal fun line(item: PromoItem, today: String, withStats: Boolean = true): String {
         val place = listOf(item.namaMall, item.kotaLokasi).filter { it !in NO_PLACE }.distinct().joinToString(", ")
         val isOffer = item.cachedSection != "AI" && item.cachedSection != "SOSIAL"
-        val benefit = item.freeItem.takeIf { isOffer && it.isNotBlank() && it != "Belum disebutkan" && it.take(30) !in item.namaEvent }
+        val benefit = item.freeItem.takeIf { isOffer && it.isNotBlank() && it != "Belum disebutkan" && it !in BENEFIT_PLACEHOLDERS && it.take(30) !in item.namaEvent }
         // Tanpa keuntungan yang jelas ("Yuk, tulis ceritamu!"), sebagian isinya lebih berguna daripada judulnya saja.
         val about = benefit ?: item.ringkasan.takeIf { item.sourceChannel != PromoCatalog.CHANNEL }.orEmpty().replace(Regex("\\s+"), " ").replace(item.namaEvent.trimEnd('.', '…', ' '), " ").trim(' ', '.', '!', '?', ',', '-')
             .takeIf { it.length >= 20 }?.let { PlainText.excerpt(it, 140) }
@@ -128,6 +128,10 @@ object OfflineDigest {
         }.trim()
     }
 
+    /** Jawaban AI yang tersimpan, ditutup berita yang ada sekarang. */
+    fun withPhoneNews(answer: String, prompt: String, feed: List<PromoItem>, nowMillis: Long): String =
+        AiHeadlines.appendTo(answer, ChatContext.select(prompt, emptyList(), feed, emptyList(), nowMillis, maxItems = 1), MallHuntConstants.currentWibDateIso(nowMillis))
+
     /** Statistik + sorotan 30 hari terakhir. Deterministik, tanpa jaringan. [countsOnly]: hitungannya saja, sebagai pegangan AI. */
     fun last30Days(feed: List<PromoItem>, saved: List<PromoItem>, nowMillis: Long, countsOnly: Boolean = false): String {
         val all = (feed + saved).distinctBy { it.id }
@@ -163,22 +167,31 @@ object OfflineDigest {
                 top.forEach { appendLine().appendLine(line(it, today)) }
                 appendLine()
             }
+            AiHeadlines.forSummary(all, nowMillis).takeIf { it.isNotEmpty() }?.let { appendLine(AiHeadlines.write(it, today)).appendLine() }
             append("$enriched dari ${window.size} sudah dirapikan AI cloud gratis; sisanya hasil AI Offline v1.0.")
         }.trim()
     }
 
-    /** "Besok ada apa aja?" minta yang berlaku besok, bukan ringkasan sebulan. */
-    private fun ChatContext.Material.asksForOtherDay(today: String): Boolean = window != null && items.isNotEmpty() && (window.startIso != today || window.endIso != today)
+    /** "Besok ada apa aja?" minta yang berlaku besok, bukan yang terbaru. */
+    private fun ChatContext.Material.asksForOtherDay(today: String): Boolean = window != null && (window.startIso != today || window.endIso != today)
 
-    /** Jawaban tanpa AI generatif: ringkasan (bila diminta) atau pencarian di data HP, yang masih berlaku dulu. */
+    /** Bila data di HP belum diperbarui hari ini, bilang terus terang, supaya yang lama tidak dikira yang terbaru. */
+    private fun newestIntro(material: ChatContext.Material, all: List<PromoItem>, today: String): String {
+        val newest = all.maxOf { it.eventTimestampMillis }
+        val intro = "📰 Yang terbaru" + (material.window?.let { " untuk ${it.words} (${it.dates})" } ?: " di HP") + ":"
+        return if (MallHuntConstants.currentWibDateIso(newest) >= today) intro else "$intro\nPostingan terakhir di HP dari ${dateWib(newest)}. Tekan Sync supaya dapat yang hari ini."
+    }
+
+    /** Jawaban tanpa AI generatif: ringkasan sebulan bila itu yang diminta, selain itu yang cocok dan terbaru di HP. */
     fun answer(prompt: String, feed: List<PromoItem>, saved: List<PromoItem>, nowMillis: Long, history: List<ApkChatMessage> = emptyList()): String {
         if (isLast30DaysRequest(prompt)) return last30Days(feed, saved, nowMillis)
         val material = ChatContext.select(prompt, history, feed, saved, nowMillis, maxItems = 5, shareOutside = false)
         val today = MallHuntConstants.currentWibDateIso(nowMillis)
         if (material.kind != ChatContext.Kind.DETAIL) newsAnswer(prompt, history, feed, saved, nowMillis, today)?.let { return it }
         return when {
-            material.kind == ChatContext.Kind.OVERVIEW && !material.asksForOtherDay(today) -> last30Days(feed, saved, nowMillis)
             material.kind == ChatContext.Kind.DETAIL -> details(material.items.first(), today)
+            // Tidak ada yang berlaku, atau datanya memang belum ada: hitungannya yang menjelaskan.
+            material.kind == ChatContext.Kind.OVERVIEW && material.items.isEmpty() -> last30Days(feed, saved, nowMillis)
             material.items.isEmpty() -> "Tidak ada postingan di HP yang cocok dengan \"${prompt.take(60)}\". " +
                 "Coba kata kunci lain, atau tanyakan lagi saat AI cloud gratis pulih."
             else -> buildString {
@@ -186,10 +199,12 @@ object OfflineDigest {
                     when {
                         material.kind == ChatContext.Kind.ENDING_SOON -> "⏰ ${material.items.size} promo di HP yang berakhir ${ChatContext.endingIn(material)}:"
                         material.isPartial || material.isOffTime -> "🔎 ${ChatContext.nearestOnly(material)}"
+                        material.kind == ChatContext.Kind.OVERVIEW && !material.asksForOtherDay(today) -> newestIntro(material, feed + saved, today)
                         else -> "🔎 ${material.items.size} postingan di HP yang cocok" + material.window?.let { " untuk ${it.words} (${it.dates})" }.orEmpty() + ":"
                     }
                 )
                 material.items.forEach { appendLine().appendLine(line(it, today)) }
+                if (material.phoneNews.isNotEmpty()) appendLine().append(AiHeadlines.write(material.phoneNews, today))
             }.trim()
         }
     }

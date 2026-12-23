@@ -18,7 +18,7 @@ object AiNewsJudge {
         "introduc(?:es?|ed|ing)|launch(?:es|ed|ing)?|releas(?:es|ed|ing)|roll(?:s|ed|ing)? out|now (?:generally )?available|(?:both |now )?live in|" +
             "announc(?:es|ed|ing|ements?)|updates?|expanding|shuts? down|partner(?:ing|s|ship)|unveil(?:s|ed)?|open[- ]sourc(?:e|ed|es|ing)|just in|breaking|banned|" +
             "(?:me)?rilis|dirilis|(?:me)?luncurkan|meluncur|diluncurkan|resmi|menghadirkan|hadirkan|hadir di|(?:mem|di)?perbarui|(?:meng|di)?umumkan|" +
-            "(?:fitur|versi|model) (?:baru|terbaru)|kini (?:bisa|hadir|tersedia)|sekarang bisa|dikabarkan|dilaporkan|limit(?:nya)?"
+            "(?:fitur|versi|model) (?:baru|terbaru)|kini (?:bisa|hadir|tersedia)|sekarang bisa|dikabarkan|dilaporkan|(?<!no |tanpa )limit(?:nya)?"
     )
     private val NAMED_VERSION = Regex("(?<![a-z])(?:gpt|claude|opus|sonnet|haiku|gemini|llama|deepseek|qwen|grok|sora|veo|kimi|mistral|codex)[- ]?(?:[a-z]+ )?v?\\d+(?:\\.\\d+)?")
     private val HOW_TO = words(
@@ -49,8 +49,11 @@ object AiNewsJudge {
     private const val LONG_CHARS = 140
     private const val ESSAY_CHARS = 220
 
+    private fun plain(text: String): String =
+        PlainText.withoutLinks(PlainText.unstyle(text)).lowercase(Locale.ROOT).replace(Regex("[ \\t]+"), " ").trim()
+
     fun score(text: String, isVerified: Boolean = false): Int {
-        val t = PlainText.withoutLinks(PlainText.unstyle(text)).lowercase(Locale.ROOT).replace(Regex("[ \\t]+"), " ").trim()
+        val t = plain(text)
         val isHowTo = HOW_TO.containsMatchIn(t) || (t.length >= BRIEF_CHARS && PROMPT.containsMatchIn(t))
         val firstPerson = FIRST_PERSON.findAll(t).count()
 
@@ -70,7 +73,7 @@ object AiNewsJudge {
         if (REPLY_OPENING.containsMatchIn(t) || TO_SOMEONE.containsMatchIn(t)) score -= 2
         if (BAIT.containsMatchIn(t)) score -= 5
         // Cerita kantor yang di ujungnya menyebut "dapat akun AI" bukan kabar AI.
-        if (!isHowTo && t.length >= LONG_CHARS && !MallHuntConstants.isAiTopicText(t.take(t.length * 3 / 5))) score -= 2
+        if (!isHowTo && t.length >= LONG_CHARS && !MallHuntConstants.isAiTopicText(t.take(t.length * 3 / 5))) score -= 4
         if (firstPerson > 0) score -= if (firstPerson <= 2) 1 else 2
         if (LAUGHTER.containsMatchIn(t)) score -= 1
         if (!isHowTo && SECOND_PERSON.containsMatchIn(t)) score -= 1
@@ -86,6 +89,16 @@ object AiNewsJudge {
     fun productIn(text: String): String? {
         val lower = PlainText.unstyle(text).lowercase(Locale.ROOT)
         return PRODUCTS.mapNotNull { (name, pattern) -> pattern.find(lower)?.let { name to it.range.first } }.minByOrNull { it.second }?.first
+    }
+
+    /** Kabar tentang sesuatu yang baru, bukan tips atau contoh prompt. */
+    fun isAnnouncement(text: String): Boolean = plain(text).let { ANNOUNCEMENT.containsMatchIn(it) && !HOW_TO.containsMatchIn(it) }
+
+    /** Urutan judul berita, yang kecil dulu: peluncuran produk AI, kabar lain tentang produknya, lalu tips dan AI secara umum. */
+    fun headlineRank(title: String): Int = when {
+        HOW_TO.containsMatchIn(plain(title)) || !PostJudge.namesAiProduct(title) -> 2
+        isAnnouncement(title) -> 0
+        else -> 1
     }
 
     /** Link referral resmi Claude selalu layak: punya tempatnya sendiri di tab AI. */
