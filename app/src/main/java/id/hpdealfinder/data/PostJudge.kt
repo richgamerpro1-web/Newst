@@ -62,9 +62,9 @@ object PostJudge {
     /** Mencari pekerja, penyewa stan, atau rekan promosi. Lengkap dengan tanggal dan lokasi, tetapi bukan untuk pengunjung. */
     private val RECRUITING = Regex(
         "(?<![a-z])(?:loker|lowongan|lamaran|recruitment|rekrut(?:men)?|hiring|kol|barter|content creators?|(?:ber)?kolaborasi|collab(?:oration)?s?|volunteer|freelancer?|" +
-            "(?:cari|mencari|nyari|need|butuh|dicari|dibutuhkan|membutuhkan) (?:\\d+ )?(?:orang )?(?:tenant|talent|reseller|customer|spg|spb|usher|crew|kru|mc|host|kasir|barista|waiter|" +
+            "(?:cari|mencari|nyari|need|butuh|dicari|dibutuhkan|membutuhkan)(?: nih)? (?:\\d+ )?(?:orang )?(?:tenants?|talent|reseller|customer|spg|spb|usher|crew|kru|mc|host|kasir|barista|waiter|" +
             "waitress|karyawan(?:ti)?|staff?|penjaga|vendor)|open (?:tenant|booth|stand|reseller|volunteer|part[- ]?time)|event crew|jaga(?:in)? (?:booth|stand|stan|tenant)|" +
-            "(?:tenant|booth|stand|stan) (?:masih )?(?:tersedia|available|kosong|terbatas)|sewa (?:tenant|booth|stand|stan)|owner (?:brand|umkm)|slot tenant|" +
+            "(?:tenant|booth|stand|stan) (?:masih )?(?:tersedia|available|kosong|terbatas)|sewa (?:tenant|booth|stand|stan)|owner (?:brand|umkm)|slot tenant|(?:calling|looking)(?: for| all| local)* (?:tenant|brand)s?|(?:buat|khusus|para) (?:\\d+ )?tenants?|buka+ tenant|" +
             "business owners?|(?:drop|isi|kirim|komen|tulis) (?:nama )?brand|join tenan[a-z]*|(?:mau|buat|untuk) brand (?:kamu|kalian|anda)|(?:kamu|kalian) punya brand|(?:dapat|dapet|ada) tenant|tenant fee)(?![a-z])"
     )
     /** Bantuan sosial dan layanan pemerintah memang gratis, tetapi penerimanya sudah ditentukan. */

@@ -43,6 +43,7 @@ class PostUnderstandingTest {
     fun offersMeantForSomeoneElseAreNotPromos() {
         val notForVisitors = listOf(
             "Open tenant bazaar Ramadan 26-28 Februari 2027 di Blok M, target 10.000 pengunjung, diskon hingga 90%. Kamu punya brand yang mau berkolaborasi?",
+            "Calling for tenants! Bazaar kantor di Kuningan 12-14 Januari 2027, produk campur dan FnB, segera daftarkan ya",
             "Butuh SPG event crew untuk bazaar akhir tahun 26 Desember, fee Rp200.000 per hari",
             "Bansos beras 10 kg gratis untuk warga kurang mampu, ambil di balai desa mulai 23 Desember",
             "Kalau flash sale, harganya aku naikkan dulu 50% baru dikasih diskon",
@@ -53,7 +54,8 @@ class PostUnderstandingTest {
         listOf(
             "Preloved Market 26-28 Desember di Blok M, masuk gratis mulai jam 10.00",
             "Bakso mercon cuma 10 rebuan, hari ini aja di Tebet",
-            "Ada promo lain juga: beli 1 gratis 1 semua roti sampai 31 Desember"
+            "Ada promo lain juga: beli 1 gratis 1 semua roti sampai 31 Desember",
+            "Festival kuliner 26-28 Desember di Tebet dengan 48 tenant makanan, masuk gratis"
         ).forEach { assertTrue(it, PostJudge.isRealOffer(it, isOfficial = false)) }
     }
 
