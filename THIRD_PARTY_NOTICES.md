@@ -96,3 +96,9 @@ Alat untuk agen pemrograman, tidak ikut masuk APK. Semuanya MIT, teks lisensi ad
 - **Deezer API**, **iTunes Search API**, dan **Apple Marketing Tools RSS**: judul, sampul, dan pratinjau resmi ±30 detik.
 - Suara alam (hujan, ombak, api unggun, dan lainnya), equalizer, dan visualizer adalah kode sendiri di `music/audio/`; tidak ada
   rekaman suara di dalam APK.
+
+## Pixcil (`app/src/main/assets/pixcil/`)
+- **License:** MIT OR Apache-2.0 (`LICENSE-MIT` and `LICENSE-APACHE` are shipped beside the files)
+- **Attribution:** Copyright (c) Takeru Ohta, https://github.com/sile/pixcil
+- **Scope in app:** pixel art editor in *Alat → Pixel*, running offline in a WebView. `pixcil.js` is copied verbatim and `pixcil.wasm` is built from unmodified source at commit `aa18d98611e71d0b5e9c9d6040e70ada05f3bd16`:
+  `RUSTFLAGS="-C link-arg=--allow-undefined" cargo build --release --target wasm32-unknown-unknown`. `index.html` is written for this app.

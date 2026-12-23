@@ -59,17 +59,18 @@ import id.hpdealfinder.ui.icons.MhIcons
 import id.hpdealfinder.ui.motion.rememberTapHaptic
 
 enum class ToolTab(val label: String, val title: String) {
-    DEAL("Hitung", "Hitung diskon"), WHEEL("Roda", "Makan apa hari ini?"), SCRATCH("Gosok", "Gosok kejutan");
+    DEAL("Hitung", "Hitung diskon"), WHEEL("Roda", "Makan apa hari ini?"), SCRATCH("Gosok", "Gosok kejutan"), PIXEL("Pixel", "Gambar pixel");
 
     internal val icon: ImageVector
         get() = when (this) {
             DEAL -> ToolIcons.Percent
             WHEEL -> ToolIcons.Wheel
             SCRATCH -> ToolIcons.Scratch
+            PIXEL -> ToolIcons.Pencil
         }
 }
 
-/** Alat bantu berburu promo: hitung diskon, roda "makan apa", dan kartu gosok berisi promo acak. */
+/** Alat bantu berburu promo: hitung diskon, roda "makan apa", kartu gosok berisi promo acak, dan editor pixel. */
 @Composable
 fun ToolsScreen(
     promos: List<PromoItem>,
@@ -116,6 +117,8 @@ fun ToolsScreen(
                         ToolTab.DEAL -> DealCalculator(page)
                         ToolTab.WHEEL -> FoodWheelPage(promos, onOpenPromo, onFindFood, page)
                         ToolTab.SCRATCH -> ScratchPage(promos, onOpenPromo, page)
+                        // Tanpa verticalScroll: seluruh sentuhan milik kanvas gambar.
+                        ToolTab.PIXEL -> PixelEditorPage(Modifier.fillMaxSize().testTag("tools_page"))
                     }
                 }
             }

@@ -74,6 +74,7 @@ object ToolIcons {
     val Percent by lazy { icon("ToolPercent", "M19 5 5 19", "M7 4.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5Z", "M17 14.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5Z") }
     val Wheel by lazy { icon("ToolWheel", "M12 3.500a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z", "M12 3.500v18", "M4.200 8l15.600 9", "M19.800 8 4.200 17", "M10.300 1.500h3.400L12 4.500Z") }
     val Scratch by lazy { icon("ToolScratch", "M4 5h16a1.500 1.500 0 0 1 1.500 1.500v11A1.500 1.500 0 0 1 20 19H4a1.500 1.500 0 0 1-1.500-1.500v-11A1.500 1.500 0 0 1 4 5Z", "M6 14.500l3-5.500 1.500 5 3-5.500 1.500 5 3-4.500") }
+    val Pencil by lazy { icon("ToolPencil", "M4 20l1-4.500L16.500 4a2 2 0 0 1 2.800 0l.7.700a2 2 0 0 1 0 2.800L8.500 19Z", "M14 6.500l3.500 3.500") }
 }
 
 /** Kartu putih/gelap standar untuk isi Alat. */
