@@ -1,6 +1,7 @@
 package id.hpdealfinder.data.scraper
 
 import id.hpdealfinder.data.MallHuntConstants
+import id.hpdealfinder.data.PlainText
 import id.hpdealfinder.data.Places
 import id.hpdealfinder.data.PostJudge
 import id.hpdealfinder.data.search.PromoSearch
@@ -22,6 +23,7 @@ object NewsFeed {
     const val LABEL = "Berita"
     const val HOST = "news.google.com"
     private const val MAX_PER_FEED = 8
+    private const val MAX_TITLE_CHARS = 140
 
     /** Situs terjemahan otomatis menerbitkan puluhan judul per jam; satu media tidak boleh memenuhi daftarnya. */
     private const val MAX_PER_PUBLISHER = 2
@@ -56,7 +58,8 @@ object NewsFeed {
     /** Cerita di sekitar acaranya: jasa titip antre, izin, pencurian, pejabat meninjau. */
     private val SIDE_STORY = Regex(
         "(?<![a-z])(?:jasa|rela|izin|tolak|penolakan|curi|pencuri(?:an)?|copet|pelaku|dugaan|diduga|viral|covid|influenza|tabungan|lamaran|kelulusan|pemenang|" +
-            "diplomasi|royalti|pajak|suvenir|merchandise|sumbangkan|omc|tinjau|kenakan|antusias|demi|kerahkan)(?![a-z])"
+            "diplomasi|royalti|pajak|suvenir|merchandise|sumbangkan|omc|tinjau|kenakan|antusias|demi|kerahkan|personel|dilarang|larangan|(?:men)?jelang konser|" +
+            "(?:saat|selama) konser)(?![a-z])"
     )
 
     /** Layanan warga yang gratis (makan di masjid, bantuan untuk murid) adalah kabar kegiatan, bukan promo untuk dicari. */
@@ -91,7 +94,8 @@ object NewsFeed {
                 else -> RawThreadPost(
                     postId = "news_${(item.selectFirst("guid")?.text()?.ifBlank { null } ?: link).hashCode().toUInt()}",
                     author = publisher.take(40),
-                    text = title,
+                    // Keterangan foto di media sosial juga tercatat sebagai "judul".
+                    text = PlainText.excerpt(title, MAX_TITLE_CHARS),
                     postUrl = link,
                     publishedAtIso = MallHuntConstants.currentWibDateIso(publishedAt),
                     sourceMethod = "Berita",

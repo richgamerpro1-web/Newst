@@ -61,7 +61,7 @@ object ClaudeReferral {
         val links = links(rawText)
         if (links.isEmpty()) return item
         val title = item.namaEvent.trim()
-        val titleIsLink = title.startsWith("http", ignoreCase = true) || title.startsWith("claude.ai", ignoreCase = true)
+        val titleIsLink = title == PostJudge.NO_HEADLINE || title.startsWith("http", ignoreCase = true) || title.startsWith("claude.ai", ignoreCase = true)
         return item.copy(
             namaEvent = if (titleIsLink) "Referral Claude" else item.namaEvent,
             freeItem = "Kode ${codeOf(links.first())}",

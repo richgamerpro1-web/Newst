@@ -30,8 +30,21 @@ class AiNewsJudgeTest {
             "@temanku iya kak, aku juga pakai Gemini kok",
             "ChatGPT Prompt",
             "Comment “plane” for prompt ✅ made using the new AI video model, now available",
-            "I think you're using ChatGPT for everything lol"
+            "I think you're using ChatGPT for everything lol",
+            "Adanya itu aja Mas, cara ngoptimasi konten biar disebut AI. Jadi bukan jenis website, web apa pun bisa dioptimasi asal isinya lengkap dan jelas.",
+            "yeahhh edit stiker pakai chatgpt, promptnya dari otak sendiri haaha",
+            "Pasangan vintage nih, prompt below. Ada dua prompt ya, silakan dicoba 😊",
+            "Cobain game buatanku https://github.com/uji/game/releases/download/v0.7.1/game.apk, dibuat pakai Claude, kritik dan sarannya ditunggu"
         ).forEach { assertFalse(it, AiNewsJudge.isWorthReading(it)) }
+    }
+
+    @Test
+    fun evenVerifiedAccountsNeedSomethingAboutAi() {
+        listOf(
+            "Comment “plane” for prompt ✅ Made using the new AI video model, now available on their site, try it now",
+            "Culture shock di kantor baru:\n- Ditawari kopi tiap hari\n- Kerjaan diapresiasi\n- Jam kerja fleksibel\n- Makan siang disediakan\n- Boleh kerja dari rumah\n- Dapat akun AI juga"
+        ).forEach { assertFalse(it, AiNewsJudge.isWorthReading(it, isVerified = true)) }
+        assertTrue(AiNewsJudge.isWorthReading("GPT-6 and Claude Opus 5 are now generally available in the editor.", isVerified = true))
     }
 
     @Test

@@ -176,7 +176,7 @@ object Places {
     private val EXCEPT = Regex("(?<![a-z])(?:kecuali|tidak berlaku|tdk berlaku|(?:dengan )?pengecualian)(?![a-z])[^.;!?\\n]{0,160}", RegexOption.IGNORE_CASE)
 
     /** "Berlaku di Jawa, Bali & Lombok" berarti hampir di mana saja, bukan khusus Bali. */
-    private val REGION = Regex("(?<![a-z])jawa(?:\\s*(?:,|-|–|&|/|dan)?\\s*(?:bali|madura|sumatera|lombok)(?![a-z]))+", RegexOption.IGNORE_CASE)
+    private val REGION = Regex("(?<![a-z])jawa(?:\\s*(?:,|-|–|&|/|dan)?\\s*(?:bali|madura|sumatera|sumatra|lombok|batam|kalimantan|sulawesi)(?![a-z]))+", RegexOption.IGNORE_CASE)
 
     /** Nama mall dan kota, atau ([UNKNOWN_MALL], [NATIONWIDE]) bila tidak disebut. */
     fun mallAndCity(text: String): Pair<String, String> {

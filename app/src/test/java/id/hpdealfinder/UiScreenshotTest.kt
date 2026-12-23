@@ -392,6 +392,22 @@ class UiScreenshotTest {
     @Test fun feedLight() = shoot("feed-light", dark = false) { Feed() }
     @Test fun feedDark() = shoot("feed-dark", dark = true) { Feed() }
 
+    /** Hasil pencarian yang bukan persis yang diminta: catatannya harus terbaca di atas kartu. */
+    @Composable
+    private fun SearchResults() {
+        Box(Modifier.fillMaxWidth().height(620.dp)) {
+            RadarFeedList(
+                activeTab = AppTab.ALL, sortMode = SortMode.NEWEST, items = items, nowMillis = now, isSyncing = false,
+                topContentPadding = 16.dp, bottomContentPadding = 16.dp, onSyncClick = {}, onThreadsLoginClick = {},
+                onCardClick = {}, onToggleSave = {}, onUpdateStock = { _, _ -> }, onOpenSource = {}, searchQuery = "event besok",
+                searchNote = "Belum ada yang tanggalnya pas untuk besok. Yang di hari lain ada di bawah."
+            )
+        }
+    }
+
+    @Test fun searchNoteLight() = shoot("search-note-light", dark = false) { SearchResults() }
+    @Test fun searchNoteDark() = shoot("search-note-dark", dark = true) { SearchResults() }
+
     @Test fun emptyLight() = shoot("empty-light", dark = false) {
         Column(Modifier.height(560.dp)) {
             EmptyStateView(

@@ -49,6 +49,8 @@ class NewsFeedTest {
         assertEquals("Promo kopi - khusus member", NewsFeed.withoutPublisher("Promo kopi - khusus member", "Kabar Uji"))
         val byAddress = read(null, item("Promo kopi akhir tahun di gerai Jakarta", publisher = "https://www.contoh.co.id/", suffix = " - contoh.co.id")).single()
         assertEquals("contoh.co.id" to "Promo kopi akhir tahun di gerai Jakarta", byAddress.author to byAddress.text)
+        val caption = read(null, item("Promo kopi akhir tahun di gerai Jakarta. " + "Yuk ajak teman kalian mampir. ".repeat(10))).single().text
+        assertTrue("keterangan foto bukan judul: $caption", caption.length <= 141 && caption.startsWith("Promo kopi akhir tahun di gerai Jakarta") && caption.endsWith("…"))
     }
 
     @Test
@@ -78,7 +80,9 @@ class NewsFeedTest {
                 "Menonton Konser Itu Ternyata Urusan yang Serius",
                 "Konser Band Uji Dibatalkan, Penonton Minta Refund Tiket",
                 "Ramai Jasa Antre Tiket Konser Band Uji di Jakarta",
-                "Polisi Tangkap Pencuri Ponsel di Konser Akhir Tahun"
+                "Polisi Tangkap Pencuri Ponsel di Konser Akhir Tahun",
+                "Personel Band Uji Kembali ke Rumah Jelang Konser Jakarta",
+                "Deretan Barang yang Dilarang Saat Konser Band Uji di Jakarta"
             )
         )
         // Mencari bazar juga membaca kabar pameran atau festival di kota itu, asal memang di kota itu.

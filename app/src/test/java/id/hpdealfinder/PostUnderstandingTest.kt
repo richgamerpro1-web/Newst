@@ -24,7 +24,8 @@ class PostUnderstandingTest {
             "GIVEAWAY! Follow, like, dan tag 2 teman. Hadiah voucher belanja 100rb",
             "Bazaar kuliner akhir pekan ini di lantai 1, masuk gratis mulai jam 10.00",
             "Jangan lupa klaim voucher belanja, kode : SERBUHEMAT23",
-            "Yang kayak gini lagi promo di toko sebelah, buruan sebelum besok"
+            "Yang kayak gini lagi promo di toko sebelah, buruan sebelum besok",
+            "Voucher Tahun Baru jam 09.00 WIB, diskon 50% s/d 20rb. Klaim di s.shopee.co.id/abc123"
         )
         offers.forEach { assertTrue(it, PostJudge.isRealOffer(it, isOfficial = false)) }
 
@@ -38,6 +39,10 @@ class PostUnderstandingTest {
             "Katanya promo, ternyata zonk. Kapok aku",
             "Nyetok skincare pas promo itu hemat. Please infoin aku toko yang lagi banyak promo di Malang",
             "Butuh yg bisa diskonin hotel buat hari ini, dm ya",
+            "Voucher 600k ku jual 250k nih kak",
+            "Iy bner kak, sampai hari ini ga bisa dipakai padahal ada cashback 10k",
+            "Gak semua gate dibuka ya, sudah bagi bagi pintu masuk sesuai kategorinya",
+            "https://shp.ee/abc123 klik langsung ya, bisa dapat voucher sampai 40.000",
             "Singa agung kok malah dibikin kayak katalog warna toko cat yang lagi promo cuci gudang akhir tahun",
             "Jawabnya sambil senyum seolah sedang promo serial terbarunya di toko"
         )
@@ -95,16 +100,29 @@ class PostUnderstandingTest {
     fun titleSkipsGreetingsAndNeverCutsAWord() {
         assertEquals("Promo kopi 10rb di semua gerai", PostJudge.headline("Malam warga!\n✨✨\nPromo kopi 10rb di semua gerai\nBuruan"))
         assertEquals("CEK KODE PROMO TERBARU", PostJudge.headline("DORRR 💥\nCEK KODE PROMO TERBARU"))
+        assertEquals("Klaim voucher belanja di sini", PostJudge.headline("Klaim voucher belanja di sini https://shp.ee/abc123"))
         val long = PostJudge.headline("Diskon besar untuk semua pelanggan setia yang belanja minimal seratus ribu rupiah di gerai mana pun")
         assertTrue(long, long.length <= 75 && long.endsWith("...") && "Diskon besar untuk semua pelanggan setia yang belanja minimal seratus ribu rupiah".startsWith(long.removeSuffix("...")))
         assertTrue(long.removeSuffix("...").split(' ').last() in listOf("minimal", "seratus", "ribu"))
     }
 
     @Test
+    fun linksAreNotSentencesButNamesWithASlashAre() {
+        fun plain(text: String) = PlainText.withoutLinks(text).replace(Regex(" +"), " ").trim()
+        assertEquals("Klaim di sini ya", plain("Klaim di sini https://s.shopee.co.id/AbC12 ya"))
+        assertEquals("cek sekarang", plain("cek s.shopee.co.id/AbC12 sekarang"))
+        listOf("Diskon di Trip.com/Tiket.com/Traveloka", "Donat J.CO/Dunkin beli 1 gratis 1", "Diskon 20% min.belanja/struk 100rb", "Rp10.000/pcs", "akun@toko.id/promo")
+            .forEach { assertEquals(it, PlainText.withoutLinks(it)) }
+    }
+
+    @Test
     fun theBenefitLineNeverInventsAnything() {
         assertEquals("Potongan Harga hingga Cashback", PostJudge.headlineBenefit("Promo Alfamart 16-31 Desember: Potongan Harga hingga Cashback"))
         assertEquals("daftarnya tidak terpotong", "Diskon Buku, Tas hingga Alat Tulis", PostJudge.headlineBenefit("Toko Uji Buka Cabang Baru: Diskon Buku, Tas hingga Alat Tulis"))
+        assertEquals("Diskon 40 Persen", PostJudge.headlineBenefit("Promo Minimarket 23 Desember 2026 Diskon 40 Persen"))
+        assertNull("sudah terbaca di judulnya", PostJudge.headlineBenefit("Diskon 40 Persen di Minimarket Uji"))
         assertNull(PostJudge.headlineBenefit("Festival Uji Kembali Hadir di Bandung"))
+        assertEquals("alamat tautan bukan kalimat", "klik langsung, dapat voucher sampai 40.000", PostJudge.offerSentence("https://shp.ee/abc123 klik langsung, dapat voucher sampai 40.000"))
         assertNull("deretan tagar bukan kalimat", PostJudge.offerSentence("Lihat ini\n#promo #gratis #bandung"))
         assertEquals("Gratis 1 lusin donat J.CO tiap beli 2 lusin", PostJudge.offerSentence("Halo semua! Gratis 1 lusin donat J.CO tiap beli 2 lusin. Buruan"))
         assertEquals("Es krim ukuran besar diskon sampai 31 Des", PostJudge.offerSentence("PROMO NATAL GA ADA MIN? Ada dong!\nEs krim ukuran besar diskon sampai 31 Des"))
@@ -159,6 +177,7 @@ class PostUnderstandingTest {
         assertEquals(setOf("Bandung", "Surabaya"), Places.citiesIn("Ada di Bandung dan Tunjungan Plaza"))
         assertEquals("yang dikecualikan bukan tempatnya", Places.NATIONWIDE, Places.mallAndCity("Berlaku di semua gerai kecuali Ancol dan bandara").second)
         assertEquals("sepulau bukan satu kota", Places.NATIONWIDE, Places.mallAndCity("Berlaku di Jawa, Bali & Lombok").second)
+        assertEquals("daerah harga bukan tempatnya", Places.NATIONWIDE, Places.mallAndCity("Harga Pulau Jawa & Batam, wilayah lain bisa berbeda").second)
         assertEquals("asalnya bukan tempatnya", "Jakarta Selatan", Places.cityIn("Toko kue dari Bandung buka cabang di Tebet"))
         assertEquals("Jakarta Selatan", Places.cityIn("Christmas Market di Urban Forest Cipete"))
         assertEquals("Lamongan", Places.cityIn("Buka cabang baru di Lamongan"))

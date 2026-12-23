@@ -28,7 +28,11 @@ object PostJudge {
         "\\d+\\s*(?:cup|porsi|pcs|paket|tiket|tumbler|produk|kupon|voucher)[^.\\n]{0,20}(?:gratis|free)(?![a-z])|" +
             "(?<![a-z])(?:gratis|free)[^.\\n]{0,20}\\d+\\s*(?:cup|porsi|pcs|paket|tiket|tumbler|produk)"
     )
-    private val PRIZE = Regex("(?<![a-z])(?:hadiah|berhadiah|menangkan|dapatkan|dapetin|bagi[- ]?bagi|bagi2)(?![a-z])")
+    /** "Bagi-bagi pintu masuk sesuai kategori" membagi tugas atau tempat, tidak ada yang diberikan. */
+    private val PRIZE = Regex(
+        "(?<![a-z])(?:hadiah|berhadiah|menangkan|dapatkan|dapetin|bagi2|" +
+            "bagi[- ]?bagi(?! (?:pintu|gate|jalur|jatah|tugas|kelompok|tim|waktu|shift|zona|cerita|info|tips|ilmu|pengalaman)(?![a-z])))(?![a-z])"
+    )
     private val PERIOD = Regex(
         "(?<![a-z])(?:periode|berlaku|s/d|s\\.d|valid until|hari terakhir|hanya hari ini|khusus hari ini)(?![a-z])|" +
             "\\d{1,2}\\s*(?:-|–|—|s/d|sampai)\\s*\\d{1,2}\\s+$MONTH|(?<![a-z])(?:sampai|hingga|sampe|until|mulai)\\s+(?:tanggal\\s+|tgl\\.?\\s*)?\\d{1,2}\\s+$MONTH"
@@ -54,10 +58,14 @@ object PostJudge {
     private val PLACE = Regex("(?<![a-z])(?:mall|mal|plaza|square|city|outlet|gerai|cabang|store|toko|booth|resto|restoran|cafe|kafe|lantai|lt\\.?\\s*\\d)(?![a-z])")
 
     private val PRIVATE_SALE = Regex(
-        "(?<![a-z])(?:wts|wtb|wtt|dijual|kujual|aku jual|saya jual|jual (?:voucher|tiket|akun|kupon|rugi|murah)|jastip|titip|nitip|open po|" +
+        "(?<![a-z])(?:wts|wtb|wtt|dijual|ku ?jual|aku jual|saya jual|jual (?:voucher|tiket|akun|kupon|rugi|murah)|jastip|titip|nitip|open po|" +
             "ready\\s?stock|restock|cod|disewakan|di sewa|sewa|nego|for sale|slot kosong|akun private|preloved(?! (?:market|bazaa?r|fest))|second|bekas|jasdor|joki|" +
             "kosan|kost|slot (?:bazaar|bazar|tenant|\\d+ hari)|jaga stand)(?![a-z])"
     )
+    /** "Klik langsung ya, bisa dapat voucher" dengan tautan afiliasi: isinya cuma pancingan, promonya tidak disebut. */
+    private val AFFILIATE_LINK = Regex("(?<![a-z0-9])(?:shp\\.ee|s\\.shopee|shope\\.ee|tokopedia\\.link|vt\\.tokopedia|[cs]\\.lazada|lzd\\.co|invol\\.co|atid\\.me)")
+    private const val TEASER_LETTERS = 70
+
     /** Iklan rumah, tanah, dan kendaraan sering memakai kata "promo", tetapi bukan yang dicari pembaca Newst. */
     private val PROPERTY = Regex(
         "(?<![a-z])(?:kpr|kavling|perumahan|properti|property|cluster|shm|akad(?! nikah)|type \\d{2,3}(?:/\\d+)?|tipe \\d{2,3}/\\d+|luas (?:tanah|bangunan)|" +
@@ -99,7 +107,7 @@ object PostJudge {
     private val COMPLAINT = Regex(
         "(?<![a-z])(?:(?:ga|gak|nggak|tidak) (?:terima|jelas|sesuai)|jangan gitu|bohong|nipu|penipuan|ketipu|zonk|kapok|komplain|protes|ngeselin|php|katanya promo|(?:cuma|utk|untuk) marketing)(?![a-z])"
     )
-    private val REPLY_OPENING = Regex("^(?:@[a-z0-9._]+\\s+)?(?:kak|iya|iyaa+|oh|ohh|wah|betul|bener|sama|haha\\w*|wkwk\\w*|bisa|udah|belum|ga|gak|nggak|ini mah|oke|ok|dapat|pakai|beli lewat)(?![a-z])")
+    private val REPLY_OPENING = Regex("^(?:@[a-z0-9._]+\\s+)?(?:kak|iy+a*h?|oh|ohh|wah|betul|be?ne?r|sama|haha\\w*|wkwk\\w*|bisa|udah|belum|ga|gak|nggak|ini mah|oke|ok|dapat|pakai|beli lewat)(?![a-z])")
     /** "Festival Citylink" nama mall, bukan festival. */
     private const val FESTIVAL = "festival(?! cit[iy] ?link)|fest"
     private val EVENT_NOUN = Regex("(?<![a-z])(?:bazaa?r|$FESTIVAL|pameran|expo|grand opening|soft opening|pop[- ]?up|konser|workshop|exhibition|launching|opening)(?![a-z])")
@@ -148,6 +156,7 @@ object PostJudge {
         if (isOfficial) score += 2
 
         if (PRIVATE_SALE.containsMatchIn(t)) score -= 4
+        if (!hasWhen && AFFILIATE_LINK.containsMatchIn(t) && PlainText.withoutLinks(t).count(Char::isLetter) < TEASER_LETTERS) score -= 4
         if (PROPERTY.containsMatchIn(t)) score -= 7
         score -= when (RECRUITING.findAll(t).take(2).count()) { 0 -> 0; 1 -> 6; else -> 9 }
         if (SOCIAL_AID.containsMatchIn(t)) score -= 4
@@ -227,7 +236,7 @@ object PostJudge {
     fun namesDeal(text: String): Boolean = DEAL_WORD.containsMatchIn(PlainText.unstyle(text).lowercase(Locale.ROOT))
 
     /** Kalimat yang paling jelas menyebut keuntungannya, untuk ditampilkan di kartu. null bila tidak ada. */
-    fun offerSentence(text: String): String? = PlainText.unstyle(text).replace("?", "$ASKED?").split(SENTENCE_BREAK)
+    fun offerSentence(text: String): String? = PlainText.withoutLinks(PlainText.unstyle(text)).replace("?", "$ASKED?").split(SENTENCE_BREAK)
         .map { it.trim().trimStart('-', '*', ' ') }
         // Deretan tagar ("#promo #gratis #bandung") bukan kalimat.
         .filter { lettersIn(it) >= 6 }
@@ -265,24 +274,31 @@ object PostJudge {
      */
     fun headlineBenefit(headline: String): String? {
         val starts = CLAUSE_BREAK.findAll(headline).map { it.range.last + 1 }.toList()
-        return starts.filter { start -> clarity(headline.substring(start).split(CLAUSE_BREAK).first()) > 0 }
+        val start = starts.filter { start -> clarity(headline.substring(start).split(CLAUSE_BREAK).first()) > 0 }
             // Bagian sesudahnya ikut: "Diskon Buku, Tas hingga Alat Tulis" satu daftar yang sama.
             .maxByOrNull { start -> clarity(headline.substring(start).split(CLAUSE_BREAK).first()) }
-            ?.let { headline.substring(it).trim() }?.takeIf { lettersIn(it) >= 10 }
+            ?: PRICED_PART.find(headline)?.range?.first?.takeIf { it > 0 }
+        return start?.let { headline.substring(it).trim() }?.takeIf { lettersIn(it) >= 10 }
     }
+
+    /** "Promo Indomaret 23 Desember 2026 Diskon 40 Persen" → "Diskon 40 Persen". */
+    private val PRICED_PART = Regex("(?<!\\p{L})(?:diskon|potongan|cashback|hemat|mulai|cuma|hanya|serba)(?!\\p{L})[^.\\n]{0,28}?$AMOUNT", RegexOption.IGNORE_CASE)
 
     private val GREETING = Regex(
         "^\\P{L}*(?:selamat |good )?(?:pagi|siang|sore|malam|morning|afternoon|evening|night|halo+|hai+|hi+|hello|hey+|hola|assalam\\p{L}*|permisi|guys+|gaes+|gais+)(?![a-z])[^\\n]{0,28}$"
     )
     private const val HEADLINE_CHARS = 75
 
+    /** Judul bila postingannya cuma berisi tautan. */
+    const val NO_HEADLINE = "Info Promo Threads"
+
     /** Judul kartu: baris pertama yang ada isinya. Sapaan ("Malam warga!") dan baris berisi emoji atau tagar saja dilewati. */
     fun headline(text: String): String {
-        val lines = PlainText.unstyle(text).lines().map { it.trim() }.filter { it.isNotEmpty() }.take(5)
+        val lines = PlainText.withoutLinks(PlainText.unstyle(text)).lines().map { it.trim() }.filter { it.isNotEmpty() }.take(5)
         val meaningful = lines.filter { line -> isDealLine(line) || (lettersIn(line) >= 4 && !GREETING.containsMatchIn(line.lowercase(Locale.ROOT))) }
         // "DORRR 💥" lalu "CEK KODE PROMO": baris pertama yang sangat pendek mengalah pada baris yang menyebut promonya.
         val line = meaningful.firstOrNull()?.takeIf { lettersIn(it) >= 12 || isDealLine(it) }
-            ?: meaningful.firstOrNull(::isDealLine) ?: meaningful.firstOrNull() ?: lines.firstOrNull() ?: return "Info Promo Threads"
+            ?: meaningful.firstOrNull(::isDealLine) ?: meaningful.firstOrNull() ?: lines.firstOrNull() ?: return NO_HEADLINE
         // "Daftar promo hari ini:" baru berarti bersama baris berikutnya.
         val next = if (line.endsWith(':') && line.length < HEADLINE_CHARS / 2) lines.getOrNull(lines.indexOf(line) + 1) else null
         return shortenHeadline(if (next == null) line else "$line $next")

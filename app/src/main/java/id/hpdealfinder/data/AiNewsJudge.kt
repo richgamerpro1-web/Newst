@@ -22,20 +22,24 @@ object AiNewsJudge {
     )
     private val NAMED_VERSION = Regex("(?<![a-z])(?:gpt|claude|opus|sonnet|haiku|gemini|llama|deepseek|qwen|grok|sora|veo|kimi|mistral|codex)[- ]?(?:[a-z]+ )?v?\\d+(?:\\.\\d+)?")
     private val HOW_TO = words(
-        "cara(?:nya)?|tips?|trik|tutorial|langkah|panduan|guide|how to|step[- ]by[- ]step|prompt(?:nya)?|repo(?: github)?|" +
+        "cara(?:nya)?|tips?|trik|tutorial|langkah|panduan|guide|how to|step[- ]by[- ]step|repo(?: github)?|" +
             "\\d+\\+? (?:ai|tools?|prompts?|repo|cara|tips|skills?|hal|things|categories|biggest)|here(?:['’]s| are| is)|berikut|template"
     )
+    /** "Prompt below 😊" tanpa isi: prompt-nya ada di kolom komentar atau di gambar, tidak ikut terbaca. */
+    private val PROMPT = words("prompt(?:nya)?")
     private val NUMBERS = Regex("\\d+(?:[.,]\\d+)? ?(?:%|persen|juta|ribu|miliar|billion|million)|\\$ ?\\d|(?<![a-z])rp\\.? ?\\d")
     private val COST = words("gratis|free|diskon|promo|harga|deadline|beasiswa")
     private val LIST_LINE = Regex("(?m)^[ \\t]*(?:\\d{1,2}[.)]|[•*✅-])[ \\t]*\\S")
 
-    private val LAUGHTER = Regex("(?<![a-z])(?:lol|lmao|wkwk[a-z]*|haha[a-z]*|awok[a-z]*|hehe[a-z]*|tbh|tbf|bjir|anjir|anjay)(?![a-z])|😂|🤣|😭")
+    private val LAUGHTER = Regex("(?<![a-z])(?:lol|lmao|wkwk[a-z]*|ha+ha[a-z]*|awok[a-z]*|hehe[a-z]*|tbh|tbf|bjir|anjir|anjay)(?![a-z])|😂|🤣|😭")
     private val FIRST_PERSON = words("i|i['’](?:m|ve|ll)|my|me|mine|we|aku|gw|gue|gua|saya|ku|kita")
     private val SECOND_PERSON = words("you['’]re|yall|y['’]all|your|you|u|lo|lu|kamu")
     private val REPLY_OPENING = Regex(
-        "^(?:@[a-z0-9_.]+[\\s-]+)?(?:kak|tapi|tp|iya+|oh+|o+h+|wah|well|yes|yo|no|tbf|so|weew|woah|wow|maaf|kl|kalo|dua-duanya|betul|bener|udah|belum|" +
+        "^(?:@[a-z0-9_.]+[\\s-]+)?(?:kak|tapi|tp|iy+a*h?|oh+|o+h+|wah|well|yes|yea+h*|yep|yo|no|tbf|so|weew|woah|wow|maaf|kl|kalo|dua-duanya|betul|be?ne?r|udah|belum|" +
             "that['’]s|it['’]s|is it)(?![a-z])"
     )
+    /** "Adanya GEO aja Mas, ...": menjawab seseorang. */
+    private val TO_SOMEONE = Regex("^[^\\n]{0,60}(?<![a-z])(?:mas|mbak|kak|bang|om|bro)\\s*[,.!\\n]")
     /** "Comment “AI” for prompt", "ketik 'mau' nanti aku kirim": pancingan komentar, isinya tidak ada. */
     private val BAIT = Regex("(?<![a-z])(?:comment|komen|ketik|type|reply)\\s+[\"“”'‘’][^\"“”'‘’\\n]{1,30}[\"“”'‘’]")
     private val ENDS_ASKING = Regex("\\?[^\\p{L}\\p{N}]*$")
@@ -46,8 +50,8 @@ object AiNewsJudge {
     private const val ESSAY_CHARS = 220
 
     fun score(text: String, isVerified: Boolean = false): Int {
-        val t = PlainText.unstyle(text).lowercase(Locale.ROOT).replace(Regex("[ \\t]+"), " ").trim()
-        val isHowTo = HOW_TO.containsMatchIn(t)
+        val t = PlainText.withoutLinks(PlainText.unstyle(text)).lowercase(Locale.ROOT).replace(Regex("[ \\t]+"), " ").trim()
+        val isHowTo = HOW_TO.containsMatchIn(t) || (t.length >= BRIEF_CHARS && PROMPT.containsMatchIn(t))
         val firstPerson = FIRST_PERSON.findAll(t).count()
 
         var score = 0
@@ -63,8 +67,10 @@ object AiNewsJudge {
         if (t.length < SHORT_CHARS) score -= 1
         if (ENDS_ASKING.containsMatchIn(t) || ('?' in t && t.length < BRIEF_CHARS && !isHowTo)) score -= if (t.length < ESSAY_CHARS) 3 else 1
         if (!isHowTo && t.count { it == '?' } >= 2) score -= 1
-        if (REPLY_OPENING.containsMatchIn(t)) score -= 2
-        if (BAIT.containsMatchIn(t)) score -= 3
+        if (REPLY_OPENING.containsMatchIn(t) || TO_SOMEONE.containsMatchIn(t)) score -= 2
+        if (BAIT.containsMatchIn(t)) score -= 5
+        // Cerita kantor yang di ujungnya menyebut "dapat akun AI" bukan kabar AI.
+        if (!isHowTo && t.length >= LONG_CHARS && !MallHuntConstants.isAiTopicText(t.take(t.length * 3 / 5))) score -= 2
         if (firstPerson > 0) score -= if (firstPerson <= 2) 1 else 2
         if (LAUGHTER.containsMatchIn(t)) score -= 1
         if (!isHowTo && SECOND_PERSON.containsMatchIn(t)) score -= 1

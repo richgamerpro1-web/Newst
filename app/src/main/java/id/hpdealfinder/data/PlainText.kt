@@ -39,6 +39,15 @@ object PlainText {
         return if (end > limit / 2) text.take(end) + "…" else excerpt(text, limit)
     }
 
+    /** Tanpa "https://" hanya alamat berhuruf kecil: "J.CO/Dunkin" dan "Tiket.com/Traveloka" nama, bukan tautan. */
+    private val LINK = Regex(
+        "[\\[(<]\\s*[Hh]ttps?://\\S+\\s*[\\])>]|[Hh]ttps?://\\S+|(?<![\\p{L}\\p{N}@.])(?:[a-z0-9-]+\\.)+" +
+            "(?:com|co|id|ee|net|org|me|ly|link|app|io|gl|gle|shop|store|site|info|biz|xyz|to|be|gg|ai|dev|tv|cc|page|bio|sh|so|us|sg|my)/\\S*"
+    )
+
+    /** Alamat tautan bukan kalimat: "github.com/…/releases" bukan kabar rilis, dan "shp.ee/6rb" bukan harga. */
+    fun withoutLinks(text: String): String = LINK.replace(text, " ")
+
     private fun mayBeStyled(c: Char): Boolean = c == '\uD835' || c in '\uFF01'..'\uFF5E' || c in '\u24B6'..'\u24E9'
 
     private fun isStyled(codePoint: Int): Boolean =
