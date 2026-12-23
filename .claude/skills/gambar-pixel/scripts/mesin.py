@@ -381,6 +381,39 @@ def simulasi_rantai(jangkar, panjang, massa_angin=0.30, gravitasi=0.32, angin=-2
     return hasil
 
 
+def simulasi_sekali(jangkar, jumlah, panjang, gravitasi=1.0, seret=0.35, redam=0.92, sudut_awal=170.0, dorong=-0.6, sub=6):
+    """Rantai untuk gerak satu kali (turun, mendarat, melompat): jangkar(f) = posisi pundak di layar.
+
+    Hambatan udara bekerja dua arah, jadi kain terangkat saat badan turun lalu jatuh sendiri setelah berhenti.
+    dorong = gaya mendatar tetap (negatif = ke belakang) supaya kain tidak masuk ke badan.
+    """
+    n = len(panjang) + 1
+    a = math.radians(sudut_awal)
+    P = np.array([jangkar(0)] * n, float)
+    for i, l in enumerate(panjang):
+        P[i + 1] = P[i] + l * np.array([math.sin(a), math.cos(a)])
+    v0 = (np.array(jangkar(1)) - np.array(jangkar(0))) / sub
+    Q = P - v0
+    dt, hasil = 1.0 / sub, [P.copy()]
+    for step in range(1, (jumlah - 1) * sub + 1):
+        V = (P - Q) * (redam ** dt)
+        Q = P.copy()
+        F = -seret * V / dt
+        F += (dorong, gravitasi)
+        P = P + V + F * dt * dt
+        P[0] = jangkar(step * dt)
+        for _ in range(8):
+            for i, l in enumerate(panjang):
+                d = P[i + 1] - P[i]
+                kor = d * (1 - l / max(np.hypot(*d), 1e-6))
+                P[i + 1] -= kor if i == 0 else kor * 0.5
+                if i:
+                    P[i] += kor * 0.5
+        if step % sub == 0:
+            hasil.append(P.copy())
+    return hasil
+
+
 def halus(titik, n=40):
     """Kurva Catmull-Rom lewat titik-titik rantai."""
     P = np.asarray(titik, float)
@@ -456,6 +489,29 @@ def pose_telapak(sudut):
 def telapak(sudut, pal, bentuk=SEPATU):
     teks, poros = bentuk[pose_telapak(sudut)]
     return peta(teks, pal), poros
+
+
+def kaki(k, pinggul, pusat, tex, wb, wf, pal, sol, v=2.0, tulang=(6.2, 6.4), dasar=TANAH - 1, bentuk=SEPATU, pose=None):
+    """Satu kaki utuh (paha, betis, telapak) pada fase k. dasar = baris garis tepi terbawah.
+
+    Telapak yang menapak dikunci: solnya selalu tepat di atas baris dasar, jadi tidak menembus atau melayang.
+    pose = (x, y, sudut, menapak) menggantikan jejak jalan, untuk mendarat/jongkok/berdiri.
+    """
+    if pose is None:
+        x, y, a = jejak(k, v)
+        menapak = k % N <= 7
+    else:
+        x, y, a, menapak = pose
+    bmp, poros = telapak(a, sol, bentuk)
+    tx, ty = round(pusat + x - poros[0]), round(dasar + y - poros[1])
+    batas = dasar - bmp.shape[0]
+    ty = batas if menapak else min(ty, batas)
+    perg = (tx + poros[0], ty + poros[1])
+    lutut = ik(pinggul, perg, *tulang)
+    nb = len(tex)
+    t, r = lengkung([pinggul, lutut, perg], [0.5, nb / 2, nb - 0.1])
+    kk = pita(t, r, wb, wf, tex, pal, bulat0=True, ujung1=0.3)
+    return tempel(kk, bmp, tx, ty)
 
 
 def tempel_tepi(layar, lap, warna):
