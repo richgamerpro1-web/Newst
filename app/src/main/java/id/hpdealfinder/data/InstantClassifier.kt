@@ -2,38 +2,59 @@ package id.hpdealfinder.data
 
 import id.hpdealfinder.data.ai.LocalClassificationResult
 import id.hpdealfinder.data.scraper.NewsFeed
+import id.hpdealfinder.data.scraper.PromoCatalog
 import id.hpdealfinder.data.scraper.RawThreadPost
 import java.util.Locale
 
 /**
  * Penggolongan seketika di HP, sebelum (atau tanpa) AI cloud. Kata kunci menentukan jenisnya, [PostJudge] menentukan
- * apakah isinya memang penawaran. Obrolan yang kebetulan menyebut "promo" masuk Media Sosial, bukan Promo.
+ * apakah isinya memang penawaran, dan [AiNewsJudge] apakah kabar AI-nya layak dibaca. Obrolan yang kebetulan menyebut
+ * "promo" atau "ChatGPT" masuk Media Sosial.
  */
 object InstantClassifier {
-    private val EVENT = listOf("grand opening", "soft opening", "bazaar", "bazar", "pop up", "pop-up", "pameran", "exhibition", "festival")
-    private val PROMO = listOf(
-        "promo", "diskon", "discount", "voucher", "kupon", "cashback", "b1g1", "beli 1 gratis 1", "buy 1 get 1", "tebus murah", "flash sale"
-    )
+    /** "Promotor konser" dan "promosi jabatan" bukan promo. */
+    private val PROMO = Regex("promo(?!tor|si)|diskon|discount|voucher|kupon|cashback|b1g1|beli 1 gratis 1|buy 1 get 1|tebus murah|flash sale")
     private val PURE_FREE = listOf("rp 0", "rp0", "no min spend", "tanpa minimal", "hibah", "dihibahkan", "ambil aja", "kelebihan tiket")
     private val NEEDS_REVIEW = listOf("google maps", "gmap", "gmaps", "review", "ulasan", "follow", "repost", "story")
     private val STILL_ON = listOf("tersedia", "masih ada", "ready", "berlaku", "hari ini", "minggu ini")
 
-    /** Akun yang isinya memang pengumuman: pantauan pengguna, akun resmi terverifikasi, atau media. */
+    /** Akun yang isinya memang pengumuman: pantauan pengguna, akun resmi terverifikasi, katalog promo, atau media. */
     fun isOfficialVoice(post: RawThreadPost): Boolean =
-        post.sourceChannel == "CURATED" || post.sourceChannel == NewsFeed.CHANNEL || post.isAuthorVerified
+        post.sourceChannel == "CURATED" || post.sourceChannel == NewsFeed.CHANNEL || post.sourceChannel == PromoCatalog.CHANNEL || post.isAuthorVerified
+
+    /** Nilai [PostJudge.offerScore] menurut sumbernya. Judul berita pendek: kata promonya sendiri sudah satu petunjuk. */
+    fun offerScore(post: RawThreadPost): Int {
+        val isHeadline = post.sourceChannel == NewsFeed.CHANNEL && (PostJudge.namesDeal(post.text) || PostJudge.isCityEvent(post.text))
+        return PostJudge.offerScore(post.text, isOfficialVoice(post)) + if (isHeadline) 1 else 0
+    }
+
+    /** Kabar AI yang layak masuk tab AI. Berita dan akun pantauan sudah disaring sumbernya. */
+    fun isAiNews(post: RawThreadPost): Boolean = PostJudge.isAboutAi(post.text) && when (post.sourceChannel) {
+        // "Festival Film Surabaya, film AI pelajar jadi sorotan" tetap berita festival.
+        NewsFeed.CHANNEL -> !PostJudge.isMallEvent(post.text) || PostJudge.namesAiProduct(post.text)
+        "CURATED" -> true
+        else -> AiNewsJudge.isWorthReading(post.text, post.isAuthorVerified)
+    }
 
     /** [forcePromo]: pengguna sendiri yang memasukkan teksnya, jadi tidak pernah dianggap obrolan. */
     fun classify(post: RawThreadPost, forcePromo: Boolean = false): LocalClassificationResult {
-        val lower = post.text.lowercase(Locale.ROOT)
-        val isAi = post.sourceChannel == "AI_FEED" || PostJudge.isAboutAi(post.text)
-        val offer = PostJudge.offerScore(post.text, isOfficialVoice(post))
+        val isNews = post.sourceChannel == NewsFeed.CHANNEL
+        val isCatalog = post.sourceChannel == PromoCatalog.CHANNEL
+        // Syarat katalog sering menyebut hal lain: "tidak berlaku di toko yang sedang grand opening".
+        val text = if (isCatalog) PromoCatalog.subjectOf(post.text) else post.text
+        val lower = text.lowercase(Locale.ROOT)
+        val isAi = !isCatalog && (isAiNews(post) || (forcePromo && PostJudge.isAboutAi(text)))
+        val offer = offerScore(post)
 
-        val isGiveaway = PostJudge.isGiveaway(post.text)
-        val isMallEvent = EVENT.any { lower.contains(it) }
+        val isGiveaway = PostJudge.isGiveaway(text)
+        val isMallEvent = PostJudge.isMallEvent(text)
+        val isCityEvent = isNews && PostJudge.isCityEvent(text)
+        val isEvent = isMallEvent || isCityEvent || post.sourceMethod == PromoCatalog.EVENT
         val isFreebie = MallHuntConstants.FREE_SLANG_SYNONYMS.any { lower.contains(it) }
-        val isPromo = PROMO.any { lower.contains(it) }
-        val mentionsDeal = isGiveaway || isMallEvent || isFreebie || isPromo
-        val isOffer = forcePromo || (mentionsDeal && offer >= PostJudge.OFFER_THRESHOLD)
+        val isPromo = PROMO.containsMatchIn(lower)
+        val mentionsDeal = isGiveaway || isEvent || isFreebie || isPromo
+        // Berita acara kota sudah disaring NewsFeed, dan sering menyebut pemkot atau gubernur yang bukan soal politik.
+        val isOffer = forcePromo || isCatalog || isCityEvent || (mentionsDeal && offer >= PostJudge.OFFER_THRESHOLD)
 
         val caps = buildList {
             if (isAi) add("AI_TERDETEKSI")
@@ -52,7 +73,8 @@ object InstantClassifier {
             !isOffer -> "SOSIAL"
             isGiveaway -> "GIVEAWAY"
             isMallEvent -> "EVENT"
-            PostJudge.isTrulyFree(post.text) && !lower.contains("diskon") -> "FREEBIES"
+            PostJudge.isTrulyFree(text) && !lower.contains("diskon") -> "FREEBIES"
+            isEvent && !isPromo -> "EVENT"
             else -> "PROMO"
         }
 
@@ -87,20 +109,27 @@ object InstantClassifier {
 
     /**
      * Layak masuk feed? Halaman pencarian Threads mencampur balasan, obrolan, dan postingan negara lain. Milik akun
-     * pengguna, akun pantauan, dan berita selalu masuk; sisanya harus soal promo/event/AI, atau memang yang dicari.
+     * pengguna, akun pantauan, dan katalog selalu masuk; sisanya harus soal promo, acara, atau kabar AI.
      */
     fun belongsInFeed(post: RawThreadPost, result: LocalClassificationResult, matchesSearch: Boolean): Boolean = when {
+        post.sourceChannel == NewsFeed.CHANNEL -> result.isPromo || result.category == "AI"
         post.sourceChannel != "PUBLIC" && post.sourceChannel != "AI_FEED" -> true
         result.category == "AI" -> true
-        matchesSearch -> !PostJudge.isForeignScript(post.text)
+        !PostJudge.isForIndonesia(post.text) || !mentionsDeal(post.text) -> false
+        // Yang dicari pengguna cukup menyebut promonya, asal bukan sedang bertanya atau membalas orang.
+        matchesSearch -> result.isPromo || (offerScore(post) > 0 && !PostJudge.isAsking(post.text) && !PostJudge.isReply(post.text))
         // Yang meragukan tetap masuk sebagai Media Sosial (urutan bawah, bisa dinilai ulang AI); obrolan murni tidak.
-        else -> PostJudge.isForIndonesia(post.text) && mentionsDeal(post.text) &&
-            PostJudge.offerScore(post.text, isOfficialVoice(post)) >= PostJudge.OFFER_THRESHOLD - 1
+        else -> offerScore(post) >= PostJudge.OFFER_THRESHOLD - 1
     }
+
+    /** Obrolan yang masih pantas ditampilkan bila pencarian hampir tidak menemukan penawaran. */
+    fun isReadableChatter(post: RawThreadPost): Boolean =
+        !PostJudge.isAsking(post.text) && !PostJudge.isReply(post.text) &&
+            (PostJudge.isForIndonesia(post.text) || (PostJudge.isAboutAi(post.text) && !PostJudge.isForeignScript(post.text)))
 
     private fun mentionsDeal(text: String): Boolean {
         val lower = text.lowercase(Locale.ROOT)
-        return PROMO.any { lower.contains(it) } || PostJudge.isGiveaway(text) || EVENT.any { lower.contains(it) } ||
+        return PROMO.containsMatchIn(lower) || PostJudge.isGiveaway(text) || PostJudge.isMallEvent(text) ||
             MallHuntConstants.FREE_SLANG_SYNONYMS.any { lower.contains(it) }
     }
 }

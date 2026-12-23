@@ -129,8 +129,13 @@ class PostUnderstandingTest {
         assertTrue(belongs(offer))
         assertFalse(belongs(english))
         assertFalse(belongs(chatter))
-        assertTrue("yang dicari pengguna tetap tampil", belongs(chatter, searched = true))
-        // Akun pantauan, milik sendiri, dan berita selalu masuk.
-        listOf("CURATED", "PERSONAL_FEED", NewsFeed.CHANNEL).forEach { assertTrue(it, belongs(post("Halo semua, apa kabar hari ini?", channel = it))) }
+        assertFalse("orang yang bertanya bukan jawaban pencarian", belongs(chatter, searched = true))
+        val tip = post("Tiap hari Jumat dapat promo kopi di Point, tinggal scan aja di kasir")
+        assertFalse(belongs(tip))
+        assertTrue("yang dicari pengguna tetap tampil", belongs(tip, searched = true))
+        // Akun pantauan dan milik sendiri selalu masuk; berita hanya bila memang soal promo, acara, atau AI.
+        listOf("CURATED", "PERSONAL_FEED").forEach { assertTrue(it, belongs(post("Halo semua, apa kabar hari ini?", channel = it))) }
+        assertTrue(belongs(post("Promo Alfamart 16-31 Desember 2026: Potongan Harga hingga Cashback", channel = NewsFeed.CHANNEL)))
+        assertFalse(belongs(post("Pelayanan adminduk 100 persen gratis untuk warga kabupaten", channel = NewsFeed.CHANNEL)))
     }
 }

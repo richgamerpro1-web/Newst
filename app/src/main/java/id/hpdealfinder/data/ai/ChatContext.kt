@@ -7,6 +7,7 @@ import id.hpdealfinder.data.PromoDateParser
 import id.hpdealfinder.data.PromoPeriod
 import id.hpdealfinder.data.local.PromoItem
 import id.hpdealfinder.data.scraper.NewsFeed
+import id.hpdealfinder.data.scraper.PromoCatalog
 import id.hpdealfinder.data.search.PromoSearch
 import id.hpdealfinder.data.search.SearchQuery
 import java.util.Locale
@@ -31,7 +32,7 @@ object ChatContext {
         val items: List<PromoItem>,
         /** Tidak ada yang cocok dengan semua kata, jadi ini yang mendekati. */
         val isPartial: Boolean = false,
-        /** Postingan akun pribadi yang cocok tetapi tidak dikirim ke AI cloud. */
+        /** Berita dan postingan akun pribadi yang cocok tetapi tidak dikirim ke AI cloud. */
         val withheld: Int = 0
     )
 
@@ -141,7 +142,10 @@ object ChatContext {
 
     // ------------------------------------------------------------------ memilih postingan
 
-    /** Boleh dikirim ke AI cloud? Beranda, yang diikuti, dan profil bisa memuat akun terkunci; berita hanya untuk dibaca. */
+    /**
+     * Boleh dikirim ke AI cloud? Beranda, yang diikuti, dan profil bisa memuat akun terkunci; berita hanya untuk dibaca.
+     * Dari katalog promo hanya faktanya yang dikirim (judul, keuntungan, masa berlaku, tempat), bukan kutipan artikelnya.
+     */
     fun isShareable(item: PromoItem): Boolean =
         item.sourceChannel !in MallHuntConstants.PERSONAL_CHANNELS && item.sourceChannel != NewsFeed.CHANNEL
 
@@ -201,6 +205,8 @@ object ChatContext {
     private fun spreadAuthors(items: List<PromoItem>): List<PromoItem> {
         val seen = HashMap<String, Int>()
         val (first, rest) = items.partition { item ->
+            // Katalog memuat promo banyak toko; penulisnya saja yang selalu sama.
+            if (item.sourceChannel == PromoCatalog.CHANNEL) return@partition true
             val count = (seen[item.authorHandle] ?: 0) + 1
             seen[item.authorHandle] = count
             count <= MAX_PER_AUTHOR
@@ -300,7 +306,7 @@ object ChatContext {
         if (material.items.isEmpty()) append("(kosong: belum ada postingan yang cocok di aplikasi)\n")
         material.items.forEachIndexed { index, item -> append(describe(index + 1, item, nowMillis, excerptChars)) }
         if (material.withheld > 0) {
-            append("\nCatatan: ada ${material.withheld} postingan cocok dari akun Threads pengguna sendiri yang tidak disertakan di sini. ")
+            append("\nCatatan: ada ${material.withheld} hasil lain yang cocok (berita atau postingan dari akun Threads pengguna sendiri) yang tidak disertakan di sini. ")
             append("Sebutkan bahwa pengguna bisa melihatnya lewat kolom pencarian.\n")
         }
     }
@@ -321,7 +327,9 @@ object ChatContext {
             item.syaratKlaim.filterNot { it.startsWith("Buka ") }.take(3)
                 .takeIf { it.isNotEmpty() }?.let { append("   Syarat: ").append(PlainText.excerpt(it.joinToString("; "), 240)).append('\n') }
         }
-        append("   Isi: ").append(PlainText.excerpt(item.ringkasan.replace(Regex("\\s+"), " "), excerptChars)).append('\n')
+        if (item.sourceChannel != PromoCatalog.CHANNEL) {
+            append("   Isi: ").append(PlainText.excerpt(item.ringkasan.replace(Regex("\\s+"), " "), excerptChars)).append('\n')
+        }
         linkOf(item)?.let { append("   Tautan: ").append(it).append('\n') }
     }
 
@@ -410,8 +418,11 @@ object ChatContext {
     /** Angka dan kota di [point] yang tidak ada di postingan sumbernya. Kosong = cocok. */
     internal fun unsupported(point: String, item: PromoItem, material: Material, nowMillis: Long): Set<String> {
         val written = LINK.replace(point, " ")
-        // Satu pengumuman kadang dipecah jadi beberapa postingan beruntun oleh akun yang sama.
-        val sources = material.items.filter { it.authorHandle == item.authorHandle && abs(it.eventTimestampMillis - item.eventTimestampMillis) <= SAME_ANNOUNCEMENT_MS } + item
+        // Satu pengumuman kadang dipecah jadi beberapa postingan beruntun oleh akun yang sama. Artikel katalog selalu berdiri sendiri.
+        val sources = material.items.filter {
+            it.sourceChannel != PromoCatalog.CHANNEL && it.authorHandle == item.authorHandle &&
+                abs(it.eventTimestampMillis - item.eventTimestampMillis) <= SAME_ANNOUNCEMENT_MS
+        } + item
         val numbers = FactCheck.unknownNumbers(written, known = sources.flatMap { numbersOf(it, nowMillis) }.toSet())
         val sourceText = sources.joinToString("\n") { "${it.namaMall}\n${it.kotaLokasi}\n${textOf(it)}" }
         val knownCities = Places.citiesIn(sourceText)

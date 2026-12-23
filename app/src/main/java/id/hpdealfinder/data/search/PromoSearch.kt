@@ -40,7 +40,10 @@ data class SearchTerm(
     val isPlace: Boolean = false,
     /** "Sepatu atau tas" adalah satu hal yang dicari dengan dua pilihan. */
     val options: List<String> = listOf(typed)
-)
+) {
+    /** Bazar, konser, festival, dan sejenisnya. */
+    val isEvent: Boolean get() = !isPlace && options.any { it in PromoSearch.EVENT_WORDS }
+}
 
 /** Isi kotak cari yang sudah dipahami. */
 data class SearchQuery(
@@ -63,6 +66,16 @@ data class SearchQuery(
     val specificText: String get() = terms.joinToString(" ") { it.typed }
 
     val isAiTopic: Boolean get() = terms.any { MallHuntConstants.isAiTopicText(it.typed) }
+
+    /** Mencari acara ("bazaar jakarta"), bukan barang yang didiskon. */
+    val isEventTopic: Boolean get() = terms.any { it.isEvent } && terms.all { it.isEvent || it.isPlace }
+
+    /** Hanya menyebut tempat: "gratisan bandung". */
+    val isPlaceOnly: Boolean get() = terms.isNotEmpty() && terms.all { it.isPlace }
+
+    /** Barang atau acaranya saja, tanpa tempat. */
+    val subjectText: String get() = terms.filterNot { it.isPlace }.joinToString(" ") { it.typed }
+    val placeText: String get() = terms.filter { it.isPlace }.joinToString(" ") { it.typed }
 
     /** Satu kata kunci untuk tiap pilihan: "promo sepatu atau tas" → "promo sepatu", "promo tas". */
     val alternatives: List<String>
@@ -97,6 +110,7 @@ object PromoSearch {
     private const val WEAK = 1
     private const val LOOSE = 2
     private const val PARTIAL = 3
+    private const val FEW_EVENTS = 8
 
     // ------------------------------------------------------------------ memahami pertanyaan
 
@@ -177,7 +191,7 @@ object PromoSearch {
         val docs = items.map { it.id to Doc(it) }
 
         val exact = docs.mapNotNull { (id, doc) -> exactTier(doc, query)?.let { id to it } }.toMap()
-        if (exact.isNotEmpty()) return Hits(exact, isPartial = false)
+        if (exact.isNotEmpty()) return Hits(if (query.isEventTopic && exact.size < FEW_EVENTS) otherEvents(docs, query) + exact else exact, isPartial = false)
 
         // Kata terakhir mungkin belum selesai diketik, atau ada salah ketik satu huruf.
         val loose = docs.filter { (_, doc) -> matchesHandles(doc, query) && query.terms.isNotEmpty() && query.terms.all { matchesLoosely(doc, it) } }
@@ -185,11 +199,14 @@ object PromoSearch {
 
         // Yang mendekati: "kopi bandung" → promo kopi yang tidak menyebut kota (sepatu di Bandung tidak), dan
         // "gratisan bandung" → gratisan yang berlaku di mana saja.
+        // "bazaar jakarta" → festival atau pameran di Jakarta.
         val (places, subjects) = query.terms.partition { it.isPlace }
-        if (query.terms.size < 2 && (places.isEmpty() || query.deals.isEmpty())) return Hits(emptyMap(), isPartial = false)
+        val canBeClose = query.terms.size >= 2 || subjects.any { it.isEvent } || (places.isNotEmpty() && query.deals.isNotEmpty())
+        if (!canBeClose) return Hits(emptyMap(), isPartial = false)
         val wantedCities = places.map { term -> term.words.map { Places.mallAndCity(it).second }.filter { it != Places.NATIONWIDE }.distinct() }.filter { it.isNotEmpty() }
         val partial = docs.mapNotNull { (id, doc) ->
-            val missingSubjects = subjects.count { doc.level(it) == null }
+            val otherEvents = subjects.count { doc.level(it) == null && it.isEvent && doc.isEvent }
+            val missingSubjects = subjects.count { doc.level(it) == null } - otherEvents
             val missingPlaces = places.count { doc.level(it) == null }
             val offersDeal = doc.offersWhat(query)
             val isRelated = when {
@@ -198,9 +215,15 @@ object PromoSearch {
                 else -> missingPlaces < places.size
             }
             val wrongDeal = if (offersDeal) 0 else 1
-            if (!isRelated || wantedCities.any { cities -> cities.none(doc::mayBeIn) }) null else id to PARTIAL + missingSubjects * 4 + missingPlaces * 2 + wrongDeal
+            if (!isRelated || wantedCities.any { cities -> cities.none(doc::mayBeIn) }) null else id to PARTIAL + missingSubjects * 4 + missingPlaces * 2 + otherEvents + wrongDeal
         }.toMap()
         return Hits(partial, isPartial = partial.isNotEmpty())
+    }
+
+    /** Bazar di Jakarta sedang sedikit? Festival dan pameran di Jakarta ikut disebut, di bawah bazarnya. */
+    private fun otherEvents(docs: List<Pair<String, Doc>>, query: SearchQuery): Map<String, Int> {
+        val places = query.terms.filter { it.isPlace }
+        return docs.filter { (_, doc) -> doc.isEvent && matchesHandles(doc, query) && places.all { doc.level(it) != null } }.associate { it.first to PARTIAL }
     }
 
     /** Untuk konteks chatbot dan jawaban offline: yang paling cocok dulu, lalu yang terbaru. */
@@ -255,11 +278,11 @@ object PromoSearch {
     private class Doc(private val item: PromoItem) {
         val author: String = item.authorHandle.lowercase(Locale.ROOT)
         private val strongRaw = "${item.namaEvent} ${item.freeItem} ${item.namaMall} ${item.kotaLokasi}"
-        private val strong = " ${normalize(strongRaw)} ${normalize(author)} "
+        private val strong = " ${withoutMallName(normalize(strongRaw))} ${normalize(author)} "
         private val weakRaw by lazy {
             "${item.ringkasan} ${item.syaratKlaim.joinToString(" ")} ${item.tags.joinToString(" ")} ${item.authorReplyNote.orEmpty()}"
         }
-        private val weak by lazy { " ${normalize(weakRaw)} " }
+        private val weak by lazy { " ${withoutMallName(normalize(weakRaw))} " }
 
         /** Tagar dan nama akun menyambung banyak kata: #promokopi, @kopikenangan.id. */
         private val joined by lazy {
@@ -273,6 +296,11 @@ object PromoSearch {
             term.words.any { containsWord(weak, it) } -> WEAK
             else -> null
         }
+
+        val isEvent: Boolean by lazy { item.kategori == KategoriPromo.EVENT || EVENT_WORDS.any { containsWord(strong, it) } }
+
+        /** Festival Citylink di Bandung nama mall, jadi promonya bukan jawaban untuk "festival bandung". */
+        private fun withoutMallName(text: String): String = text.replace("festival citylink", "citylink").replace("festival citilink", "citylink")
 
         fun mayBeIn(city: String): Boolean = Places.matchesFilter(item.kotaLokasi, item.namaMall, city)
 
@@ -398,7 +426,7 @@ object PromoSearch {
         listOf("pondok indah mall", "pim"), listOf("gandaria city", "gancit"), listOf("mall of indonesia", "moi"),
         listOf("senayan city", "sency"), listOf("paris van java", "pvj"), listOf("mall kelapa gading", "mkg", "kelapa gading"),
         listOf("tunjungan plaza", "tunjungan"), listOf("trans studio mall", "tsm"), listOf("blok m", "blokm"),
-        listOf("gelora bung karno", "gbk"),
+        listOf("gelora bung karno", "gbk"), listOf("festival citylink", "citylink"),
         // AI
         listOf("ai", "artificial intelligence", "kecerdasan buatan"), listOf("chatgpt", "chat gpt", "gpt"), listOf("claude", "anthropic")
     )
@@ -472,6 +500,9 @@ object PromoSearch {
     private val KNOWN_PHRASES: Set<String> =
         (SAME.flatten() + NARROWER.keys + NARROWER.values.flatten() + DEAL_BY_WORD.keys + TIME_WORDS).filterTo(HashSet()) { ' ' in it }
     private val MAX_PHRASE_WORDS = KNOWN_PHRASES.maxOf { phrase -> phrase.count { it == ' ' } + 1 }
+
+    /** Semua sebutan acara; yang satu termasuk hasil "mendekati" untuk yang lain. */
+    internal val EVENT_WORDS: Set<String> = (sameWords("event") + NARROWER.getValue("event").flatMap(::sameWords)).toSet()
 
     private val INDEXED_WORDS: List<String> = (SAME.flatten() + NARROWER.values.flatten()).distinct().filter { it.length >= 3 }
 

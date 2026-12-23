@@ -61,7 +61,7 @@ object Places {
         Mall("Cihampelas Walk", "Bandung", "cihampelas walk", "ciwalk"),
         Mall("Summarecon Mall Bandung", "Bandung", "summarecon mall bandung"),
         Mall("Metro Indah Mall", "Bandung", "metro indah mall"),
-        Mall("Festival Citylink", "Bandung", "festival citylink"),
+        Mall("Festival Citylink", "Bandung", "festival citylink", "festival citilink"),
         Mall("Tunjungan Plaza", "Surabaya", "tunjungan plaza"),
         Mall("Pakuwon Mall Surabaya", "Surabaya", "pakuwon mall surabaya"),
         Mall("Galaxy Mall", "Surabaya", "galaxy mall"),
@@ -150,9 +150,15 @@ object Places {
         "store", "outlet", "toko", "booth", "lantai", "lt", "jangan", "lupa", "banyak", "masih", "sampai", "mulai"
     )
 
+    /** "Semua gerai kecuali Ancol dan bandara": yang dikecualikan justru bukan tempatnya. */
+    private val EXCEPT = Regex("(?<![a-z])(?:kecuali|tidak berlaku|tdk berlaku|(?:dengan )?pengecualian)(?![a-z])[^.;!?\\n]{0,160}", RegexOption.IGNORE_CASE)
+
+    /** "Berlaku di Jawa, Bali & Lombok" berarti hampir di mana saja, bukan khusus Bali. */
+    private val REGION = Regex("(?<![a-z])jawa(?:\\s*(?:,|-|–|&|/|dan)?\\s*(?:bali|madura|sumatera|lombok)(?![a-z]))+", RegexOption.IGNORE_CASE)
+
     /** Nama mall dan kota, atau ([UNKNOWN_MALL], [NATIONWIDE]) bila tidak disebut. */
     fun mallAndCity(text: String): Pair<String, String> {
-        val plain = PlainText.unstyle(text)
+        val plain = REGION.replace(EXCEPT.replace(PlainText.unstyle(text), " "), " ")
         val lower = plain.lowercase(Locale.ROOT)
         MALL_PATTERNS.firstOrNull { (_, pattern) -> pattern.containsMatchIn(lower) }?.let { (mall, _) -> return mall.name to mall.city }
         return (unknownMallIn(plain) ?: UNKNOWN_MALL) to (cityIn(plain) ?: NATIONWIDE)
@@ -166,10 +172,14 @@ object Places {
         return (direct + throughMall).toSet()
     }
 
+    private val ORIGIN = Regex("(?<![a-z])(?:dari|asal|khas) $")
+
     /** Kota yang disebut paling awal. null bila tidak ada, atau bila lebih dari dua kota (promo nasional). */
     fun cityIn(text: String): String? {
         val lower = PlainText.unstyle(text).lowercase(Locale.ROOT)
-        val found = CITY_PATTERNS.mapNotNull { city -> city.pattern.find(lower)?.let { it.range.first to city.name } }
+        val mentioned = CITY_PATTERNS.mapNotNull { city -> city.pattern.find(lower)?.let { it.range.first to city.name } }
+        // "Toko kue dari Bandung buka cabang di Tebet": asalnya bukan tempat promonya.
+        val found = mentioned.filterNot { (start, _) -> ORIGIN.containsMatchIn(lower.substring(maxOf(0, start - 8), start)) }.ifEmpty { mentioned }
         val areas = found.map { it.second.substringBefore(' ') }.distinct()
         if (areas.isEmpty() || areas.size > 2) return null
         // "Jakarta Selatan" dan "Jakarta" ada di tempat yang sama; ambil yang lebih khusus.

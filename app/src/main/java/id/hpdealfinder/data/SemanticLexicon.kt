@@ -259,12 +259,6 @@ object MallHuntConstants {
         }
     }
 
-    fun remainingFeedDays(eventTimestampMillis: Long, nowMillis: Long = System.currentTimeMillis()): Int {
-        val expiresAt = eventTimestampMillis + FEED_MAX_AGE_MILLIS
-        val diff = (expiresAt - nowMillis).coerceAtLeast(0L)
-        return ((diff + MILLIS_PER_DAY - 1) / MILLIS_PER_DAY).toInt().coerceIn(0, 7)
-    }
-
     fun remainingSavedDays(expiresAtMillis: Long?, nowMillis: Long = System.currentTimeMillis()): Int {
         if (expiresAtMillis == null) return 14
         val diff = (expiresAtMillis - nowMillis).coerceAtLeast(0L)

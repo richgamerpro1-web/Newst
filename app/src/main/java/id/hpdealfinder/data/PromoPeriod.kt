@@ -18,7 +18,7 @@ object PromoPeriod {
     private const val END =
         "(?:s/d|s\\.d\\.?|sd|sampai(?:\\s+dengan)?|hingga|until|till|berakhir|terakhir|deadline|" +
             "batas(?:\\s*(?:nya|waktu(?:nya)?|akhir(?:nya)?))?|ends?|tutup)"
-    private const val START = "(?:(?:di)?mulai(?:\\s+dari)?|sejak|start(?:s|ing|ed)?|from|per|dari)"
+    private const val START = "(?:(?:di)?mulai(?:\\s+(?:dari|pada))?|(?:di)?buka(?:\\s+pada)?|sejak|start(?:s|ing|ed)?|from|per|dari)"
     private const val DAY_NAME = "(?:senin|selasa|rabu|kamis|jum'?at|sabtu|minggu|ahad)"
     private const val NEAR = "hari\\s+ini|malam\\s+ini|nanti\\s+malam|today|tonight|besok|tomorrow"
     private const val THIS_PERIOD = "akhir\\s+pekan\\s+ini|weekend\\s+ini|(?:minggu|pekan)\\s+ini|bulan\\s+ini"

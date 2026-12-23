@@ -38,13 +38,14 @@ import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.PromoDateParser
 import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.local.PromoItem
-import id.hpdealfinder.data.scraper.NewsFeed
+import id.hpdealfinder.data.scraper.articleLabel
 import id.hpdealfinder.ui.glasmio.GlasmioGroupedSection
 import id.hpdealfinder.ui.glasmio.GlasmioSectionDivider
 import id.hpdealfinder.ui.glasmio.GlasmioTheme
 import id.hpdealfinder.ui.theme.LocalMallHuntColors
 import id.hpdealfinder.ui.discover.CategoryStyles
 import id.hpdealfinder.data.ClaudeReferral
+import id.hpdealfinder.data.FeedPicker
 import id.hpdealfinder.ui.discover.DealTicket
 import id.hpdealfinder.ui.discover.ReferralActions
 import id.hpdealfinder.ui.discover.deadlineLabel
@@ -62,7 +63,7 @@ internal fun PromoDetailBody(
 ) {
     val semantic = LocalMallHuntColors.current
     val glassColors = GlasmioTheme.colors
-    val isNews = item.sourceChannel == NewsFeed.CHANNEL
+    val isArticle = articleLabel(item.sourceChannel) != null
     val context = LocalContext.current
     val tapHaptic = rememberTapHaptic()
     Column(
@@ -116,7 +117,7 @@ internal fun PromoDetailBody(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             DealTemperatureBadge(item = item)
-            LikesBadge(likeCount = item.likeCount)
+            if (!isArticle) LikesBadge(likeCount = item.likeCount)
             ValidityBadge(item.validityStatus)
             if (!ClaudeReferral.isReferral(item)) EffortBadge(item.effortLevel)
             PillBadge(
@@ -161,7 +162,7 @@ internal fun PromoDetailBody(
             )
         }
 
-        if (item.ringkasan.isNotBlank()) {
+        if (item.ringkasan.isNotBlank() && !item.ringkasan.equals(item.namaEvent, ignoreCase = true)) {
             Text(
                 text = item.ringkasan,
                 style = MaterialTheme.typography.bodyLarge,
@@ -242,7 +243,7 @@ internal fun PromoDetailBody(
             GlasmioSectionDivider()
             DetailLine("Waktu Muncul", MallHuntConstants.formatExactAppearanceWib(item.eventTimestampMillis))
             GlasmioSectionDivider()
-            if (!isNews) {
+            if (!isArticle) {
                 DetailLine("Interaksi Threads", "${item.likeCount} like · ${item.replyCount} balasan · ${item.repostCount} repost")
                 GlasmioSectionDivider()
             }
@@ -269,8 +270,7 @@ internal fun PromoDetailBody(
                 val remDays = MallHuntConstants.remainingSavedDays(item.expiresAtMillis)
                 DetailLine("Masa Simpan", "Auto-hapus dalam $remDays hari (maks. 14 hari sejak disimpan)")
             } else {
-                val feedRem = MallHuntConstants.remainingFeedDays(item.eventTimestampMillis)
-                DetailLine("Kesegaran Feed", "Tampil di feed maksimal $feedRem hari lagi (batas 7 hari)")
+                DetailLine("Kesegaran Feed", "Tampil di feed maksimal ${FeedPicker.remainingDays(item)} hari lagi")
             }
         }
 
@@ -332,7 +332,7 @@ internal fun PromoDetailBody(
         val postLinks = item.sourceLinks.filter { it.url !in referralLinks }
         if (postLinks.isNotEmpty()) {
             Text(
-                text = if (isNews) "Baca berita aslinya" else "Buka Postingan Threads Asli (${postLinks.size})",
+                text = if (isArticle) "Baca artikel aslinya" else "Buka Postingan Threads Asli (${postLinks.size})",
                 style = MaterialTheme.typography.titleSmall,
                 color = glassColors.content
             )
@@ -342,8 +342,8 @@ internal fun PromoDetailBody(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        // Browser di dalam aplikasi hanya untuk Threads; berita dibuka di browser HP.
-                        if (!isNews) OutlinedButton(
+                        // Browser di dalam aplikasi hanya untuk Threads; artikel dibuka di browser HP.
+                        if (!isArticle) OutlinedButton(
                             onClick = { onOpenInAppThreads(src.url) },
                             shape = CircleShape,
                             modifier = Modifier
@@ -367,7 +367,7 @@ internal fun PromoDetailBody(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.size(6.dp))
-                            Text(text = if (isNews) src.title.ifBlank { "Buka di browser" } else "App Threads", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(text = if (isArticle) src.title.ifBlank { "Buka di browser" } else "App Threads", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -444,7 +444,7 @@ private fun capabilityLabel(code: String): String = when (code) {
     "GIVEAWAY_HADIAH" -> "Giveaway & Hadiah"
     "VOUCHER_CASHBACK" -> "Voucher & Cashback"
     "DISKON_TERSEMBUNYI" -> "Diskon & Promo Tersembunyi"
-    "EVENT_MALL_GRATIS" -> "Event Gratis di Mall"
+    "EVENT_MALL_GRATIS" -> "Event di Mall"
     "SAMPEL_PRODUK" -> "Sampel Produk"
     else -> code.replace('_', ' ')
 }

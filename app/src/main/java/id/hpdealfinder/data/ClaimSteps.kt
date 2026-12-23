@@ -34,14 +34,26 @@ object ClaimSteps {
         Regex("(?<![a-z])(?:tag|mention)(?![a-z])") to "tag teman"
     )
 
+    /** "Caranya:" lalu satu langkah per baris. */
+    private val LIST_HEADER = Regex(
+        "^\\P{L}*(?:syarat(?:nya)?(?: (?:&|dan) ketentuan(?:nya)?)?|s ?& ?k|snk|cara(?:nya)?(?: (?:klaim|ikut(?:an)?|dapat(?:in|kan)?|pakai|join|order))?(?:nya)?)\\s*:?\\P{L}*$"
+    )
+    private val LIST_ITEM = Regex("^(?:[-–•*·▪✅☑✔👉🔹🔸]\\uFE0F?|\\d{1,2}(?:[.)]|\\uFE0F?\\u20E3))\\s*(\\S.{6,${MAX_STEP_CHARS - 1}})$")
+    private const val MAX_STEP_CHARS = 150
+    private const val MAX_LISTED = 4
+
     const val SEE_SOURCE = "Buka tautan sumbernya untuk cek cara klaim lengkap"
 
     fun from(text: String): List<String> {
         val plain = PlainText.unstyle(text).replace(Regex("[ \\t]+"), " ")
         val lower = plain.lowercase(Locale.ROOT)
-        val steps = mutableListOf<String>()
+        val steps = listedIn(plain).toMutableList()
+        if (steps.isNotEmpty()) {
+            promoCode(plain)?.takeIf { code -> steps.none { code in it } }?.let { steps.add("Pakai kode $it") }
+            return steps
+        }
         MINIMUM.find(lower)?.let { match -> steps.add(plain.substring(match.range).trim(' ', '.', ',').replaceFirstChar(Char::uppercase)) }
-        CODE.findAll(plain).map { it.groupValues[1] }.firstOrNull { it.lowercase(Locale.ROOT) !in BRANDS }?.let { steps.add("Pakai kode $it") }
+        promoCode(plain)?.let { steps.add("Pakai kode $it") }
         PAYMENT.find(lower)?.let { match -> steps.add("Bayar pakai ${paymentName(match.groupValues[1])}") }
         val social = SOCIAL.filter { (pattern, _) -> pattern.containsMatchIn(lower) }.map { it.second }
         if (social.size >= 2) steps.add("${social.joinToString(", ").replaceFirstChar(Char::uppercase)} sesuai aturan di postingannya")
@@ -49,6 +61,17 @@ object ClaimSteps {
         if (SHOW.containsMatchIn(lower)) steps.add("Tunjukkan buktinya ke petugas atau kasir")
         if (EXCHANGE.containsMatchIn(lower)) steps.add("Tukarkan voucher atau poinnya sesuai ketentuan")
         return steps.ifEmpty { listOf(SEE_SOURCE) }
+    }
+
+    private fun promoCode(plain: String): String? = CODE.findAll(plain).map { it.groupValues[1] }.firstOrNull { it.lowercase(Locale.ROOT) !in BRANDS }
+
+    /** Langkah yang memang ditulis sebagai daftar oleh penulisnya; kosong bila tidak ada. */
+    private fun listedIn(plain: String): List<String> {
+        val lines = plain.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val header = lines.indexOfFirst { LIST_HEADER.matches(it.lowercase(Locale.ROOT)) }
+        if (header < 0) return emptyList()
+        return lines.drop(header + 1).map { LIST_ITEM.matchEntire(it)?.groupValues?.get(1)?.trim() }.takeWhile { it != null }.filterNotNull()
+            .take(MAX_LISTED).map { it.replaceFirstChar(Char::uppercase) }
     }
 
     private val PAYMENT_NAMES = mapOf(

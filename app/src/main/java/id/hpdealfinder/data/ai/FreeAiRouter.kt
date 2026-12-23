@@ -25,7 +25,9 @@ import id.hpdealfinder.data.SourceLink
 import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.local.PromoItem
 import id.hpdealfinder.data.scraper.NewsFeed
+import id.hpdealfinder.data.scraper.PromoCatalog
 import id.hpdealfinder.data.scraper.RawThreadPost
+import id.hpdealfinder.data.scraper.articleLabel
 import id.hpdealfinder.data.search.PromoSearch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +70,7 @@ internal const val MAX_BATCH = 6
 
 /** Cuplikan teks asli di kartu; layar detail menampilkannya utuh. */
 private const val MAX_EXCERPT_CHARS = 500
+private const val MAX_BENEFIT_CHARS = 110
 
 private const val OFFLINE_BADGE = "Dijawab oleh AI Offline v1.0"
 
@@ -281,9 +284,9 @@ class FreeAiRouter(
         emptyList()
     }
 
-    /** Beranda, yang diikuti, dan profil bisa memuat postingan akun terkunci; berita hanya boleh ditampilkan. */
+    /** Beranda, yang diikuti, dan profil bisa memuat postingan akun terkunci; kutipan berita dan katalog hanya boleh ditampilkan. */
     private fun isPrivate(post: RawThreadPost): Boolean =
-        post.sourceChannel in MallHuntConstants.PERSONAL_CHANNELS || post.sourceChannel == NewsFeed.CHANNEL
+        post.sourceChannel in MallHuntConstants.PERSONAL_CHANNELS || articleLabel(post.sourceChannel) != null
 
     /** Antrean penyedia yang boleh dipakai menurut aturan gratis (bawaan: AI-9 terkunci). */
     fun buildPriorityQueue(
@@ -608,7 +611,7 @@ class FreeAiRouter(
 
     /** Penawaran yang buktinya lengkap (angka, waktu, cara klaim) tidak diturunkan hanya karena AI ragu. */
     private fun looksCertain(raw: RawThreadPost): Boolean =
-        PostJudge.offerScore(raw.text, InstantClassifier.isOfficialVoice(raw)) >= PostJudge.OFFER_THRESHOLD * 2 + 1
+        InstantClassifier.offerScore(raw) >= PostJudge.OFFER_THRESHOLD * 2 + 1
 
     private fun periodText(startIso: String, endIso: String?): String = if (endIso != null) "$startIso s/d $endIso" else startIso
 
@@ -619,7 +622,8 @@ class FreeAiRouter(
         val now = clock()
         val postTimestamp = if (raw.takenAtMillis > 0L) raw.takenAtMillis.coerceAtMost(now) else now
         val (mallRaw, city) = Places.mallAndCity(raw.text)
-        val headline = PostJudge.headline(raw.text)
+        // Berita hanya berisi judul; dipotong pun sisanya harus ditulis lagi di bawahnya.
+        val headline = if (raw.sourceChannel == NewsFeed.CHANNEL) raw.text.trim() else PostJudge.headline(raw.text)
         val combinedText = "${raw.text}\n${raw.authorReplyNote.orEmpty()}"
         val lower = combinedText.lowercase(Locale.ROOT)
         val kategori = inferCategoryLocally(combinedText, local, raw)
@@ -632,7 +636,7 @@ class FreeAiRouter(
         val freeBenefit = when (kategori) {
             KategoriPromo.AI -> "AI Muncul ${MallHuntConstants.formatClockWib(postTimestamp)} WIB · ${extractAiHighlight(raw.text)}"
             KategoriPromo.SOSIAL -> "Media Sosial ($platformLabel) · ${MallHuntConstants.formatClockWib(postTimestamp)} WIB"
-            else -> extractFreeBenefitLocally(raw.text, local.bestCapability)
+            else -> extractBenefitLocally(raw, kategori)
         }
         val steps = if (kategori == KategoriPromo.AI || kategori == KategoriPromo.SOSIAL) {
             listOf("Buka postingan asli ($platformLabel) untuk membaca detail dan konteks lengkap")
@@ -666,13 +670,18 @@ class FreeAiRouter(
             MallHuntConstants.FREE_SLANG_SYNONYMS.forEach { syn ->
                 if (lower.contains(syn)) add(syn)
             }
-            local.detectedCapabilities.forEach { add(it.lowercase(Locale.ROOT).replace('_', ' ')) }
+            // Acara mall belum tentu gratis, jadi tidak ikut muncul saat orang mencari "gratis".
+            local.detectedCapabilities.forEach { add(if (it == "EVENT_MALL_GRATIS") "event mall" else it.lowercase(Locale.ROOT).replace('_', ' ')) }
         }.distinct().take(6).let { shown ->
             // Kata kunci dari teks lengkap, supaya isi yang terpotong di kartu tetap bisa dicari.
             (shown + PromoSearch.keywordsIn(raw.text)).distinct()
         }
 
-        val ringkasan = PlainText.excerpt(raw.text.replace(Regex("\\s+"), " ").trim(), MAX_EXCERPT_CHARS)
+        val ringkasan = if (raw.sourceChannel == PromoCatalog.CHANNEL) {
+            PlainText.excerpt(PromoCatalog.detailsOf(raw.text), MAX_EXCERPT_CHARS)
+        } else {
+            PlainText.excerpt(raw.text.replace(Regex("\\s+"), " ").trim(), MAX_EXCERPT_CHARS)
+        }
         val canonicalId = buildCanonicalItemId(raw)
         val dedupSig = buildDedupSignature(headline, freeBenefit, mall, raw.text)
         val section = computeCachedSection(
@@ -727,7 +736,8 @@ class FreeAiRouter(
         ).let { ClaudeReferral.tag(it, "${raw.text}\n${raw.authorReplyNote.orEmpty()}") }
     }
 
-    private fun inferCategoryLocally(text: String, local: LocalClassificationResult, raw: RawThreadPost): KategoriPromo {
+    private fun inferCategoryLocally(fullText: String, local: LocalClassificationResult, raw: RawThreadPost): KategoriPromo {
+        val text = if (raw.sourceChannel == PromoCatalog.CHANNEL) PromoCatalog.subjectOf(fullText) else fullText
         val lower = text.lowercase(Locale.ROOT)
         val defaultCode = local.category
         return when {
@@ -735,7 +745,7 @@ class FreeAiRouter(
             // Sudah dinilai cuma obrolan: kata "promo" atau "gratis" di dalamnya tidak mengubahnya jadi penawaran.
             !local.isPromo && defaultCode.equals("SOSIAL", ignoreCase = true) -> KategoriPromo.SOSIAL
             PostJudge.isGiveaway(text) -> KategoriPromo.GIVEAWAY
-            listOf("grand opening", "soft opening", "bazaar", "bazar", "pop up", "pop-up", "pameran", "exhibition", "festival").any { lower.contains(it) } -> KategoriPromo.EVENT
+            PostJudge.isMallEvent(text) || defaultCode == KategoriPromo.EVENT.code -> KategoriPromo.EVENT
             PostJudge.isTrulyFree(text) -> KategoriPromo.FREEBIES
             PostJudge.needsPurchase(text) ||
                 listOf("promo", "diskon", "discount", "voucher", "cashback", "ongkir").any { lower.contains(it) } -> KategoriPromo.PROMO
@@ -745,7 +755,7 @@ class FreeAiRouter(
     }
 
     private fun isAiPost(raw: RawThreadPost, local: LocalClassificationResult): Boolean =
-        local.category.equals("AI", ignoreCase = true) || raw.sourceChannel == "AI_FEED" || PostJudge.isAboutAi(raw.text)
+        local.category.equals("AI", ignoreCase = true) || (raw.sourceChannel != PromoCatalog.CHANNEL && InstantClassifier.isAiNews(raw))
 
     private fun detectSocialPlatformLabel(raw: RawThreadPost): String {
         val url = raw.postUrl.lowercase(Locale.ROOT)
@@ -787,7 +797,7 @@ class FreeAiRouter(
     private fun buildSources(raw: RawThreadPost): List<SourceLink> {
         val list = mutableListOf<SourceLink>()
         if (raw.postUrl.isNotBlank()) {
-            val platform = if (raw.sourceChannel == NewsFeed.CHANNEL) "Berita" else detectSocialPlatformLabel(raw)
+            val platform = articleLabel(raw.sourceChannel) ?: detectSocialPlatformLabel(raw)
             val label = if (raw.author.isNotBlank()) "$platform ${raw.author}" else "Sumber $platform"
             list.add(SourceLink(title = label, url = raw.postUrl))
         }
@@ -850,16 +860,17 @@ class FreeAiRouter(
         return if (isPromo) "PROMO" else "GRATISAN"
     }
 
-    private fun extractFreeBenefitLocally(text: String, capability: String): String {
-        PostJudge.offerSentence(text)?.let { return PlainText.excerpt(it, 110) }
-        return when (capability) {
-            "MAKANAN_MINUMAN_GRATIS" -> "Makanan / Minuman Gratis"
-            "GIVEAWAY_HADIAH" -> "Giveaway / Hadiah"
-            "VOUCHER_CASHBACK" -> "Voucher / Cashback"
-            "DISKON_TERSEMBUNYI" -> "Promo / Diskon Tersembunyi"
-            "EVENT_MALL_GRATIS" -> "Event Gratis di Mall"
-            "SAMPEL_PRODUK" -> "Sampel Produk Gratis"
-            else -> "Barang Gratis / Hibah"
+    /** Kalimat keuntungannya. Yang tidak tertulis tidak dikarang: kartu tidak pernah mengaku "gratis" tanpa dasar. */
+    private fun extractBenefitLocally(raw: RawThreadPost, kategori: KategoriPromo): String {
+        when (raw.sourceChannel) {
+            PromoCatalog.CHANNEL -> PromoCatalog.benefitOf(raw.text)
+            NewsFeed.CHANNEL -> PostJudge.headlineBenefit(raw.text)
+            else -> PostJudge.offerSentence(raw.text)
+        }?.let { return PlainText.excerpt(it, MAX_BENEFIT_CHARS) }
+        return when (kategori) {
+            KategoriPromo.EVENT -> "Cek jadwal dan tempatnya di sumber"
+            KategoriPromo.GIVEAWAY -> "Cek hadiah dan syaratnya di sumber"
+            else -> "Cek keuntungannya di sumber"
         }
     }
 

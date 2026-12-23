@@ -6,6 +6,7 @@ import id.hpdealfinder.data.PlainText
 import id.hpdealfinder.data.PromoDateParser
 import id.hpdealfinder.data.PromoPeriod
 import id.hpdealfinder.data.local.PromoItem
+import id.hpdealfinder.data.scraper.articleLabel
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
@@ -66,7 +67,7 @@ object OfflineDigest {
         val link = item.sourceLinks.firstOrNull { it.url.startsWith("https://") }?.url?.let { "\n${it.substringBefore('?')}" } ?: " · ${item.authorHandle}"
         return "• ${PlainText.excerpt(item.namaEvent, 80)}${about?.let { " — $it" }.orEmpty()}" +
             (if (place.isNotBlank()) " ($place)" else "") + until +
-            (if (withStats) " · diposting ${dateWib(item.eventTimestampMillis)} · ♥ ${item.likeCount}" else "") + link
+            (if (withStats) " · diposting ${dateWib(item.eventTimestampMillis)}" + (if (articleLabel(item.sourceChannel) == null) " · ♥ ${item.likeCount}" else "") else "") + link
     }
 
     /** Keterangan lengkap satu postingan, untuk "nomor 2 syaratnya apa?". */

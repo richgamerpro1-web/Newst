@@ -24,7 +24,7 @@ class FreshSourcesTest {
     @Test
     fun searchOpensTheSpecificWordsTheBrandAndTheNews() {
         val plan = SourcePlan.forKeyword(PromoSearch.parse("ada promo mcd terbaru gak?"), SyncDepth.FULL)
-        assertEquals(listOf("promo mcd", "mcd", "mcd hari ini"), plan.searches)
+        assertEquals(listOf("promo mcd", "mcd", "diskon mcd"), plan.searches)
         assertEquals(listOf("mcdonaldsid"), plan.handles)
         assertTrue(plan.news.single().startsWith("mcd "))
 

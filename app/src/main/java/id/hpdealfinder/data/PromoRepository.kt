@@ -4,7 +4,6 @@ import id.hpdealfinder.data.ai.AiProviderId
 import id.hpdealfinder.data.ai.ClassifiedPost
 import id.hpdealfinder.data.ai.FreeAiConfig
 import id.hpdealfinder.data.ai.FreeAiRouter
-import id.hpdealfinder.data.ai.LocalClassificationResult
 import id.hpdealfinder.data.ai.LocalModelOption
 import id.hpdealfinder.data.ai.LocalModelStatus
 import id.hpdealfinder.data.ai.LocalTransformersEngine
@@ -16,6 +15,7 @@ import id.hpdealfinder.data.local.UserPrefs
 import id.hpdealfinder.data.local.UserPrefsRepository
 import id.hpdealfinder.data.local.toDomain
 import id.hpdealfinder.data.local.toEntity
+import id.hpdealfinder.data.scraper.PromoCatalog
 import id.hpdealfinder.data.scraper.RawThreadPost
 import id.hpdealfinder.data.scraper.SocialPostClock
 import id.hpdealfinder.data.scraper.SyncDepth
@@ -69,8 +69,12 @@ class PromoRepository(
     suspend fun removeThreadsAccount(accountId: String) = prefs.removeAccount(accountId)
 
     fun observeActiveFeed(): Flow<List<PromoItem>> {
-        val cutoff = System.currentTimeMillis() - MallHuntConstants.FEED_MAX_AGE_MILLIS
-        return dao.observeActiveFeed(cutoff).map { list -> list.map { it.toDomain() } }
+        val now = System.currentTimeMillis()
+        return dao.observeActiveFeed(
+            feedCutoffMillis = now - MallHuntConstants.FEED_MAX_AGE_MILLIS,
+            validCutoffMillis = now - FeedPicker.VALID_MAX_AGE_MILLIS,
+            todayIso = MallHuntConstants.currentWibDateIso(now)
+        ).map { list -> list.map { it.toDomain() } }
     }
 
     fun observeSavedPromos(): Flow<List<PromoItem>> {
@@ -80,8 +84,11 @@ class PromoRepository(
 
     suspend fun purgeExpiredRecords(): Int {
         val now = System.currentTimeMillis()
-        val feedCutoff = now - MallHuntConstants.FEED_MAX_AGE_MILLIS
-        dao.expireOldFeedItems(feedCutoff)
+        dao.expireOldFeedItems(
+            feedCutoffMillis = now - MallHuntConstants.FEED_MAX_AGE_MILLIS,
+            validCutoffMillis = now - FeedPicker.VALID_MAX_AGE_MILLIS,
+            todayIso = MallHuntConstants.currentWibDateIso(now)
+        )
         dao.expireOldChatter(now - CHATTER_MAX_AGE_MS)
         val purgedSaved = dao.deleteExpiredSavedItems(now)
         dao.deleteOrphanItems()
@@ -113,7 +120,7 @@ class PromoRepository(
         val scraperConfig = snap.toScraperConfig()
         val query = searchKeyword?.let(PromoSearch::parse)?.takeUnless { it.isEmpty }
 
-        onProgress(if (query != null) "Mencari \"${query.raw}\" di Threads dan berita..." else "Mengambil postingan terbaru...")
+        onProgress(if (query != null) "Mencari \"${query.raw}\" di Threads, katalog promo, dan berita..." else "Mengambil yang terbaru...")
         // Bisa diputus: pencarian baru tidak menunggu sinkronisasi sebelumnya selesai.
         val scraped = runInterruptible(Dispatchers.IO) {
             scraper.fetchPublicPosts(scraperConfig, scraper.planSync(scraperConfig, query, focus, depth), query)
@@ -150,38 +157,25 @@ class PromoRepository(
         )
     }
 
-    /** Postingan yang sudah digolongkan di HP dan siap tampil. */
-    private class Candidate(val post: RawThreadPost, val local: LocalClassificationResult, val item: PromoItem)
-
-    /** Buang yang basi, asing, atau di luar topik; urutkan dari yang paling dicari lalu paling baru. */
-    private fun selectCandidates(posts: List<RawThreadPost>, query: SearchQuery?, nowMillis: Long): List<Candidate> {
-        val cutoff = nowMillis - MallHuntConstants.FEED_MAX_AGE_MILLIS
-        val all = posts
+    private fun selectCandidates(posts: List<RawThreadPost>, query: SearchQuery?, nowMillis: Long): List<FeedCandidate> {
+        val cutoff = nowMillis - FeedPicker.VALID_MAX_AGE_MILLIS
+        val classified = posts
             .filter { it.text.isNotBlank() && (it.takenAtMillis <= 0L || it.takenAtMillis >= cutoff) }
             .map { post ->
                 val local = InstantClassifier.classify(post)
-                Candidate(post, local, freeAiRouter.extractOfflineInstant(post, local))
+                FeedCandidate(post, local, freeAiRouter.extractOfflineInstant(post, local))
             }
-        val tiers = query?.let { PromoSearch.find(all.map(Candidate::item), it).tiers }.orEmpty()
-        return all
-            .filter { InstantClassifier.belongsInFeed(it.post, it.local, matchesSearch = it.item.id in tiers) }
-            .sortedWith(
-                compareBy<Candidate> { if (query == null) 0 else tiers[it.item.id] ?: Int.MAX_VALUE }
-                    .thenByDescending { it.item.eventTimestampMillis }
-                    .thenByDescending { it.post.likeCount + it.post.replyCount * 3 }
-            )
-            .distinctBy { it.item.id }
-            .distinctBy { it.item.dedupSignature.ifBlank { it.item.id } }
+        return FeedPicker.pick(classified, query, nowMillis)
     }
 
     /** Model Transformers.js di HP, hanya bila pengguna sudah memuatnya. */
-    private suspend fun refineWithLocalModel(candidates: List<Candidate>, option: LocalModelOption): List<Candidate> {
+    private suspend fun refineWithLocalModel(candidates: List<FeedCandidate>, option: LocalModelOption): List<FeedCandidate> {
         if (localTransformers.modelStatus.value !is LocalModelStatus.Ready) return candidates
         return candidates.mapIndexed { index, candidate ->
             // Obrolan yang sudah disaring tidak dinilai ulang: model lokal hanya mengenali topik, bukan niat penulisnya.
-            if (index >= MAX_LOCAL_MODEL_POSTS || !candidate.local.isPromo) return@mapIndexed candidate
+            if (index >= MAX_LOCAL_MODEL_POSTS || !candidate.local.isPromo || candidate.post.sourceChannel == PromoCatalog.CHANNEL) return@mapIndexed candidate
             val local = localTransformers.classifyPost(candidate.post.text, option).getOrNull() ?: return@mapIndexed candidate
-            Candidate(candidate.post, local, freeAiRouter.extractOfflineInstant(candidate.post, local))
+            FeedCandidate(candidate.post, local, freeAiRouter.extractOfflineInstant(candidate.post, local))
         }
     }
 
@@ -193,7 +187,7 @@ class PromoRepository(
      * berita AI. Berhenti begitu tidak ada penyedia gratis yang siap; sisanya menyusul di sinkronisasi berikutnya.
      */
     private suspend fun enrichWithCloudAi(
-        candidates: List<Candidate>,
+        candidates: List<FeedCandidate>,
         config: FreeAiConfig,
         depth: SyncDepth,
         isSearch: Boolean,
@@ -375,8 +369,7 @@ class PromoRepository(
 
     suspend fun deleteSaved(id: String) {
         val existing = dao.getById(id) ?: return
-        val cutoff = System.currentTimeMillis() - MallHuntConstants.FEED_MAX_AGE_MILLIS
-        if (existing.isInFeed && existing.eventTimestampMillis >= cutoff) {
+        if (existing.isInFeed && FeedPicker.isCurrent(existing.toDomain(), System.currentTimeMillis())) {
             dao.updateSavedState(
                 id = id,
                 isSaved = false,

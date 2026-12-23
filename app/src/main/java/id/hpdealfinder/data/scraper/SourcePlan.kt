@@ -2,6 +2,7 @@ package id.hpdealfinder.data.scraper
 
 import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.SyncFocus
+import id.hpdealfinder.data.search.DealKind
 import id.hpdealfinder.data.search.PromoSearch
 import id.hpdealfinder.data.search.SearchQuery
 import java.util.Calendar
@@ -21,7 +22,8 @@ enum class SyncDepth {
  *
  * Pencarian publik Threads tidak punya urutan "terbaru", jadi yang menentukan kesegaran adalah kata yang dicari.
  * Diukur 22 Desember 2026: kata tunggal ("giveaway", "voucher", "kfc") hampir seluruhnya berisi postingan berumur
- * beberapa hari, sedangkan "promo kopi" atau "promo mall" kebanyakan berisi postingan berbulan-bulan lalu.
+ * beberapa hari, sedangkan "promo kopi" atau "promo mall" kebanyakan berisi postingan berbulan-bulan lalu. Untuk barang
+ * dan kota, "promo X" dan "diskon X" paling banyak menemukan penawaran baru; "X hari ini" hampir selalu kosong.
  */
 data class SourcePlan(
     val searches: List<String>,
@@ -29,7 +31,9 @@ data class SourcePlan(
     val news: List<String>,
     val depth: SyncDepth = SyncDepth.FULL,
     /** Halaman akun pengguna sendiri; hanya dibuka bila sedang masuk Threads. */
-    val personalPages: List<String> = emptyList()
+    val personalPages: List<String> = emptyList(),
+    /** Alamat umpan katalog promo; semuanya promo Indonesia yang baru terbit. */
+    val catalogs: List<String> = emptyList()
 ) {
     companion object {
         private const val FULL_TOPICS = 7
@@ -50,6 +54,8 @@ data class SourcePlan(
         private const val DEAL_NEWS = "promo (alfamart OR indomaret OR mall OR kopi OR restoran) when:2d"
         private const val AI_NEWS = "(ChatGPT OR Gemini OR Claude OR \"kecerdasan buatan\") when:1d"
         private const val FOOD_NEWS = "promo (kopi OR restoran OR makanan OR kuliner) when:3d"
+        private const val ANY_EVENT = "(event OR acara OR festival OR bazar OR konser OR pameran)"
+        private val FOOD_CATALOGS = listOf("restoran", "kopi")
 
         /** Sinkron biasa. [round] naik satu tiap sinkron supaya topik dan akun bergiliran tanpa ada yang terlewat. */
         fun general(focus: SyncFocus?, depth: SyncDepth, handles: List<String>, round: Long, nowMillis: Long): SourcePlan {
@@ -68,18 +74,20 @@ data class SourcePlan(
                     searches = (general + SyncFocus.entries.flatMap { rotate(it.queries, round, 1) }).distinct(),
                     handles = rotate(handles, round, FULL_HANDLES),
                     news = listOf(DEAL_NEWS, AI_NEWS),
-                    personalPages = PERSONAL_PAGES
+                    personalPages = PERSONAL_PAGES,
+                    catalogs = listOf(PromoCatalog.latest(), PromoCatalog.latest(page = 2))
                 )
                 SyncFocus.FOOD -> SourcePlan(
                     searches = (focus.queries + rotate(deals, round, 2)).distinct(),
                     handles = rotate(handles, round, FULL_HANDLES),
-                    news = listOf(FOOD_NEWS)
+                    news = listOf(FOOD_NEWS),
+                    catalogs = FOOD_CATALOGS.map(PromoCatalog::search)
                 )
                 SyncFocus.CLAUDE_REFERRAL -> SourcePlan(focus.queries, handles = emptyList(), news = emptyList())
             }
         }
 
-        /** Mencari sesuatu: kata pengguna, kata khususnya saja, lalu variasi yang lebih segar. */
+        /** Mencari sesuatu: kata pengguna, kata khususnya saja, lalu variasi yang paling banyak menemukan penawaran baru. */
         fun forKeyword(query: SearchQuery, depth: SyncDepth): SourcePlan {
             val options = query.alternatives
             if (options.size > 1) {
@@ -90,35 +98,60 @@ data class SourcePlan(
                     searches = plans.flatMap { it.searches.take(perPlan) }.distinct(),
                     handles = (plans.flatMap { it.handles } + OfficialAccounts.matching(query)).distinct(),
                     news = plans.flatMap { it.news }.distinct().take(MAX_ALTERNATIVES),
-                    depth = depth
+                    depth = depth,
+                    catalogs = plans.flatMap { it.catalogs }.distinct()
                 )
             }
-            val specific = query.specificText
-            val typed = query.keywords.take(80)
-            val searches = buildList {
-                if (typed.isNotEmpty()) add(typed)
-                if (specific.isNotEmpty()) {
-                    add(specific)
-                    if (!query.isAiTopic) {
-                        add("promo $specific")
-                        add("$specific hari ini")
-                    }
-                } else if (typed.isNotEmpty() && query.deals.isNotEmpty()) {
-                    // "promo", "diskon", "gratis" saja: tambah kata yang isinya memang selalu baru.
-                    addAll(listOf("promo hari ini", "giveaway", "voucher"))
-                }
-            }.map { it.lowercase(Locale.ROOT) }.distinct()
-            val news = when {
-                specific.isEmpty() -> if (typed.isEmpty()) emptyList() else listOf(DEAL_NEWS)
-                query.isAiTopic -> listOf("$specific when:3d")
-                else -> listOf("$specific (promo OR diskon OR gratis) when:7d")
-            }
             val accounts = OfficialAccounts.matching(query)
+            val searches = searchesFor(query)
             return if (depth == SyncDepth.LIGHT) {
                 SourcePlan(searches.take(1), accounts.take(1), news = emptyList(), depth = depth)
             } else {
-                SourcePlan(searches.take(MAX_KEYWORD_SEARCHES), accounts, news)
+                SourcePlan(searches.take(MAX_KEYWORD_SEARCHES), accounts, newsFor(query), catalogs = catalogsFor(query))
             }
+        }
+
+        private fun searchesFor(query: SearchQuery): List<String> {
+            val typed = query.keywords.take(80)
+            val specific = query.specificText
+            val subject = query.subjectText
+            val place = query.placeText
+            val more = when {
+                // "promo", "diskon", "gratis" saja: tambah kata yang isinya memang selalu baru.
+                specific.isEmpty() -> if (query.deals.isEmpty()) emptyList() else listOf("promo hari ini", "giveaway", "voucher")
+                query.isAiTopic -> listOf(specific)
+                query.isEventTopic -> listOf(specific) + if (place.isEmpty()) emptyList() else listOf("event $place", "weekend $place")
+                query.isPlaceOnly -> listOf("promo $place", "diskon $place", "event $place")
+                place.isNotEmpty() -> listOf(specific, "promo $subject", "promo $place")
+                else -> listOf(specific, "promo $specific", "diskon $specific")
+            }
+            return (listOf(typed) + more).filter { it.isNotEmpty() }.map { it.lowercase(Locale.ROOT) }.distinct()
+        }
+
+        private fun newsFor(query: SearchQuery): List<String> {
+            val specific = query.specificText
+            val place = query.placeText
+            return when {
+                specific.isEmpty() -> if (query.deals.isEmpty()) emptyList() else listOf(DEAL_NEWS)
+                query.isAiTopic -> listOf("$specific when:3d")
+                query.isEventTopic -> listOf("$specific when:7d") + if (place.isEmpty()) emptyList() else listOf("$ANY_EVENT $place when:7d")
+                query.isPlaceOnly -> listOf("(promo OR diskon OR gratis OR event OR bazar) $place when:7d")
+                else -> listOf("$specific (promo OR diskon OR gratis) when:7d")
+            }
+        }
+
+        /** Katalog jarang menulis nama kota, jadi "kopi bandung" cukup dicari sebagai "kopi"; kotanya disaring di HP. */
+        private fun catalogsFor(query: SearchQuery): List<String> {
+            val words = when {
+                query.isAiTopic || query.isEmpty || (query.terms.isEmpty() && query.deals.isEmpty()) -> return emptyList()
+                // Bazar di kota itu mungkin sedang tidak ada; acara lainnya tetap berguna.
+                query.isEventTopic -> return listOf(query.specificText, "event ${query.placeText}".trim()).distinct().map(PromoCatalog::search)
+                query.isPlaceOnly -> query.specificText
+                query.terms.isNotEmpty() -> query.subjectText
+                query.deals.all { it == DealKind.ANY || it == DealKind.DISCOUNT } -> return listOf(PromoCatalog.latest(), PromoCatalog.latest(page = 2))
+                else -> query.keywords
+            }
+            return listOf(PromoCatalog.search(words))
         }
 
         /** [count] butir berurutan mulai dari giliran ke-[round]; giliran berikutnya melanjutkan dari situ. */

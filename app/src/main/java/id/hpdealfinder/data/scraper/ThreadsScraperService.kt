@@ -13,6 +13,8 @@ import id.hpdealfinder.data.PostJudge
 import id.hpdealfinder.data.SyncFocus
 import id.hpdealfinder.data.local.DEFAULT_THREADS_HANDLES_CSV
 import id.hpdealfinder.data.search.SearchQuery
+import okhttp3.Cache
+import okhttp3.CacheControl
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -20,6 +22,7 @@ import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
 import org.jsoup.Jsoup
+import java.io.File
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -40,6 +43,8 @@ private const val MAX_OFFICIAL_API_QUERIES = 3
 private const val BRIDGE_METHOD = "threads-scraper"
 private const val PER_SOURCE_MAX_WAIT_MS = 12_000L
 private const val HTTP_MAX_ATTEMPTS = 2
+private const val FEED_REUSE_MINUTES = 10
+private const val FEED_RETRY_MS = 500L
 
 /** Bagian lanjutan yang diunggah dalam selang ini adalah satu pengumuman; lebih dari itu berarti kabar susulan. */
 private const val SAME_ANNOUNCEMENT_SECONDS = 3_600L
@@ -85,7 +90,7 @@ data class ScraperConfig(
 /**
  * Genuine automatic public + logged-in Threads scraper (NO fake or hardcoded sample posts).
  * Uses verified Chrome Sec-Fetch headers against threads.com (fast parallel pool),
- * active account cookies (Home / Following / My Profile), optional external scraper bridge, and Google News RSS.
+ * active account cookies (Home / Following / My Profile), optional external scraper bridge, Google News RSS, and [PromoCatalog].
  * Halaman mana yang dibuka ditentukan [SourcePlan].
  */
 class ThreadsScraperService(private val context: Context? = null) {
@@ -93,6 +98,16 @@ class ThreadsScraperService(private val context: Context? = null) {
     private companion object {
         /** Dibagi semua pemanggil (layar dan worker) supaya giliran topik terus maju. Awalnya dari jam supaya tidak selalu mulai dari topik yang sama. */
         val syncRound = AtomicLong(System.currentTimeMillis() / 60_000L)
+
+        private const val FEED_CACHE_BYTES = 2L * 1024 * 1024
+
+        /** Satu untuk seluruh aplikasi: OkHttp tidak mengizinkan dua cache memakai folder yang sama. */
+        @Volatile
+        private var feedCache: Cache? = null
+
+        fun feedCache(context: Context): Cache = feedCache ?: synchronized(this) {
+            feedCache ?: Cache(File(context.applicationContext.cacheDir, "umpan"), FEED_CACHE_BYTES).also { feedCache = it }
+        }
     }
 
     private val client = OkHttpClient.Builder()
@@ -199,9 +214,11 @@ class ThreadsScraperService(private val context: Context? = null) {
 
         val http = client.newBuilder().dispatcher(Dispatcher()).build()
         val pool = Executors.newFixedThreadPool(if (plan.depth == SyncDepth.FULL) 4 else 2)
+        // Umpan berukuran kecil dan cepat, jadi tidak ikut mengantre di belakang halaman Threads.
+        val feedPool = Executors.newFixedThreadPool(2)
         val jobs = mutableListOf<SourceJob>()
         fun submit(kind: SourceKind, fetch: () -> Result<List<RawThreadPost>>) {
-            jobs.add(SourceJob(kind, pool.submit(Callable(fetch))))
+            jobs.add(SourceJob(kind, (if (kind.isFeed) feedPool else pool).submit(Callable(fetch))))
         }
         fun submitPage(kind: SourceKind, url: String, author: String, channel: String) =
             submit(kind) { fetchFromPublicThreadsUrl(url, author, sessionCookie, channel, http) }
@@ -236,27 +253,35 @@ class ThreadsScraperService(private val context: Context? = null) {
                     if (page != null) submitPage(SourceKind.PERSONAL, page, activeHandle?.let { "@$it" } ?: "@threads", channel)
                 }
             }
-            plan.news.forEach { q -> submit(SourceKind.NEWS) { fetchNews(q, query?.takeIf { !it.isEmpty }, http) } }
+            val topic = query?.takeIf { !it.isEmpty }
+            plan.catalogs.forEach { url -> submit(SourceKind.CATALOG) { fetchFeed(url, http) { xml, now -> PromoCatalog.parse(xml, now, ::parseRfcDateToMillis) } } }
+            plan.news.forEach { q ->
+                submit(SourceKind.NEWS) { fetchFeed(NewsFeed.url(q), http) { xml, now -> NewsFeed.parse(xml, topic, now, ::parseRfcDateToMillis) } }
+            }
 
             val deadline = System.currentTimeMillis() + if (plan.depth == SyncDepth.FULL) SYNC_DEADLINE_MS else LIGHT_DEADLINE_MS
             val counts = linkedMapOf<SourceKind, Int>()
+            val failedFeeds = linkedSetOf<SourceKind>()
             for (job in jobs) {
-                val result = job.result.awaitWithin(deadline) ?: continue
-                result.onSuccess { list ->
+                val result = job.result.awaitWithin(deadline)
+                if (job.kind.isFeed && result?.isSuccess != true) failedFeeds.add(job.kind)
+                result?.onSuccess { list ->
                     counts[job.kind] = (counts[job.kind] ?: 0) + list.size
                     list.forEach { post ->
                         // Halaman Threads-ku menang supaya postingannya tetap ditandai milik akun pengguna.
                         if (job.kind == SourceKind.PERSONAL) collected[post.postId] = post else collected.putIfAbsent(post.postId, post)
                     }
-                }.onFailure { err ->
+                }?.onFailure { err ->
                     if (job.kind == SourceKind.BRIDGE || job.kind == SourceKind.OFFICIAL_API) {
                         "${job.kind.label} gagal: ${err.localizedMessage}".let { if (it !in notes) notes.add(it) }
                     }
                 }
             }
             counts.filterValues { it > 0 }.forEach { (kind, count) -> notes.add("${kind.label} ($count)") }
+            (failedFeeds - counts.keys).forEach { notes.add("${it.label} belum bisa dimuat") }
         } finally {
             pool.shutdownNow()
+            feedPool.shutdownNow()
             http.dispatcher.cancelAll()
         }
 
@@ -279,13 +304,14 @@ class ThreadsScraperService(private val context: Context? = null) {
         )
     }
 
-    private enum class SourceKind(val label: String) {
+    private enum class SourceKind(val label: String, val isFeed: Boolean = false) {
         BRIDGE("Scraper Bridge"),
         OFFICIAL_API("Threads API"),
         SEARCH("Pencarian Threads"),
         ACCOUNT("Akun"),
         PERSONAL("Threads-ku"),
-        NEWS("Berita")
+        CATALOG("Katalog promo", isFeed = true),
+        NEWS("Berita", isFeed = true)
     }
 
     private class SourceJob(val kind: SourceKind, val result: Future<Result<List<RawThreadPost>>>)
@@ -294,21 +320,41 @@ class ThreadsScraperService(private val context: Context? = null) {
     private fun searchUrl(query: String, loggedIn: Boolean): String =
         "https://www.threads.com/search?q=${URLEncoder.encode(query, "UTF-8")}&serp_type=default" + if (loggedIn) "&filter=recent" else ""
 
-    private fun fetchNews(newsQuery: String, query: SearchQuery?, http: OkHttpClient): Result<List<RawThreadPost>> = try {
+    /** Umpan RSS berita atau katalog promo. Koneksi yang putus sesaat diulang sekali; penolakan dari situsnya tidak. */
+    private fun fetchFeed(url: String, http: OkHttpClient, parse: (xml: String, nowMillis: Long) -> List<RawThreadPost>): Result<List<RawThreadPost>> {
+        val first = openFeed(url, http, parse)
+        if (first.isSuccess || first.exceptionOrNull() is FeedRefused) return first
+        try {
+            Thread.sleep(FEED_RETRY_MS)
+        } catch (_: InterruptedException) {
+            return first
+        }
+        return openFeed(url, http, parse)
+    }
+
+    private class FeedRefused(code: Int) : Exception("Umpan HTTP $code")
+
+    /**
+     * Salinan yang masih baru dipakai ulang, dan sesudahnya hanya ditanyakan "ada yang berubah?", supaya sinkron berulang
+     * tidak membebani situsnya.
+     */
+    private fun openFeed(url: String, http: OkHttpClient, parse: (xml: String, nowMillis: Long) -> List<RawThreadPost>): Result<List<RawThreadPost>> = try {
         val req = Request.Builder()
-            .url(NewsFeed.url(newsQuery))
+            .url(url)
             .header("User-Agent", DESKTOP_UA)
             .header("Accept", "application/rss+xml, application/xml, text/xml;q=0.9")
+            .cacheControl(CacheControl.Builder().maxAge(FEED_REUSE_MINUTES, TimeUnit.MINUTES).build())
             .build()
-        http.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) {
-                Result.failure(IllegalStateException("Berita HTTP ${resp.code}"))
-            } else {
-                Result.success(NewsFeed.parse(resp.body?.string().orEmpty(), query, System.currentTimeMillis(), ::parseRfcDateToMillis))
+        val cached = context?.let { http.newBuilder().cache(feedCache(it)).build() } ?: http
+        cached.newCall(req).execute().use { resp ->
+            when {
+                resp.isSuccessful -> Result.success(parse(resp.body?.string().orEmpty(), System.currentTimeMillis()))
+                resp.code in 400..499 -> Result.failure(FeedRefused(resp.code))
+                else -> Result.failure(IllegalStateException("Umpan HTTP ${resp.code}"))
             }
         }
     } catch (e: Exception) {
-        Log.w(TAG, "Umpan berita gagal: ${e.message}")
+        Log.w(TAG, "Umpan gagal: ${e.message}")
         Result.failure(e)
     }
 

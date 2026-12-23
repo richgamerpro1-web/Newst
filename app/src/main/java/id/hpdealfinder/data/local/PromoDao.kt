@@ -9,17 +9,22 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface PromoDao {
 
+    /**
+     * Yang baru, ditambah promo lama yang tanggal berakhirnya tertulis dan belum lewat. "Belum disebutkan" bukan tanggal:
+     * hurufnya selalu di atas '3', sedangkan tahun "20xx" di bawahnya.
+     */
     @Query(
         """
         SELECT * FROM promos
-        WHERE isInFeed = 1 AND eventTimestampMillis >= :feedCutoffMillis
+        WHERE isInFeed = 1 AND (eventTimestampMillis >= :feedCutoffMillis
+              OR (eventTimestampMillis >= :validCutoffMillis AND tanggalBerakhir >= :todayIso AND tanggalBerakhir < '3'))
         ORDER BY CASE WHEN statusStok = 'HABIS' THEN 1 ELSE 0 END ASC,
                  likeCount DESC,
                  eventTimestampMillis DESC,
                  updatedAtMillis DESC
         """
     )
-    fun observeActiveFeed(feedCutoffMillis: Long): Flow<List<PromoEntity>>
+    fun observeActiveFeed(feedCutoffMillis: Long, validCutoffMillis: Long, todayIso: String): Flow<List<PromoEntity>>
 
     @Query(
         """
@@ -79,8 +84,15 @@ interface PromoDao {
     @Query("DELETE FROM promos WHERE id = :id")
     suspend fun deleteById(id: String)
 
-    @Query("UPDATE promos SET isInFeed = 0 WHERE isInFeed = 1 AND eventTimestampMillis < :feedCutoffMillis")
-    suspend fun expireOldFeedItems(feedCutoffMillis: Long): Int
+    /** Kebalikan dari [observeActiveFeed]. */
+    @Query(
+        """
+        UPDATE promos SET isInFeed = 0
+        WHERE isInFeed = 1 AND eventTimestampMillis < :feedCutoffMillis
+              AND NOT (eventTimestampMillis >= :validCutoffMillis AND tanggalBerakhir >= :todayIso AND tanggalBerakhir < '3')
+        """
+    )
+    suspend fun expireOldFeedItems(feedCutoffMillis: Long, validCutoffMillis: Long, todayIso: String): Int
 
     /** Obrolan umum (bukan dari akun sendiri, tidak disimpan) lebih cepat dibuang daripada promo. */
     @Query(

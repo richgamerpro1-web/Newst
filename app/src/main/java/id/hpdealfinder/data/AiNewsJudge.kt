@@ -1,0 +1,73 @@
+package id.hpdealfinder.data
+
+import java.util.Locale
+
+/**
+ * Postingan soal AI yang layak dibaca: pengumuman, fitur atau model baru, cara pakai, daftar alat, harga, akses gratis.
+ *
+ * Hasil pencarian Threads untuk "ai" dan "chatgpt" sebagian besar obrolan, keluhan, dan pertanyaan dari seluruh dunia.
+ * Yang dinilai bentuk isinya, bukan jumlah like. Diukur pada 109 postingan asli yang dinilai satu per satu (22 Desember
+ * 2026): 35 dari 38 yang berguna lolos, dan hanya 1 dari 59 obrolan yang ikut.
+ */
+object AiNewsJudge {
+    const val THRESHOLD = 2
+
+    private fun words(pattern: String) = Regex("(?<![a-z0-9])(?:$pattern)(?![a-z0-9])")
+
+    private val ANNOUNCEMENT = words(
+        "introduc(?:es?|ed|ing)|launch(?:es|ed|ing)?|releas(?:es|ed|ing)|roll(?:s|ed|ing)? out|now (?:generally )?available|(?:both |now )?live in|" +
+            "announc(?:es|ed|ing|ements?)|updates?|expanding|shuts? down|partner(?:ing|s|ship)|unveil(?:s|ed)?|open[- ]sourc(?:e|ed|es|ing)|just in|breaking|banned|" +
+            "(?:me)?rilis|dirilis|(?:me)?luncurkan|meluncur|diluncurkan|resmi|menghadirkan|hadirkan|hadir di|(?:mem|di)?perbarui|(?:meng|di)?umumkan|" +
+            "(?:fitur|versi|model) (?:baru|terbaru)|kini (?:bisa|hadir|tersedia)|sekarang bisa|dikabarkan|dilaporkan|limit(?:nya)?"
+    )
+    private val NAMED_VERSION = Regex("(?<![a-z])(?:gpt|claude|opus|sonnet|haiku|gemini|llama|deepseek|qwen|grok|sora|veo|kimi|mistral|codex)[- ]?(?:[a-z]+ )?v?\\d+(?:\\.\\d+)?")
+    private val HOW_TO = words(
+        "cara(?:nya)?|tips?|trik|tutorial|langkah|panduan|guide|how to|step[- ]by[- ]step|prompt(?:nya)?|repo(?: github)?|" +
+            "\\d+\\+? (?:ai|tools?|prompts?|repo|cara|tips|skills?|hal|things|categories|biggest)|here(?:['’]s| are| is)|berikut|template"
+    )
+    private val NUMBERS = Regex("\\d+(?:[.,]\\d+)? ?(?:%|persen|juta|ribu|miliar|billion|million)|\\$ ?\\d|(?<![a-z])rp\\.? ?\\d")
+    private val COST = words("gratis|free|diskon|promo|harga|deadline|beasiswa")
+    private val LIST_LINE = Regex("(?m)^[ \\t]*(?:\\d{1,2}[.)]|[•*✅-])[ \\t]*\\S")
+
+    private val LAUGHTER = Regex("(?<![a-z])(?:lol|lmao|wkwk[a-z]*|haha[a-z]*|awok[a-z]*|hehe[a-z]*|tbh|tbf|bjir|anjir|anjay)(?![a-z])|😂|🤣|😭")
+    private val FIRST_PERSON = words("i|i['’](?:m|ve|ll)|my|me|mine|we|aku|gw|gue|gua|saya|ku|kita")
+    private val SECOND_PERSON = words("you['’]re|yall|y['’]all|your|you|u|lo|lu|kamu")
+    private val REPLY_OPENING = Regex(
+        "^(?:@[a-z0-9_.]+[\\s-]+)?(?:kak|iya+|oh+|o+h+|wah|well|yes|yo|no|tbf|so|weew|woah|wow|maaf|kl|kalo|dua-duanya|betul|bener|udah|belum|" +
+            "that['’]s|it['’]s|is it)(?![a-z])"
+    )
+    private val ENDS_ASKING = Regex("\\?[^\\p{L}\\p{N}]*$")
+
+    private const val SHORT_CHARS = 60
+    private const val BRIEF_CHARS = 100
+    private const val LONG_CHARS = 140
+    private const val ESSAY_CHARS = 220
+
+    fun score(text: String, isVerified: Boolean = false): Int {
+        val t = PlainText.unstyle(text).lowercase(Locale.ROOT).replace(Regex("[ \\t]+"), " ").trim()
+        val isHowTo = HOW_TO.containsMatchIn(t)
+        val firstPerson = FIRST_PERSON.findAll(t).count()
+
+        var score = 0
+        if (isVerified) score += 1
+        if (ANNOUNCEMENT.containsMatchIn(t)) score += 2
+        if (NAMED_VERSION.containsMatchIn(t)) score += 1
+        if (isHowTo) score += 2
+        if (LIST_LINE.findAll(t).count() >= 3) score += 1
+        if (NUMBERS.containsMatchIn(t)) score += 1
+        if (COST.containsMatchIn(t)) score += 1
+        if (t.length >= LONG_CHARS) score += 1
+
+        if (t.length < SHORT_CHARS) score -= 1
+        if (ENDS_ASKING.containsMatchIn(t) || ('?' in t && t.length < BRIEF_CHARS && !isHowTo)) score -= if (t.length < ESSAY_CHARS) 3 else 1
+        if (REPLY_OPENING.containsMatchIn(t)) score -= 2
+        if (firstPerson > 0) score -= if (firstPerson <= 2) 1 else 2
+        if (LAUGHTER.containsMatchIn(t)) score -= 1
+        if (!isHowTo && SECOND_PERSON.containsMatchIn(t)) score -= 1
+        return score
+    }
+
+    /** Link referral resmi Claude selalu layak: punya tempatnya sendiri di tab AI. */
+    fun isWorthReading(text: String, isVerified: Boolean = false): Boolean =
+        score(text, isVerified) >= THRESHOLD || ClaudeReferral.links(text).isNotEmpty()
+}
