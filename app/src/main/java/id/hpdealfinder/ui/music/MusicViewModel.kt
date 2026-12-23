@@ -19,14 +19,12 @@ import id.hpdealfinder.music.MusicStore
 import id.hpdealfinder.music.RadioGroup
 import id.hpdealfinder.music.Track
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -47,27 +45,12 @@ data class LoadState<T>(
     val fetchedAt: Long = 0L
 )
 
-data class SearchState(
-    val query: String = "",
-    val items: List<Track> = emptyList(),
-    val loading: Boolean = false,
-    val loadingMore: Boolean = false,
-    val error: MusicErrorKind? = null,
-    val message: String? = null,
-    val nextOffset: Int? = null,
-    val provider: String? = null,
-    val stale: Boolean = false,
-    /** true = cari di lagu penuh gratis (Audius), false = katalog besar dengan pratinjau 30 detik. */
-    val full: Boolean = false
-)
-
 fun <T> MusicResult<T>.toLoadState(previous: T? = null): LoadState<T> = when (this) {
     is MusicResult.Ok -> LoadState(data = data, stale = stale, provider = provider, fetchedAt = fetchedAt)
     is MusicResult.Err -> LoadState(data = previous, error = kind, message = message)
 }
 
 /** ViewModel bagian Musik (Discovery). Pemutaran tetap lewat [id.hpdealfinder.music.MusicPlayer]. */
-@OptIn(FlowPreview::class)
 class MusicViewModel(app: Application) : AndroidViewModel(app) {
     private val repo: MusicRepository = MusicServices.repository(app)
     private val store: MusicStore = MusicStore.get(app)
@@ -91,13 +74,6 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
     private val _genreTracks = MutableStateFlow(LoadState<List<Track>>())
     val genreTracks: StateFlow<LoadState<List<Track>>> = _genreTracks.asStateFlow()
 
-    private val query = MutableStateFlow("")
-    private val _search = MutableStateFlow(SearchState())
-    val search: StateFlow<SearchState> = _search.asStateFlow()
-
-    private var searchJob: Job? = null
-    private var moreJob: Job? = null
-
     // Radio dan lagu penuh baru dimuat saat bagiannya terlihat (hemat kuota).
     private val radioRepo: MusicRepository = MusicServices.radio(app)
     private val _radio = MutableStateFlow(RadioUi())
@@ -112,12 +88,11 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
     val free: StateFlow<LoadState<List<Track>>> = _free.asStateFlow()
     private var freeJob: Job? = null
 
+    private val finder = MusicSearch(viewModelScope) { full -> if (full) freeRepo else repo }
+    val search: StateFlow<SearchState> = finder.state
+
     init {
         refreshHome()
-        // Pencarian otomatis saat mengetik (tanpa tombol), dengan jeda 350 ms agar hemat request.
-        viewModelScope.launch {
-            query.debounce(350).map { it.trim() }.distinctUntilChanged().collectLatest { q -> runSearch(q) }
-        }
         // Rekomendasi ikut berubah saat artis favorit/riwayat berubah.
         viewModelScope.launch {
             library.map { MusicLibraryOps.topArtists(it) }.distinctUntilChanged().drop(1).collectLatest { loadRecommendations() }
@@ -235,69 +210,14 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun onQueryChange(q: String) {
-        query.value = q
-        _search.value = _search.value.copy(query = q, loading = q.isNotBlank())
-        if (q.isBlank()) _search.value = SearchState(full = _search.value.full)
-    }
-
-    private fun searchRepo(full: Boolean) = if (full) freeRepo else repo
-
-    fun setSearchFull(full: Boolean) {
-        if (_search.value.full == full) return
-        _search.value = SearchState(query = query.value, full = full, loading = query.value.isNotBlank())
-        retrySearch()
-    }
-
-    fun retrySearch() {
-        val q = query.value.trim()
-        searchJob?.cancel()
-        searchJob = viewModelScope.launch { runSearch(q) }
-    }
-
-    private suspend fun runSearch(q: String) {
-        moreJob?.cancel()
-        val full = _search.value.full
-        if (q.isEmpty()) {
-            _search.value = SearchState(full = full)
-            return
-        }
-        _search.value = _search.value.copy(query = query.value, loading = true, error = null, message = null)
-        val r = searchRepo(full).search(q, 0)
-        // Sumber atau kata kuncinya sudah diganti selagi menunggu: jawaban ini tidak berlaku lagi.
-        if (_search.value.full != full || query.value.trim() != q) return
-        when (r) {
-            is MusicResult.Ok -> _search.value = _search.value.copy(
-                items = r.data.items, loading = false, nextOffset = r.data.nextOffset, provider = r.provider, stale = r.stale
-            )
-            is MusicResult.Err -> _search.value = _search.value.copy(
-                items = emptyList(), loading = false, error = r.kind, message = r.message, nextOffset = null
-            )
-        }
-    }
-
-    /** Pagination: muat halaman berikutnya dari penyedia yang sama. */
-    fun loadMore() {
-        val s = _search.value
-        val offset = s.nextOffset ?: return
-        if (s.loading || s.loadingMore || moreJob?.isActive == true) return
-        val q = s.query.trim()
-        moreJob = viewModelScope.launch {
-            _search.value = s.copy(loadingMore = true)
-            when (val r = searchRepo(s.full).search(q, offset, s.provider)) {
-                is MusicResult.Ok -> _search.value = _search.value.copy(
-                    items = (_search.value.items + r.data.items).distinctBy { it.id },
-                    loadingMore = false,
-                    nextOffset = r.data.nextOffset
-                )
-                is MusicResult.Err -> _search.value = _search.value.copy(loadingMore = false, nextOffset = null)
-            }
-        }
-    }
+    fun onQueryChange(q: String) = finder.onQueryChange(q)
+    fun setSearchFull(full: Boolean) = finder.setFull(full)
+    fun retrySearch() = finder.retry()
+    fun loadMore() = finder.loadMore()
 
     private fun retryFailed() {
         if (_trending.value.error != null || _trending.value.stale) refreshHome()
-        if (_search.value.error != null) retrySearch()
+        if (search.value.error != null) retrySearch()
         _selectedGenre.value?.let { if (_genreTracks.value.error != null) selectGenre(it) }
         if (_radio.value.stations.error != null || _radio.value.found?.error != null) retryRadio()
         if (_free.value.error != null) selectFree(_freeGenre.value)

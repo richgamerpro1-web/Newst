@@ -41,6 +41,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import id.hpdealfinder.music.AudioKind
 import id.hpdealfinder.music.LyricLine
 import id.hpdealfinder.music.LyricsQuery
@@ -144,11 +147,15 @@ private fun SyncedLyrics(lines: List<LyricLine>, state: MusicUiState, accent: Co
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (current - 2).coerceAtLeast(0))
     val dragged by list.interactionSource.collectIsDraggedAsState()
     var follow by remember { mutableStateOf(true) }
-    LaunchedEffect(lines, state.isPlaying) {
-        while (true) {
-            current = lyricIndexAt(lines, position() + LEAD_MS)
-            if (!state.isPlaying) break
-            delay(120)
+    // Berhenti selama aplikasi tidak terlihat; begitu dibuka lagi langsung menyusul posisi lagu.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lines, state.isPlaying, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                current = lyricIndexAt(lines, position() + LEAD_MS)
+                if (!state.isPlaying) break
+                delay(120)
+            }
         }
     }
     // Digeser pengguna: berhenti mengikuti sebentar.

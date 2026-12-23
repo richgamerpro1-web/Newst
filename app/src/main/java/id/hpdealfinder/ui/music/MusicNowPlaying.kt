@@ -408,6 +408,12 @@ private fun TimerTile(accent: Color, modifier: Modifier, onClick: () -> Unit) {
     ActionTile(sleepLabel(mode) ?: "Timer", MusicIcons.Moon, modifier, active = mode != null, accent = accent, onClick = onClick)
 }
 
+private fun queueUnit(kind: AudioKind?): String = when (kind) {
+    AudioKind.RADIO -> "stasiun"
+    AudioKind.AMBIENT -> "suara"
+    else -> "lagu"
+}
+
 /** Antrean: lompat ke lagu, pindah urutan, hapus. */
 @Composable
 internal fun QueueScreen(state: MusicUiState, onClose: () -> Unit) {
@@ -421,7 +427,7 @@ internal fun QueueScreen(state: MusicUiState, onClose: () -> Unit) {
                 }
             }
             Text(
-                "${state.queue.size} lagu · ${if (state.shuffle) "acak aktif" else "urut"}",
+                "${state.queue.size} ${queueUnit(state.currentTrack?.audioKind)} · ${if (state.shuffle) "acak aktif" else "urut"}",
                 color = MusicColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp)
             )
             if (state.queue.isEmpty()) {

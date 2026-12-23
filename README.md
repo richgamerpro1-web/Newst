@@ -191,7 +191,8 @@ RUN_LIVE_SCRAPER_TESTS=true ./gradlew testDebugUnitTest --tests "id.hpdealfinder
 - Klaim "bebas biaya" belum dibuat: paket billing proyek Firebase tidak bisa diperiksa dari repo/aplikasi. Lihat daftar yang perlu dipastikan di [`docs/AUDIT_BIAYA.md`](docs/AUDIT_BIAYA.md).
 - Feed aktif disimpan 7 hari dan item Tersimpan otomatis dihapus setelah 14 hari.
 - APK cepat dan debug cocok untuk pemakaian pribadi; belum ditandatangani untuk rilis Play Store.
-- Musik online hanya pratinjau ±30 detik dari Deezer/iTunes; ketersediaan, isi, dan masa berlaku pratinjau diatur penyedia. Proyek ini tidak berafiliasi dengan Deezer atau Apple.
+- Lagu dari Deezer/iTunes hanya pratinjau ±30 detik; ketersediaan, isi, dan masa berlakunya diatur penyedia. Radio, lagu Audius, dan lirik LRCLIB juga layanan pihak luar yang bisa berubah atau berhenti kapan saja. Proyek ini tidak berafiliasi dengan mereka atau dengan stasiun radionya.
+- Radio dan lagu penuh online memakai kuota data selama diputar: siaran 128 kbps menghabiskan sekitar 60 MB per jam.
 - Proyek ini tidak berafiliasi dengan Meta/Threads, Firebase, atau merek yang muncul di konten promo.
 
 ## Dokumentasi

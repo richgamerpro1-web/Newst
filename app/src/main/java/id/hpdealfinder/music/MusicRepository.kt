@@ -85,6 +85,7 @@ class MusicRepository(
 
     private fun catalogFor(id: String): MusicCatalog? = catalogs.firstOrNull { it.id == id.substringBefore(':') }
 
+    /** Mengurai jawaban tidak boleh di thread tampilan: daftar radio saja hampir 600 KB, cukup untuk membuat layar tersendat. */
     private suspend fun <T> fetch(
         key: String,
         ttlMs: Long,
@@ -92,6 +93,16 @@ class MusicRepository(
         order: List<MusicCatalog>,
         isEmpty: (T) -> Boolean,
         force: Boolean = false,
+        block: suspend (MusicCatalog) -> T
+    ): MusicResult<T> = withContext(Dispatchers.Default) { load(key, ttlMs, serializer, order, isEmpty, force, block) }
+
+    private suspend fun <T> load(
+        key: String,
+        ttlMs: Long,
+        serializer: KSerializer<T>,
+        order: List<MusicCatalog>,
+        isEmpty: (T) -> Boolean,
+        force: Boolean,
         block: suspend (MusicCatalog) -> T
     ): MusicResult<T> {
         val cached = withContext(Dispatchers.IO) { cache.get(key) }
@@ -168,7 +179,7 @@ class MusicRepository(
     /** Ambil ulang satu lagu langsung dari sumber (tanpa cache), mis. untuk memperbarui URL pratinjau yang kedaluwarsa. */
     suspend fun freshTrack(id: String): Track? {
         val catalog = catalogFor(id) ?: return null
-        return try { catalog.track(id) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        return try { withContext(Dispatchers.Default) { catalog.track(id) } } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
     }
 
     /**

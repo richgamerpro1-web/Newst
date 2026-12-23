@@ -1,6 +1,8 @@
 package id.hpdealfinder.music
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlin.math.abs
 
@@ -99,7 +101,10 @@ class LyricsRepository(
     }
     @Volatile private var waitUntil = 0L
 
-    suspend fun find(query: LyricsQuery): LyricsResult {
+    /** Jawaban pencarian bisa ratusan KB, jadi diurai di luar thread tampilan. */
+    suspend fun find(query: LyricsQuery): LyricsResult = withContext(Dispatchers.Default) { look(query) }
+
+    private suspend fun look(query: LyricsQuery): LyricsResult {
         if (query.title.isBlank()) return LyricsResult.NotFound
         synchronized(memory) { memory[query] }?.let { return it }
         val left = waitUntil - now()

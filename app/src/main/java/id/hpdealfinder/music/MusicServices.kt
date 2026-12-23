@@ -5,9 +5,11 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
@@ -111,7 +113,7 @@ object MusicServices {
 
     /** Isi lagi judul lagu Audius di koleksi (di HP hanya tersimpan penunjuknya). */
     suspend fun freeTracks(ids: List<String>): List<Track> =
-        try { audiusCatalog.byIds(ids) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+        try { withContext(Dispatchers.Default) { audiusCatalog.byIds(ids) } } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
 
     private const val RADIO_TTL = 12L * 60 * 60 * 1000
 }
