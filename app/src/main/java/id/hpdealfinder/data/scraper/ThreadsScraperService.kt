@@ -8,6 +8,9 @@ import id.hpdealfinder.core.NewstCore
 import id.hpdealfinder.core.TextCore
 import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.local.DEFAULT_THREADS_HANDLES_CSV
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -70,17 +73,38 @@ data class ScraperConfig(
 )
 
 /**
+ * Penjaga cookie login Threads: cookie hanya boleh sampai ke situs Threads lewat https.
+ * Alamat dinilai dari host-nya, bukan dari tulisannya, supaya tautan seperti
+ * `https://situs-lain.example/?r=threads.com` tidak dianggap Threads.
+ */
+internal object ThreadsSessionGuard : Interceptor {
+    private val THREADS_HOSTS = setOf("www.threads.com", "threads.com", "www.threads.net", "threads.net")
+
+    fun isThreadsUrl(raw: String): Boolean = raw.trim().toHttpUrlOrNull()?.host in THREADS_HOSTS
+
+    private fun maySendCookieTo(url: HttpUrl): Boolean = url.isHttps && url.host in THREADS_HOSTS
+
+    /** Dipasang sebagai network interceptor, jadi setiap pengalihan (redirect) ikut diperiksa. */
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        if (request.header("Cookie") == null || maySendCookieTo(request.url)) return chain.proceed(request)
+        return chain.proceed(request.newBuilder().removeHeader("Cookie").build())
+    }
+}
+
+/**
  * Genuine automatic public + logged-in Threads scraper (NO fake or hardcoded sample posts).
  * Uses verified Chrome Sec-Fetch headers against threads.com (fast parallel pool),
  * active account cookies (Home / Following / My Profile), optional external scraper bridge, and Bing RSS.
  */
 class ThreadsScraperService(private val context: Context? = null) {
 
-    private val client = OkHttpClient.Builder()
+    internal val client = OkHttpClient.Builder()
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .callTimeout(14, TimeUnit.SECONDS)
         .followRedirects(true)
+        .addNetworkInterceptor(ThreadsSessionGuard)
         .build()
 
     /**
@@ -441,6 +465,9 @@ class ThreadsScraperService(private val context: Context? = null) {
     }
 
     fun fetchSinglePublicPostUrl(url: String): Result<List<RawThreadPost>> {
+        if (!ThreadsSessionGuard.isThreadsUrl(url)) {
+            return Result.failure(IllegalArgumentException("Tautan ini bukan dari Threads."))
+        }
         if (!isNetworkAvailable()) {
             return Result.failure(
                 IllegalStateException("Koneksi internet tidak tersedia untuk mengambil tautan Threads.")
