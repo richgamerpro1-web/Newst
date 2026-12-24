@@ -148,11 +148,11 @@ object SwipeDeckMath {
 
     /** Kartu di belakang (depth 1, 2) membesar & naik saat kartu atas digeser: efek tumpukan 3D. */
     fun stackScale(depth: Int, dragProgress: Float): Float {
-        val p = rise(dragProgress)
-        val base = 1f - 0.07f * depth
-        val next = 1f - 0.07f * (depth - 1)
-        return base + (next - base) * p
+        return stackScaleAt(depth - rise(dragProgress))
     }
+
+    /** Ukuran kartu pada kedalaman pecahan: 0 = kartu atas, 1 = tepat di belakangnya. */
+    fun stackScaleAt(depth: Float): Float = 1f - 0.07f * depth
 
     fun stackOffsetDp(depth: Int, dragProgress: Float): Float {
         return STACK_STEP_DP * depth - STACK_STEP_DP * rise(dragProgress)
@@ -168,7 +168,7 @@ object SwipeDeckMath {
     fun stackAlpha(depth: Int, dragProgress: Float): Float = if (depth < VISIBLE_STACK) 1f else rise(dragProgress)
 
     /** Naiknya tumpukan, 0..1: melambat halus saat kartu berikutnya sampai di tempatnya. */
-    private fun rise(dragProgress: Float): Float = abs(dragProgress).coerceIn(0f, 1f).let { it * (2f - it) }
+    fun rise(dragProgress: Float): Float = abs(dragProgress).coerceIn(0f, 1f).let { it * (2f - it) }
 
     /**
      * Posisi partikel semburan ke-[index] dari [count] pada waktu [t] (0..1), relatif terhadap pusat.
