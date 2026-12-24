@@ -1,5 +1,6 @@
-"""Thor: senjata = pedang ke punggung, palu petir datang, putaran dan hantaman petir, kapak datang, tebasan, pedang ditarik lagi; gaya = putar pedang."""
+"""Thor: serang = pedang disambar petir lalu dihantamkan, petirnya merambat di lantai; senjata = pedang ke punggung, palu petir datang, putaran dan hantaman petir, kapak datang, tebasan, pedang ditarik lagi; gaya = putar pedang."""
 from aksi import *
+import lembar
 import thor as m
 CY=(182,255,251); CB=(106,192,203); CD=(45,120,160); BAJA=(146,155,183)
 # palu petir: rancangan sendiri (kepala berpinggang dengan inti cahaya), warna dari palet Thor. Gagang ke bawah, titik genggam = baris GP
@@ -86,6 +87,35 @@ def tangan(tf):
     """kepalan ikut arah lengan bawah"""
     c,q=math.cos(math.radians(tf)),math.sin(math.radians(tf)); txt="ggf\nggq\nQgf"
     return (txt,1,0) if c>.5 else (txt,1,2) if c<-.5 else (txt,0,1) if q>0 else (txt,2,1)
+def serang(S):
+    """pedang diangkat, disambar petir, lalu dihantamkan ke lantai; petirnya merambat ke depan"""
+    st=S.st; T=52; TA,TH=12,20; kuda=dict(lN=(-9.6,71,'flat'),lF=(8.4,71,'flat')); R0=st['sw']
+    K=[(0,st,None),(4,pose(st,b=2.6,bh=3.0,bf=2.2,ln=.4,aN=(10,36),sw=R0+26,lN=(-8.0,71,'flat'),lF=(5.6,69.6,'up1')),ease),(8,pose(st,b=1.0,bh=.4,bf=.8,ln=-.6,aN=(112,132),sw=148,lN=(-9.0,71,'flat'),lF=(7.6,69.6,'down')),ease),
+       (TA,pose(st,b=-.4,bh=-1.6,bf=-.2,ln=-1.4,aN=(182,192),sw=206,**kuda),cepat),(16,pose(st,b=.4,bh=-.6,bf=.4,ln=-1.8,aN=(192,206),sw=226,**kuda),ease),
+       (TH,pose(st,b=7.0,bh=8.2,bf=7.0,ln=4.0,aN=(72,58),sw=52,lN=(-11.6,71,'up1'),lF=(9.6,71,'flat')),berat),(TH+3,pose(st,b=7.6,bh=9.0,bf=7.6,ln=4.4,aN=(64,50),sw=44,lN=(-11.6,71,'up1'),lF=(9.6,71,'flat')),cepat),(30,pose(st,b=6.8,bh=7.8,bf=6.8,ln=3.8,aN=(62,48),sw=44,lN=(-11.6,71,'up1'),lF=(9.6,71,'flat')),ease),
+       (38,pose(st,b=2.4,bh=2.2,bf=2.2,ln=.8,aN=(20,14),sw=50,lN=(-9.4,71,'flat'),lF=(7.6,70.2,'up1')),ease),(44,pose(st,b=.6,bh=.2,bf=.6,ln=0,aN=(-16,-10),sw=56),ease),(T-1,pose(st,sw=R0),ease)]
+    Pt=lambda t:track(K,t); C=S.kain(Pt,T,angin=lambda i,k,t:(-8.0*(k/8)*math.exp(-((t-TH-2)/4)**2)-3.0*(k/8)*math.exp(-((t-TA)/4)**2),-4.4*(k/8)*math.exp(-((t-TH-2)/4)**2)))
+    s1=fx.Sparks(14,22,92,70,3.4,-80,70,[PUTIH,CY,CB],(8,16),.18,TH,.94,1,73); deb=fx.Puffs([(TH,80,72,-1.8,.35,2.6,15),(TH,98,72,2.0,.35,2.6,15),(5,46,72,-1.0,.3,1.8,9)],DEBU)
+    fr=[]
+    for t in range(T):
+        P=tanah(m,Pt(t)); un={}; ov={}; f,tg=gambar_thor(P,m.cloth(C(t),thorshade(m,putaran(t,T,S.k)))); kp=ujung(tg,P['sw'],15)
+        if 4<=t<TH+1: listrik(ov,*ujung(tg,P['sw'],9),4+4*min(1,t/TA),t,1 if t<TA else 2,3)
+        if TA-1<=t<17 and t%4!=2: petir(un,kp[0]+(9 if t%4<2 else -7),-22,*kp,t//2,4.5,1,2 if t in(TA,TA+1) else 1)
+        if TA<=t<TA+3: kilat(ov,*kp,[10,8,5][t-TA],CY)
+        if TA<=t<TA+8: u=(t-TA)/8; fx.ring(un,kp[0],kp[1],4+17*(1-(1-u)**2),4+17*(1-(1-u)**2),A(CY,215*(1-u)))
+        if 17<=t<=TH+1: pita(un,lambda q:ujung(tgn(track(K,q)),track(K,q)['sw'],14),t,4,[(-5,CD),(-3,CB),(-1,CY),(0,PUTIH),(1,PUTIH),(2,CY),(4,CB)],245)
+        if TH<=t<TH+16:      # benturan dan petir yang merambat di lantai
+            q=t-TH; X=88
+            if q<4: kilat(ov,X,69,[14,11,7,4][q],CY)
+            u=q/16; r=6+44*(1-(1-u)**2); fx.shock(un,X,72,r,PUTIH,250*(1-u)); fx.shock(un,X,72,r*.64,CB,205*(1-u),gap=4,seed=5)
+            for i in range(3):
+                G=fx.random.Random(i*11+q//2); j=X+10+min(62,(q+1)*11)*(1-.22*i); fx.drawbolt(un,fx.bolt(X+2,70-i,j,71-G.uniform(0,7),q//2+i*9,2.6+i*.6),A(PUTIH if not i else CY,250*(1-u)**.7),A(CB,120*(1-u)) if not i else None)
+                if q%3!=2: fx.drawbolt(un,fx.bolt(j-9,70,j+G.uniform(-4,6),72-G.uniform(8,20),q//2+i*5+40,1.8,4),A(CY,225*(1-u)))
+        if TH+3<=t<40 and t%3!=0: listrik(ov,*ujung(tg,P['sw'],10),6,t,1,31)
+        for q,c in s1.at(t).items(): ov.setdefault(q,c)
+        for q,c in deb.at(t).items(): un.setdefault(q,c)
+        un={**m.WISP.at(putaran(t,T,S.k)),**un}; fr.append(stage(f,un,ov))
+    S.add('serang',fr,saat=dict(sambar=TA,hantam=TH))
 def senjata(S):
     """pedang ke punggung, palu datang, putaran, hantaman, palu dilempar ke langit, kapak datang, tebasan, pedang ditarik lagi"""
     st=S.st; w=pose(st,lN=(-8.4,71,'flat'),lF=(7.4,71,'flat')); T=222; L=-810
@@ -173,7 +203,7 @@ def gaya(S):
         if 40<=t<=47: x,y=ujung(tg,P['sw'],3+12*(t-40)/7); kilat(ov,x,y,[3,3,3,4,5,6,5,3][t-40],CY)
         wisp=m.WISP.at(putaran(t,T,S.k)); un={**{q:c for q,c in wisp.items()},**un}; fr.append(stage(f,un,ov))
     S.add('gaya',fr)
-def buat(): S=Aksi('thor'); senjata(S); gaya(S); return S
+def buat(): S=Aksi('thor'); serang(S); senjata(S); gaya(S); lembar.semua(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'gaya',list(range(0,60,4)),k=4,cols=8)
     lihat(S,'senjata',list(range(0,222,6)),k=2,cols=10)

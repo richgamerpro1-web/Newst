@@ -1,10 +1,10 @@
 package id.hpdealfinder
 
-import id.hpdealfinder.pixelengine.data.CharacterCatalog
 import id.hpdealfinder.pixelengine.engine.AnimType
-import id.hpdealfinder.pixelengine.engine.CharacterAnimState
+import id.hpdealfinder.ui.components.HeroStageMath
 import id.hpdealfinder.ui.components.desktop.ActKind
 import id.hpdealfinder.ui.components.desktop.BodyPhase
+import id.hpdealfinder.ui.components.desktop.DesktopHeroLooks
 import id.hpdealfinder.ui.components.desktop.DesktopHeroWorld
 import id.hpdealfinder.ui.components.desktop.HeroMoveData
 import id.hpdealfinder.ui.components.desktop.Ledge
@@ -31,23 +31,23 @@ abstract class HeroWorldTestBase {
     protected val acts = mutableListOf<Pair<Int, AnimType>>()
     protected val thumps = mutableListOf<Triple<Int, Float, Int>>()
 
-    protected fun world(crowd: Int = 13, seed: Int = 7, heroOfDay: Int = 7): DesktopHeroWorld {
-        val states = CharacterCatalog.characters.map { CharacterAnimState(it) }
-        return DesktopHeroWorld(
-            states, heroOfDay, seed,
+    /** Banyaknya hero yang ada. */
+    protected val everyone = HeroStageMath.HERO_IDS.size
+
+    protected fun world(crowd: Int = everyone, seed: Int = 7, heroOfDay: Int = 7): DesktopHeroWorld =
+        DesktopHeroWorld(
+            HeroStageMath.HERO_IDS, heroOfDay, seed,
             onAct = { i, t -> acts += i to t },
             onThump = { i, x, p -> thumps += Triple(i, x, p) },
         ).also {
             it.setRoster(crowd)
             it.updateWorld(w, h, u, dp(120f), normal)
         }
-    }
 
-    /** Memajukan waktu seperti SceneClock: animasi dulu, lalu dunia. */
+    /** Memajukan waktu seperti SceneClock. */
     protected fun DesktopHeroWorld.run(ms: Int, ledges: List<Ledge>? = null, step: Int = 33, each: () -> Unit = {}) {
         var t = 0
         while (t < ms) {
-            states.forEach { it.advance(step.toFloat()) }
             if (ledges != null) updateWorld(w, h, u, dp(120f), ledges)
             tick(step.toFloat())
             each()
@@ -68,12 +68,11 @@ abstract class HeroWorldTestBase {
 
     protected fun idx(id: Int) = id - 1
     protected fun DesktopHeroWorld.kind(i: Int): ActKind? = bodies[i].act?.kind
-    protected fun DesktopHeroWorld.name(i: Int): String = states[i].def.name
+    protected fun DesktopHeroWorld.name(i: Int): String = DesktopHeroLooks.of(heroes[i]).name
 
     /** Hero [i] berdiri tenang di lantai pada [x], dan tidak memutuskan apa pun sendiri untuk waktu yang lama. */
     protected fun DesktopHeroWorld.stand(i: Int, x: Float, facingLeft: Boolean = false) {
         val b = bodies[i]
-        states[i].resetToIdle()
         b.halt()
         b.phase = BodyPhase.STAND
         b.ledge = floor.id
@@ -84,6 +83,6 @@ abstract class HeroWorldTestBase {
         b.play(Move.STAND)
     }
 
-    protected val flyers = CharacterCatalog.characters.indices.filter { Move.HOVER in HeroMoveData.of(CharacterCatalog.characters[it].id) }
-    protected val walkers = CharacterCatalog.characters.indices - flyers.toSet()
+    protected val flyers = HeroStageMath.HERO_IDS.indices.filter { Move.HOVER in HeroMoveData.of(HeroStageMath.HERO_IDS[it]) }
+    protected val walkers = HeroStageMath.HERO_IDS.indices - flyers.toSet()
 }

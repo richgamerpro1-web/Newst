@@ -22,6 +22,28 @@ def uj(P,n,r=9): x,y=tg(P,n); a=math.radians(P['rN' if n else 'rF']); return x+m
 def setrum(o,x,y,r,t,n=2,s=0,c=LS):
     for i in range(n): a=fx.random.Random(s+t//2*17+i*5).uniform(0,2*math.pi); fx.drawbolt(o,fx.bolt(x,y,x+math.cos(a)*r,y+math.sin(a)*r,s+t+i,1.6,4),A(c,235))
     return o
+def serang(S):
+    """serangan cepat: menerjang rendah, dua sabetan tongkat listrik, lalu melompat mundur"""
+    st=S.st; T=44; g=pose(st,lN=(-6.4,71,'flat'),lF=(6.0,71,'flat')); T1,T2=13,20
+    K=[(0,st,None),(6,pose(g,b=3.8,bh=4.4,ln=.6,aN=(32,86),aF=(22,-66),rN=116,rF=-116,hx=1.8,hv=.4),ease),(10,pose(g,b=3.0,bh=2.8,ln=3.0,aN=(-70,-60),aF=(74,88),rN=-120,rF=96,hx=-4.0,hv=-.8,lN=(-12.4,69,'up2'),lF=(10.4,69,'flat')),lin),
+       (T1,pose(g,b=2.6,bh=2.6,ln=3.4,aN=(82,98),aF=(-30,-60),rN=104,rF=-70,hx=-2.2,hv=0,lN=(-10.0,71,'up1'),lF=(9.0,71,'flat')),berat),(16,pose(g,b=3.0,bh=3.0,ln=2.8,aN=(70,80),aF=(-36,-70),rN=84,rF=-84,hx=-.6,hv=0,lN=(-10.0,71,'up1'),lF=(9.0,71,'flat')),ease),
+       (T2,pose(g,b=2.4,bh=2.4,ln=3.6,aN=(-46,-60),aF=(88,104),rN=-100,rF=118,hx=.4,hv=0,lN=(-10.0,71,'up1'),lF=(9.0,71,'flat')),berat),(24,pose(g,b=3.0,bh=3.2,ln=2.6,aN=(-50,-50),aF=(74,88),rN=-94,rF=104,hx=.8,hv=.4,lN=(-10.0,71,'up1'),lF=(9.0,71,'flat')),ease),
+       (28,pose(g,b=5.6,bh=6.4,ln=.6,aN=(-30,0),aF=(34,40),rN=-50,rF=60,hx=.8,hv=.8,lN=(-5.4,71,'flat'),lF=(5.0,71,'flat')),ease),(32,pose(g,b=1.0,bh=.4,ln=-.4,aN=(-70,-60),aF=(60,70),rN=-80,rF=70,hx=2.6,hv=-1,lN=(-3.4,67,'down'),lF=(4.0,65,'down')),cepat),(37,pose(st,b=3.6,bh=4.2,aN=(-32,-10),aF=(26,34),rN=-42,rF=42,hx=-.8,hv=1.0),cepat),(43,st,ease)]
+    dx=alur([(0,0,None),(6,0,None),(T1,26,cepat),(16,27,ease),(T2,31,ease),(29,31,None),(36,0,lin)]); dy=lambda t:lompat_y(t,29,36,11)
+    deb=fx.Puffs([(8,42,72,-1.6,.3,2.0,12),(29,80,72,1.4,.3,2.0,11),(36,48,72,-1.2,.3,1.8,7),(36,62,72,1.2,.3,1.8,7)],DEBU); sp=[fx.Sparks(3+i,14,x,y,3.2,a,70,[PUTIH,LS,LB],(6,12),.14,t0,.94,1,73) for i,(t0,x,y,a) in enumerate(((T1,101,54,-20),(T2,105,50,-40)))]
+    def efek(t,P,un,ov,X,Y):
+        if 4<=t<10: x,y=57+X,54; setrum(ov,x,y,5+t%3,t,2); fx.disc(ov,x,y,1.4,A(PUTIH))
+        if 7<=t<=T1: garis_laju(un,48+X,36,66,20,LB,t,7,5)
+        for n,(a,b_) in ((True,(T1-3,T1+3)),(False,(T2-3,T2+3))):
+            if a<=t<=b_: pita(un,lambda q:(lambda Q:(uj(Q,n)[0]+dx(q),uj(Q,n)[1]+dy(q)))(track(K,q)),t,3.5,[(-3,LD),(-1,LB),(0,PUTIH),(1,LS),(3,LB)],240)
+        for t0,x,y in ((T1,101,55),(T2,105,50)):
+            q=t-t0
+            if 0<=q<3: kilat(ov,x,y,[9,6,3][q],LS)
+            if 0<=q<8: setrum(ov,x,y,8+q,t,3,t0); lingkar(ov,x,y,3+2.2*q,A(LS,220-27*q),1,rasio=1.2)
+        for z,c in deb.at(t).items(): un.setdefault(z,c)
+        for s in sp:
+            for z,c in s.at(t).items(): ov.setdefault(z,c)
+    rakit(S,'serang',K,T,lambda P,t:gambar_widow(P),efek,dx,dy,saat=dict(satu=T1,dua=T2))
 def jurus(S):
     st=S.st; T=74; g=pose(st,lN=(-6.4,71,'flat'),lF=(6.0,71,'flat'))
     K=[(0,st,None),(6,pose(g,b=3.6,bh=4.0,ln=.6,aN=(30,82),aF=(20,-64),rN=112,rF=-112,hx=1.6,hv=.8),ease),(9,pose(g,b=3.8,bh=4.4,ln=.6,aN=(32,86),aF=(22,-66),rN=116,rF=-116,hx=1.8,hv=0),ease),
@@ -72,6 +94,6 @@ def gaya(S):
         if 29<=t<=36: x,y=uj(P,True); setrum(ov,x,y,5,t,2,4)
         if 43<=t<49: x=66+(t-43)*.4; kilat(ov,63,40,max(1,[2,4,5,4,2,1][t-43]),PUTIH) if False else None
     rakit(S,'gaya',K,T,lambda P,t:gambar_widow(P),efek)
-def buat(): S=Aksi('widow'); jurus(S); gaya(S); return S
+def buat(): S=Aksi('widow'); serang(S); jurus(S); gaya(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',[0,6,9,11,13,15,17,18,20,22,23,25,27,28,29,31,33,35,38,42,44,46,48,49,51,55,59,63,66,69],k=3,cols=6); lihat(S,'gaya',[0,8,12,14,16,18,22,30,34,40,43,45,48,51,55,60],k=4,cols=8)

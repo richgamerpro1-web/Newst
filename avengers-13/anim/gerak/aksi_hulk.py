@@ -28,6 +28,31 @@ def retak(o,x,y,seed,L,k=1.0):
             while len(q)<n: q.append((q[-1][0]+s*R.uniform(1.4,2.6),max(y-1,min(y+5,q[-1][1]+R.uniform(-1.0,1.4)))))
             for a,b in zip(q,q[1:]): fx.line(o,a[0],a[1],b[0],b[1],A((28,38,39),235))
     return o
+def kepal(P):
+    """pusat kepalan jauh"""
+    ln=P.get('ln',0); _,w=m.armF.joints((65.6+.9*P['tw']+ln*.9,38+rnd(P['b'])),*P['aF']); a=math.radians(P['aF'][1]); return w[0]+math.sin(a)*4,w[1]+math.cos(a)*4
+def serang(S):
+    """serangan cepat: satu pukulan ayun penuh; badan berputar dulu, kepalan menyusul"""
+    st=S.st; T=42; w=pose(st,lN=(-15.4,70,'flat'),lF=(11.0,70,'flat')); TP=15
+    K=[(0,st,None),(7,pose(w,b=3.2,bh=2.8,ln=-2.0,aN=(-34,34),aF=(-34,96),hx=-.8,fd=1),ease),(11,pose(w,b=4.0,bh=3.6,ln=-2.6,aN=(-26,48),aF=(-46,104),hx=-1.0,fd=1),ease),(13,pose(w,b=3.0,bh=3.0,ln=1.8,aN=(-44,10),aF=(24,96),hx=.6,fd=1),lin),
+       (TP,pose(w,b=3.2,bh=3.8,ln=5.4,aN=(-78,-30),aF=(88,92),hx=1.6,fd=1,lN=(-18.0,70,'up1'),lF=(12.6,70,'flat')),cepat),(18,pose(w,b=3.6,bh=4.2,ln=5.4,aN=(-82,-36),aF=(86,96),hx=1.6,fd=1,lN=(-18.0,70,'up1'),lF=(12.6,70,'flat')),ease),(24,pose(w,b=3.4,bh=3.8,ln=4.0,aN=(-72,-20),aF=(72,100),hx=1.2,fd=1,lN=(-18.0,70,'up1'),lF=(12.6,70,'flat')),ease),
+       (33,pose(st,b=2.0,bh=2.2,ln=.6,aN=(-60,0),aF=(22,84),hx=.4,fd=0),ease),(41,st,ease)]
+    XP,YP=106,44; deb=fx.Puffs([(TP,40,69,-1.8,.3,2.8,15),(TP,84,69,1.6,.3,2.6,14),(TP+1,34,69,-1.6,.3,2.2,13)],[(196,202,190),(150,158,150),(104,112,108)]); sp=fx.Sparks(6,22,XP,YP,4.2,-10,58,[PUTIH,ANGIN,HJ],(7,14),.12,TP,.93,2,70)
+    def efek(t,P,un,ov,X,Y):
+        if 12<=t<=TP+2: pita(ov if t<=TP else un,lambda q:kepal(track(K,q)),t,3.5,[(-6,HT_),(-4,HJ),(-1,ANGIN),(1,ANGIN),(4,HJ),(6,HT_)],215)
+        q=t-TP
+        if 0<=q<4: kilat(ov,XP,YP,[15,12,8,4][q],ANGIN)
+        if 0<=q<14:
+            u=q/14
+            for j,(d,al) in enumerate(((0,255),(4,190),(8,120))):
+                r=8+52*(1-(1-u)**2.1)-d*(1+q/8)
+                if r>4: fx.ring(ov if j==0 else un,XP-4,YP,r,r*.8,A(ANGIN if j<2 else HJ,al*(1-u)**.8),-52,52,w=2 if j==0 and q<6 else 1)
+            if q<9:
+                for i in range(6): yy=26+i*7; garis_laju(un,XP+8+q*6,yy,yy+3,15,ANGIN,t+i,1,i+3,1)
+            fx.shock(un,76,70,10+40*(1-(1-u)**2),ANGIN,200*(1-u))
+        for z,c in deb.at(t,72).items(): un.setdefault(z,c)
+        for z,c in sp.at(t).items(): ov.setdefault(z,c)
+    rakit(S,'serang',K,T,lambda P,t:gambar_hulk(P,12<=t<26)[0],efek,saat=dict(pukul=TP))
 def jurus(S):
     st=S.st; T=78; w=pose(st,lN=(-15.4,70,'flat'),lF=(11.0,70,'flat'))
     K=[(0,st,None),(8,pose(w,b=2.6,bh=1.6,ln=-1.6,aN=(-96,-84),aF=(104,98),hx=-.6),ease),(12,pose(w,b=3.0,bh=2.0,ln=-2.0,aN=(-102,-92),aF=(110,104),hx=-.8),ease),
@@ -75,6 +100,6 @@ def gaya(S):
                 r=8+((q*2.6+j*11)%44); fx.ring(un,64,31-1,r,r,A(ANGIN,230*(1-r/54)*min(1,q/3)*min(1,(60-t)/5)),-46,38,w=2 if r<20 else 1)
             for z,c in fx.Puffs([(43,40,69,-1.6,.3,2.6,14),(43,72,69,1.6,.3,2.6,14)],[(196,202,190),(150,158,150),(104,112,108)]).at(t,72).items(): un.setdefault(z,c)
     rakit(S,'gaya',K,T,lambda P,t:gambar_hulk(P,43<=t<60)[0],efek,saat=dict(raung=43))
-def buat(): S=Aksi('hulk'); jurus(S); gaya(S); return S
+def buat(): S=Aksi('hulk'); serang(S); jurus(S); gaya(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',[0,6,12,14,15,16,17,19,22,26,33,37,43,46,48,49,50,52,56,60,65,70],k=3,cols=6); lihat(S,'gaya',[0,5,7,10,12,14,16,18,38,41,43,46,50,56,60,66],k=4,cols=8)

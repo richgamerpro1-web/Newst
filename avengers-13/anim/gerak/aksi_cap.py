@@ -1,5 +1,6 @@
-"""Captain America: jurus = terjang perisai; gaya = lempar-tangkap perisai sambil hormat."""
+"""Captain America: serang = lempar perisai yang memantul dan kembali; jurus = terjang perisai; gaya = lempar-tangkap perisai sambil hormat."""
 from aksi import *
+import lembar
 import cap as m
 BIRU=(86,111,191); MERAH=(214,40,64)
 OTOT={'c':'b'}
@@ -16,6 +17,63 @@ def gambar_cap(P,perisai=True,sh=None,depan=False):
     A_,_,wn=m.armN.draw((44.1-.8*tw+ln*.9,44+b),*P['aN']); f.part(A_)
     return f,wn,wf
 SX0,SX1=lebar(m.SHIELD); SCX=(SX0+SX1)/2; SCY=53.5
+WP=m.h.P; RIM,MT,MG,PT,AB,BR,BT=(WP[q] for q in 'aigdfmc')       # warna perisai, diambil dari pixel perisainya sendiri
+def cakram(o,cx,cy,rx,ry,miring=0.0,putar_=0.0,a=255):
+    """perisai terbang: cincin yang sama dengan perisai aslinya, dilihat miring sebagai elips. Kilau di cincinnya berputar"""
+    c,s=math.cos(miring),math.sin(miring); R=int(max(rx,ry))+2; X0,Y0=rnd(cx),rnd(cy)
+    for X in range(-R,R+1):
+        for Y in range(-R,R+1):
+            u,v=(X*c+Y*s)/rx,(-X*s+Y*c)/ry; r=math.hypot(u,v)
+            if r>1: continue
+            g=math.cos(math.atan2(v,u)*2-putar_*2); terang=g>.45; gelap=v>.28 and g<.1       # dua kilau berseberangan yang berputar bersama cakramnya
+            q=RIM if r>1-1.05/min(rx,max(ry,2.2)) and (r>.80 or ry<4) and (abs(v)>.55 or abs(u)>.86) else None
+            if q is None: q=(MG if gelap else MT) if r>.74 else (PT if terang or not gelap else AB) if r>.52 else (MG if gelap else MT) if r>.32 else PT if abs(X)+abs(Y)<=1 else BR
+            o[(X0+X,Y0+Y)]=A(q,a)
+    return o
+def pergelangan(P): return m.armF.joints((58.6+.6*P['tw']+P.get('ln',0)*.9,44+rnd(P['b'])),*P['aF'])[1]
+WR0=pergelangan(ST['cap'](m))
+def genggam(P):
+    """perisai mengikuti pergelangan tangan depannya"""
+    x,y=pergelangan(P); return {**P,'sx':P['sx']+x-WR0[0]-P.get('ln',0),'sy':P['sy']+y-WR0[1]}
+def pusat_perisai(P): Q=genggam(P); return SCX+Q['sx']+Q.get('ln',0),SCY+Q['sy']
+def serang(S):
+    """perisai dilempar menyamping, membentur, memantul, lalu ditangkap lagi; tangkapannya mendorong badan ke belakang"""
+    st=S.st; T=52; TL,TK,TT=11,20,31; kuda=dict(lN=(-11.0,71,'flat'),lF=(9.4,71,'flat'))
+    K=[(0,st,None),(5,pose(st,b=3.4,bh=4.0,ln=-1.6,tw=.8,aN=(-6,34),aF=(-22,34),lN=(-10.4,71,'flat'),lF=(5.2,69.4,'up1')),ease),(8,pose(st,b=4.0,bh=4.6,ln=-2.0,tw=1.0,aN=(-2,40),aF=(-30,24),lN=(-11.0,71,'flat'),lF=(6.4,68.4,'down')),ease),
+       (TL,pose(st,b=3.2,bh=3.2,ln=2.6,tw=-1.0,aN=(-62,-40),aF=(96,100),**kuda),cepat),(14,pose(st,b=3.8,bh=4.2,ln=3.2,tw=-1.0,aN=(-70,-50),aF=(78,64),**kuda),cepat),
+       (21,pose(st,b=3.0,bh=3.0,ln=1.4,tw=-.4,aN=(-48,-22),aF=(74,96),**kuda),ease),(28,pose(st,b=2.8,bh=2.6,ln=1.2,tw=-.4,aN=(-46,-20),aF=(80,104),**kuda),ease),
+       (TT,pose(st,b=3.0,bh=2.8,ln=1.0,tw=-.2,aN=(-44,-18),aF=(82,98),**kuda),ease),(TT+3,pose(st,b=4.2,bh=4.8,ln=-1.8,tw=.4,aN=(-30,0),aF=(46,72),**kuda),cepat),(39,pose(st,b=3.0,bh=3.4,ln=-.8,tw=.2,aN=(-30,-4),aF=(30,50),lN=(-10.0,71,'flat'),lF=(8.4,70.2,'up1')),ease),
+       (45,pose(st,b=1.2,bh=1.0,ln=0,tw=0,aN=(-26,-2),aF=(14,28)),ease),(T-1,st,ease)]
+    dx=alur([(0,0,None),(TT,0,None),(TT+4,-3,cepat),(38,-3,None),(44,0,lin)]); XT,YT=150.0,43.0
+    def Pt(t): return track(K,t)
+    lepas=pusat_perisai(Pt(TL)); tangkap=pusat_perisai(Pt(TT)); tangkap=(tangkap[0]+dx(TT),tangkap[1])
+    def pos(t):
+        if t<=TK: u=(t-TL)/(TK-TL); return lepas[0]+(XT-lepas[0])*u,lepas[1]+(YT-lepas[1])*u-3.0*math.sin(math.pi*u)
+        u=(t-TK)/(TT-TK); return XT+(tangkap[0]-XT)*u,YT+(tangkap[1]-YT)*u-21*math.sin(math.pi*u)*(1-.25*u)
+    def bentuk(t):
+        """dari tegak di tangan menjadi pipih, lalu tegak lagi saat ditangkap"""
+        k=min(1,(t-TL)/3,(TT-t)/3); return 6+4.6*k,10-6.4*k,(-.10 if t<TK else .30*math.cos((t-TK)/(TT-TK)*math.pi))*k
+    sp=fx.Sparks(6,20,XT+8,YT,3.4,180,70,[PUTIH,(255,226,150),MT],(7,14),.18,TK,.94,1,73); sp2=fx.Sparks(9,9,tangkap[0]+5,tangkap[1],2.2,-40,80,[PUTIH,AB],(5,9),.14,TT,.94,1)
+    deb=fx.Puffs([(TL,62,72,1.4,.3,2.2,12),(TT+1,54,72,1.6,.3,2.0,11),(TT+1,68,72,1.6,.3,2.0,11)],DEBU)
+    fr=[]
+    for t in range(T):
+        P=tanah(m,Pt(t)); X=dx(t); un={}; ov={}; terbang=TL<=t<TT
+        f,_,_=gambar_cap(genggam(P),sh={} if terbang else None)
+        if 5<=t<=TL: pita(un,lambda q:pusat_perisai(Pt(q)),t,3.5,[(-5,MT),(-3,PT),(0,BR),(3,PT),(5,MT)],150)
+        if terbang:
+            for i,c in ((3,MT),(2,PT),(1,PT)):
+                q=t-i*.55
+                if q>TL and (t<=TK or q>TK): x,y=pos(q); rx,ry,k=bentuk(q); cakram(un,x,y,rx*.92,max(1.6,ry*.7),k,0,[0,120,76,40][i])
+            x,y=pos(t); rx,ry,k=bentuk(t); cakram(ov,x,y,rx,ry,k,t*1.15)
+        if TK<=t<TK+4: kilat(ov,XT+9,YT,[11,9,6,3][t-TK],PT)
+        if TK<=t<TK+10: u=(t-TK)/10; r=5+17*(1-(1-u)**2); lingkar(ov,XT+8,YT,r*.5,A(PT,235*(1-u)),2 if u<.3 else 1,rasio=1.9); lingkar(ov,XT+7,YT,r*.32,A(MT,200*(1-u)),1,rasio=1.9)
+        if TT<=t<TT+3: x,y=pusat_perisai(P); kilat(ov,x+4+X,y,[7,5,3][t-TT],PT)
+        if TT<=t<TT+6: x,y=pusat_perisai(P); lingkar(un,x+X,y,8+2.6*(t-TT),A(PT,200-32*(t-TT)),1)
+        for z in (sp,sp2):
+            for q,c in z.at(t).items(): ov.setdefault(q,c)
+        for q,c in deb.at(t).items(): un.setdefault(q,c)
+        fr.append(stage(f,un,ov,X,0))
+    S.add('serang',fr,saat=dict(lepas=TL,kena=TK,tangkap=TT))
 def jurus(S):
     st=S.st; T=62
     K=[(0,st,None),(7,pose(st,b=4.2,bh=4.8,ln=-1.2,aN=(-62,-26),aF=(34,82),sx=-3.6,sy=4.0),ease),(10,pose(st,b=4.6,bh=5.2,ln=-1.4,aN=(-66,-30),aF=(34,84),sx=-4,sy=4.4),ease),
@@ -67,6 +125,6 @@ def gaya(S):
         for q,c in sp.at(t).items(): ov[q]=c
         fr.append(stage(f,un,ov))
     S.add('gaya',fr)
-def buat(): S=Aksi('cap'); jurus(S); gaya(S); return S
+def buat(): S=Aksi('cap'); serang(S); jurus(S); gaya(S); lembar.semua(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',list(range(0,62,3))[:21],k=4,cols=5); lihat(S,'gaya',list(range(0,66,4)),k=5,cols=9)

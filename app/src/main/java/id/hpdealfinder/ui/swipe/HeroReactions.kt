@@ -1,6 +1,7 @@
 package id.hpdealfinder.ui.swipe
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -21,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.imageResource
@@ -28,10 +30,14 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import id.hpdealfinder.ui.components.HeroStageMath
+import id.hpdealfinder.ui.components.desktop.ActSheet
+import id.hpdealfinder.ui.components.desktop.HeroAct
+import id.hpdealfinder.ui.components.desktop.drawCel
 import id.hpdealfinder.ui.pixel.PixelSpriteSpec
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 private val WebWhite = Color(0xFFF9F9F9)
 private val WebShade = Color(0xFFC8CDD8)
@@ -110,73 +116,120 @@ internal fun DrawScope.drawPixelBolt(points: FloatArray, block: Float) {
     }
 }
 
+/** Jam satu reaksi: berjalan dari 0 sampai [totalMs] tiap kali [trigger] berubah. Dibaca di blok gambar, bukan di komposisi. */
+@Composable
+private fun rememberReactionClock(trigger: Int, totalMs: Int): Animatable<Float, AnimationVector1D> {
+    val clock = remember(trigger) { Animatable(if (trigger == 0) totalMs.toFloat() else 0f) }
+    LaunchedEffect(clock) { clock.animateTo(totalMs.toFloat(), tween(totalMs, easing = LinearEasing)) }
+    return clock
+}
+
+/** Menggambar [cell] dengan titik pijak di [at] (relatif ke tengah area). */
+private fun DrawScope.drawHeroAt(sheet: ActSheet, cell: Int, at: HeroReactionMath.Pos, k: Int, flip: Boolean = false, alpha: Float = 1f) =
+    drawCel(sheet, cell, (size.width / 2f + at.x).roundToInt(), (size.height / 2f + at.y).roundToInt(), k, flip, alpha)
+
+private fun DrawScope.fromCenter(p: HeroReactionMath.Pos) = Offset(size.width / 2f + p.x, size.height / 2f + p.y)
+
 /**
- * Simpan: Captain America muncul di kiri bawah, melempar perisai ke kanan atas (arah kartu yang disimpan),
- * perisai kembali ke tangannya, lalu ia keluar. Tidak menangkap sentuhan.
+ * Simpan: Captain America melompat masuk di kiri bawah, melempar perisai ke kanan atas (arah kartu yang disimpan),
+ * menangkapnya lagi, lalu melompat keluar. Tidak menangkap sentuhan.
  */
 @Composable
-internal fun CapShieldReaction(trigger: Int, enabled: Boolean, modifier: Modifier = Modifier) {
-    if (trigger == 0 || !enabled) return
-    val t = remember(trigger) { Animatable(0f) }
-    LaunchedEffect(trigger) {
-        t.animateTo(HeroReactionMath.SAVE_TOTAL_MS.toFloat(), tween(HeroReactionMath.SAVE_TOTAL_MS, easing = LinearEasing))
-    }
-    val ms = t.value
-    if (ms <= 0f || ms >= HeroReactionMath.SAVE_TOTAL_MS) return
-    BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val areaW = constraints.maxWidth.toFloat()
-        val areaH = constraints.maxHeight.toFloat()
-        val cap = HeroSwipeAssets.IDLE_CAPTAIN_AMERICA
-        val shield = HeroSwipeAssets.SHIELD_SPIN
-        val k = HeroReactionMath.pixelScale(areaW, cap.frameWidth, 0.30f)
-        val pose = HeroReactionMath.savePose(
-            ms, areaW, areaH,
-            capW = (cap.frameWidth * k).toFloat(), capH = (cap.frameHeight * k).toFloat(),
-            shieldW = (shield.frameWidth * k).toFloat()
-        )
-        HeroFrame(
-            spec = if (pose.holdingShield) cap else HeroSwipeAssets.CAP_THROW,
-            frame = if (pose.holdingShield) HeroReactionMath.loopFrame(ms.toLong(), 110, cap.frameCount) else 0,
-            pixel = k,
-            modifier = Modifier.graphicsLayer { translationX = pose.capX; translationY = pose.capY }
-        )
-        if (pose.shieldVisible) {
-            HeroFrame(
-                spec = shield,
-                frame = pose.shieldFrame,
-                pixel = k,
-                modifier = Modifier.graphicsLayer { translationX = pose.shieldX; translationY = pose.shieldY }
-            )
+internal fun CapShieldReaction(trigger: Int, acts: Map<HeroAct, ActSheet>, modifier: Modifier = Modifier) {
+    if (trigger == 0) return
+    val clock = rememberReactionClock(trigger, HeroReactionMath.SAVE_TOTAL_MS)
+    Canvas(modifier.fillMaxSize()) {
+        val ms = clock.value
+        val cap = acts[SwipeActData.CAP_THROW] ?: return@Canvas
+        if (ms >= HeroReactionMath.SAVE_TOTAL_MS) return@Canvas
+        val k = HeroReactionMath.pixelScale(size.width, HERO_WIDTH, 0.30f)
+        val pose = HeroReactionMath.savePose(ms, size.width, size.height, k)
+        drawHeroAt(cap, SwipeActData.CAP_THROW.cells[pose.frame], pose.cap, k)
+        val shield = acts[SwipeActData.SHIELD] ?: return@Canvas
+        // Bayangan geraknya lebih dulu, lalu perisainya.
+        for (ghost in SHIELD_GHOSTS downTo 0) {
+            val p = HeroReactionMath.savePose(ms - ghost * 26f, size.width, size.height, k)
+            p.shield?.let { drawHeroAt(shield, p.shieldFrame, it, k, alpha = if (ghost == 0) 1f else 0.36f / ghost) }
         }
     }
 }
 
-/** Tiap 10 promo disimpan: semua hero muncul dari bawah, melompat bergelombang, lalu turun lagi. */
+/** Lebar badan hero kira-kira (px sprite), dasar menghitung skalanya. */
+private const val HERO_WIDTH = 45
+private const val SHIELD_GHOSTS = 3
+
+/** Lewati: War Machine terbang masuk, menahan tepi kanan kartu, lalu mendorongnya keluar. [card] = tengah kartu saat ini. */
 @Composable
-internal fun AssembleReaction(trigger: Int, enabled: Boolean, modifier: Modifier = Modifier) {
-    if (trigger == 0 || !enabled) return
-    val t = remember(trigger) { Animatable(0f) }
-    LaunchedEffect(trigger) {
-        t.animateTo(HeroReactionMath.ASSEMBLE_TOTAL_MS.toFloat(), tween(HeroReactionMath.ASSEMBLE_TOTAL_MS, easing = LinearEasing))
+internal fun WarMachinePush(approach: () -> Float, elapsedMs: () -> Float, card: () -> Offset, acts: Map<HeroAct, ActSheet>, modifier: Modifier = Modifier) {
+    Canvas(modifier.fillMaxSize()) {
+        val act = SwipeActData.WAR_PUSH
+        val sheet = acts[act] ?: return@Canvas
+        val k = HeroReactionMath.pixelScale(size.width, act.front + act.back, 0.42f)
+        val frame = HeroReactionMath.frameAt(act, elapsedMs())
+        val at = card()
+        drawHeroAt(sheet, act.cells[frame], HeroReactionMath.pushPos(approach(), frame, at.x, at.y, size.width, k), k, flip = true)
     }
-    val ms = t.value
-    if (ms <= 0f || ms >= HeroReactionMath.ASSEMBLE_TOTAL_MS) return
-    BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val areaW = constraints.maxWidth.toFloat()
-        val areaH = constraints.maxHeight.toFloat()
-        val heroes = HeroSwipeAssets.ASSEMBLE
-        val k = HeroReactionMath.pixelScale(areaW, 80, 0.24f)
-        heroes.forEachIndexed { i, spec ->
-            val p = HeroReactionMath.assemblePose(
-                ms, i, heroes.size, areaW, areaH,
-                (spec.frameWidth * k).toFloat(), (spec.frameHeight * k).toFloat()
-            )
-            HeroFrame(
-                spec = spec,
-                frame = HeroReactionMath.loopFrame(ms.toLong() + i * 37L, 110, spec.frameCount),
-                pixel = k,
-                modifier = Modifier.graphicsLayer { translationX = p.x; translationY = p.y }
-            )
+}
+
+/** Batal: Spider-Man mendarat di sisi yang berlawanan dan menarik kartu pulang dengan jaringnya. */
+@Composable
+internal fun SpiderManPull(elapsedMs: () -> Float, card: () -> Offset, fromLeft: Boolean, acts: Map<HeroAct, ActSheet>, modifier: Modifier = Modifier) {
+    Canvas(modifier.fillMaxSize()) {
+        val ms = elapsedMs()
+        val act = SwipeActData.SPIDER_PULL
+        val sheet = acts[act] ?: return@Canvas
+        if (ms >= HeroReactionMath.WEB_TOTAL_MS) return@Canvas
+        val k = HeroReactionMath.pixelScale(size.width, HERO_WIDTH, 0.30f)
+        val frame = HeroReactionMath.frameAt(act, ms)
+        val foot = HeroReactionMath.spideyPos(ms, size.width, size.height, k, fromLeft)
+        val reach = HeroReactionMath.webReach(ms)
+        if (reach > 0f) {
+            val hand = fromCenter(HeroReactionMath.webHand(foot, frame, k, fromLeft))
+            val at = card()
+            val target = fromCenter(HeroReactionMath.webTarget(at.x, at.y, size.width, size.height, fromLeft))
+            drawPixelWeb(hand, hand + (target - hand) * reach, k.toFloat())
+        }
+        drawHeroAt(sheet, act.cells[frame], foot, k, flip = !fromLeft)
+    }
+}
+
+/** Lempar cepat: Thor datang di dalam kilat di pojok bawah dan menyambar kartu dari ujung pedangnya. */
+@Composable
+internal fun ThorStrike(elapsedMs: () -> Float, onRight: Boolean, targetX: Float, acts: Map<HeroAct, ActSheet>, modifier: Modifier = Modifier) {
+    Canvas(modifier.fillMaxSize()) {
+        val ms = elapsedMs()
+        val act = SwipeActData.THOR_STRIKE
+        val sheet = acts[act] ?: return@Canvas
+        if (ms >= HeroReactionMath.BOLT_TOTAL_MS) return@Canvas
+        val k = HeroReactionMath.pixelScale(size.width, HERO_WIDTH, 0.27f)
+        val frame = HeroReactionMath.frameAt(act, ms)
+        val foot = HeroReactionMath.thorPos(size.width, size.height, k, onRight)
+        if (HeroReactionMath.boltVisible(ms)) {
+            val from = fromCenter(HeroReactionMath.boltFrom(foot, frame, k, onRight))
+            val seed = (ms / 45f).toInt()
+            drawPixelBolt(HeroReactionMath.boltPoints(seed, from.x, from.y, size.width / 2f + targetX, size.height / 2f, 7, k * 6f), k.toFloat())
+        }
+        drawHeroAt(sheet, act.cells[frame], foot, k, flip = onRight)
+    }
+}
+
+/** Tiap 10 promo disimpan: semua hero berkumpul, melompat bergelombang, lalu turun lewat tepi bawah. */
+@Composable
+internal fun AssembleReaction(trigger: Int, sheets: Map<Int, ActSheet>, modifier: Modifier = Modifier) {
+    if (trigger == 0) return
+    val clock = rememberReactionClock(trigger, HeroReactionMath.ASSEMBLE_TOTAL_MS)
+    Canvas(modifier.fillMaxSize()) {
+        val ms = clock.value
+        if (ms >= HeroReactionMath.ASSEMBLE_TOTAL_MS) return@Canvas
+        val heroes = HeroReactionMath.ASSEMBLE
+        val k = HeroReactionMath.pixelScale(size.width, 80, 0.24f)
+        // Terpotong hanya di tepi bawah: mereka turun ke balik tombol, tetapi bebas masuk dari kiri, kanan, dan atas.
+        clipRect(left = -size.width, top = -size.height, right = size.width * 2, bottom = size.height) {
+            heroes.forEachIndexed { i, id ->
+                val sheet = sheets[id] ?: return@forEachIndexed
+                val pose = HeroReactionMath.assemblePose(ms, i, heroes, size.width, size.height, k)
+                drawHeroAt(sheet, pose.cell, pose.foot, k, flip = pose.left)
+            }
         }
     }
 }

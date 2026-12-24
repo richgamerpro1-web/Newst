@@ -1,37 +1,45 @@
 package id.hpdealfinder.ui.swipe
 
+import id.hpdealfinder.ui.components.HeroStageMath
+import id.hpdealfinder.ui.components.desktop.HeroAct
+import id.hpdealfinder.ui.components.desktop.HeroMoveData
+import id.hpdealfinder.ui.components.desktop.Move
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
  * Matematika murni reaksi hero di Mode Swipe (dites di JVM). Semua posisi relatif ke TENGAH area dek
- * (x ke kanan, y ke bawah), dalam piksel layar; waktu dalam milidetik sejak reaksi dimulai.
+ * (x ke kanan, y ke bawah), dalam piksel layar; waktu dalam milidetik sejak reaksi dimulai. Hero ditempatkan menurut
+ * titik pijaknya: di lantai (tepi bawah area) ia hanya berpindah mendatar selama kakinya di udara.
  *
- * - Lewati: War Machine masuk dari kanan, menempel di tepi kanan kartu, lalu mendorongnya keluar ke kiri.
- * - Simpan: Captain America muncul di kiri bawah, melempar perisai ke arah kartu yang disimpan, perisai kembali.
+ * - Lewati: War Machine terbang masuk dari kanan, menahan tepi kanan kartu, lalu mendorongnya keluar ke kiri.
+ * - Simpan: Captain America melompat masuk di kiri bawah, melempar perisai ke arah kartu, dan menangkapnya lagi.
  * - Kembali (undo): Doctor Strange membuka portal; kartu muncul dari tengah portal.
- * - Swipe dibatalkan: Spider-Man turun dari atas dan menarik kartu kembali dengan jaring.
- * - Lempar cepat: Thor di sudut atas menyambar kartu dengan petir.
- * - Tiap 10 simpanan: semua hero muncul dari bawah dan melompat bergelombang ("Assemble").
+ * - Swipe dibatalkan: Spider-Man mendarat, menempelkan jaring ke kartu, dan menariknya pulang dengan dua sentakan.
+ * - Lempar cepat: Thor datang di dalam kilat dan menyambar kartu dari ujung pedangnya.
+ * - Tiap 10 simpanan: semua hero berkumpul, melompat bergelombang, lalu pergi ("Assemble").
  * - Saat Mode Swipe dibuka: Iron Man jatuh, mendarat, berdiri, lalu menjadi debu.
  */
 object HeroReactionMath {
+    private const val FRAME_MS = Move.FRAME_MS
+
+    /** Jarak aman di luar tepi area (px sprite), supaya hero benar-benar tidak terlihat sebelum masuk. */
+    private const val HIDE = 26
+
     // ---- Lewati: War Machine
     const val PUSH_APPROACH_MS = 220
     const val PUSH_EXIT_MS = 480
-    const val PUSH_FRAME_MS = 70
 
-    // ---- Simpan: perisai Captain America
-    const val SAVE_IN_MS = 260f
-    const val THROW_AT_MS = 320f
-    const val TURN_AT_MS = 760f
-    const val CATCH_AT_MS = 1180f
-    const val SAVE_OUT_AT_MS = 1250f
-    const val SAVE_TOTAL_MS = 1550
+    // ---- Simpan: perisai Captain America (menurut gambar SwipeActData.CAP_THROW)
+    const val SAVE_LAND_MS = 7 * FRAME_MS
+    const val THROW_AT_MS = 10 * FRAME_MS
+    const val TURN_AT_MS = 750f
+    const val CATCH_AT_MS = 35 * FRAME_MS
+    const val SAVE_JUMP_MS = 39 * FRAME_MS
+    const val SAVE_TOTAL_MS = 1600
 
     // ---- Kembali: portal Doctor Strange
     const val UNDO_TOTAL_MS = 1500
@@ -39,20 +47,35 @@ object HeroReactionMath {
     const val EMERGE_DELAY_MS = 700f
     const val EMERGE_MS = 520f
 
-    // ---- Batal: jaring Spider-Man
-    const val WEB_TOTAL_MS = 950
+    // ---- Batal: jaring Spider-Man (menurut gambar SwipeActData.SPIDER_PULL)
+    const val WEB_TOTAL_MS = 1066
     const val WEB_MIN_PULL = 0.12f
-    /** Kartu menunggu jaring menempel, lalu ditarik kembali ke tengah. */
-    const val WEB_ATTACH_MS = 180
-    const val WEB_PULL_MS = 420
+    const val WEB_LAND_MS = 5 * FRAME_MS
+    const val WEB_SHOOT_MS = 7 * FRAME_MS
 
-    // ---- Lempar cepat: petir Thor
-    const val BOLT_TOTAL_MS = 650
+    /** Kartu menunggu jaring menempel, lalu ditarik kembali ke tengah. */
+    const val WEB_ATTACH_MS = 300
+    const val WEB_PULL_MS = 380
+    const val WEB_JUMP_MS = 24 * FRAME_MS
+
+    // ---- Lempar cepat: petir Thor (menurut gambar SwipeActData.THOR_STRIKE)
+    const val BOLT_TOTAL_MS = 900
     const val FAST_FLING_WIDTHS_PER_S = 3.2f
 
     // ---- Assemble
-    const val ASSEMBLE_TOTAL_MS = 2300
+    const val ASSEMBLE_TOTAL_MS = 3000
     const val ASSEMBLE_EVERY = 10
+
+    /** Sheet semua hero dimuat beberapa simpanan sebelum dibutuhkan. */
+    const val ASSEMBLE_PREPARE = 3
+
+    /** Urutan tampil: separuh pertama di baris belakang (yang terbang dan yang besar), sisanya di depan. */
+    val ASSEMBLE: List<Int> = with(HeroStageMath) {
+        listOf(
+            ID_FALCON, ID_SCARLET_WITCH, ID_VISION, ID_DOCTOR_STRANGE, ID_WAR_MACHINE, ID_HULK,
+            ID_HAWKEYE, ID_BLACK_WIDOW, ID_SPIDER_MAN, ID_CAPTAIN_AMERICA, ID_IRON_MAN, ID_THOR, ID_BLACK_PANTHER,
+        )
+    }
 
     // ---- Intro Iron Man
     const val INTRO_DROP_MS = 280
@@ -63,8 +86,8 @@ object HeroReactionMath {
     fun pixelScale(areaWidthPx: Float, frameWidth: Int, fraction: Float): Int =
         (areaWidthPx * fraction / frameWidth).roundToInt().coerceAtLeast(1)
 
-    fun loopFrame(elapsedMs: Long, frameMs: Int, count: Int): Int =
-        ((elapsedMs.coerceAtLeast(0L) / frameMs.coerceAtLeast(1)) % count.coerceAtLeast(1)).toInt()
+    /** Gambar ke berapa pada milidetik ke-[tMs]; sesudah habis tetap di gambar terakhir. */
+    fun frameAt(act: HeroAct, tMs: Float): Int = (tMs / FRAME_MS + 0.001f).toInt().coerceIn(0, act.size - 1)
 
     fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t.coerceIn(0f, 1f)
 
@@ -79,24 +102,27 @@ object HeroReactionMath {
 
     data class Pos(val x: Float, val y: Float)
 
+    /** Titik pijak hero yang melompat masuk dari tepi kiri, berdiri selama [land]..[jump], lalu melompat keluar lagi. */
+    private fun visitX(tMs: Float, areaW: Float, k: Int, act: HeroAct, land: Float, jump: Float, total: Int): Float {
+        val hidden = -areaW / 2f - (act.front + HIDE) * k
+        val shown = -areaW / 2f + (act.back + 1) * k
+        return if (tMs < jump) lerp(hidden, shown, tMs / land) else lerp(shown, hidden, (tMs - jump) / (total - jump))
+    }
+
     // ------------------------------------------------------------------ Lewati
-    /** Tengah War Machine: dari luar layar kanan menuju tepi kanan kartu, lalu ikut kartu. */
-    fun pushX(approach: Float, cardRightX: Float, areaWidthPx: Float, spriteWidthPx: Float): Float {
-        val start = areaWidthPx / 2f + spriteWidthPx
-        val contact = cardRightX + spriteWidthPx * 0.38f
-        return lerp(start, contact, approach)
+    /**
+     * Titik pijak War Machine (menghadap kiri): dari luar layar kanan sampai telapaknya menyentuh tepi kanan kartu,
+     * lalu ikut kartu. [approach] = 0..1, [cardX], [cardY] = tengah kartu.
+     */
+    fun pushPos(approach: Float, frame: Int, cardX: Float, cardY: Float, areaW: Float, k: Int, act: HeroAct = SwipeActData.WAR_PUSH): Pos {
+        val contact = cardX + areaW / 2f + act.bodyX[frame] * k
+        val start = areaW / 2f + (act.front + HIDE) * k
+        return Pos(lerp(start, contact, approach), cardY - act.bodyY[frame] * k)
     }
 
     // ------------------------------------------------------------------ Simpan
-    data class SavePose(
-        val capX: Float,
-        val capY: Float,
-        val holdingShield: Boolean,
-        val shieldVisible: Boolean,
-        val shieldX: Float,
-        val shieldY: Float,
-        val shieldFrame: Int,
-    )
+    /** [shield] = pusat perisai yang sedang terbang; null selama ada di tangan Captain America. */
+    data class SavePose(val cap: Pos, val frame: Int, val shield: Pos?, val shieldFrame: Int)
 
     private fun bezier(a: Float, c: Float, b: Float, t: Float): Float {
         val u = t.coerceIn(0f, 1f)
@@ -104,38 +130,39 @@ object HeroReactionMath {
         return v * v * a + 2f * v * u * c + u * u * b
     }
 
-    fun savePose(tMs: Float, areaW: Float, areaH: Float, capW: Float, capH: Float, shieldW: Float): SavePose {
-        val hidden = -areaW / 2f - capW
-        val shown = -areaW / 2f + capW * 0.45f
-        val capX = when {
-            tMs < SAVE_IN_MS -> lerp(hidden, shown, easeOut(tMs / SAVE_IN_MS))
-            tMs < SAVE_OUT_AT_MS -> shown
-            else -> lerp(shown, hidden, easeIn((tMs - SAVE_OUT_AT_MS) / (SAVE_TOTAL_MS - SAVE_OUT_AT_MS)))
-        }
-        val capY = areaH / 2f - capH / 2f
-        val handX = capX + capW * 0.30f
-        val handY = capY - capH * 0.05f
-        val targetX = areaW / 2f - shieldW
+    fun savePose(tMs: Float, areaW: Float, areaH: Float, k: Int, act: HeroAct = SwipeActData.CAP_THROW): SavePose {
+        val floor = areaH / 2f
+        fun capX(t: Float) = visitX(t, areaW, k, act, SAVE_LAND_MS, SAVE_JUMP_MS, SAVE_TOTAL_MS)
+        val frame = frameAt(act, tMs)
+        val cap = Pos(capX(tMs), floor)
+        if (tMs < THROW_AT_MS || tMs >= CATCH_AT_MS) return SavePose(cap, frame, null, 0)
+        val thrown = frameAt(act, THROW_AT_MS)
+        val caught = frameAt(act, CATCH_AT_MS)
+        val fromX = capX(THROW_AT_MS) + act.bodyX[thrown] * k
+        val fromY = floor + act.bodyY[thrown] * k
+        val toX = capX(CATCH_AT_MS) + act.bodyX[caught] * k
+        val toY = floor + act.bodyY[caught] * k
+        val targetX = areaW / 2f - 12 * k
         val targetY = -areaH * 0.30f
-        val holding = tMs < THROW_AT_MS || tMs >= CATCH_AT_MS
-        var sx = handX
-        var sy = handY
-        if (!holding) {
-            if (tMs < TURN_AT_MS) {
-                val p = (tMs - THROW_AT_MS) / (TURN_AT_MS - THROW_AT_MS)
-                sx = bezier(handX, 0f, targetX, p)
-                sy = bezier(handY, -areaH * 0.55f, targetY, p)
-            } else {
-                val p = (tMs - TURN_AT_MS) / (CATCH_AT_MS - TURN_AT_MS)
-                sx = bezier(targetX, 0f, handX, p)
-                sy = bezier(targetY, areaH * 0.15f, handY, p)
-            }
+        val shield = if (tMs < TURN_AT_MS) {
+            val p = (tMs - THROW_AT_MS) / (TURN_AT_MS - THROW_AT_MS)
+            Pos(bezier(fromX, 0f, targetX, p), bezier(fromY, -areaH * 0.55f, targetY, p))
+        } else {
+            val p = (tMs - TURN_AT_MS) / (CATCH_AT_MS - TURN_AT_MS)
+            Pos(bezier(targetX, 0f, toX, p), bezier(targetY, areaH * 0.15f, toY, p))
         }
-        return SavePose(
-            capX = capX, capY = capY, holdingShield = holding, shieldVisible = !holding,
-            shieldX = sx, shieldY = sy, shieldFrame = loopFrame(tMs.toLong(), 45, 8)
-        )
+        return SavePose(cap, frame, shield, shieldFrame(tMs))
     }
+
+    /** Perisai memipih begitu lepas, berputar selama terbang, dan tegak lagi tepat sebelum ditangkap. */
+    fun shieldFrame(tMs: Float): Int {
+        val since = ((tMs - THROW_AT_MS) / FRAME_MS + 0.001f).toInt()
+        val left = ((CATCH_AT_MS - tMs) / FRAME_MS - 0.001f).toInt()
+        return minOf(since, left).coerceAtLeast(0).let { if (it < SHIELD_TURN) it else SHIELD_TURN + since % SHIELD_SPIN }
+    }
+
+    private const val SHIELD_TURN = 3
+    private val SHIELD_SPIN = SwipeActData.SHIELD.size - SHIELD_TURN
 
     // ------------------------------------------------------------------ Kembali
     fun portalFrame(tMs: Float, count: Int): Int = (tMs / PORTAL_FRAME_MS).toInt().coerceIn(0, count - 1)
@@ -155,43 +182,51 @@ object HeroReactionMath {
 
     // ------------------------------------------------------------------ Batal (jaring)
     /**
-     * Spider-Man masuk dari sisi yang berlawanan dengan arah tarikan ([fromLeft] = kartu ditarik ke kanan),
-     * menembakkan jaring ke kartu, lalu keluar lagi. Sprite dicerminkan bila masuk dari kanan.
+     * Titik pijak Spider-Man. Ia datang dari sisi yang berlawanan dengan arah tarikan ([fromLeft] = kartu ditarik ke
+     * kanan) dan menghadap kartu.
      */
-    fun spideyPos(tMs: Float, areaW: Float, areaH: Float, spriteW: Float, fromLeft: Boolean): Pos {
-        val hidden = -areaW / 2f - spriteW / 2f
-        val shown = -areaW / 2f + spriteW * 0.30f
-        val x = when {
-            tMs < 200f -> lerp(hidden, shown, easeOut(tMs / 200f))
-            tMs < 650f -> shown
-            else -> lerp(shown, hidden, easeIn((tMs - 650f) / (WEB_TOTAL_MS - 650f)))
-        }
-        return Pos(if (fromLeft) x else -x, -areaH * 0.08f)
+    fun spideyPos(tMs: Float, areaW: Float, areaH: Float, k: Int, fromLeft: Boolean, act: HeroAct = SwipeActData.SPIDER_PULL): Pos {
+        val x = visitX(tMs, areaW, k, act, WEB_LAND_MS, WEB_JUMP_MS, WEB_TOTAL_MS)
+        return Pos(if (fromLeft) x else -x, areaH / 2f)
     }
 
-    /** Tangan Spider-Man (pangkal jaring). */
-    fun webHand(pos: Pos, spriteW: Float, spriteH: Float, fromLeft: Boolean): Pos =
-        Pos(pos.x + spriteW * 0.22f * (if (fromLeft) 1f else -1f), pos.y - spriteH * 0.05f)
+    /** Tangan yang memegang jaring pada gambar [frame]. */
+    fun webHand(foot: Pos, frame: Int, k: Int, fromLeft: Boolean, act: HeroAct = SwipeActData.SPIDER_PULL): Pos =
+        Pos(foot.x + act.bodyX[frame] * k * (if (fromLeft) 1 else -1), foot.y + act.bodyY[frame] * k)
 
     /** Titik jaring di kartu: bagian kartu yang paling dekat ke Spider-Man; jaring memendek saat kartu kembali. */
     fun webTarget(cardX: Float, cardY: Float, areaW: Float, areaH: Float, fromLeft: Boolean): Pos =
         Pos(cardX - areaW * 0.30f * (if (fromLeft) 1f else -1f), cardY - areaH * 0.08f)
 
-    fun webVisible(tMs: Float): Boolean = tMs >= 160f && tMs < WEB_ATTACH_MS + WEB_PULL_MS + 20f
+    /** Panjang jaring yang sudah terulur, 0..1; 0 = tidak ada jaring (sebelum ditembakkan dan sesudah kartu sampai). */
+    fun webReach(tMs: Float): Float = when {
+        tMs < WEB_SHOOT_MS || tMs >= WEB_ATTACH_MS + WEB_PULL_MS -> 0f
+        else -> ((tMs - WEB_SHOOT_MS + 16f) / (WEB_ATTACH_MS - WEB_SHOOT_MS)).coerceAtMost(1f)
+    }
+
+    /** Kemajuan kartu selama ditarik: dua sentakan mengikuti badannya, dengan jeda saat ia memegang jaring lebih jauh. */
+    fun webPull(t: Float): Float = when {
+        t <= 0f -> 0f
+        t < 0.36f -> 0.52f * easeOut(t / 0.36f)
+        t < 0.52f -> 0.52f + 0.04f * (t - 0.36f) / 0.16f
+        t < 1f -> 0.56f + 0.44f * easeOut((t - 0.52f) / 0.48f)
+        else -> 1f
+    }
 
     // ------------------------------------------------------------------ Lempar cepat (petir)
     fun isFastFling(vxPxPerS: Float, areaWidthPx: Float): Boolean = abs(vxPxPerS) > areaWidthPx * FAST_FLING_WIDTHS_PER_S
 
-    fun thorAlpha(tMs: Float): Float = when {
-        tMs < 0f -> 0f
-        tMs < 100f -> tMs / 100f
-        tMs < 450f -> 1f
-        tMs < BOLT_TOTAL_MS -> 1f - (tMs - 450f) / (BOLT_TOTAL_MS - 450f)
-        else -> 0f
+    /** Titik pijak Thor di pojok bawah; di pojok kanan ia menghadap kiri. */
+    fun thorPos(areaW: Float, areaH: Float, k: Int, onRight: Boolean, act: HeroAct = SwipeActData.THOR_STRIKE): Pos {
+        val x = areaW / 2f - (act.back - 4) * k
+        return Pos(if (onRight) x else -x, areaH / 2f)
     }
 
-    /** Petir berkedip: tampil 2 dari tiap 3 ketukan 45 ms selama sambaran. */
-    fun boltVisible(tMs: Float): Boolean = tMs >= 80f && tMs < 420f && (tMs / 45f).toInt() % 3 != 2
+    fun boltFrom(foot: Pos, frame: Int, k: Int, onRight: Boolean, act: HeroAct = SwipeActData.THOR_STRIKE): Pos =
+        Pos(foot.x + act.bodyX[frame] * k * (if (onRight) -1 else 1), foot.y + act.bodyY[frame] * k)
+
+    /** Petir berkedip: tampil 2 dari tiap 3 ketukan 45 ms selama pedangnya teracung. */
+    fun boltVisible(tMs: Float): Boolean = tMs >= 90f && tMs < 480f && (tMs / 45f).toInt() % 3 != 1
 
     /** Titik zig-zag petir (x0,y0 ... x1,y1); berganti bentuk tiap [seed]. Ujung selalu tepat di awal dan akhir. */
     fun boltPoints(seed: Int, x0: Float, y0: Float, x1: Float, y1: Float, segments: Int, jitter: Float): FloatArray {
@@ -216,21 +251,71 @@ object HeroReactionMath {
     // ------------------------------------------------------------------ Assemble
     fun shouldAssemble(savedCount: Int): Boolean = savedCount > 0 && savedCount % ASSEMBLE_EVERY == 0
 
-    fun assemblePose(tMs: Float, i: Int, count: Int, areaW: Float, areaH: Float, spriteW: Float, spriteH: Float): Pos {
-        val perRow = ceil(count / 2f).toInt().coerceAtLeast(1)
-        val back = i < perRow
-        val col = if (back) i else i - perRow
-        val spacing = areaW / (perRow + 0.5f)
-        val x = -areaW / 2f + spacing * (col + if (back) 1f else 0.5f)
-        val baseY = areaH / 2f - spriteH / 2f - if (back) areaH * 0.10f else 0f
-        val delay = i * 25f
-        val enter = lerp(areaH * 0.6f, 0f, easeOut((tMs - delay) / 350f))
-        val exit = lerp(0f, areaH * 0.6f, easeIn((tMs - 1950f) / 350f))
-        val jump = if (tMs in 350f..1950f) {
-            areaH * 0.06f * abs(sin(PI.toFloat() * (tMs - 350f) / 450f + i * 0.45f))
-        } else 0f
-        return Pos(x, baseY + enter + exit - jump)
+    /** Sudah waktunya menyiapkan gambar semua hero. */
+    fun nearAssemble(savedCount: Int): Boolean = savedCount % ASSEMBLE_EVERY >= ASSEMBLE_EVERY - ASSEMBLE_PREPARE
+
+    /** [foot] = titik pijak di layar, [cell] = sel di sheet geraknya, [left] = menghadap kiri. */
+    data class AssemblePose(val foot: Pos, val cell: Int, val left: Boolean)
+
+    private const val ENTER_MS = 430f
+    private const val WAVE_AT_MS = 1250f
+    private const val HOP_MS = 400f
+    private const val LEAVE_AT_MS = 2150f
+    private const val LEAVE_MS = 460f
+
+    /**
+     * Hero ke-[i] dari [heroes]. Yang di kiri melompat masuk dari kiri, yang di kanan dari kanan; mereka mendarat, melompat
+     * bergelombang satu kali, lalu melompat turun lewat tepi bawah. Yang terbang meluncur dari atas dan melayang di tempatnya.
+     */
+    fun assemblePose(tMs: Float, i: Int, heroes: List<Int>, areaW: Float, areaH: Float, k: Int): AssemblePose {
+        val moves = HeroMoveData.of(heroes[i])
+        val back = heroes.size / 2
+        val inBack = i < back
+        val count = if (inBack) back else heroes.size - back
+        val col = if (inBack) i else i - back
+        val slot = -areaW / 2f + areaW * (col + 0.5f) / count
+        val left = slot > 1f // yang di kanan menghadap ke tengah
+        val side = if (left) 1f else -1f
+        val floor = areaH / 2f - if (inBack) areaH * 0.13f else 0f
+        val delay = abs(slot) / (areaW / 2f) * 150f + if (inBack) 0f else 120f
+        val outside = side * (areaW / 2f + (moves.frameWidth + HIDE) * k)
+        val t = tMs - delay
+        if (Move.HOVER in moves) {
+            val clip = moves[Move.HOVER]
+            val leave = easeIn((tMs - LEAVE_AT_MS - delay * 0.5f) / LEAVE_MS)
+            val swoop = 1f - easeOut(t / (ENTER_MS * 1.5f))
+            val bob = 2.2f * k * sin(2f * PI.toFloat() * tMs / 1500f + i)
+            val y = floor - areaH * 0.05f + bob - areaH * 0.45f * swoop - (areaH * 1.2f) * leave
+            return AssemblePose(Pos(lerp(slot, outside, swoop), y), clip.cellAt(tMs % clip.durationMs), left)
+        }
+        // Masuk: satu loncatan dari luar layar, lalu mendarat dan berdiri.
+        if (t < ENTER_MS) {
+            val p = (t / ENTER_MS).coerceIn(0f, 1f)
+            return AssemblePose(Pos(lerp(outside, slot, p), floor - areaH * 0.20f * arc(p)), moves.leapCell(p), left)
+        }
+        val wave = WAVE_AT_MS + (slot / areaW + 0.5f) * 330f
+        val leave = LEAVE_AT_MS + delay * 0.5f
+        val crouch = moves[Move.CROUCH].durationMs
+        return when {
+            tMs < wave -> AssemblePose(Pos(slot, floor), moves.landedCell(t - ENTER_MS), left)
+            tMs < wave + crouch -> AssemblePose(Pos(slot, floor), moves[Move.CROUCH].cellAt(tMs - wave), left)
+            tMs < wave + crouch + HOP_MS -> {
+                val p = (tMs - wave - crouch) / HOP_MS
+                AssemblePose(Pos(slot, floor - areaH * 0.09f * arc(p)), moves.leapCell(p), left)
+            }
+            tMs < leave -> AssemblePose(Pos(slot, floor), moves.landedCell(tMs - wave - crouch - HOP_MS), left)
+            tMs < leave + crouch -> AssemblePose(Pos(slot, floor), moves[Move.CROUCH].cellAt(tMs - leave), left)
+            else -> {
+                // Naik sedikit, lalu jatuh melewati tepi bawah.
+                val p = (tMs - leave - crouch) / LEAVE_MS
+                val y = floor + areaH * (0.75f * p * p - 0.34f * p) + if (p >= 1f) areaH else 0f
+                AssemblePose(Pos(slot, y), moves.leapCell(p), left)
+            }
+        }
     }
+
+    /** Tinggi loncatan: 0 di kedua ujung, 1 di tengah. */
+    private fun arc(p: Float): Float = 4f * p * (1f - p)
 
     // ------------------------------------------------------------------ Intro Iron Man
     fun introFrame(tMs: Float): Int {

@@ -4,7 +4,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import id.hpdealfinder.pixelworlds.core.model.AnimationState
 import id.hpdealfinder.pixelworlds.core.model.CameraMode
 import id.hpdealfinder.pixelworlds.core.model.InteractionKind
 import id.hpdealfinder.pixelworlds.core.model.WorldDefinition
@@ -12,7 +11,6 @@ import id.hpdealfinder.pixelworlds.core.renderer.CameraProjection
 import id.hpdealfinder.pixelworlds.core.renderer.PixelCanvasRenderer
 import id.hpdealfinder.pixelworlds.core.renderer.dither.BayerDither
 import id.hpdealfinder.pixelworlds.core.vfx.SeededRandom
-import id.hpdealfinder.pixelworlds.core.vfx.kit.ArmoryPaths
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -107,7 +105,7 @@ object WorldRenderer {
         val shadowW = if (state.cameraMode == CameraMode.TWO_POINT_FIVE_D) 26 else 20
         drawRect(
             color = Color.Black.copy(alpha = 0.45f),
-            topLeft = Offset((state.characterX - shadowW / 2 + shadowDx + state.cameraShakeX) * scale, shadowY * scale),
+            topLeft = Offset((state.bodyX - shadowW / 2 + shadowDx + state.cameraShakeX) * scale, shadowY * scale),
             size = Size(shadowW * scale, 3 * scale)
         )
     }
@@ -161,54 +159,6 @@ object WorldRenderer {
                 color = rim.copy(alpha = if (active) 1f else 0.65f),
                 topLeft = Offset(x * scale, drawY * scale),
                 size = Size(obj.w * scale, 1 * scale)
-            )
-        }
-    }
-
-    fun DrawScope.drawArmoryActionBeam(
-        world: WorldDefinition,
-        state: WorldSceneState,
-        scale: Float,
-        frameIndex: Int
-    ) {
-        val currentState = state.controller.snapshot.value.state
-        if (currentState != AnimationState.ATTACK &&
-            currentState != AnimationState.SPECIAL &&
-            currentState != AnimationState.ULTIMATE
-        ) {
-            return
-        }
-        val origin = ArmoryPaths.Point(
-            (state.characterX + 8).toFloat(),
-            (state.characterY - 18).toFloat()
-        )
-        val target = ArmoryPaths.Point(state.aimX, state.aimY)
-        val path = ArmoryPaths.Quadratic(
-            from = origin,
-            control = ArmoryPaths.Point((origin.x + target.x) / 2f, minOf(origin.y, target.y) - 14f),
-            to = target
-        )
-        val points = ArmoryPaths.stroke(
-            path = path,
-            samples = if (currentState == AnimationState.ULTIMATE) 18 else 11,
-            frameIndex = frameIndex,
-            seed = world.id.hashCode().toLong(),
-            breakup = 0.25f
-        )
-        val main = Color(world.paletteAccent or 0xFF000000.toInt())
-        val dark = Color(world.paletteSecondary or 0xFF000000.toInt())
-        points.forEach { pt ->
-            if (!pt.visible) return@forEach
-            val c = when (pt.tier) {
-                0 -> Color.White
-                1 -> main
-                else -> dark
-            }
-            val sizePx = if (pt.tier == 0) 2 else 1
-            drawRect(
-                color = c,
-                topLeft = Offset((pt.x + state.cameraShakeX) * scale, (pt.y + state.cameraShakeY) * scale),
-                size = Size(sizePx * scale, sizePx * scale)
             )
         }
     }

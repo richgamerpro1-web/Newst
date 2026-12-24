@@ -19,7 +19,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
-import id.hpdealfinder.pixelengine.engine.AnimType
 import id.hpdealfinder.ui.components.HeroSpot
 import id.hpdealfinder.ui.components.HeroStageController
 import id.hpdealfinder.ui.components.HeroStageMath
@@ -182,7 +181,7 @@ class HeroStageTouchTest {
         compose.onRoot().performTouchInput { up() }
         step(50)
         assertEquals("kartu yang disentuh tetap terbuka", 1, cardClicks)
-        assertEquals(AnimType.IDLE, engine.states[cap].current.type)
+        assertNull(engine.world.bodies[cap].act)
         assertNull(planned())
     }
 

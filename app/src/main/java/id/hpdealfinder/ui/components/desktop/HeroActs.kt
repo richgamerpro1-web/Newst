@@ -2,8 +2,18 @@ package id.hpdealfinder.ui.components.desktop
 
 import id.hpdealfinder.pixelengine.engine.AnimType
 
-/** Jenis aksi panjang yang digambar penuh, 30 gambar per detik. [key] = namanya di [HeroActData] dan nama filenya. */
+/** Jenis aksi, semuanya 30 gambar per detik. [key] = namanya di [HeroActData] dan nama filenya. */
 enum class ActKind(val key: String) {
+    /** Serangan cepat, sekitar 1,5 detik. */
+    QUICK("serang"),
+
+    /** Serangan cepat hero terbang tanpa turun ke lantai; mulai dan berakhir di pose melayangnya. */
+    AIR("udara"),
+
+    /** Spesial dan pamungkas dari lembar gerakan pemilik repo: Captain America, Thor, dan Iron Man. */
+    SPECIAL("spesial"),
+    FINALE("pamungkas"),
+
     /** Jurus andalan. */
     SKILL("jurus"),
 
@@ -15,6 +25,12 @@ enum class ActKind(val key: String) {
 
     /** Adegan: Doctor Strange melihat masa depan (melayang), Iron Man menjentikkan jari. */
     SCENE("adegan"),
+
+    /** Gerakan khusus Mode Swipe; tidak pernah dimainkan di panggung. */
+    SWIPE("geser");
+
+    /** Butuh panggung sendiri di lantai (atau di udara): hero lain menyingkir, dan hanya satu yang tampil sendiri dalam satu waktu. */
+    val ownsStage: Boolean get() = this == SKILL || this == FINALE || this == ARMS || this == SCENE
 }
 
 /**
@@ -24,9 +40,10 @@ enum class ActKind(val key: String) {
 class ActMark(val frame: Int, val quake: Int, val talks: Boolean)
 
 /**
- * Satu aksi panjang. [cells] = potongan gambar di sheet (lihat [ActCells]), [hold] = lamanya (tick 1/30 detik).
+ * Satu aksi. [cells] = potongan gambar di sheet (lihat [ActCells]), [hold] = lamanya (tick 1/30 detik).
  * Gambar pertama dan terakhirnya sama persis dengan gambar pertama pose diamnya, dan badannya selalu kembali ke titik
- * berangkat, jadi aksi bisa menyambung dari dan ke gerakan mana pun tanpa loncatan.
+ * berangkat, jadi aksi bisa menyambung dari dan ke gerakan mana pun tanpa loncatan. (Kecuali [ActKind.SWIPE], yang datang
+ * dari luar layar dan pergi lagi.)
  *
  * [bodyX], [bodyY] = perpindahan badan di dalam gambar (px sprite, menghadap kanan, y ke bawah) supaya sentuhan mengenai
  * badan yang terlihat. [front], [back], [top], [bottom] = jangkauan gambarnya dari titik pijak.
@@ -79,8 +96,8 @@ class HeroAct(
 }
 
 /** Letak potongan gambar di satu sheet aksi: x, y, lebar, tinggi, lalu pojok kiri atasnya terhadap titik pijak. */
-class ActCells(text: String) {
-    private val n: IntArray = text.split(' ', '\n').filter { it.isNotBlank() }.map { it.trim().toInt() }.toIntArray()
+class ActCells private constructor(private val n: IntArray) {
+    constructor(text: String) : this(text.split(' ', '\n').filter { it.isNotBlank() }.map { it.trim().toInt() }.toIntArray())
 
     init {
         require(n.size % FIELDS == 0) { "berkas potongan rusak: ${n.size} angka" }
@@ -94,8 +111,22 @@ class ActCells(text: String) {
     fun left(cell: Int): Int = n[cell * FIELDS + 4]
     fun top(cell: Int): Int = n[cell * FIELDS + 5]
 
-    private companion object {
-        const val FIELDS = 6
+    companion object {
+        private const val FIELDS = 6
+
+        /** Sheet gerak dilihat dengan cara yang sama: semua potongannya sebesar selnya. */
+        fun grid(moves: HeroMoves): ActCells {
+            val cell = IntArray(moves.cells * FIELDS)
+            for (k in 0 until moves.cells) {
+                cell[k * FIELDS] = k % moves.columns * moves.frameWidth
+                cell[k * FIELDS + 1] = k / moves.columns * moves.frameHeight
+                cell[k * FIELDS + 2] = moves.frameWidth
+                cell[k * FIELDS + 3] = moves.frameHeight
+                cell[k * FIELDS + 4] = -moves.footX
+                cell[k * FIELDS + 5] = -moves.footY
+            }
+            return ActCells(cell)
+        }
     }
 }
 
@@ -112,10 +143,10 @@ data class ActOrder(
     val type: AnimType,
     /** Boleh berbalik supaya aksi yang menjangkau jauh tidak keluar layar. */
     val aim: Boolean = true,
-    /** Aksi singkat dari atlas atau lembar lama, bukan aksi panjang. Dipakai juga oleh hero yang sedang terbang. */
+    /** Serangan cepatnya saja, bukan jurus atau adegan: untuk saat banyak hero beraksi serentak. Yang terbang tidak perlu turun. */
     val short: Boolean = false,
     /** Diminta pengguna lewat sentuhan: disegerakan, dan HP ikut bergetar saat kena. */
     val asked: Boolean = false,
-    /** Aksi panjang yang diminta; null = pilih yang cocok dengan [type]. */
+    /** Aksi yang diminta; null = pilih yang cocok dengan [type]. */
     val kind: ActKind? = null,
 )

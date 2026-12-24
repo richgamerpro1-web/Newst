@@ -27,6 +27,24 @@ def bekas(o,x0,y0,x1,y1,q,L=11,lengkung=5):
             for e in range(w): o[(rnd(x+nx*e),rnd(y+ny*e))]=A(PT if e==0 and q<6 else UN,a)
             o.setdefault((rnd(x-nx),rnd(y-ny)),A(UT,a*.7))
     return o
+def serang(S):
+    """serangan cepat: menerkam, dua cakaran bersilang, lalu melompat mundur"""
+    st=S.st; T=42; g=pose(st,lN=(-9.8,71,'flat'),lF=(8.6,71,'flat')); T1,T2=14,20
+    K=[(0,st,None),(6,pose(g,b=6.8,bh=8.0,ln=2.6,aN=(-88,-56),aF=(66,30),lN=(-12.4,71,'up1')),ease),(10,pose(g,b=1.2,bh=.8,ln=4.4,aN=(-140,-170),aF=(92,96),lN=(-15.0,66,'up2'),lF=(9.4,63,'down')),lin),(12,pose(g,b=1.6,bh=1.8,ln=4.8,aN=(-150,-186),aF=(76,66),lN=(-15.0,65,'down'),lF=(10.0,65,'down')),lin),
+       (T1,pose(g,b=3.8,bh=4.4,ln=4.4,aN=(58,40),aF=(-10,20),lN=(-11.6,71,'up1'),lF=(10.6,71,'flat')),berat),(17,pose(g,b=4.0,bh=4.6,ln=4.0,aN=(38,8),aF=(120,150),lN=(-11.6,71,'up1'),lF=(10.6,71,'flat')),ease),(T2,pose(g,b=4.6,bh=5.2,ln=4.8,aN=(-30,-10),aF=(54,22),lN=(-11.6,71,'up1'),lF=(10.6,71,'flat')),berat),
+       (24,pose(g,b=5.6,bh=6.6,ln=3.2,aN=(-24,0),aF=(40,16),lN=(-11.0,71,'up1'),lF=(10.6,71,'flat')),ease),(28,pose(g,b=1.0,bh=.4,ln=0,aN=(-76,-60),aF=(72,60),lN=(-5.6,66,'down'),lF=(6.0,64,'down')),cepat),(33,pose(g,b=5.0,bh=6.0,ln=1.0,aN=(-44,-20),aF=(38,18)),cepat),(41,st,ease)]
+    dx=alur([(0,0,None),(7,0,None),(T1,28,lin),(T2,32,ease),(25,32,None),(32,0,lin)]); dy=lambda t:lompat_y(t,7,T1,10)+lompat_y(t,25,32,11)
+    deb=fx.Puffs([(7,40,72,-1.8,.3,2.2,13),(T1,78,72,-1.0,.3,2.0,11),(T1,98,72,1.4,.3,2.0,11),(32,44,72,-1.2,.3,1.9,7),(32,62,72,1.2,.3,1.9,7)],DEBU); sp=[fx.Sparks(5+i,12,x,y,3.0,a,60,[PT,UN,UT],(6,12),.10,t0,.94,1,73) for i,(t0,x,y,a) in enumerate(((T1,106,60,10),(T2,108,62,30)))]
+    def efek(t,P,un,ov,X,Y):
+        if 8<=t<=T1: garis_laju(un,46+X,34+Y,66+Y,22,(150,140,190),t,8,6)
+        if 3<=t<=8: x,y=th(P,True); kilat(ov,x,y,[2,3,4,3,2,1][t-3],PT)
+        for n,(a,b_) in ((True,(T1-3,T1+1)),(False,(T2-3,T2+1))):
+            if a<=t<=b_: pita(un,lambda q:(lambda Q:(th(Q,n)[0]+dx(q),th(Q,n)[1]+dy(q)))(track(K,q)),t,3.0,CAKAR,220)
+        bekas(ov,92,34,116,64,t-(T1-1),12,-5); bekas(ov,120,30,104,66,t-(T2-1),12,5)
+        for z,c in deb.at(t).items(): un.setdefault(z,c)
+        for s in sp:
+            for z,c in s.at(t).items(): ov.setdefault(z,c)
+    rakit(S,'serang',K,T,lambda P,t:gambar_panther(P,.55*max(0,1-abs(t-T2)/7),t),efek,dx,dy,saat=dict(satu=T1,dua=T2))
 def jurus(S):
     st=S.st; T=74; g=pose(st,lN=(-9.8,71,'flat'),lF=(8.6,71,'flat')); ln='ln'
     K=[(0,st,None),(8,pose(g,b=6.6,bh=7.6,ln=2.4,aN=(-84,-54),aF=(66,30),lN=(-12.4,71,'up1')),ease),(11,pose(g,b=7.2,bh=8.4,ln=2.6,aN=(-90,-58),aF=(68,30),lN=(-12.6,71,'up1')),ease),
@@ -65,6 +83,6 @@ def gaya(S):
             for n in (True,False): x,y=th(P,n); kilat(ov,x,y,[1,2,3,4,3,2,1,1][t-40],PT)
         if 54<=t<62: x,y=th(P,True); kilat(ov,x+1,y,[1,2,4,5,4,3,2,1][t-54],PT); 
     rakit(S,'gaya',K,T,lambda P,t:gambar_panther(P),efek)
-def buat(): S=Aksi('panther'); jurus(S); gaya(S); return S
+def buat(): S=Aksi('panther'); serang(S); jurus(S); gaya(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',[0,5,8,11,13,16,18,20,21,23,25,27,28,30,33,35,37,41,45,48,50,51,52,54,57,61,65,69],k=3,cols=6); lihat(S,'gaya',[0,6,12,20,28,33,38,43,47,52,57,64],k=4,cols=6)

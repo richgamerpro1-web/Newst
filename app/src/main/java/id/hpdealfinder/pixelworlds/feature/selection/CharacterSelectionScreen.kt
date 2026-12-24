@@ -1,8 +1,5 @@
 package id.hpdealfinder.pixelworlds.feature.selection
 
-import android.graphics.Bitmap
-import android.graphics.Paint
-import android.graphics.Rect
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,13 +28,9 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -45,17 +38,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.hpdealfinder.pixelworlds.content.worlds.Worlds
-import id.hpdealfinder.pixelworlds.core.model.AnimationState
 import id.hpdealfinder.pixelworlds.core.model.CharacterDefinition
-import id.hpdealfinder.pixelworlds.core.renderer.LocalSpriteLoader
-import id.hpdealfinder.pixelworlds.core.renderer.SpriteSheetLoader
+import id.hpdealfinder.pixelworlds.core.renderer.PixelCanvasRenderer.drawHero
+import id.hpdealfinder.pixelworlds.core.renderer.rememberHeroSheets
 import id.hpdealfinder.pixelworlds.data.character.Characters
 import id.hpdealfinder.pixelworlds.data.settings.AppSettings
 import id.hpdealfinder.pixelworlds.data.settings.SettingsStore
-import id.hpdealfinder.pixelworlds.placeholder.PlaceholderSpriteFactory
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
+
+/** Tinggi hero yang harus muat di kotaknya (px sprite). */
+private const val HERO_BOX = 60f
 
 @Composable
 fun CharacterSelectionScreen(
@@ -64,9 +55,6 @@ fun CharacterSelectionScreen(
     onOpenLab: (String) -> Unit
 ) {
     val settings by settingsStore.settings.collectAsState(initial = AppSettings())
-    val context = LocalContext.current
-    val fallbackLoader = remember(context) { SpriteSheetLoader(context) }
-    val spriteLoader = LocalSpriteLoader.current ?: fallbackLoader
 
     Column(
         modifier = Modifier
@@ -74,7 +62,7 @@ fun CharacterSelectionScreen(
             .background(Color(0xFF0E1018))
     ) {
         Text(
-            text = "13 HEROES · VISITED ${settings.visitedWorlds.size}/13",
+            text = "${Characters.all.size} HEROES · VISITED ${settings.visitedWorlds.size}/${Characters.all.size}",
             color = Color(0xFF7AE2FF),
             fontFamily = FontFamily.Monospace,
             fontSize = 11.sp,
@@ -97,7 +85,6 @@ fun CharacterSelectionScreen(
                     worldName = world.displayName,
                     accent = world.paletteAccent,
                     visited = visited,
-                    spriteLoader = spriteLoader,
                     onClick = { onSelectWorld(character.id) },
                     onOpenLab = { onOpenLab(character.id) }
                 )
@@ -112,30 +99,10 @@ private fun CharacterRosterCard(
     worldName: String,
     accent: Int,
     visited: Boolean,
-    spriteLoader: SpriteSheetLoader,
     onClick: () -> Unit,
     onOpenLab: () -> Unit
 ) {
-    val idleAnim = character.animations.getValue(AnimationState.IDLE)
-    val sheet by produceState<Bitmap?>(
-        initialValue = spriteLoader.get(idleAnim.spriteSheetKey),
-        key1 = character.id
-    ) {
-        if (value == null) {
-            value = withContext(Dispatchers.IO) {
-                spriteLoader.loadOrPlaceholder(idleAnim.spriteSheetKey) {
-                    PlaceholderSpriteFactory.generate(idleAnim, character.paletteHash)
-                }
-            }
-        }
-    }
-    val paint = remember {
-        Paint().apply {
-            isAntiAlias = false
-            isFilterBitmap = false
-            isDither = false
-        }
-    }
+    val sheets = rememberHeroSheets(character, all = false)
 
     Card(
         colors = CardDefaults.cardColors(containerColor = Color(0xFF171A26)),
@@ -160,13 +127,17 @@ private fun CharacterRosterCard(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    val bmp = sheet
-                    if (bmp != null) {
-                        Canvas(modifier = Modifier.size(60.dp)) {
-                            val src = Rect(0, 0, idleAnim.frameWidth, idleAnim.frameHeight)
-                            val dst = Rect(0, 0, size.width.roundToInt(), size.height.roundToInt())
-                            drawContext.canvas.nativeCanvas.drawBitmap(bmp, src, dst, paint)
-                        }
+                    Canvas(modifier = Modifier.size(60.dp)) {
+                        // Kelipatan bulat supaya pikselnya tetap persegi; telapaknya di garis bawah kotak.
+                        val scale = (size.minDimension / HERO_BOX).toInt().coerceAtLeast(1).toFloat()
+                        drawContext.canvas.drawHero(
+                            character = character,
+                            frame = character.poster,
+                            sheets = sheets,
+                            footX = (size.width / 2f / scale).toInt(),
+                            footY = (size.height / scale).toInt(),
+                            scale = scale
+                        )
                     }
                 }
                 if (visited) {

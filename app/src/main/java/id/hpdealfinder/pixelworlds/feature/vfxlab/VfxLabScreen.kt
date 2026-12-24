@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -50,14 +49,13 @@ import id.hpdealfinder.pixelworlds.core.model.AnimationState
 import id.hpdealfinder.pixelworlds.core.model.CharacterDefinition
 import id.hpdealfinder.pixelworlds.core.performance.PerformanceGovernor
 import id.hpdealfinder.pixelworlds.core.performance.QualityMode
-import id.hpdealfinder.pixelworlds.core.renderer.LocalSpriteLoader
-import id.hpdealfinder.pixelworlds.core.renderer.PixelCanvasRenderer.drawSpriteFrame
+import id.hpdealfinder.pixelworlds.core.renderer.PixelCanvasRenderer.drawHero
 import id.hpdealfinder.pixelworlds.core.renderer.PixelStage
-import id.hpdealfinder.pixelworlds.core.renderer.SpriteSheetLoader
+import id.hpdealfinder.pixelworlds.core.renderer.rememberHeroSheets
 import id.hpdealfinder.pixelworlds.core.vfx.kit.ArmoryPaths
 import id.hpdealfinder.pixelworlds.core.vfx.kit.CrowdModule
+import id.hpdealfinder.pixelworlds.core.world.WorldSceneState
 import id.hpdealfinder.pixelworlds.data.character.Characters
-import id.hpdealfinder.pixelworlds.placeholder.PlaceholderSpriteFactory
 import kotlinx.coroutines.delay
 
 @Composable
@@ -69,9 +67,7 @@ fun VfxLabScreen(
     val character = remember(characterId) { Characters.byId(characterId) }
     val world = remember(characterId) { Worlds.forCharacter(characterId) }
     val quality by governor.profile.collectAsState()
-    val context = LocalContext.current
-    val fallbackLoader = remember(context) { SpriteSheetLoader(context) }
-    val spriteLoader = LocalSpriteLoader.current ?: fallbackLoader
+    val sheets = rememberHeroSheets(character)
 
     var selectedState by remember { mutableStateOf(AnimationState.ULTIMATE) }
     var speed by remember { mutableFloatStateOf(1f) }
@@ -83,12 +79,7 @@ fun VfxLabScreen(
     var selectedFormation by remember { mutableStateOf(CrowdModule.Formation.WEDGE) }
     var waveElapsedMs by remember { mutableIntStateOf(0) }
 
-    val anim = character.animations[selectedState] ?: character.animations.getValue(AnimationState.IDLE)
-    val sheet = remember(character.id, anim.spriteSheetKey) {
-        spriteLoader.loadOrPlaceholder(anim.spriteSheetKey) {
-            PlaceholderSpriteFactory.generate(anim, character.paletteHash)
-        }
-    }
+    val anim = character.animations.getValue(selectedState)
 
     val crowdUnits = remember(selectedFormation) {
         CrowdModule.build(
@@ -158,19 +149,13 @@ fun VfxLabScreen(
         ) {
             PixelStage { scale ->
                 val centerX = 160
-                val centerY = 122
-                val destX = centerX - anim.pivot.x
-                val destY = centerY - anim.pivot.y
-
-                drawSpriteFrame(
-                    sheet = sheet,
-                    frameIndex = frameIndex % anim.frameCount.coerceAtLeast(1),
-                    columns = anim.columns,
-                    rowOffset = anim.rowOffset,
-                    frameW = anim.frameWidth,
-                    frameH = anim.frameHeight,
-                    destXLogical = destX,
-                    destYLogical = destY,
+                val centerY = WorldSceneState.FOOT_Y
+                drawContext.canvas.drawHero(
+                    character = character,
+                    frame = anim.frames[frameIndex % anim.frameCount],
+                    sheets = sheets,
+                    footX = centerX,
+                    footY = centerY,
                     scale = scale
                 )
 
@@ -213,7 +198,7 @@ fun VfxLabScreen(
                 }
             }
             Text(
-                text = "${selectedState.name} F${frameIndex + 1}/${anim.frameCount} (${anim.nominalFps}fps) · ${anim.availability.name}",
+                text = "${selectedState.name} F${frameIndex + 1}/${anim.frameCount} (30fps)",
                 color = if (darkBackground) Color.White else Color.Black,
                 fontFamily = FontFamily.Monospace,
                 fontSize = 10.sp,

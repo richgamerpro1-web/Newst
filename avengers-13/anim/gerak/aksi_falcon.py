@@ -1,5 +1,6 @@
 """Falcon: jurus = sayap terbuka, putaran tebas, hantaman angin, lalu drone menembak; gaya = meregangkan sayap, drone hinggap di lengan."""
 from aksi import *
+from aksi_udara import udara
 import falcon as m
 PR=(248,37,76); PG=(127,15,45); PB=(151,159,178); PC=(76,85,102); PT=(236,240,248); SN=(255,96,112)
 def sayap(P,on,of,sn=lambda k:0,sf=lambda k:0): return m.wing(P,m.OL,m.FL,on,sn,1),m.wing(P,m.OR,m.FR,of,sf,1)
@@ -96,6 +97,40 @@ def jurus(S):
         for s in sp:
             for z,c in s.at(t).items(): ov.setdefault(z,c)
     rakit(S,'jurus',K,T,gbr,efek,None,dy,saat=dict(tebas=20,hantam=51,laser1=81,laser2=86,laser3=91))
+def serang(S):
+    """serangan cepat: melompat, sayap terbuka, lalu satu kepakan melempar bilah angin ke depan"""
+    st=S.st; T=42; w=pose(st,lN=(-6.8,71,'flat'),lF=(6.4,71,'flat')); pg=alur([(0,0,None),(T-1,1,lin)]); TK=16
+    K=[(0,st,None),(6,pose(w,b=4.6,bh=5.4,aN=(-34,-10),aF=(30,36)),ease),(11,pose(w,b=.2,bh=-.6,aN=(-112,-134),aF=(110,134),lN=(-5.0,67,'down'),lF=(4.8,64,'down')),cepat),(14,pose(w,b=.2,bh=-.4,aN=(-118,-140),aF=(116,140),lN=(-4.4,66,'down'),lF=(5.2,63,'down')),ease),
+       (TK+1,pose(w,b=3.8,bh=4.6,ln=0,aN=(-30,-20),aF=(34,26)),cepat),(23,pose(w,b=3.2,bh=3.8,aN=(-28,-16),aF=(32,26)),ease),(33,pose(st,b=.8,bh=.8,aN=(-14,-2),aF=(18,28)),ease),(41,st,ease)]
+    def op(t):
+        def f(k):
+            if t<7: return -.06*ease(t/6)
+            a=1-m.fall(t-7-.25*k,.8,.62)
+            if t>=24: a=m.fall(t-24-.5*k,.40,.86)*(1-ease((t-34)/6))
+            return max(-.1,min(1.12,a))
+        return f
+    ay=alur([(0,0,None),(7,0,None),(13,32,ease),(TK+1,-46,cepat),(23,-26,ease),(29,0,ease)]); dy=lambda t:lompat_y(t,7,TK+1,11)
+    def sw(t):
+        gn,gf=goyang(pg(t)); a=ay(t); z=lambda k:a*(.35+.65*k/7); return (lambda k:gn(k)-z(k)),(lambda k:gf(k)+z(k))
+    def gbr(P,t):
+        on=op(t); sn,sf=sw(t); wn,wf=sayap(P,on,on,sn,sf); p=diam_d(pg(t)); return gambar(P,wn,wf,drone_di(DX0+p[0],DY0+p[1]))
+    deb=fx.Puffs([(7,44,72,-1.6,.3,2.2,12),(7,64,72,1.6,.3,2.2,12)]+[(TK+1,55+s*7,72,s*2.2,.4,2.6,15) for s in(-1,1)]+[(TK+2,55+s*12,72,s*2.6,.3,2.2,15) for s in(-1,1)],DEBU); sp=fx.Sparks(6,16,142,50,2.8,0,120,[PT,SN,PR],(7,13),.10,TK+8,.94,1,73)
+    def efek(t,P,un,ov,X,Y):
+        if 8<=t<13:
+            for s in (-1,1):
+                for i in range(3): garis_laju(un,55+s*(28+(t-8)*3),28+i*9,31+i*9,8,PT,t+i,1,i+1,-s)
+        if 13<=t<=TK+2:
+            for O,F,side in ((m.OL,m.FL,0),(m.OR,m.FR,1)): pita(un,lambda q:(lambda z:(z[0],z[1]+dy(q)))(ujung(track(K,q),O,F,op(q),sw(q)[side])),t,3.5,[(-2,PC),(-1,PB),(0,PT),(1,PR),(2,PG)],215)
+        q=t-TK
+        if 0<=q<9:       # bilah angin: sabit berlapis yang makin lebar
+            x=66+q*9.6; r=10+q*1.1; al=255*(1 if q<5 else 1-(q-5)/4)
+            for j,(c,w_) in enumerate(((PT,2),(PR,1),(PB,1),(PC,1))): fx.ring(ov,x-j*3-2,50,r*.46,r-j*1.4,A(c,al*(1-j*.18)),-74,74,w=w_)
+            for i in range(5): garis_laju(ov,x-6,42+i*4,44+i*4,16,PT if i%2 else PB,t+i,1,i+1)
+        if 8<=q<12: kilat(ov,142,50,[8,6,4,2][q-8],PT)
+        if 1<=q<11: u=(q-1)/10; fx.shock(un,55,72,8+30*(1-(1-u)**2),PT,220*(1-u))
+        for z,c in deb.at(t).items(): un.setdefault(z,c)
+        for z,c in sp.at(t).items(): ov.setdefault(z,c)
+    rakit(S,'serang',K,T,gbr,efek,None,dy,saat=dict(kibas=TK))
 def fall1_(q,w): return m.fall(q,w,.62)
 def gaya(S):
     st=S.st; T=132; pg=alur([(0,0,None),(T-1,3,lin)])
@@ -123,6 +158,6 @@ def gaya(S):
         if 84<=t<104 and (t//5)%2==0: kilat(ov,x+8,y+1,2,SN)          # lampu drone berkedip: laporan masuk
         if 106<=t<111: garis_laju(un,x,y-2,y+4,9,PT,t,3,2,1)
     rakit(S,'gaya',K,T,gbr,efek)
-def buat(): S=Aksi('falcon'); jurus(S); gaya(S); return S
+def buat(): S=Aksi('falcon'); serang(S); udara(S); jurus(S); gaya(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',[0,6,10,12,15,18,20,22,24,26,29,34,38,43,47,49,51,53,57,62,68,72,77,81,83,86,92,98,103,108,114,122],k=3,cols=6); lihat(S,'gaya',[0,8,14,20,27,33,40,46,50,54,58,62,67,71,74,78,86,96,106,110,116,122],k=4,cols=8)

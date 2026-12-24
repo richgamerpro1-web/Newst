@@ -55,9 +55,10 @@ def jurus(S):
        (51,pose(w,hd=(50.0,47.4),b=1.8,bh=1.4,ln=.6,p=-.25,getar=2),lin),(53,pose(w,hd=(48.6,45.6),b=1.6,ln=.4,p=.1,getar=-1),ease),
        (56,pose(w,hd=Q,ln=-.2),ease),(58,pose(w,hd=(46.8,41.4),ln=-.2),ease),(62,pose(w,hd=N,ln=.4),ease),(63,pose(w,hd=N,ln=.4,tarik=1),lin),(70,pose(w,hd=C,b=3.0,bh=3.0,ln=-1.2,p=1,tarik=1),ease),(76,pose(w,hd=(52.4,48.2),b=3.2,bh=3.2,ln=-1.4,p=1.1,tarik=1),ease),
        (77,pose(w,hd=(49.4,47.0),b=1.8,bh=1.2,ln=1.0,p=-.3,getar=2),lin),(80,pose(w,hd=(48.0,46.0),b=1.8,bh=1.6,ln=.4,p=.1,getar=-1),ease),(86,pose(w,hd=(48.6,50.0),b=1.8,bh=1.8,ln=0),ease),(97,pose(g,b=1.6,bh=1.6),ease),(105,g,ease)]
-    Pt=lambda t:track(K,t)
-    TB=((12,30,0),(37,51,1),(58,77,2)); LJ=15
-    led=[82,148,50]; s0=fx.Sparks(4,34,led[1],led[2],5.0,-90,180,[API[0],API[1],API[2]],(9,20),.16,led[0],.94,2,73); s1=fx.Sparks(5,16,led[1],led[2],3.0,-90,180,[UNGU,(214,120,206)],(10,18),.10,led[0],.95,1,73)
+    memanah(S,'jurus',K,T,((12,30,0),(37,51,1),(58,77,2)),[82,148,50],saat=dict(lepas1=30,lepas2=51,lepas3=77,ledak=82))
+def memanah(S,nama,K,T,TB,led=None,**opsi):
+    """gambar rangkaian memanah: TB = (dicabut, dilepas, jenis panah 0 biasa / 1 listrik / 2 peledak), led = (saat, x, y) ledakannya"""
+    Pt=lambda t:track(K,t); st=S.st; LJ=15; led=led or [T+99,148,50]; s0=fx.Sparks(4,34,led[1],led[2],5.0,-90,180,[API[0],API[1],API[2]],(9,20),.16,led[0],.94,2,73); s1=fx.Sparks(5,16,led[1],led[2],3.0,-90,180,[UNGU,(214,120,206)],(10,18),.10,led[0],.95,1,73)
     asap=fx.Puffs([(led[0]+1+i%4,led[1]+math.cos(i*.9)*7,led[2]+math.sin(i*.9)*6,math.cos(i*.9)*1.3,.5-math.sin(i*.9)*.9,3.2+.6*(i%3),15) for i in range(8)],[(206,196,206),(150,136,152),(96,84,104)])
     def anak_t(t):
         for a,z,j in TB:
@@ -65,7 +66,7 @@ def jurus(S):
         return None,None
     fr=[]
     for t in range(T):
-        P=Pt(t); P['fl']=(t*S.k/16)%1*0+st['fl']+.5*ease(t/T)*2; un={}; ov={}; j,z=anak_t(t); an=None
+        P=Pt(t); P['fl']=st['fl']+ease(t/(T-1)); un={}; ov={}; j,z=anak_t(t); an=None
         if j is not None:
             hx,hy=P['hd']; naik=t<z-LJ+1+3 and P.get('tarik',0)<.5 
             if P.get('tarik',0)>.5 or hx>58: an=panah(hx+1,hy,17,j,(t//2)%2)
@@ -97,7 +98,13 @@ def jurus(S):
         for s_ in (asap,s0,s1):
             for zz,c in s_.at(t).items(): (un if s_ is asap else ov).setdefault(zz,c)
         fr.append(stage(f,un,ov))
-    S.add('jurus',fr,saat=dict(lepas1=30,lepas2=51,lepas3=77,ledak=82))
+    S.add(nama,fr,**opsi)
+def serang(S):
+    """serangan cepat: cabut satu panah, tarik, lepas"""
+    st=S.st; T=46; g=pose(st,hd=(54.5,61),m=0,p=0,tarik=0,getar=0); w=pose(g,b=1.6,bh=1.6,bq=1.6,lN=(-11.0,71,'flat'),lF=(9.0,71,'flat'),aF=(88,92),m=1); Q=(46.5,42.5); C=(53.4,48.4); N=(62.5,51.4)
+    K=[(0,g,None),(7,pose(w,m=1,hd=Q,ln=-.6,aF=(80,88)),ease),(9,pose(w,hd=(46.8,41.4),ln=-.4),ease),(13,pose(w,hd=N,b=2.0,ln=.4),ease),(14,pose(w,hd=N,b=2.0,ln=.4,tarik=1),lin),(20,pose(w,hd=C,b=2.4,bh=2.2,ln=-1.0,p=1,tarik=1),ease),(23,pose(w,hd=(52.6,48.2),b=2.4,bh=2.2,ln=-1.2,p=1.05,tarik=1),ease),
+       (24,pose(w,hd=(50.0,47.4),b=1.8,bh=1.4,ln=.8,p=-.25,getar=2),lin),(27,pose(w,hd=(48.6,45.6),b=1.6,bh=1.4,ln=.4,p=.1,getar=-1),ease),(31,pose(w,hd=(48.8,50.0),b=1.8,bh=1.8,ln=0),ease),(39,pose(g,b=1.6,bh=1.6),ease),(45,g,ease)]
+    memanah(S,'serang',K,T,((9,24,1),),saat=dict(lepas=24))
 def gaya(S):
     st=S.st; T=78; g=pose(st,hd=(54.5,61)); Q=(46.5,42.5); H=(50.5,55.0)
     K=[(0,g,None),(8,pose(g,hd=Q,b=1.4,bh=1.4,aF=(-4,24)),ease),(11,pose(g,hd=(46.8,41.0),b=1.0,bh=.8,aF=(-4,22)),ease),(18,pose(g,hd=H,b=1.4,bh=1.6,aF=(-4,22)),ease),(38,pose(g,hd=(51.0,55.4),b=1.2,bh=1.4,aF=(-4,22)),ease),(41,pose(g,hd=(51.0,58.0),b=2.4,bh=2.6,aF=(-4,22)),ease),(44,pose(g,hd=(52.6,49.0),b=.6,bh=-.2,aF=(-4,22)),cepat),
@@ -131,6 +138,6 @@ def gambar_gaya(P,an):
     if lama: f.part(shift(tilt(m.BOWF,55,P['tl'],16),rnd(P['hx']),rnd(P['hy'])))
     else: f.part(art('jj\nfj',rnd(wr[0])-1,rnd(wr[1])-1))
     return f
-def buat(): S=Aksi('hawk'); jurus(S); gaya(S); return S
+def buat(): S=Aksi('hawk'); serang(S); jurus(S); gaya(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',[0,3,6,9,12,15,18,21,25,29,30,31,33,37,41,47,50,51,53,60,66,72,76,77,79,81,82,83,85,88,92,96],k=3,cols=6); lihat(S,'gaya',[0,4,8,11,14,18,20,22,24,26,30,34,38,41,44,46,48,50,53,56,59,63,67,72],k=4,cols=8)

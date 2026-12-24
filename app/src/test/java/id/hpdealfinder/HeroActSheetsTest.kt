@@ -6,8 +6,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.unit.IntSize
-import id.hpdealfinder.pixelengine.data.AtlasLayout
-import id.hpdealfinder.pixelengine.data.CharacterCatalog
 import id.hpdealfinder.pixelengine.engine.AnimType
 import id.hpdealfinder.ui.components.HeroSpot
 import id.hpdealfinder.ui.components.HeroStageController
@@ -19,12 +17,14 @@ import id.hpdealfinder.ui.components.desktop.ActSheet
 import id.hpdealfinder.ui.components.desktop.ActState
 import id.hpdealfinder.ui.components.desktop.BodyPhase
 import id.hpdealfinder.ui.components.desktop.DesktopHeroLooks
+import id.hpdealfinder.ui.components.desktop.DesktopHeroWorld
 import id.hpdealfinder.ui.components.desktop.HeroAct
 import id.hpdealfinder.ui.components.desktop.HeroActData
 import id.hpdealfinder.ui.components.desktop.HeroActSheets
 import id.hpdealfinder.ui.components.desktop.HeroMoveData
 import id.hpdealfinder.ui.components.desktop.HeroStageEngine
 import id.hpdealfinder.ui.components.desktop.Move
+import id.hpdealfinder.ui.swipe.SwipeActData
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,13 +42,17 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.roundToInt
 
-/** Gambar jurus, gaya santai, dan adegan: lengkap, menyambung tepat dengan pose diamnya, dan hemat memori. */
+/** Gambar semua aksi hero: lengkap, menyambung tepat dengan pose diamnya, dan hemat memori. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class HeroActSheetsTest {
-    private val heroes = CharacterCatalog.characters
-    private val all = heroes.flatMap { hero -> HeroActData.of(hero.id).values.map { hero to it } }
+    private val heroes = HeroStageMath.HERO_IDS
+    private val all = heroes.flatMap { hero -> HeroActData.of(hero).values.map { hero to it } }
+    private fun name(id: Int) = DesktopHeroLooks.of(id).name
+
+    /** Digambar sambil melayang: terhadap titik [DesktopHeroWorld.HOVER_FOOT] px di bawah pusat badannya. */
+    private fun HeroAct.floats() = (kind == ActKind.SCENE || kind == ActKind.AIR) && Move.HOVER in HeroMoveData.of(heroId)
     private val app get() = RuntimeEnvironment.getApplication()
 
     private fun sheet(act: HeroAct): ActSheet = runBlocking { HeroActSheets.load(app, act) } ?: error("gagal memuat ${act.sheet}")
@@ -67,21 +71,24 @@ class HeroActSheetsTest {
         image.asAndroidBitmap().pixels(cells.x(cell), cells.y(cell), cells.width(cell), cells.height(cell), cells.left(cell), cells.top(cell))
 
     @Test
-    fun everyHeroHasASkillAndAPoseAndThreeOfThemHaveAShow() {
+    fun everyHeroCanAttackAndRelaxAndSomeOfThemHaveAShow() {
         for (hero in heroes) {
-            val kinds = HeroActData.of(hero.id).keys
-            assertTrue(hero.name, ActKind.STYLE in kinds)
-            assertTrue(hero.name, ActKind.SKILL in kinds || ActKind.ARMS in kinds)
+            val kinds = HeroActData.of(hero).keys
+            assertTrue(name(hero), ActKind.STYLE in kinds)
+            assertTrue(name(hero), ActKind.QUICK in kinds)
+            assertTrue(name(hero), ActKind.SKILL in kinds || ActKind.ARMS in kinds)
+            assertEquals("${name(hero)} menyerang di udara", Move.HOVER in HeroMoveData.of(hero), ActKind.AIR in kinds)
+            assertFalse("${name(hero)}: gerakan Mode Swipe bukan aksi panggung", ActKind.SWIPE in kinds)
         }
-        assertEquals(HeroStageMath.SHOW_IDS.toSet(), all.filter { it.second.isShow }.map { it.first.id }.toSet())
-        assertEquals(28, all.size)
+        assertEquals(HeroStageMath.SHOW_IDS.toSet(), all.filter { it.second.isShow }.map { it.first }.toSet())
+        assertTrue(SwipeActData.all.all { it.kind == ActKind.SWIPE })
     }
 
     @Test
     fun everySheetHoldsExactlyTheFramesThatArePlayed() {
         var pictures = 0
-        for ((hero, act) in all) {
-            val name = "${hero.name} ${act.kind}"
+        for (act in all.map { it.second } + SwipeActData.all) {
+            val name = "${name(act.heroId)} ${act.kind}"
             val sheet = sheet(act)
             val c = sheet.cells
             assertEquals("$name: semua potongan dipakai", (0 until c.size).toSet(), act.cells.toSet())
@@ -94,31 +101,30 @@ class HeroActSheetsTest {
                 assertTrue("$name $cell berisi", sheet.pixels(cell).size > 10)
             }
             assertTrue("$name: penanda di dalam aksinya", act.marks.all { it.frame in 1 until act.size && it.quake in 0..3 })
+            assertTrue("$name: satu titik badan untuk tiap gambar", act.bodyX.size == act.size && act.bodyY.size == act.size)
             pictures += (0 until c.size).map { listOf(c.x(it), c.y(it)) }.toSet().size
         }
-        assertTrue("$pictures gambar berbeda", pictures > 2_900)
+        assertTrue("$pictures gambar berbeda", pictures > 3_800)
     }
 
     /** Aksi menyambung tanpa loncatan: gambar pertama dan terakhirnya sama persis dengan pose diam hero itu. */
     @Test
     fun actsBeginAndEndExactlyOnTheIdlePicture() {
         for (hero in heroes) {
-            val m = HeroMoveData.of(hero.id)
-            val bitmap = moves(hero.id)
+            val m = HeroMoveData.of(hero)
+            val bitmap = moves(hero)
             fun idle(move: Move, dx: Int, dy: Int): Map<Pair<Int, Int>, Int> {
                 val cell = m[move].cells[0]
                 return bitmap.pixels(
                     cell % m.columns * m.frameWidth, cell / m.columns * m.frameHeight, m.frameWidth, m.frameHeight, dx - m.footX, dy - m.footY,
                 )
             }
-            for (act in HeroActData.of(hero.id).values) {
-                // Adegan sambil melayang digambar terhadap titik 32 px di bawah pusat badannya.
-                val floats = act.kind == ActKind.SCENE && Move.HOVER in m
-                val expected = if (floats) idle(Move.HOVER, -m.hoverX, m.hoverY - 32) else idle(Move.STAND, 0, 0)
+            for (act in HeroActData.of(hero).values) {
+                val expected = if (act.floats()) idle(Move.HOVER, -m.hoverX, m.hoverY - DesktopHeroWorld.HOVER_FOOT) else idle(Move.STAND, 0, 0)
                 val sheet = sheet(act)
-                assertEquals("${hero.name} ${act.kind} awal", expected, sheet.pixels(act.cells.first()))
-                assertEquals("${hero.name} ${act.kind} akhir", expected, sheet.pixels(act.cells.last()))
-                for (k in listOf(0, act.size - 1)) assertEquals("${hero.name} ${act.kind}", 0 to 0, act.bodyX[k] to act.bodyY[k])
+                assertEquals("${name(hero)} ${act.kind} awal", expected, sheet.pixels(act.cells.first()))
+                assertEquals("${name(hero)} ${act.kind} akhir", expected, sheet.pixels(act.cells.last()))
+                for (k in listOf(0, act.size - 1)) assertEquals("${name(hero)} ${act.kind}", 0 to 0, act.bodyX[k] to act.bodyY[k])
             }
         }
     }
@@ -127,8 +133,12 @@ class HeroActSheetsTest {
     @Test
     fun actsKeepMovingFrameByFrame() {
         for ((hero, act) in all) {
-            val name = "${hero.name} ${act.kind}"
-            assertTrue("$name ${act.ticks / 30f} detik", act.ticks in 50..260)
+            val name = "${name(hero)} ${act.kind}"
+            // Spesial dan pamungkas memakai gambar serangan yang dilukis pengguna: lebih sedikit, jadi tiap gambar tampil lebih lama.
+            val drawn = act.kind == ActKind.SPECIAL || act.kind == ActKind.FINALE
+            val quick = act.kind == ActKind.QUICK || act.kind == ActKind.AIR
+            assertTrue("$name ${act.ticks / 30f} detik", act.ticks in if (quick) 30..60 else if (drawn) 30..130 else 50..260)
+            if (drawn) continue
             assertTrue("$name: satu gambar tampil paling lama ${act.hold.max()} tick", act.hold.max() <= 5)
             assertTrue("$name: ${act.size} gambar untuk ${act.ticks} tick", act.size * 10 >= act.ticks * 7)
         }
@@ -146,24 +156,15 @@ class HeroActSheetsTest {
         }
     }
 
-    /** Titik pijak (px layar) tempat gambar pose ini diletakkan. */
-    private fun HeroStageEngine.foot(i: Int): Pair<Int, Int> {
-        val p = poses[i]
-        val m = p.moves
-        val side = if (p.flip) -1 else 1
-        val fromCell = if (m != null) p.dx + m.footX - AtlasLayout.CELL / 2 else 0
-        return p.x + (AtlasLayout.CELL / 2 + side * fromCell) * 2 to p.y + (if (m != null) p.dy + m.footY else HeroStageEngine.FOOT_Y) * 2
-    }
-
     @Test
     fun theStageDrawsActsOnTheSpotWhereTheHeroStands() {
         val engine = engine()
         for (hero in heroes) for (left in listOf(false, true)) {
-            val i = hero.id - 1
+            val i = heroes.indexOf(hero)
             val b = engine.world.bodies[i]
             val m = b.moves
             for (act in b.acts.values) {
-                val floats = act.kind == ActKind.SCENE && b.flyer
+                val floats = act.floats()
                 b.halt()
                 b.phase = if (floats) BodyPhase.FLY else BodyPhase.STAND
                 b.ledge = engine.world.floor.id
@@ -172,18 +173,19 @@ class HeroActSheetsTest {
                 b.facingLeft = left
                 b.play(if (floats) Move.HOVER else Move.STAND)
                 engine.pose()
-                val before = engine.foot(i)
+                val before = engine.poses[i].run { x to y }
                 assertNull(engine.poses[i].act)
                 b.prepare(act, ActOrder(AnimType.SPECIAL))
                 b.begin()
                 engine.pose()
                 val pose = engine.poses[i]
                 assertEquals(act, pose.act)
-                val shift = if (floats) (if (left) m.hoverX else -m.hoverX) * 2 to (m.hoverY - 32) * 2 else 0 to 0
-                val foot = engine.foot(i)
-                assertEquals("${hero.name} ${act.kind} menghadap kiri=$left", before, foot.first + shift.first to foot.second + shift.second)
+                // Titik pijak gambar melayangnya berbeda dari titik pijak aksi di udara; badannya tetap di tempat yang sama.
+                val shift = if (floats) (if (left) m.hoverX else -m.hoverX) * 2 to (m.hoverY - DesktopHeroWorld.HOVER_FOOT) * 2 else 0 to 0
+                assertEquals("${name(hero)} ${act.kind} menghadap kiri=$left", before, pose.x + shift.first to pose.y + shift.second)
                 assertEquals(left, pose.flip)
-                if (!floats) assertFalse("${hero.name} ${act.kind} digambar di jalur bawah", pose.inSky)
+                assertEquals(act.cells[0], pose.cell)
+                if (!floats) assertFalse("${name(hero)} ${act.kind} digambar di jalur bawah", pose.inSky)
                 b.halt()
             }
         }

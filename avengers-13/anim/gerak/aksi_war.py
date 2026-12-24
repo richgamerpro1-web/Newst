@@ -1,5 +1,6 @@
 """War Machine: jurus = rentetan meriam bahu, tembakan pergelangan, lalu roket kecil; gaya = cek senjata."""
 from aksi import *
+from aksi_udara import udara
 import war as m
 BJ=(152,161,170); BG=(70,77,87); MR=(255,54,60); KN=[(232,190,96),(176,128,58)]
 SMK=[(196,202,210),(140,148,160),(92,99,112)]
@@ -29,6 +30,27 @@ class Selongsong:
             al=255 if q<24 else 255*(1-(q-24)/10); d=(q*2+sd)%4 if q<T1+T2 else 0; dx,dy=((1,0),(1,1),(0,1),(1,-1))[int(d)]
             o[(rnd(X),rnd(Y))]=A(KN[0],al); o[(rnd(X)+dx,rnd(Y)+dy if q<T1+T2 else rnd(Y))]=A(KN[1],al)
         return o
+def pulsa(un,ov,t,q,i,P):
+    """tembakan pergelangan yang lepas pada gambar q: mengisi, menyembur, lalu melesat"""
+    z=t-q; hx,hy=tinju(P)
+    if t in (q-3,q-2,q-1): fx.disc(ov,hx+1,hy,[1,1.8,2.6][t-q+3],A(AI)); fx.tarik(ov,t,hx+1,hy,i,7,2,11,AK,6)
+    if 0<=z<3: semprot(ov,hx+1,hy,[17,12,7][z],t); fx.disc(un,hx+2,hy,[12,9,5][z],A(AK,[100,70,40][z]))
+    if 0<=z<7:
+        bx=hx+10+z*17
+        for j in range(16):
+            for k in ((-1,0,1) if j>9 else (0,)): ov[(rnd(bx+j),50+k)]=A(AI if j>9 and not k else AK if j>5 else AO,255*(.3+.7*j/16))
+    if 0<=z<6: lingkar(un,hx+5,hy,3+4*z,A(AI,220-36*z),1,None,73,1.2)
+def serang(S):
+    """serangan cepat: tiga tembakan pergelangan dengan tolakan ke seluruh badan"""
+    st=S.st; T=40; w=pose(st,lN=(-7.4,71,'flat'),lF=(7.0,71,'flat')); tb=[12,17,23]; lur=pose(w,b=3.2,bh=3.4,ln=1.0,aN=(84,91),aF=(-20,30),gy=1.6,gx=0)
+    K=[(0,st,None),(5,pose(w,b=2.8,bh=3.6,ln=-1.0,aN=(-34,44),aF=(12,46),gy=1.0),ease),(9,pose(lur,b=3.6,bh=4.0),cepat)]
+    for i,q in enumerate(tb): k=1.5 if i==2 else 1; K+=[(q-1,pose(lur,ln=1.6),ease),(q,pose(lur,ln=-1.6*k,b=2.8,bh=2.6,aN=(70-4*k,104+4*k),gx=-.6*k,gy=1.0),lin),(q+3,pose(lur,ln=.6),ease)]
+    K+=[(32,pose(st,b=1.4,bh=1.8,ln=0,aN=(-20,4),aF=(16,34),gy=.8),ease),(39,st,ease)]; Pt=lambda t:track(K,t)
+    asap=fx.Puffs([(q+1,75,49,.4,.5,2.0,12) for q in tb]+[(q,46,72,-1.2,.3,1.8,9) for q in tb],SMK)
+    def efek(t,P,un,ov,X,Y):
+        for i,q in enumerate(tb): pulsa(un,ov,t,q,i,P)
+        for z,c in asap.at(t).items(): ov.setdefault(z,c)
+    rakit(S,'serang',K,T,lambda P,t:m.draw(P),efek,saat=dict(satu=tb[0],dua=tb[1],tiga=tb[2]))
 def jurus(S):
     st=S.st; T=122; w=pose(st,lN=(-7.4,71,'flat'),lF=(7.0,71,'flat')); tm=[12+3*i for i in range(9)]; tb=[47,53,59]
     dasar_=pose(w,b=4.0,bh=4.4,ln=1.6,aN=(-26,30),aF=(30,64),gx=0,gy=3.4)
@@ -53,15 +75,7 @@ def jurus(S):
                 X0=x+8+z*15
                 for j in range(12): ov[(rnd(X0+j),rnd(y+(i%3-1)*.6*z*.5))]=A(AI if j>7 else AK,255*(.25+.75*j/12))
             if 8<=z<13: kilat(ov,184,rnd(y+(i%3-1)*2.2),max(1,5-(z-8)*1),AK)
-        for i,q in enumerate(tb):
-            z=t-q; hx,hy=tinju(P)
-            if t in (q-3,q-2,q-1): fx.disc(ov,hx+1,hy,[1,1.8,2.6][t-q+3],A(AI)); fx.tarik(ov,t,hx+1,hy,i,7,2,11,AK,6)
-            if 0<=z<3: semprot(ov,hx+1,hy,[17,12,7][z],t); fx.disc(un,hx+2,hy,[12,9,5][z],A(AK,[100,70,40][z]))
-            if 0<=z<7:
-                bx=hx+10+z*17
-                for j in range(16): 
-                    for k in ((-1,0,1) if j>9 else (0,)): ov[(rnd(bx+j),50+k)]=A(AI if j>9 and not k else AK if j>5 else AO,255*(.3+.7*j/16))
-            if 0<=z<6: lingkar(un,hx+5,hy,3+4*z,A(AI,220-36*z),1,None,73,1.2)
+        for i,q in enumerate(tb): pulsa(un,ov,t,q,i,P)
         for i in range(3):
             q=t-(R0+i*3)
             if 0<=q<4: semprot(ov,46,33+rnd(P['gy'])*.4,[8,7,5,3][q],t,-90)
@@ -108,6 +122,6 @@ def gaya(S):
             a=im[...,:3].astype(int); e=(a[...,0]>170)&(a[...,1]<120)&(im[...,3]>0); e[44+rnd(P['b']):]=False; im[e,:3]=(255,90,84) if t%6<4 else (255,190,170)
         return im
     rakit(S,'gaya',K,T,gbr,efek)
-def buat(): S=Aksi('war'); jurus(S); gaya(S); return S
+def buat(): S=Aksi('war'); serang(S); udara(S); jurus(S); gaya(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',[0,5,11,12,13,15,18,22,27,34,38,43,46,47,48,49,53,55,59,62,69,73,75,79,84,88,92,93,95,98,101,105],k=3,cols=6); lihat(S,'gaya',[0,6,12,16,22,27,29,31,33,36,40,45,50,54,56,62,68],k=4,cols=6)

@@ -2,6 +2,7 @@ package id.hpdealfinder
 
 import id.hpdealfinder.pixelengine.engine.AnimType
 import id.hpdealfinder.ui.components.HeroStageMath
+import id.hpdealfinder.ui.components.desktop.ActKind
 import id.hpdealfinder.ui.components.desktop.BodyPhase
 import id.hpdealfinder.ui.components.desktop.DesktopHeroWorld
 import id.hpdealfinder.ui.components.desktop.DesktopMode
@@ -21,7 +22,7 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
     @Test
     fun everyHeroReallyTravelsInsteadOfWalkingInPlace() {
         val world = world()
-        val minX = FloatArray(13) { world.bodies[it].x }
+        val minX = FloatArray(everyone) { world.bodies[it].x }
         val maxX = minX.copyOf()
         world.run(60_000) {
             for (i in world.roster) {
@@ -30,7 +31,7 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
             }
         }
         for (i in world.roster) {
-            val name = world.states[i].def.name
+            val name = world.name(i)
             assertTrue("$name hanya bergeser ${(maxX[i] - minX[i]) / u} px", maxX[i] - minX[i] > 90f * u)
             assertTrue("$name menempuh ${world.bodies[i].walked}", world.bodies[i].walked > 150f)
         }
@@ -39,8 +40,8 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
     @Test
     fun walkingHeroesStayOnTheRealEdgeAndFaceWhereTheyGo() {
         val world = world()
-        val lastX = FloatArray(13) { world.bodies[it].x }
-        val from = FloatArray(13) { Float.NaN }
+        val lastX = FloatArray(everyone) { world.bodies[it].x }
+        val from = FloatArray(everyone) { Float.NaN }
         var steps = 0
         var walks = 0
         world.run(60_000) {
@@ -52,7 +53,7 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
                 if (b.phase == BodyPhase.WALK) {
                     val ahead = (b.x - lastX[i]) * (if (b.facingLeft) -1f else 1f)
                     if (ahead != 0f) steps++
-                    assertTrue("${world.states[i].def.name} mundur ${-ahead / u} px sprite", ahead >= -1f * u - 0.01f)
+                    assertTrue("${world.name(i)} mundur ${-ahead / u} px sprite", ahead >= -1f * u - 0.01f)
                     if (from[i].isNaN()) from[i] = lastX[i]
                 } else if (!from[i].isNaN()) {
                     walks++
@@ -77,16 +78,16 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
     fun walkingHeroesOnlyMoveTogetherWithTheirFrames() {
         val world = world()
         world.mode = DesktopMode.WALK
-        val x = FloatArray(13) { world.bodies[it].x }
-        val cell = IntArray(13) { world.bodies[it].cell }
-        val phase = Array(13) { world.bodies[it].phase }
+        val x = FloatArray(everyone) { world.bodies[it].x }
+        val cell = IntArray(everyone) { world.bodies[it].cell }
+        val phase = Array(everyone) { world.bodies[it].phase }
         val frames = walkers.associateWith { mutableSetOf<Int>() }
         var moved = 0
         var stood = 0
         world.run(120_000, step = 16) {
             for (i in walkers) {
                 val b = world.bodies[i]
-                val name = world.states[i].def.name
+                val name = world.name(i)
                 val dx = abs(b.x - x[i])
                 if (b.phase == BodyPhase.WALK && phase[i] == BodyPhase.WALK && dx > 0f) {
                     moved++
@@ -106,7 +107,7 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
         }
         assertTrue("melangkah: $moved, berdiri: $stood", moved > 4_000 && stood > 4_000)
         for ((i, seen) in frames) {
-            assertEquals("${world.states[i].def.name}: semua gambar jalan terpakai", world.bodies[i].moves[Move.WALK].size, seen.size)
+            assertEquals("${world.name(i)}: semua gambar jalan terpakai", world.bodies[i].moves[Move.WALK].size, seen.size)
         }
     }
 
@@ -114,11 +115,11 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
     @Test
     fun flyersComeDownWalkOnTheBarAndTakeOffAgain() {
         val world = world()
-        val landed = IntArray(13)
-        val walked = FloatArray(13)
-        val tookOff = IntArray(13)
-        val phase = Array(13) { world.bodies[it].phase }
-        val far = FloatArray(13) { world.bodies[it].walked }
+        val landed = IntArray(everyone)
+        val walked = FloatArray(everyone)
+        val tookOff = IntArray(everyone)
+        val phase = Array(everyone) { world.bodies[it].phase }
+        val far = FloatArray(everyone) { world.bodies[it].walked }
         var together = 0
         world.run(240_000) {
             var down = 0
@@ -128,7 +129,7 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
                 if (b.phase == BodyPhase.FLY && phase[i] == BodyPhase.ASCEND) tookOff[i]++
                 if (!b.aloft) {
                     down++
-                    assertEquals("${world.states[i].def.name} menapak di bar", bar.topAt(b.x), b.y, 0.6f)
+                    assertEquals("${world.name(i)} menapak di bar", bar.topAt(b.x), b.y, 0.6f)
                 }
                 if (b.phase == BodyPhase.WALK) walked[i] += b.walked - far[i]
                 far[i] = b.walked
@@ -137,7 +138,7 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
             together = maxOf(together, down)
         }
         for (i in flyers) {
-            val name = world.states[i].def.name
+            val name = world.name(i)
             assertTrue("$name turun ${landed[i]} kali", landed[i] >= 2)
             assertTrue("$name lepas landas ${tookOff[i]} kali", tookOff[i] >= landed[i] - 1)
             assertTrue("$name berjalan ${walked[i]} px sprite", walked[i] > 60f)
@@ -151,9 +152,9 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
     fun landingAndTakingOffNeverJump() {
         val world = world()
         var seen = 0
-        val phase = Array(13) { world.bodies[it].phase }
-        val centerX = FloatArray(13)
-        val centerY = FloatArray(13)
+        val phase = Array(everyone) { world.bodies[it].phase }
+        val centerX = FloatArray(everyone)
+        val centerY = FloatArray(everyone)
         world.run(200_000) {
             for (i in flyers) {
                 val b = world.bodies[i]
@@ -164,8 +165,8 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
                 val switched = (phase[i] == BodyPhase.FLY && b.phase == BodyPhase.DESCEND) || (phase[i] == BodyPhase.ASCEND && b.phase == BodyPhase.FLY)
                 if (switched) {
                     seen++
-                    assertEquals("${world.states[i].def.name} x", centerX[i], cx, 1.5f * u)
-                    assertEquals("${world.states[i].def.name} y", centerY[i], cy, 1.5f * u)
+                    assertEquals("${world.name(i)} x", centerX[i], cx, 1.5f * u)
+                    assertEquals("${world.name(i)} y", centerY[i], cy, 1.5f * u)
                 }
                 centerX[i] = cx
                 centerY[i] = cy
@@ -181,6 +182,7 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
         val world = world()
         val i = idx(HeroStageMath.ID_SPIDER_MAN)
         val b = world.bodies[i]
+        val jauh = mutableListOf<Int>()
         var swings = 0
         var before = b.phase
         var length = 0f
@@ -203,11 +205,12 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
             if (before == BodyPhase.SWING && !swinging) {
                 assertEquals("mendarat di bar", bar.topAt(b.x), b.y, 0.6f)
                 travelled = maxOf(travelled, abs(b.x - from))
+                jauh += (abs(b.x - from) / u).toInt()
             }
             before = b.phase
         }
         assertTrue("berayun $swings kali", swings >= 3)
-        assertTrue("menyeberang ${travelled / u} px sprite", travelled > 120f * u)
+        assertTrue("menyeberang $jauh px sprite", travelled > 130f * u)
         // Dibawa jari: tergantung pada jaring pendek, hilang begitu dilepas.
         world.run(4_000) { }
         assertTrue(world.pickUp(i))
@@ -240,7 +243,7 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
         val world = world()
         val visited = mutableSetOf<String>()
         var backDown = 0
-        val was = Array(13) { "floor" }
+        val was = Array(everyone) { "floor" }
         world.run(180_000) {
             for (i in walkers) {
                 val b = world.bodies[i]
@@ -350,7 +353,7 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
         for (i in walkers) {
             val b = world.bodies[i]
             if (b.phase == BodyPhase.HOP || b.phase == BodyPhase.AIR || b.phase == BodyPhase.SWING) continue
-            assertEquals("${world.states[i].def.name} di atas pemutar musik", world.ledge(b.ledge)!!.topAt(b.x), b.y, 0.6f)
+            assertEquals("${world.name(i)} di atas pemutar musik", world.ledge(b.ledge)!!.topAt(b.x), b.y, 0.6f)
             if (b.ledge == "floor") assertTrue(b.x in player.left..player.right)
         }
         world.run(3_000, normal)
@@ -389,27 +392,31 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
         assertTrue(acts.any { it.second == AnimType.SPECIAL && it.first in world.roster && it.first in walkers })
     }
 
+    /** Tiap duet: jaraknya pas, arah hadapnya benar, dan kedua aksinya bertemu pada tick yang sama. */
     @Test
-    fun duetHeroesMeetFaceToFace() {
+    fun duetActionsMeetAtTheRightPlaceAndMoment() {
         val world = world()
-        val gap = HeroStageMath.DUETS.first().gap
-        var met = false
-        world.run(30_000) { // adegan Doctor Strange tampil dulu
-            val cap = world.bodies[idx(HeroStageMath.ID_CAPTAIN_AMERICA)]
-            val thor = world.bodies[idx(HeroStageMath.ID_THOR)]
-            if (world.states[idx(HeroStageMath.ID_CAPTAIN_AMERICA)].current.type == AnimType.ATTACK &&
-                world.states[idx(HeroStageMath.ID_THOR)].current.type == AnimType.SPECIAL &&
-                abs(abs(cap.x - thor.x) - 2 * gap * u) < 6f * u
-            ) {
-                met = true
-                assertEquals(thor.x < cap.x, cap.facingLeft)
-                assertEquals(cap.x < thor.x, thor.facingLeft)
+        val met = mutableSetOf<String>()
+        var last = ""
+        world.run(420_000) {
+            for (d in HeroStageMath.DUETS) {
+                val a = world.bodies[idx(d.lead.heroId)]
+                val b = world.bodies[idx(d.partner.heroId)]
+                if (d.lead.kind == null || a.act?.kind != d.lead.kind || b.act?.kind != d.partner.kind || a.actAge != d.lead.beat) continue
+                // Dua hero ini juga bisa kebetulan menyerang bersamaan di tempat lain.
+                if (abs(abs(a.x - b.x) - 2 * d.gap * u) > 6f * u) continue
+                assertEquals(d.label, d.partner.beat, b.actAge)
+                assertEquals("${d.label}: arah hadap", (b.x < a.x) != d.apart, a.facingLeft)
+                assertEquals("${d.label}: arah lawannya", !a.facingLeft, b.facingLeft)
+                met += d.label
+                last = d.label
             }
         }
-        assertTrue("duet Cap & Thor berhadapan", met)
+        val expected = HeroStageMath.DUETS.filter { it.lead.kind != null }.map { it.label }.toSet()
+        assertEquals("terakhir: $last", expected, met)
     }
 
-    /** Lemparan perisai menjangkau 82 px sprite ke depan: di dekat tepi layar Cap berbalik supaya tetap terlihat. */
+    /** Lemparan perisai menjangkau lebih dari 100 px sprite ke depan: di dekat tepi layar Cap berbalik supaya tetap terlihat. */
     @Test
     fun farReachingAttacksFaceTheOpenSideOfTheScreen() {
         val world = world()
@@ -421,6 +428,7 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
             b.x = x
             b.facingLeft = facingLeft
             world.act(i, AnimType.ATTACK)
+            assertTrue(world.runUntil(3_000) { b.act != null } > 0)
             return b.facingLeft
         }
         assertTrue("dekat tepi kanan: berbalik ke kiri", attackFrom(cap, w - dp(30f), facingLeft = false))
@@ -436,7 +444,7 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
         acts.clear()
         world.assemble()
         world.run(6_500)
-        assertEquals("semua hero beraksi", 13, acts.map { it.first }.toSet().size)
+        assertEquals("semua hero beraksi", everyone, acts.map { it.first }.toSet().size)
         assertTrue("hero hari ini mengeluarkan ultimate", acts.any { it == 7 to AnimType.ULTIMATE })
     }
 
@@ -454,7 +462,7 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
         world.mode = DesktopMode.WALK
         world.run(30_000)
         assertTrue("jalan terus: tanpa serangan", acts.isEmpty())
-        for (i in walkers) assertTrue("${world.states[i].def.name} berjalan jauh", world.bodies[i].walked - walked[i] > 150f)
+        for (i in walkers) assertTrue("${world.name(i)} berjalan jauh", world.bodies[i].walked - walked[i] > 150f)
     }
 
     @Test
@@ -483,7 +491,7 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
             world.setRoster(n)
             assertEquals(n, world.roster.size)
         }
-        world.setRoster(13)
+        world.setRoster(everyone)
         world.run(4_000)
         for (i in walkers) assertNotEquals("hero yang dipanggil sudah mendarat", BodyPhase.AIR, world.bodies[i].phase)
     }
@@ -504,7 +512,7 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
         val world = world()
         val rnd = Random(3)
         repeat(300) { n ->
-            val i = rnd.nextInt(13)
+            val i = rnd.nextInt(everyone)
             if (world.pickUp(i)) {
                 world.dragTo(rnd.nextFloat() * w, rnd.nextFloat() * h)
                 world.run(200, normal + card)
@@ -515,8 +523,8 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
             world.run(1_800, if (n % 3 == 0) normal else normal + card)
             for (j in world.roster) {
                 val b = world.bodies[j]
-                assertTrue("${world.states[j].def.name} x=${b.x}", b.x in 0f..w && b.x.isFinite())
-                assertTrue("${world.states[j].def.name} y=${b.y}", b.y in -h..h && b.y.isFinite())
+                assertTrue("${world.name(j)} x=${b.x}", b.x in 0f..w && b.x.isFinite())
+                assertTrue("${world.name(j)} y=${b.y}", b.y in -h..h && b.y.isFinite())
             }
         }
         world.run(8_000)

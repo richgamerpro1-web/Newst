@@ -1,5 +1,6 @@
 """Doctor Strange: jurus = perisai mandala, hantaman, lalu pukulan lewat dua gerbang; gaya = jubahnya usil menepuk pipinya."""
 from aksi import *
+from aksi_udara import udara
 import strange as m
 from adegan_strange import adegan
 EM=(252,205,72); EO=(236,140,44); ET=(255,240,190); EB=(176,84,30)
@@ -28,6 +29,24 @@ def gerbang(o,x,y,rx,ry,t,k=1.0,seed=1,isi=True):
             L=2+R.random()*5
             for z in range(int(L)): u=z/L; a=th+.10*z*(ry/12)**-1*.6; o.setdefault((rnd(x+math.cos(a)*(rx*(1+.06*z))),rnd(y+math.sin(a)*(ry*(1+.06*z)))),A(EO if u<.5 else EB,235*k*(1-u)))
     return o
+def serang(S):
+    """serangan cepat: satu mandala terbuka di telapak lalu didorong ke depan"""
+    st=S.st; T=42; w=pose(st,lN=(-6.0,71,'flat'),lF=(5.4,71,'flat')); TD=16
+    K=[(0,st,None),(5,pose(w,b=2.2,bh=2.6,turn=1,aN=(-30,-50),aF=(26,60),skx=-.6),ease),(9,pose(w,b=1.0,bh=1.0,turn=1,aN=(-44,-86),aF=(66,122),skx=.6),cepat),(13,pose(w,b=3.2,bh=3.6,turn=1,aN=(-40,-80),aF=(36,118),skx=1.6),ease),
+       (TD,pose(w,b=1.4,bh=1.2,turn=1,aN=(-54,-76),aF=(88,94),skx=-2.4,lN=(-9.6,70,'up1'),lF=(8.0,71,'flat')),cepat),(23,pose(w,b=1.6,bh=1.6,turn=1,aN=(-46,-60),aF=(86,94),skx=-1.4,lN=(-9.6,70,'up1'),lF=(8.0,71,'flat')),ease),
+       (32,pose(st,b=.8,bh=.8,turn=1,aN=(-16,0),aF=(24,40),skx=.4),ease),(35,pose(st,b=.7,bh=.7,turn=0,skx=0),ease),(41,st,ease)]
+    Pt=lambda t:track(K,t); hembus=lambda i,k,t:((-36*math.exp(-((t-TD-1)/4.5)**2)+10*math.exp(-((t-12)/3.5)**2))*(k/8)**1.1,(-8*math.exp(-((t-8)/4)**2)-12*math.exp(-((t-TD-3)/5)**2))*(k/8)**1.2); kn=S.kain(Pt,T,angin=hembus,akhir=14)
+    sp=fx.Sparks(5,26,104,45,3.6,0,66,[ET,EM,EO],(8,15),.12,TD+3,.93,1,73)
+    def efek(t,P,un,ov,X,Y):
+        x,y=tgn(P,False); x+=2; q=t-TD
+        if 6<=t<TD: k=ease((t-6)/6); mandala(ov,x+1,y,11*k+3*ease((t-11)/4),t*1.3,1,.62)
+        if 0<=q<13:
+            X1=x+4+min(1,(q+1)/5)*32; a=max(0,1-max(0,q-5)/8); mandala(ov,X1,45,14+q*.6,t*1.7,a,.50)
+            for j in range(3): fx.ring(ov,X1-6-j*7,45,(14+q*.6)*.42,14+q*.6-j*2,A(EO,140*a*(1-j*.3)*max(0,1-q/8)),-90,90)
+        if 3<=q<7: kilat(ov,106,45,[7,10,7,3][q-3],EM)
+        if 4<=q<17: u=(q-4)/13; r=8+28*(1-(1-u)**2); lingkar(ov,104,45,r*.5,A(ET,235*(1-u)),2 if u<.3 else 1,rasio=2); lingkar(ov,100,45,r*.36,A(EO,200*(1-u)),rasio=2.2)
+        for z,c in sp.at(t).items(): ov.setdefault(z,c)
+    rakit(S,'serang',K,T,lambda P,t:S.G(P,0,kn(t)),efek,saat=dict(dorong=TD+2))
 def jurus(S):
     st=S.st; T=122; w=pose(st,lN=(-6.0,71,'flat'),lF=(5.4,71,'flat'))
     K=[(0,st,None),(7,pose(w,b=2.0,bh=2.4,turn=1,aN=(-34,-60),aF=(30,60),skx=-.6),ease),(12,pose(w,b=1.0,bh=1.0,turn=1,aN=(-58,-128),aF=(56,126),skx=.6),ease),(20,pose(w,b=1.6,bh=1.6,turn=1,aN=(-44,-108),aF=(74,118),skx=1.2),ease),
@@ -93,6 +112,6 @@ def gaya(S):
             for j in range(min(3,n)): ov[(52+j*4,18)]=A(ET); ov[(53+j*4,18)]=A(ET); ov[(52+j*4,17)]=A(ET); ov[(53+j*4,17)]=A(ET)
         if 64<=t<70: garis_laju(un,40,34,46,7,DEBU[0],t,3,2,-1)
     rakit(S,'gaya',K,T,lambda P,t:S.G(P,0,kn(t)),efek)
-def buat(): S=Aksi('strange'); jurus(S); gaya(S); adegan(S); return S
+def buat(): S=Aksi('strange'); serang(S); udara(S); jurus(S); gaya(S); adegan(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',[0,6,10,14,18,24,28,31,33,35,37,40,46,52,57,61,65,68,70,72,73,74,77,82,88,94,102,112],k=3,cols=6); lihat(S,'gaya',[0,8,14,20,26,31,34,36,37,40,45,50,52,54,58,62,65,68,72,80,90,104],k=4,cols=8)

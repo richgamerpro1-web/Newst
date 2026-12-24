@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.BatteryManager
 import android.os.PowerManager
 import android.os.SystemClock
-import android.util.Log
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
@@ -28,8 +27,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
@@ -44,15 +41,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import id.hpdealfinder.pixelengine.data.AtlasLayout
-import id.hpdealfinder.pixelengine.data.CharacterCatalog
 import id.hpdealfinder.pixelengine.engine.AnimType
-import id.hpdealfinder.pixelengine.engine.AtlasLoader
 import id.hpdealfinder.pixelengine.engine.SceneClock
 import id.hpdealfinder.pixelworlds.core.renderer.dither.BayerDither
 import id.hpdealfinder.ui.components.HeroSpot
@@ -62,11 +53,9 @@ import id.hpdealfinder.ui.components.HeroStageMath
 import id.hpdealfinder.ui.components.heroSpot
 import id.hpdealfinder.ui.motion.LocalAmbientPaused
 import id.hpdealfinder.ui.motion.rememberReduceMotion
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.TimeZone
 import kotlin.math.abs
@@ -74,23 +63,12 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Gambar yang dipakai panggung: [atlas] dimuat sekali, [moves] (sheet gerak per hero) hanya untuk hero yang tampil. */
-internal class HeroSprites(val atlas: Map<String, ImageBitmap>, val moves: Map<Int, ImageBitmap> = emptyMap())
-
-private suspend fun loadAtlases(context: Context): HeroSprites? {
-    val bundle = AtlasLoader.loadAll(context, CharacterCatalog.atlasKeys)
-    val problems = AtlasLoader.validate(bundle.atlases, CharacterCatalog.characters)
-    if (problems.isNotEmpty()) Log.e("DesktopHeroStage", "Masalah atlas hero: ${problems.joinToString("; ")}")
-    return if (bundle.isUsable) HeroSprites(bundle.atlases) else null
-}
-
-private suspend fun loadMoves(context: Context, heroId: Int): ImageBitmap = withContext(Dispatchers.IO) {
-    ImageBitmap.imageResource(context.resources, DesktopHeroLooks.of(heroId).sheet)
-}
+/** Sheet gerak hero yang tampil, menurut id-nya. */
+internal typealias HeroSprites = Map<Int, ActSheet>
 
 /** Hero yang sheet geraknya harus siap: yang dipilih, dan Doctor Strange yang bisa datang sebagai tamu saat refresh. */
 private fun heroesToLoad(crowd: Int): Set<Int> {
-    val ids = CharacterCatalog.characters.map { it.id }
+    val ids = HeroStageMath.HERO_IDS
     val chosen = DesktopHeroWorld.rosterOf(crowd, ids).map { ids[it] }.toSet()
     return if (chosen.isEmpty()) chosen else chosen + HeroStageMath.ID_DOCTOR_STRANGE
 }
@@ -127,9 +105,9 @@ fun DesktopHeroStage(
     val engine = remember(controller) {
         val now = System.currentTimeMillis()
         val day = HeroStageMath.localEpochDay(now, TimeZone.getDefault().getOffset(now))
-        HeroStageEngine(controller, HeroStageMath.heroOfDay(day, CharacterCatalog.characters.size), seed = now.toInt())
+        HeroStageEngine(controller, HeroStageMath.heroOfDay(day, HeroStageMath.HERO_IDS.size), seed = now.toInt())
     }
-    // Gambar jurus dan adegan dimuat saat dibutuhkan; yang sedang tampil tidak pernah dilepas.
+    // Gambar aksi dimuat saat dibutuhkan; yang sedang tampil tidak pernah dilepas.
     val acts = remember(engine) {
         HeroActSheets(
             scope = scope,
@@ -137,18 +115,15 @@ fun DesktopHeroStage(
             load = { HeroActSheets.load(context.applicationContext, it) },
         ).also { engine.world.library = it }
     }
-    var sprites by remember { mutableStateOf<HeroSprites?>(null) }
+    var sprites by remember { mutableStateOf<HeroSprites>(emptyMap()) }
     var phone by remember { mutableStateOf(PhoneCondition()) }
     var dockOpen by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { sprites = loadAtlases(context) }
-    val atlasReady = sprites != null
-    LaunchedEffect(crowd, atlasReady) {
-        val now = sprites ?: return@LaunchedEffect
+    LaunchedEffect(crowd) {
         val wanted = heroesToLoad(crowd)
-        val moves = now.moves.filterKeys { it in wanted }.toMutableMap()
-        for (id in wanted - moves.keys) moves[id] = loadMoves(context, id)
-        sprites = HeroSprites(now.atlas, moves)
+        val moves = sprites.filterKeys { it in wanted }.toMutableMap()
+        for (id in wanted - moves.keys) moves[id] = HeroMoveSheets.load(context, id)
+        sprites = moves
     }
     LaunchedEffect(Unit) {
         while (isActive) {
@@ -169,8 +144,7 @@ fun DesktopHeroStage(
     }
 
     SceneClock(
-        states = engine.states,
-        running = visible && sprites?.moves?.isNotEmpty() == true && crowd > 0,
+        running = visible && sprites.isNotEmpty() && crowd > 0,
         targetFps = if (phone.saver) HeroStageMath.FPS_SAVER else HeroStageMath.FPS_NORMAL,
         onTick = engine::tick,
     )
@@ -202,7 +176,7 @@ fun DesktopHeroStage(
             .testTag("desktop_hero_stage")
     ) {
         val images = sprites
-        if (images != null && images.moves.isNotEmpty() && crowd > 0) {
+        if (images.isNotEmpty() && crowd > 0) {
             // Jalur bawah: hanya bagian layar ini yang digambar ulang selama hero berjalan di bar.
             Canvas(
                 Modifier
@@ -235,8 +209,7 @@ fun DesktopHeroStage(
         }
         HeroDock(
             state = HeroDockState(
-                heroId = engine.states[engine.heroOfDay].def.id,
-                heroName = engine.states[engine.heroOfDay].def.name,
+                heroId = HeroStageMath.HERO_IDS[engine.heroOfDay],
                 note = when {
                     phone.saver -> "Hemat baterai: hero lebih santai"
                     phone.night -> "Malam: hero lebih santai"
@@ -258,7 +231,6 @@ fun DesktopHeroStage(
                     onOpenPixelWorlds()
                 },
             ),
-            sprites = sprites,
             open = dockOpen,
             onToggle = { dockOpen = !dockOpen },
             modifier = Modifier.align(Alignment.BottomStart).padding(dockPadding),
@@ -322,7 +294,7 @@ private fun DrawScope.drawHeroes(engine: HeroStageEngine, sprites: HeroSprites, 
         val pose = engine.poses[i]
         if (pose.inSky != sky) continue
         if (pose.web) drawWeb(pose, u)
-        drawHero(pose, engine.states[i].def.idle.atlasKey, sprites, acts, u)
+        drawHero(pose, sprites, acts, u)
     }
     engine.particles.pool.forEachActive { p ->
         val life = 1f - p.ageMs.toFloat() / p.lifeMs.coerceAtLeast(1)
@@ -340,40 +312,13 @@ private fun DrawScope.drawHeroes(engine: HeroStageEngine, sprites: HeroSprites, 
     }
 }
 
-/** Satu frame, diperbesar dengan kelipatan bulat tanpa penghalusan, sehingga pikselnya persis seperti file aslinya. */
-private fun DrawScope.drawHero(pose: HeroPose, atlasKey: String, sprites: HeroSprites, acts: HeroActSheets, u: Int) {
-    val image: ImageBitmap
-    val from: IntOffset
-    val size: IntSize
-    val at: IntOffset // terhadap pojok sel, px sprite
+private fun DrawScope.drawHero(pose: HeroPose, sprites: HeroSprites, acts: HeroActSheets, u: Int) {
     val act = pose.act
-    if (act != null) {
-        val sheet = acts[act] ?: return
-        val c = sheet.cells
-        image = sheet.image
-        from = IntOffset(c.x(pose.col), c.y(pose.col))
-        size = IntSize(c.width(pose.col), c.height(pose.col))
-        at = IntOffset(AtlasLayout.CELL / 2 + c.left(pose.col), HeroStageEngine.FOOT_Y + c.top(pose.col))
-    } else {
-        val moves = pose.moves
-        image = (if (moves != null) sprites.moves[moves.heroId] else sprites.atlas[pose.sheet?.atlasKey ?: atlasKey]) ?: return
-        size = IntSize(pose.width, pose.height)
-        from = IntOffset(pose.col * size.width, pose.row * size.height)
-        at = IntOffset(pose.dx, pose.dy)
-    }
-    val center = Offset(pose.x + AtlasLayout.CELL / 2f * u, pose.y + (HeroStageEngine.FOOT_Y - 24f) * u)
+    val sheet = (if (act != null) acts[act] else pose.moves?.let { sprites[it.heroId] }) ?: return
     withTransform({
-        if (pose.turn != 0) rotate(90f * pose.turn, center)
-        if (pose.flip) scale(-1f, 1f, center)
+        if (pose.turn != 0) rotate(90f * pose.turn, Offset(pose.x.toFloat(), (pose.y - HeroStageEngine.BODY_MIDDLE * u).toFloat()))
     }) {
-        drawImage(
-            image = image,
-            srcOffset = from,
-            srcSize = size,
-            dstOffset = IntOffset(pose.x + at.x * u, pose.y + at.y * u),
-            dstSize = IntSize(size.width * u, size.height * u),
-            filterQuality = FilterQuality.None,
-        )
+        drawCel(sheet, pose.cell, pose.x, pose.y, u, pose.flip)
     }
 }
 
@@ -433,7 +378,7 @@ private fun DrawScope.drawWidowScan(engine: HeroStageEngine, controller: HeroSta
     val b = engine.world.unit
     val finger = engine.finger
     val held = engine.world.held
-    if (finger != null && held >= 0 && engine.states[held].def.id == HeroStageMath.ID_BLACK_WIDOW) {
+    if (finger != null && held >= 0 && HeroStageMath.HERO_IDS[held] == HeroStageMath.ID_BLACK_WIDOW) {
         for (d in 3..6) {
             drawRect(BiteCyan, Offset(finger.x + d * b, finger.y), Size(b, b))
             drawRect(BiteCyan, Offset(finger.x - (d + 1) * b, finger.y), Size(b, b))

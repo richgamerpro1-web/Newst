@@ -70,6 +70,19 @@ class MoveClip(
     /** Ujung tangan yang memegang jaring, terhadap titik pijak (px sprite, menghadap kanan). */
     fun handX(frame: Int): Int = hands[frame * 2]
     fun handY(frame: Int): Int = hands[frame * 2 + 1]
+
+    /** Lama satu putaran penuh (milidetik). */
+    val durationMs: Float get() = ticks * Move.FRAME_MS
+
+    /** Sel yang tampil [ms] milidetik sejak rangkaian ini mulai; sesudah habis tetap di gambar terakhir. */
+    fun cellAt(ms: Float): Int {
+        var left = (ms.coerceAtLeast(0f) / Move.FRAME_MS + 0.001f).toInt()
+        for (k in cells.indices) {
+            if (left < hold[k]) return cells[k]
+            left -= hold[k]
+        }
+        return cells.last()
+    }
 }
 
 /** Sheet gerak satu hero. ([footX], [footY]) = titik pijak di dalam sel: garis lantai tepat di bawah telapak. */
@@ -81,7 +94,7 @@ class HeroMoves(
     val cells: Int,
     val footX: Int,
     val footY: Int,
-    /** Hero terbang: pusat sel atlasnya terhadap titik pijak saat melayang di awal [Move.DESCEND] (y ke atas). */
+    /** Hero terbang: tengah badannya terhadap titik pijak saat melayang di awal [Move.DESCEND] (y ke atas). */
     val hoverX: Int = 0,
     val hoverY: Int = 0,
     script: List<String>,
@@ -104,6 +117,16 @@ class HeroMoves(
     operator fun contains(move: Move): Boolean = move in clips
     operator fun get(move: Move): MoveClip = clips.getValue(move)
     val moves: Set<Move> get() = clips.keys
+
+    /** Sel loncatan pada kemajuan [p] (0 = lepas landas, 1 = menyentuh lantai). */
+    fun leapCell(p: Float): Int = this[Move.LEAP].let { it.cells[(p * it.size).toInt().coerceIn(0, it.size - 1)] }
+
+    /** Sel [ms] milidetik sesudah menyentuh lantai: menapak, lalu berdiri bernapas. */
+    fun landedCell(ms: Float): Int {
+        val stand = this[Move.STAND]
+        val rest = ms - this[Move.LAND].durationMs
+        return if (rest < 0f) this[Move.LAND].cellAt(ms) else stand.cellAt(rest % stand.durationMs)
+    }
 
     private companion object {
         val MOVES = Move.entries.associateBy { it.key }

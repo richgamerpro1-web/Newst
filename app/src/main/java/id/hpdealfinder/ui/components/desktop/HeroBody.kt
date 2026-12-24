@@ -86,7 +86,7 @@ class HeroBody(
         frame = (frame + 1) % clip.size
     }
 
-    // ------------------------------------------------------------------ aksi panjang
+    // ------------------------------------------------------------------ aksi
 
     /** Aksi yang sedang diputar. Badannya tetap berpijak di (x, y): loncatan dan terjangannya ada di dalam gambarnya. */
     var act: HeroAct? = null
@@ -95,12 +95,16 @@ class HeroBody(
         private set
     private var actTicks = 0
 
+    /** Banyaknya tick sejak aksinya mulai. */
+    var actAge = 0
+        private set
+
     /** Aksi berikutnya: menunggu gambarnya dimuat dan napas hero kembali ke gambar pertama. */
     var next: HeroAct? = null
         private set
     var nextTicks = 0
 
-    /** Perintah yang sedang dijalankan aksi panjangnya. */
+    /** Perintah yang sedang dijalankan. */
     var order: ActOrder? = null
         private set
 
@@ -120,18 +124,20 @@ class HeroBody(
         next = null
         actFrame = 0
         actTicks = 0
+        actAge = 0
     }
 
     /** Satu tick aksi. true = gambarnya baru berganti, atau aksinya habis ([act] kembali null). */
     fun stepAct(): Boolean {
         val now = act ?: return true
+        actAge++
         if (++actTicks < now.hold[actFrame]) return false
         actTicks = 0
         if (actFrame + 1 < now.size) actFrame++ else act = null
         return true
     }
 
-    /** Aksi panjang dibatalkan: diangkat, jatuh, atau pijakannya hilang. */
+    /** Aksi dibatalkan: diangkat, jatuh, atau pijakannya hilang. */
     fun stopAct() {
         act = null
         next = null
@@ -242,14 +248,14 @@ class HeroBody(
     /** Perintah yang menunggu sampai langkah, loncatan, pendaratan, atau aksinya selesai. */
     var queued: ActOrder? = null
 
-    /** Ultimate berikutnya memakai adegan panjangnya (hero yang punya), lalu bergantian dengan ultimate biasa. */
+    /** Pamungkas berikutnya memakai adegannya (hero yang punya), lalu bergantian dengan pamungkas biasa. */
     var sceneNext = true
 
-    /** Sama untuk spesial: jurus panjang bergantian dengan lembar spesial milik hero itu sendiri. */
+    /** Sama untuk spesial: jurusnya bergantian dengan spesial dari lembar gerakannya. */
     var skillNext = true
 
-    /** Serangan singkat berikutnya saat ditap memakai lembar spesial. */
-    var quickSpecial = false
+    /** Tap cepat bergantian: serangan cepat, lalu spesial atau gerak badannya. */
+    var quickTurn = false
 
     /** Sudah menampilkan sesuatu sejak turun terakhir (hero terbang). */
     var performed = false

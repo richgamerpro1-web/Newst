@@ -2,6 +2,8 @@ package id.hpdealfinder.pixelengine.engine
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -15,18 +17,18 @@ private const val EARLY_NS = 4_000_000L
 private const val WAKE_EARLY_MS = 7L
 
 /**
- * Satu clock terpusat untuk seluruh scene 13 karakter, berhenti saat app di background.
+ * Satu clock untuk semua hero di panggung, berhenti saat app di background.
  */
 @Composable
 fun SceneClock(
-    states: List<CharacterAnimState>,
     running: Boolean = true,
     targetFps: Int = 24,
     onTick: (dtMs: Float) -> Unit = {},
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
+    val latest by rememberUpdatedState(onTick)
 
-    LaunchedEffect(states, running, targetFps, lifecycleOwner) {
+    LaunchedEffect(running, targetFps, lifecycleOwner) {
         if (!running) return@LaunchedEffect
         val minStepNs = (1_000_000_000L / targetFps.coerceIn(10, 60))
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -44,10 +46,7 @@ fun SceneClock(
                 }
                 val dtMs = (deltaNs / 1_000_000f).coerceIn(0f, 100f)
                 prev = now
-                for (i in states.indices) {
-                    states[i].advance(dtMs)
-                }
-                onTick(dtMs)
+                latest(dtMs)
             }
         }
     }

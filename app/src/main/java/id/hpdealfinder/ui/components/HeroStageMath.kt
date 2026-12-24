@@ -1,6 +1,6 @@
 package id.hpdealfinder.ui.components
 
-import id.hpdealfinder.pixelengine.engine.AnimType
+import id.hpdealfinder.ui.components.desktop.ActKind
 import kotlin.math.abs
 
 /**
@@ -20,7 +20,6 @@ object HeroStageMath {
     /** Tahan sekian lama untuk mengangkat hero (menggeser lebih cepat = scroll feed biasa). */
     const val LONG_PRESS_MS = 320L
 
-    // Id karakter di CharacterCatalog.
     const val ID_WAR_MACHINE = 1
     const val ID_FALCON = 2
     const val ID_DOCTOR_STRANGE = 3
@@ -34,6 +33,9 @@ object HeroStageMath {
     const val ID_IRON_MAN = 11
     const val ID_BLACK_WIDOW = 12
     const val ID_BLACK_PANTHER = 13
+
+    /** Semua hero di panggung. */
+    val HERO_IDS: List<Int> = (ID_WAR_MACHINE..ID_BLACK_PANTHER).toList()
 
     /** Yang dimainkan hero saat ditap: jurus panjang, gerakan singkat, gaya santai, atau pamungkas. */
     enum class TapMove { SKILL, QUICK, STYLE, FINALE }
@@ -75,36 +77,39 @@ object HeroStageMath {
 
     // ------------------------------------------------------------------ duet antar-hero
     /**
-     * Dua hero beraksi berurutan: [leadId] dulu, [partnerId] menyusul [delayMs] kemudian.
-     * [gap] = jarak masing-masing dari titik tengah (px sprite): cukup jauh supaya yang menerjang tidak menembus lawannya.
+     * Bagian satu hero: aksinya, dan tick ke-[beat] sejak aksinya mulai, saat ia bertemu aksi lawannya.
+     * [kind] null = benar-benar berpindah tempat: berayun, terbang keliling, atau meloncat.
      */
-    data class Duet(
-        val leadId: Int,
-        val leadAnim: AnimType,
-        val partnerId: Int,
-        val partnerAnim: AnimType,
-        val delayMs: Int,
-        val label: String,
-        val gap: Int = 21,
-    )
+    data class Part(val heroId: Int, val kind: ActKind?, val beat: Int = 0)
+
+    /**
+     * Dua hero beraksi bersama. [partner] mulai [delay] tick setelah [lead], sehingga kedua aksinya bertemu tepat pada saat
+     * yang sama. [gap] = jarak masing-masing dari titik tengah (px sprite), diukur dari gambarnya: perisai berbalik tepat di
+     * ujung tebasan, panah sampai tepat di cakar. [apart] = punggung ke punggung, menyerang ke dua arah.
+     */
+    data class Duet(val lead: Part, val partner: Part, val gap: Int, val label: String, val apart: Boolean = false) {
+        val delay: Int get() = lead.beat - partner.beat
+
+        fun pairs(a: Int, b: Int): Boolean =
+            (lead.heroId == a && partner.heroId == b) || (lead.heroId == b && partner.heroId == a)
+    }
 
     val DUETS: List<Duet> = listOf(
-        // Thor berdiri tepat di ujung lemparan perisai, dan menjawab begitu perisainya kena.
-        Duet(ID_CAPTAIN_AMERICA, AnimType.ATTACK, ID_THOR, AnimType.SPECIAL, 380, "Perisai Cap memantul ke palu Thor", gap = 42),
-        Duet(ID_HAWKEYE, AnimType.ATTACK, ID_BLACK_PANTHER, AnimType.SPECIAL, 260, "Panah Hawkeye ditangkap Black Panther", gap = 40),
-        Duet(ID_IRON_MAN, AnimType.ATTACK, ID_WAR_MACHINE, AnimType.ATTACK, 120, "Repulsor Iron Man & War Machine", gap = 34),
-        Duet(ID_SCARLET_WITCH, AnimType.SPECIAL, ID_VISION, AnimType.SPECIAL, 220, "Energi Wanda & Mind Stone Vision", gap = 36),
-        Duet(ID_SPIDER_MAN, AnimType.MOVEMENT, ID_FALCON, AnimType.MOVEMENT, 160, "Kejar-kejaran Spider-Man & Falcon"),
-        Duet(ID_DOCTOR_STRANGE, AnimType.SPECIAL, ID_BLACK_WIDOW, AnimType.MOVEMENT, 420, "Portal Strange, Black Widow melompat", gap = 32),
-        Duet(ID_HULK, AnimType.ATTACK, ID_THOR, AnimType.ATTACK, 260, "Adu kekuatan Hulk & Thor", gap = 34),
+        Duet(Part(ID_CAPTAIN_AMERICA, ActKind.QUICK, 20), Part(ID_THOR, ActKind.QUICK, 20), 75, "Perisai Cap ditebas pedang petir Thor"),
+        Duet(Part(ID_HAWKEYE, ActKind.QUICK, 29), Part(ID_BLACK_PANTHER, ActKind.QUICK, 14), 88, "Panah Hawkeye dicakar Black Panther"),
+        Duet(Part(ID_IRON_MAN, ActKind.QUICK, 16), Part(ID_WAR_MACHINE, ActKind.QUICK, 14), 15, "Iron Man & War Machine beradu punggung", apart = true),
+        Duet(Part(ID_SCARLET_WITCH, ActKind.QUICK, 22), Part(ID_VISION, ActKind.QUICK, 15), 89, "Bola sihir Wanda bertemu sinar Vision"),
+        Duet(Part(ID_SPIDER_MAN, null, 5), Part(ID_FALCON, null), 21, "Kejar-kejaran Spider-Man & Falcon"),
+        Duet(Part(ID_DOCTOR_STRANGE, ActKind.QUICK, 18), Part(ID_BLACK_WIDOW, ActKind.QUICK, 13), 56, "Mandala Strange menahan tongkat Black Widow"),
+        Duet(Part(ID_THOR, ActKind.QUICK, 20), Part(ID_HULK, ActKind.QUICK, 15), 49, "Adu kekuatan Hulk & Thor"),
     )
 
     fun duetAt(n: Int): Duet = DUETS[n.mod(DUETS.size)]
 
-    /** Duet untuk dua hero yang dipertemukan pengguna: pasangan aslinya bila ada, selain itu keduanya mengeluarkan jurus. */
+    /** Duet untuk dua hero yang dipertemukan pengguna: pasangan aslinya bila ada, selain itu mereka beradu punggung dan mengeluarkan jurus. */
     fun duetOf(firstId: Int, secondId: Int): Duet =
-        DUETS.firstOrNull { (it.leadId == firstId && it.partnerId == secondId) || (it.leadId == secondId && it.partnerId == firstId) }
-            ?: Duet(firstId, AnimType.SPECIAL, secondId, AnimType.SPECIAL, 350, "Dipertemukan pengguna", gap = 42)
+        DUETS.firstOrNull { it.pairs(firstId, secondId) }
+            ?: Duet(Part(firstId, ActKind.SKILL, 9), Part(secondId, ActKind.SKILL), 17, "Dipertemukan pengguna", apart = true)
 
     /** Jeda sebelum duet berikutnya: 13–20 detik, berbeda tiap putaran. */
     fun duetGapMs(n: Int): Long = 13_000L + (n * 7919 + 17).mod(8) * 1_000L

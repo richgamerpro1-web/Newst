@@ -29,7 +29,7 @@ class HeroActsWorldTest : HeroWorldTestBase() {
     private val vision = idx(HeroStageMath.ID_VISION)
 
     /** Tanpa keputusan sendiri, supaya hanya perintah tes yang terjadi. */
-    private fun calm(crowd: Int = 13) = world(crowd).apply { mode = DesktopMode.REST }
+    private fun calm(crowd: Int = everyone) = world(crowd).apply { mode = DesktopMode.REST }
 
     private fun DesktopHeroWorld.order(i: Int, kind: ActKind) = perform(i, ActOrder(AnimType.SPECIAL, asked = true, kind = kind))
 
@@ -147,11 +147,15 @@ class HeroActsWorldTest : HeroWorldTestBase() {
             assertEquals(name, if (i == thor) ActKind.ARMS else ActKind.SKILL, world.kind(i))
             world.stand(i, w / 2)
             world.tapped(i, TapMove.QUICK)
-            val quick = world.runUntil(500) {
-                world.states[i].current.type != AnimType.IDLE || b.phase == BodyPhase.HOP || b.phase == BodyPhase.SWING
-            }
-            assertTrue("$name bergerak cepat tanpa menunggu: $quick ms", quick in 0..100)
-            assertNull(b.act)
+            val quick = world.runUntil(500) { b.act != null }
+            assertTrue("$name menyerang tanpa menunggu: $quick ms", quick in 0..200)
+            assertEquals(name, ActKind.QUICK, world.kind(i))
+            world.run(3_000)
+            // Tap cepat berikutnya: spesial dari lembar gerakannya, berayun, atau meloncat.
+            world.stand(i, w / 2)
+            world.tapped(i, TapMove.QUICK)
+            assertTrue("$name bergerak cepat", world.runUntil(500) { b.act != null || b.phase == BodyPhase.HOP || b.phase == BodyPhase.SWING } > 0)
+            assertEquals(name, ActKind.SPECIAL.takeIf { it in b.acts }, world.kind(i))
             world.run(3_000)
             world.stand(i, w / 2)
             world.tapped(i, TapMove.STYLE)
@@ -174,17 +178,33 @@ class HeroActsWorldTest : HeroWorldTestBase() {
         fun ultimates(i: Int) = List(4) {
             world.stand(i, w / 2)
             world.act(i, AnimType.ULTIMATE)
-            world.runUntil(3_000) { world.kind(i) != null || world.states[i].current.type == AnimType.ULTIMATE }
+            world.runUntil(3_000) { world.kind(i) != null }
             world.kind(i)
         }
-        assertEquals(listOf(ActKind.SCENE, null, ActKind.SCENE, null), ultimates(iron))
-        assertEquals(listOf(ActKind.ARMS, null, ActKind.ARMS, null), ultimates(thor))
-        assertEquals(listOf<ActKind?>(null, null, null, null), ultimates(cap))
-        for (i in listOf(cap, thor, iron)) {
+        assertEquals(listOf(ActKind.SCENE, ActKind.FINALE, ActKind.SCENE, ActKind.FINALE), ultimates(iron))
+        assertEquals(listOf(ActKind.ARMS, ActKind.FINALE, ActKind.ARMS, ActKind.FINALE), ultimates(thor))
+        assertEquals(List(4) { ActKind.FINALE }, ultimates(cap))
+    }
+
+    /** Hero terbang yang sedang di udara menyerang di udara; di lantai ia menyerang dengan kedua kaki menapak. */
+    @Test
+    fun flyersAttackWithoutComingDown() {
+        val world = calm()
+        world.run(1_000)
+        for (i in flyers) {
+            val b = world.bodies[i]
+            val name = world.name(i)
+            world.act(i, AnimType.ATTACK)
+            assertTrue(name, world.runUntil(1_500) { b.act != null } > 0)
+            assertEquals(name, ActKind.AIR, world.kind(i))
+            assertTrue("$name tetap melayang", world.runUntil(4_000) { b.act == null || !b.aloft } > 0 && b.aloft)
+            assertEquals(name, Move.HOVER, b.move)
             world.stand(i, w / 2)
             world.act(i, AnimType.ATTACK)
-            world.run(66)
-            assertEquals(world.name(i), AnimType.ATTACK, world.states[i].current.type)
+            world.runUntil(1_500) { b.act != null }
+            assertEquals(name, ActKind.QUICK, world.kind(i))
+            assertEquals("$name di lantai", bar.topAt(b.x), b.y, 0.6f)
+            world.runUntil(4_000) { b.act == null }
         }
     }
 
@@ -207,17 +227,19 @@ class HeroActsWorldTest : HeroWorldTestBase() {
     }
 
     @Test
-    fun missingPicturesFallBackToTheShortAction() {
+    fun aHeroWithoutHisPicturesStillMoves() {
         for (state in listOf(ActState.MISSING, ActState.LOADING)) {
             val world = calm()
             world.library = ActLibrary { state }
             world.stand(hulk, w / 2)
             world.act(hulk, AnimType.ATTACK)
-            assertTrue("$state", world.runUntil(3_000) { world.states[hulk].current.type == AnimType.ATTACK } > 0)
+            assertTrue("$state: meloncat di tempat", world.runUntil(3_000) { world.bodies[hulk].phase == BodyPhase.HOP } > 0)
             world.run(2_000)
             world.order(hulk, ActKind.STYLE)
-            world.run(3_000) { assertNull(world.kind(hulk)) }
-            assertEquals("gaya santai dilewati saja", AnimType.IDLE, world.states[hulk].current.type)
+            world.run(3_000) {
+                assertNull(world.kind(hulk))
+                assertEquals("gaya santai dilewati saja", BodyPhase.STAND, world.bodies[hulk].phase)
+            }
             world.mode = DesktopMode.AUTO
             world.sendTo(hulk, dp(120f), AnimType.SPECIAL)
             assertTrue("masih bisa diperintah", world.runUntil(9_000) { abs(world.bodies[hulk].x - dp(120f)) < 10f * u } > 0)
@@ -267,6 +289,7 @@ class HeroActsWorldTest : HeroWorldTestBase() {
             world.bodies[hulk].act == null
         }
         assertEquals("semua yang berpijak terpental", walkers.toSet() - hulk, bounced)
+        world.run(900) // yang masih mendarat menyusul
         val attacking = acts.filter { it.second == AnimType.ATTACK }.map { it.first }.toSet()
         assertTrue("ikut menyerang: $attacking", attacking.size >= world.roster.size - 3 && hulk !in attacking)
     }
@@ -300,7 +323,7 @@ class HeroActsWorldTest : HeroWorldTestBase() {
         world.order(vision, ActKind.SKILL)
         world.run(700)
         val withPlayer = listOf(player, add, chat, tools.copy(top = dp(602f)))
-        val lastY = FloatArray(13) { world.bodies[it].y }
+        val lastY = FloatArray(everyone) { world.bodies[it].y }
         world.run(4_000, withPlayer) {
             for (i in flyers) {
                 val b = world.bodies[i]
@@ -348,8 +371,10 @@ class HeroActsWorldTest : HeroWorldTestBase() {
             val names = "${world.name(first)} dan ${world.name(second)}"
             assertTrue("$names beraksi: $acts", world.runUntil(9_000) { acts.map { it.first }.toSet().containsAll(listOf(first, second)) } > 0)
             val (a, b) = world.bodies[first] to world.bodies[second]
-            assertEquals("$names berhadapan", b.x < a.x, a.facingLeft)
-            assertEquals("$names berhadapan", a.x < b.x, b.facingLeft)
+            // Pasangan yang punya duet sendiri berhadapan; yang lain beradu punggung supaya jurusnya tidak saling menembus.
+            val apart = HeroStageMath.duetOf(world.heroes[first], world.heroes[second]).apart
+            assertEquals("$names: arah hadap", (b.x < a.x) != apart, a.facingLeft)
+            assertEquals("$names: arah hadap", (a.x < b.x) != apart, b.facingLeft)
         }
         // Dilempar kencang melewati hero lain bukan ajakan.
         val world = calm()
@@ -368,7 +393,7 @@ class HeroActsWorldTest : HeroWorldTestBase() {
         val world = calm()
         world.run(3_000)
         world.charge()
-        assertEquals(AnimType.SPECIAL, world.states[thor].current.type)
+        assertTrue("petir Thor", world.runUntil(1_000) { world.kind(thor) == ActKind.SPECIAL } > 0)
         assertTrue("Iron Man memeriksa dayanya", world.runUntil(2_000) { world.kind(iron) == ActKind.STYLE } > 0)
         world(0).charge() // hero disembunyikan: tidak terjadi apa-apa
     }
@@ -379,7 +404,7 @@ class HeroActsWorldTest : HeroWorldTestBase() {
     fun theThreeShowsTakeTurnsByThemselves() {
         val world = world()
         val shows = mutableListOf<Int>()
-        val last = arrayOfNulls<Any>(13)
+        val last = arrayOfNulls<Any>(everyone)
         world.run(150_000) {
             for (i in world.roster) {
                 val act = world.bodies[i].act?.takeIf { it.isShow }
@@ -404,7 +429,7 @@ class HeroActsWorldTest : HeroWorldTestBase() {
             world.runUntil(3_000) { world.kind(iron) == ActKind.SCENE }
             world.run(3_000)
             fun distance(i: Int) = abs(world.bodies[i].x - dp(180f)) / u
-            val inTheWay = IntArray(13)
+            val inTheWay = IntArray(everyone)
             world.run(3_500) {
                 assertEquals(ActKind.SCENE, world.kind(iron))
                 assertEquals("tidak tertutup hero lain", iron, world.drawOrder().last())

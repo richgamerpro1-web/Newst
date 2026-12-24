@@ -1,5 +1,6 @@
 """Vision: jurus = sinar dari batu di dahi, lalu memadatkan tubuh dan jatuh menghantam; gaya = menembus lantai dan muncul lagi."""
 from aksi import *
+from aksi_udara import udara
 import vision as m
 KU=(255,223,63); KE=(228,184,108); KM=(255,250,206); OR=(238,132,40); HJ=(65,137,123); HB=(140,240,214)
 def dahi(P): return 60.0+rnd(P['ln']),31.0+rnd(P['bh'])
@@ -14,6 +15,23 @@ def sinar(o,un,x0,y0,x1,y1,w,t,k=1.0):
             if a<=ww*.42: o[(X,Y)]=A(KM,255*k)
             elif a<=ww: o.setdefault((X,Y),A(KU,250*k))
             elif a<=ww+1.2: un.setdefault((X,Y),A(OR,150*k))
+def serang(S):
+    """serangan cepat: batu di dahi terisi, lalu satu sinar lurus"""
+    st=S.st; T=42; w=pose(st,lN=(-6.6,71,'flat'),lF=(6.0,71,'flat')); B0,B1=13,25; XE,YE=146,46
+    K=[(0,st,None),(6,pose(w,b=2.0,bh=2.8,ln=-1.0,aN=(-16,14),aF=(16,34)),ease),(11,pose(w,b=2.4,bh=3.6,ln=-1.8,aN=(-24,4),aF=(24,40)),ease),(B0,pose(w,b=1.4,bh=1.6,ln=2.0,aN=(-50,-46),aF=(40,50),lN=(-8.6,71,'up1'),lF=(7.0,71,'flat')),cepat),
+       (B1-1,pose(w,b=1.6,bh=1.8,ln=1.6,aN=(-46,-40),aF=(38,48),lN=(-8.6,71,'up1'),lF=(7.0,71,'flat')),ease),(33,pose(st,b=.8,bh=.8,ln=0,aN=(-14,-2),aF=(14,22)),ease),(41,st,ease)]
+    Pt=lambda t:track(K,t); kn=S.kain(Pt,T,None,None,lambda i,k,t:((-30*math.exp(-((t-B0-1)/4)**2)-12*(1 if B0<t<B1 else 0)*abs(math.sin(t*.6+k*.5)))*(k/8),(-8*math.exp(-((t-B0-2)/5)**2))*(k/8)),akhir=15)
+    sp=[fx.Sparks(20+i,6,XE,YE,2.8,180,80,[KM,KU,OR],(6,13),.16,B0+2+i*2,.94,1,73) for i in range(5)]
+    def efek(t,P,un,ov,X,Y):
+        x,y=dahi(P)
+        if 3<=t<B0: k=(t-3)/(B0-3); fx.tarik(ov,t,x,y,4,int(5+12*k),2,20-6*k,KU,9); kilat(ov,x,y,1+int(4*k),KU); fx.ring(un,x,y,18*(1-k)+3,18*(1-k)+3,A(KE,170*k))
+        if B0<=t<B1:
+            k=min(1,(t-B0+1)/2,(B1-t)/4); u=min(1,(t-B0+1)/3); X1,Y1=x+(XE-x)*u,y+(YE-y)*u; sinar(ov,un,x+2,y,X1,Y1,2.0*k,t,1); kilat(ov,x+1,y,int(4+2*math.sin(t*1.7)),KU)
+            if u>=1: kilat(ov,X1,Y1,int(6+2*math.sin(t*2.1)),KU); q=(t-B0)%5; lingkar(ov,X1,Y1,3+3*q,A(KM,220-40*q),1,rasio=1.4)
+        if B0<=t<B0+6: q=t-B0; lingkar(un,x+3,y,4+4*q,A(KE,220-34*q),1)
+        for s in sp:
+            for z,c in s.at(t).items(): ov.setdefault(z,c)
+    rakit(S,'serang',K,T,lambda P,t:S.G(P,0,kn(t)),efek,saat=dict(sinar=B0+1))
 def jurus(S):
     st=S.st; T=134; u_=dict(lN=(-3.6,69.4,'down'),lF=(2.8,67.2,'down')); w=pose(st,lN=(-6.6,71,'flat'),lF=(6.4,71,'flat'))
     K=[(0,st,None),(8,pose(st,b=2.6,bh=3.2,aN=(-18,10),aF=(18,30)),ease),(18,pose(st,b=0,bh=-.4,aN=(-40,-24),aF=(38,30),**u_),ease),(30,pose(st,b=.4,bh=0,aN=(-54,-36),aF=(50,40),**u_),ease),(38,pose(st,b=.8,bh=1.4,ln=-1.4,aN=(-60,-30),aF=(54,30),**u_),ease),
@@ -73,6 +91,6 @@ def gaya(S):
         if 100<=t<105: kilat(ov,*dahi(P),[3,5,4,2,1][t-100],KU)
         if 12<=t<26 and t%4<2: x,y=62,40; ov[(x+(t%7),y-(t%5))]=A(HB,200)
     rakit(S,'gaya',K,T,gbr,efek)
-def buat(): S=Aksi('vision'); jurus(S); gaya(S); return S
+def buat(): S=Aksi('vision'); serang(S); udara(S); jurus(S); gaya(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',[0,8,14,20,28,34,38,41,43,46,52,58,64,69,74,82,88,91,93,94,96,99,103,109,116,126],k=3,cols=6); lihat(S,'gaya',[0,8,14,22,30,38,46,52,58,63,68,74,82,86,90,95,102,108,120],k=4,cols=7)

@@ -1,20 +1,25 @@
-"""Bungkus jurus, gaya santai, dan adegan: satu sheet per aksi (tiap gambar dipotong pas) + letak potongannya, lalu waktunya sebagai Kotlin.
+"""Bungkus serangan, jurus, gaya santai, dan adegan: satu sheet per aksi (tiap gambar dipotong pas) + letak potongannya, lalu waktunya sebagai Kotlin.
 
 python3 paket_aksi.py cap thor ...   menggambar dan membungkus hero itu (bisa dijalankan bersamaan)
-python3 paket_aksi.py kotlin         menulis HeroActData.kt dari semua hasil bungkusnya
+python3 paket_aksi.py geser          menggambar dan membungkus gerakan khusus Mode Swipe (aksi_geser.py)
+python3 paket_aksi.py kotlin         menulis HeroActData.kt dan SwipeActData.kt dari semua hasil bungkusnya
 """
 import sys,os,json,importlib
 import numpy as np
 from PIL import Image
-from kotlin import rentang,ulang,pecah,REPO,P,APP
+from kotlin import rentang,ulang,pecah,P,APP
 ORDER=['war','falcon','strange','spider','vision','hawk','scarlet','cap','thor','hulk','iron','widow','panther']
 NAMES={'war':'war_machine','falcon':'falcon','strange':'doctor_strange','spider':'spider_man','vision':'vision','hawk':'hawkeye','scarlet':'scarlet_witch','cap':'captain_america','thor':'thor','hulk':'hulk','iron':'iron_man','widow':'black_widow','panther':'black_panther'}
-JENIS=['jurus','gaya','senjata','adegan']; OUT=APP+'assets/atlas/aksi/'
+JENIS=['serang','udara','spesial','jurus','pamungkas','gaya','senjata','adegan']; OUT=APP+'assets/atlas/aksi/'
 # kejadian yang dirasakan dunia: G = lantai bergetar (1 ringan .. 3 dahsyat), K = benturan, B = mulai bicara
 SAAT={('cap','jurus'):dict(kena='K',hantam='G2'),('thor','senjata'):dict(palu='G1',hantam='G3',kapak='K',tebas='G2'),('hulk','jurus'):dict(tepuk='G1',hantam='G3'),('hulk','gaya'):dict(raung='G1'),
       ('widow','jurus'):dict(kena='K',tendang='K',hantam='G1'),('panther','jurus'):dict(kena='K',ledak='G2'),('hawk','jurus'):dict(lepas1='K',lepas2='K',lepas3='K',ledak='G1'),('scarlet','jurus'):dict(lepas='K',ledak='G2'),
       ('war','jurus'):dict(tinju1='K',tinju2='K',tinju3='K',ledak='G2'),('falcon','jurus'):dict(tebas='K',hantam='G2',laser1='K',laser2='K',laser3='K'),('strange','jurus'):dict(dorong='G1',tinju='G2'),
-      ('strange','adegan'):dict(satu='B'),('spider','jurus'):dict(tendang='K',pukul='K',mendarat='G1'),('vision','jurus'):dict(sinar='K',hantam='G3'),('iron','jurus'):dict(hantam='G3'),('iron','adegan'):dict(ucap='B',jentik='G3',jatuh='G1',nyala='K')}
+      ('strange','adegan'):dict(satu='B'),('spider','jurus'):dict(tendang='K',pukul='K',mendarat='G1'),('vision','jurus'):dict(sinar='K',hantam='G3'),('iron','jurus'):dict(hantam='G3'),('iron','adegan'):dict(ucap='B',jentik='G3',jatuh='G1',nyala='K'),
+      ('war','serang'):dict(satu='K',dua='K',tiga='K'),('falcon','serang'):dict(kibas='K'),('strange','serang'):dict(dorong='K'),('spider','serang'):dict(pukul='K',tendang='K'),('vision','serang'):dict(sinar='K'),
+      ('hawk','serang'):dict(lepas='K'),('scarlet','serang'):dict(lepas='K'),('hulk','serang'):dict(pukul='G1'),('widow','serang'):dict(satu='K',dua='K'),('war','udara'):dict(satu='K',dua='K',tiga='K'),('falcon','udara'):dict(satu='K',dua='K',tiga='K'),('strange','udara'):dict(dorong='K'),('vision','udara'):dict(sinar='K'),('panther','serang'):dict(satu='K',dua='K'),
+      ('cap','serang'):dict(kena='K',tangkap='K'),('cap','spesial'):dict(dorong='K'),('cap','pamungkas'):dict(hantam='G2'),('thor','serang'):dict(sambar='K',hantam='G2'),('thor','spesial'):dict(sambar='K',hentak='G1'),('thor','pamungkas'):dict(hantam='G3'),
+      ('iron','serang'):dict(tembak='K'),('iron','spesial'):dict(sinar='K'),('iron','pamungkas'):dict(misil='K',sinar='K',mendarat='G1')}
 def rak(uk,W):
     """susun potongan di rak, dari yang tertinggi; -> letak dan tinggi sheet"""
     x=y=t=0; o=[None]*len(uk)
@@ -48,8 +53,8 @@ def cocok(mod,S,BX,BY,LAYANG):
     """aksi harus mulai dan berakhir persis di pose diam yang dipakai aplikasi: cocokkan dengan sheet geraknya"""
     d=json.load(open(P+NAMES[mod]+'.json')); im=np.asarray(Image.open(APP+'res/drawable-nodpi/hero_move_%s.png'%NAMES[mod]).convert('RGBA')); rnd=lambda v:int(np.floor(v+.5))
     for k,v in S.seq.items():
-        n=d['klip']['layang' if k=='adegan' and mod=='strange' else 'diam']['f'][0]; x,y=n%d['kolom']*d['w'],n//d['kolom']*d['h']; c=im[y:y+d['h'],x:x+d['w']]; o=np.zeros((166,260,4),np.uint8); X,Y=BX+rnd(S.m.CX)-d['kakiX'],BY+74-d['kakiY']
-        if k=='adegan' and mod=='strange': X-=LAYANG[0]; Y+=LAYANG[1]-32       # di udara: titik pijak sheet ada 32 px di bawah pusat badannya
+        diudara=k=='udara' or (k=='adegan' and mod=='strange'); n=d['klip']['layang' if diudara else 'diam']['f'][0]; x,y=n%d['kolom']*d['w'],n//d['kolom']*d['h']; c=im[y:y+d['h'],x:x+d['w']]; o=np.zeros((166,260,4),np.uint8); X,Y=BX+rnd(S.m.CX)-d['kakiX'],BY+74-d['kakiY']
+        if diudara: X-=LAYANG[0]; Y+=LAYANG[1]-32       # di udara: titik pijak sheet ada 32 px di bawah pusat badannya
         for yy in range(d['h']):
             for xx in range(d['w']):
                 if c[yy,xx,3] and 0<=Y+yy<166 and 0<=X+xx<260: o[Y+yy,X+xx]=c[yy,xx]
@@ -59,8 +64,20 @@ def cocok(mod,S,BX,BY,LAYANG):
 def hero(mod):
     from gerak import LETAK,BX,BY; from engine import rnd; from kotlin import LAYANG
     os.makedirs(OUT,exist_ok=True); S=importlib.import_module('aksi_'+mod).buat(); json.dump([bungkus(mod,k,S.seq[k],S.m,BX,BY,LETAK,rnd) for k in JENIS if k in S.seq],open(P+'aksi_'+mod+'.json','w')); cocok(mod,S,BX,BY,LAYANG.get(NAMES[mod]))
+# gerakan khusus Mode Swipe: (hero, nama, tetapan Kotlin, keterangan)
+GESER=[('cap','lempar','CAP_THROW','Melompat masuk, melempar perisai, menunggu, menangkapnya, lalu melompat keluar. Titiknya = pusat perisai di tangannya.'),('cap','perisai','SHIELD','Perisai yang terbang: 3 gambar memipih, lalu 12 gambar berputar. Titik pijaknya = pusat perisai.'),
+       ('spider','tarik','SPIDER_PULL','Mendarat, menembakkan jaring, menyentaknya dua kali, lalu melompat keluar. Titiknya = tangan yang memegang jaring.'),('thor','petir','THOR_STRIKE','Datang di dalam kilat, mengacungkan pedang ke kartu, lalu lenyap di dalam kilat. Titiknya = ujung pedang.'),('war','dorong','WAR_PUSH','Terbang masuk, menahan kartu, lalu mendorongnya. Titiknya = telapak yang menekan kartu.')]
+def geser(mod):
+    import aksi_geser; from gerak import LETAK,BX,BY; from engine import rnd
+    S=aksi_geser.buat(mod); json.dump([bungkus(mod,k,v,S.m,BX,BY,LETAK,rnd) for k,v in S.seq.items()],open(P+'geser_'+mod+'.json','w'))
+def tulis_geser():
+    L=['package id.hpdealfinder.ui.swipe','','import id.hpdealfinder.ui.components.desktop.HeroAct','','/**',' * Gerakan hero khusus Mode Swipe, 30 gambar per detik, menghadap kanan. Yang terbang jauh (perisai, jaring, petir, kartu) digambar',' * aplikasi karena jaraknya mengikuti layar; bodyX dan bodyY di sini = titik yang memegang benda itu, terhadap titik pijak.',' * Dibuat oleh avengers-13/anim/gerak/paket_aksi.py dari aksi_geser.py; jangan diubah dengan tangan.',' */','internal object SwipeActData {']
+    for mod,nama,tetap,ket in GESER:
+        d=next(q for q in json.load(open(P+'geser_'+mod+'.json')) if q['jenis']==nama); bx=[b[0] for b in d['badan']]; by=[b[1] for b in d['badan']]; s='|'.join(['geser',rentang(d['main']),ulang(d['tahan']),ulang(bx),ulang(by),''])
+        L+=['    /** %s */'%ket,'    val %s = HeroAct('%tetap,'        heroId = %d, sheet = "aksi/%s", width = %d, height = %d, front = %d, back = %d, top = %d, bottom = %d,'%(ORDER.index(mod)+1,d['berkas'],d['w'],d['h'],d['depan'],d['belakang'],d['atas'],d['bawah']),'        script = '+' +\n            '.join('"%s"'%q for q in pecah(s,112))+',','    )','']
+    L+=['    val all: List<HeroAct> = listOf(%s)'%', '.join(g[2] for g in GESER),'}','']; open(APP+'java/id/hpdealfinder/ui/swipe/SwipeActData.kt','w').write('\n'.join(L)); print('Mode Swipe',len(GESER),'aksi')
 def tulis():
-    L=['package id.hpdealfinder.ui.components.desktop','','/**',' * Waktu tiap jurus, gaya santai, dan adegan di assets/atlas/aksi: gambar yang diputar dan lamanya (1/30 detik), perpindahan badan',' * (px sprite, y ke bawah), dan kejadiannya. Letak potongan gambarnya ada di berkas .txt di samping sheet-nya.',' * Dibuat oleh avengers-13/anim/gerak/paket_aksi.py; jangan diubah dengan tangan.',' *',' * Format: jenis|gambar|tahan|badan x|badan y|saat ("a-b" = berurutan, "v*n" = n kali). front, back, top, dan bottom =',' * jangkauan gambarnya dari titik pijak (px sprite; front dan back hanya menghitung piksel yang tegas).',' */','internal object HeroActData {','    private val acts: Map<Int, List<HeroAct>> = mapOf(']; tot=0; aksi=0
+    L=['package id.hpdealfinder.ui.components.desktop','','/**',' * Waktu tiap serangan, jurus, gaya santai, dan adegan di assets/atlas/aksi: gambar yang diputar dan lamanya (1/30 detik), perpindahan badan',' * (px sprite, y ke bawah), dan kejadiannya. Letak potongan gambarnya ada di berkas .txt di samping sheet-nya.',' * Dibuat oleh avengers-13/anim/gerak/paket_aksi.py; jangan diubah dengan tangan.',' *',' * Format: jenis|gambar|tahan|badan x|badan y|saat ("a-b" = berurutan, "v*n" = n kali). front, back, top, dan bottom =',' * jangkauan gambarnya dari titik pijak (px sprite; front dan back hanya menghitung piksel yang tegas).',' */','internal object HeroActData {','    private val acts: Map<Int, List<HeroAct>> = mapOf(']; tot=0; aksi=0
     for i,mod in enumerate(ORDER,1):
         D=json.load(open(P+'aksi_'+mod+'.json')); L.append('        %d to listOf('%i)
         for d in D:
@@ -69,4 +86,7 @@ def tulis():
         L.append('        ),')
     L+=['    )','','    fun of(heroId: Int): Map<ActKind, HeroAct> = acts[heroId].orEmpty().associateBy { it.kind }','}','']; open(APP+'java/id/hpdealfinder/ui/components/desktop/HeroActData.kt','w').write('\n'.join(L)); print('aksi',aksi,'gambar unik',tot,'karakter',sum(map(len,L)))
 if __name__=='__main__':
-    for a in sys.argv[1:]: tulis() if a=='kotlin' else hero(a)
+    for a in sys.argv[1:]:
+        if a=='kotlin': tulis(); tulis_geser()
+        elif a=='geser': [geser(m) for m in ('cap','spider','thor','war')]
+        else: hero(a)

@@ -113,6 +113,32 @@ def jurus(S):
         for s in (s1,s2):
             for z,c in s.at(t).items(): ov.setdefault(z,c)
     rakit(S,'jurus',K,T,gbr,efek,dx,melayang,saat=dict(lepas=HB,ledak=TE))
+def serang(S):
+    """serangan cepat: satu bola sihir dipadatkan di antara dua telapak lalu dilempar"""
+    st=pose(S.st,m=0,aN=(101,101),ln=0); T=44; g=pose(st,m=1); HB,TE=16,22; XE,YE=140,47
+    K=[(0,st,None),(1,pose(st,m=1),lin),(6,pose(g,b=2.8,bh=3.2,aN=(-26,70),aF=(16,80),hx=.8,sk=.4),ease),(12,pose(g,b=2.4,bh=2.6,ln=-1.8,aN=(-24,94),aF=(10,98),hx=2.0,hv=.8,sk=-.6),ease),(14,pose(g,b=2.6,bh=2.8,ln=-2.2,aN=(-28,92),aF=(6,96),hx=2.2,hv=.8,sk=-.8),ease),
+       (HB+1,pose(g,b=2.6,bh=2.6,ln=2.8,aN=(88,91),aF=(86,90),hx=-3.2,hv=.2,sk=-1.6,lN=(-10.0,71,'up1'),lF=(7.0,71,'flat')),cepat),(24,pose(g,b=2.6,bh=2.6,ln=2.2,aN=(84,92),aF=(82,92),hx=-1.6,hv=.4,sk=-.8,lN=(-10.0,71,'up1'),lF=(7.0,71,'flat')),ease),
+       (32,pose(g,b=1.4,bh=1.4,ln=.4,aN=(70,86),aF=(24,46),hx=.6,sk=.4),ease),(40,pose(g,b=1.1,bh=1.1,aN=(98,99),aF=(4,20)),ease),(42,pose(st,m=1),ease),(43,st,lin)]
+    fas=alur([(0,0,None),(T-1,2,lin)]); terang=alur([(0,1,None),(12,1.6,ease),(HB,2.0,ease),(28,1.2,ease),(T-1,1,ease)]); s1=fx.Sparks(4,24,XE,YE,3.6,-90,180,[MP,MM,MJ],(7,15),.06,TE,.93,1,73); s2=fx.Sparks(9,10,78,46,2.8,0,46,[MP,MM,MJ],(5,10),.04,HB,.93,1,73)
+    def efek(t,P,un,ov,X,Y):
+        hn,hf=tgn(P)
+        if 4<=t<HB:
+            k=ease((t-4)/9); x,y=(hn[0]+hf[0])/2+4,(hn[1]+hf[1])/2; bola(ov,x,y,1.2+4.6*k,t); fx.tarik(ov,t,x,y,6,int(6+10*k),5,20-4*k,MP if t%2 else MM,8)
+        if HB<=t<TE:
+            q=t-HB; x=78+(XE-78)*q/(TE-HB)
+            for i in range(20):
+                a=i*.55-t*1.1; al=230*(1-i/20)
+                for s,c in ((1,MJ),(-1,MM)): ov[(rnd(x-i*1.4),rnd(47+s*math.sin(a)*(3.6-i*.10)))]=A(c,al)
+            bola(ov,x,47,5.4,t)
+        if HB<=t<HB+4: q=t-HB; kilat(ov,78,46,[9,7,4,2][q],MM); lingkar(ov,78,46,4+4*q,A(MP,230-50*q),1,None,73,1.2)
+        if TE<=t<TE+13:
+            q=t-TE; u=q/13; r=6+22*(1-(1-u)**2.2)
+            if q<6: fx.disc(ov,XE,YE,[7,11,12,10,7,3][q],A(MJ,[255,225,180,130,80,30][q])); fx.disc(ov,XE,YE,[5,7,7,5,3,1][q],A(MP,[255,240,190,130,70,20][q]))
+            for rr,sg in ((r*.92,1),(r*.66,-1)): segi(ov,XE,YE,rr,sg*q*.10+(.4 if sg<0 else 0),A(MM if sg>0 else MJ,235*(1-u)),4)
+            lingkar(ov,XE,YE,r,A(MP,240*(1-u)),2 if q<4 else 1)
+        for s in (s1,s2):
+            for z,c in s.at(t).items(): ov.setdefault(z,c)
+    rakit(S,'serang',K,T,lambda P,t:compose(aura2(fas(t),terang(t)),gambar_scarlet(P).rgba()),efek,saat=dict(lepas=HB))
 def gaya(S):
     st=pose(S.st,m=0,aN=(101,101),ln=0); T=78; g=pose(st,m=1); T0,T1,T2,T3=15,31,45,59
     lem=pose(g,b=1.4,bh=1.4,aN=(-24,112),aF=(38,96)); 
@@ -137,6 +163,6 @@ def gaya(S):
         if 65<=t<72: q=t-65; x,y=pos(65); lingkar(ov,x,y,2+2.2*q,A(MM,240-34*q),1); kilat(ov,x,y,max(1,5-q),MM) if q<4 else None
         for z,c in sp.at(t).items(): ov.setdefault(z,c)
     rakit(S,'gaya',K,T,lambda P,t:compose(aura2(fas(t),1),gambar_scarlet(P).rgba()),efek)
-def buat(): S=Aksi('scarlet'); jurus(S); gaya(S); return S
+def buat(): S=Aksi('scarlet'); serang(S); jurus(S); gaya(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',[0,1,5,8,12,16,20,24,28,32,36,40,43,46,48,49,50,52,54,56,57,58,60,63,66,69,72,76,80,82],k=3,cols=6); lihat(S,'gaya',[0,1,6,10,13,16,20,24,28,31,34,40,46,52,58,60,65,67,70,76],k=4,cols=7)

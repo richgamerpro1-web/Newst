@@ -1,7 +1,6 @@
 package id.hpdealfinder.ui.components.desktop
 
 import id.hpdealfinder.pixelengine.engine.AnimType
-import id.hpdealfinder.pixelengine.engine.CharacterAnimState
 import id.hpdealfinder.ui.components.HeroStageMath
 import kotlin.math.PI
 import kotlin.math.abs
@@ -58,7 +57,8 @@ enum class DesktopMode(val label: String) {
  * [unit] = px layar per px sprite. Kecepatan dan jarak ditulis dalam px sprite supaya sama di semua ukuran layar.
  */
 class DesktopHeroWorld(
-    val states: List<CharacterAnimState>,
+    /** Id semua hero; badan hero ke-i ada di [bodies] ke-i. */
+    val heroes: List<Int>,
     private val heroOfDay: Int = 0,
     seed: Int = 20261222,
     private val onAct: (hero: Int, type: AnimType) -> Unit = { _, _ -> },
@@ -67,12 +67,12 @@ class DesktopHeroWorld(
     private val onThump: (hero: Int, x: Float, power: Int) -> Unit = { _, _, _ -> },
 ) {
     private val rnd = Random(seed)
-    val bodies: List<HeroBody> = states.map { st ->
-        val moves = HeroMoveData.of(st.def.id)
-        HeroBody(flyer = Move.HOVER in moves, moves = moves, flySpeed = flySpeedOf(st.def.id), acts = HeroActData.of(st.def.id))
+    val bodies: List<HeroBody> = heroes.map { id ->
+        val moves = HeroMoveData.of(id)
+        HeroBody(flyer = Move.HOVER in moves, moves = moves, flySpeed = flySpeedOf(id), acts = HeroActData.of(id))
     }
 
-    /** Gambar aksi panjang; tanpa pemuat (di tes) semuanya dianggap sudah siap. */
+    /** Gambar aksi; tanpa pemuat (di tes) semuanya dianggap sudah siap. */
     var library: ActLibrary = ActLibrary { ActState.READY }
 
     var width = 0f
@@ -102,7 +102,7 @@ class DesktopHeroWorld(
     var music = false
 
     /** Hero yang tampil (indeks). Hero lain tidak digambar, tidak bergerak, dan tidak bisa disentuh. */
-    var roster: List<Int> = states.indices.toList()
+    var roster: List<Int> = heroes.indices.toList()
         private set
     var held = -1
         private set
@@ -112,6 +112,9 @@ class DesktopHeroWorld(
     private var nextUltimateMs = 7_000f
     private var nextLapMs = 5_000f
     private var nextLandingMs = FIRST_LANDING_MS
+
+    /** Banyaknya gambar sejak dunia ini dibuat. */
+    private var frameNo = 0
 
     /** Waktu yang belum menjadi satu gambar penuh. */
     private var frameMs = 0f
@@ -123,8 +126,15 @@ class DesktopHeroWorld(
     private var nextDuetMs = HeroStageMath.FIRST_DUET_MS.toFloat()
     private var duetCount = 0
     private var duet: HeroStageMath.Duet? = null
-    private var duetPartnerAtMs = 0f
+    /** Keduanya sudah di tempatnya dan aksinya disiapkan. */
+    private var duetOn = false
+
+    /** Gambar ke berapa ([frameNo]) duetnya mulai; -1 selama salah satunya belum siap. */
+    private var duetFrame = -1
     private var duetDeadlineMs = 0f
+
+    /** Selisih mulai pasangannya bila yang pertama benar-benar berpindah tempat (tidak punya gambar aksi untuk diikuti). */
+    private var duetPartnerAtMs = 0f
     private var duetAsked = false
 
     /** Hero yang dijatuhkan di atas hero lain, dan hero itu: keduanya beraksi bersama begitu sudah siap. */
@@ -215,7 +225,7 @@ class DesktopHeroWorld(
 
     /** Hero yang tampil: 0 (sembunyi), 3, 6, atau semua. Hero yang baru dipanggil turun dari atas. */
     fun setRoster(count: Int) {
-        val chosen = rosterOf(count, states.map { it.def.id })
+        val chosen = rosterOf(count, heroes)
         if (guest in chosen || chosen.isEmpty()) guest = -1
         val next = if (guest >= 0) (chosen + guest).sorted() else chosen
         if (next == roster) return
@@ -230,7 +240,6 @@ class DesktopHeroWorld(
             b.halt()
             b.x = restLeft + (restRight - restLeft) * rnd.nextFloat()
             b.y = floor.top - 230f * unit
-            states[i].resetToIdle()
             if (b.flyer) {
                 b.phase = BodyPhase.FLY
                 b.play(Move.HOVER)
@@ -290,8 +299,7 @@ class DesktopHeroWorld(
     }
 
     /** Sedang beraksi, atau aksinya tinggal menunggu gambarnya. */
-    private fun busy(i: Int): Boolean =
-        states[i].current.type != AnimType.IDLE || bodies[i].act != null || bodies[i].next != null
+    private fun busy(i: Int): Boolean = bodies[i].act != null || bodies[i].next != null
 
     // ------------------------------------------------------------------ satu langkah waktu
 
@@ -310,6 +318,7 @@ class DesktopHeroWorld(
         frameMs += total
         while (frameMs >= Move.FRAME_MS - FRAME_SLACK_MS) {
             frameMs -= Move.FRAME_MS
+            frameNo++
             for (i in roster) stepFrame(i)
         }
         direct()
@@ -356,7 +365,6 @@ class DesktopHeroWorld(
             playAct(i)
             return
         }
-        if (states[i].current.type != AnimType.IDLE) return // aksi singkat punya waktunya sendiri
         if (b.next != null && cueUp(i)) return
         when (b.phase) {
             BodyPhase.STAND -> {
@@ -408,7 +416,6 @@ class DesktopHeroWorld(
             b.y += shift
             return true
         }
-        if (busy(i)) states[i].resetToIdle()
         b.stopAct()
         when {
             // Hero terbang tidak meloncat: kehilangan pijakan berarti melayang lagi.
@@ -981,6 +988,23 @@ class DesktopHeroWorld(
         return true
     }
 
+    /** Ayunannya membawa ia jauh: ke sisi yang lebih lapang, di tempat paling kosong dari beberapa pilihan. */
+    private fun swingGoal(i: Int): Float {
+        val b = bodies[i]
+        val end = if (restRight - b.x > b.x - restLeft) restRight else restLeft
+        var best = end
+        var widest = -1f
+        repeat(5) {
+            val x = b.x + (end - b.x) * (0.55f + 0.45f * rnd.nextFloat())
+            val near = roster.minOf { j -> if (j == i) Float.MAX_VALUE else abs(bodies[j].x - x) }
+            if (near > widest) {
+                best = x
+                widest = near
+            }
+        }
+        return best
+    }
+
     private fun swingStep(i: Int) {
         val b = bodies[i]
         val s = b.swing ?: return fall(b)
@@ -1122,11 +1146,11 @@ class DesktopHeroWorld(
         return true
     }
 
-    /** Tidak ada jurus atau adegan yang sedang dimainkan (gaya santai tidak dihitung). */
-    private fun stageFree(): Boolean = roster.none { i ->
-        val kind = (bodies[i].act ?: bodies[i].next)?.kind
-        kind != null && kind != ActKind.STYLE
-    }
+    /** Tidak ada jurus atau adegan yang sedang dimainkan (serangan cepat dan gaya santai tidak dihitung). */
+    private fun stageFree(): Boolean = roster.none { performing(it) != null }
+
+    /** Aksi besar yang sedang (atau segera) dimainkan hero [i]; null bila tidak ada. */
+    private fun performing(i: Int): HeroAct? = (bodies[i].act ?: bodies[i].next)?.takeIf { it.kind.ownsStage }
 
     /** Bergantian: yang sudah turun lebih sering daripada yang lain menunggu gilirannya. */
     private fun isTurnToLand(i: Int): Boolean {
@@ -1157,7 +1181,7 @@ class DesktopHeroWorld(
         val next = if (r < 0.30f) freeButton(i, here) else null
         when {
             next != null -> startHop(i, next.id)
-            b.webbed && r < 0.60f && swingTo(i, freeFloorX(i)) -> Unit
+            b.webbed && r < 0.60f && swingTo(i, swingGoal(i)) -> Unit
             r < 0.72f || mode == DesktopMode.WALK -> startHop(i, floor.id)
             r < 0.94f && relax(i) -> Unit
             else -> {
@@ -1185,7 +1209,7 @@ class DesktopHeroWorld(
                     startHop(i, button.id)
                 }
             }
-            b.webbed && r < 0.34f && swingTo(i, freeFloorX(i)) -> Unit
+            b.webbed && r < 0.34f && swingTo(i, swingGoal(i)) -> Unit
             r < walks || mode == DesktopMode.WALK -> stroll(i, run = r < 0.12f)
             r < poses && relax(i) -> Unit
             r in 0.84f..0.96f && showOff(i) -> Unit
@@ -1259,8 +1283,8 @@ class DesktopHeroWorld(
     fun act(i: Int, type: AnimType, aim: Boolean = true) = perform(i, ActOrder(type, aim = aim))
 
     /**
-     * Menjalankan [order]. Aksi panjang diutamakan, dan hero pindah dulu ke tempat yang cocok: hero terbang turun ke
-     * lantai untuk jurusnya, Doctor Strange melayang untuk adegannya, dan yang di atas tombol turun dulu. Hero yang sedang
+     * Menjalankan [order]. Hero pindah dulu ke tempat yang cocok untuk aksinya: hero terbang turun ke lantai untuk
+     * jurusnya, Doctor Strange melayang untuk adegannya, dan yang di atas tombol turun dulu. Hero yang sedang
      * melangkah menghentikan langkahnya dulu (dipercepat), yang di udara menunggu menapak, dan yang sedang beraksi
      * menyelesaikan aksinya dulu (dipercepat), jadi badannya tidak pernah meloncat dari tengah gerakan.
      *
@@ -1290,8 +1314,8 @@ class DesktopHeroWorld(
             }
             else -> Unit
         }
-        val long = pick(i, order)
-        val inTheAir = b.flyer && (long == null || long.kind == ActKind.SCENE)
+        val act = pick(i, order)
+        val inTheAir = b.flyer && (act == null || act.kind == ActKind.SCENE || act.kind == ActKind.AIR)
         if (inTheAir != b.aloft) {
             b.clearGoal()
             if (b.aloft) {
@@ -1303,7 +1327,7 @@ class DesktopHeroWorld(
             }
             return
         }
-        if (long != null && !b.aloft && long.kind != ActKind.STYLE && b.ledge != floor.id) {
+        if (act?.kind?.ownsStage == true && !b.aloft && b.ledge != floor.id) {
             b.clearGoal()
             if (ledge(b.ledge)?.kind == LedgeKind.CARD) jumpDown(b) else startHop(i, floor.id)
             b.queued = order
@@ -1318,67 +1342,62 @@ class DesktopHeroWorld(
             b.vy = vy
         }
         b.waitMs = restMs()
-        states[i].resetToIdle()
-        if (long != null) {
-            b.prepare(long, order)
-            library.request(long)
-            if (long.kind != ActKind.STYLE) makeRoom(i)
+        if (act == null) {
+            move(i, order.type)
             return
         }
-        playShort(i, order)
+        b.prepare(act, order)
+        library.request(act)
+        if (act.kind.ownsStage) makeRoom(i)
     }
 
-    /** Aksi singkat: dari atlas, lembar aksi milik hero itu, atau gerak badannya sendiri. */
-    private fun playShort(i: Int, order: ActOrder) {
+    /** Aksi tanpa gambar sendiri: hero terbang keliling layar, Spider-Man berayun, yang lain meloncat di tempat. */
+    private fun move(i: Int, type: AnimType) {
         val b = bodies[i]
-        val type = order.type
-        if (type == AnimType.MOVEMENT && b.aloft) {
+        if (b.aloft) {
             lap(i)
             return
         }
-        b.play(if (b.aloft) Move.HOVER else Move.STAND)
-        if (b.webbed) {
-            webAct(i, type)
-            onAct(i, type)
-            return
-        }
-        if (type == AnimType.MOVEMENT) {
+        b.play(Move.STAND)
+        if (!b.webbed) {
             startHop(i, b.ledge)
             return
         }
-        states[i].play(type, force = true)
-        if (type == AnimType.ULTIMATE) b.sceneNext = true
-        if (type == AnimType.SPECIAL) b.skillNext = true
-        if (order.aim) faceOpenSide(i)
+        webAct(i, type)
         onAct(i, type)
     }
 
-    /**
-     * Aksi panjang yang cocok untuk [order]; null = aksi singkat. Hero yang punya lembar serangan sendiri tetap memakainya,
-     * bergantian dengan jurus dan adegannya; hero lain selalu memakai jurusnya.
-     */
+    /** Gambar yang cocok untuk [order]; null = benar-benar berpindah tempat ([move]). */
     private fun pick(i: Int, order: ActOrder): HeroAct? {
         val b = bodies[i]
         val type = order.type
-        if (order.short || type == AnimType.MOVEMENT) return null
+        if (type == AnimType.MOVEMENT) return null
         val show = b.acts[ActKind.SCENE] ?: b.acts[ActKind.ARMS]
         val skill = b.acts[ActKind.SKILL]
         return when {
             order.kind == ActKind.SCENE || order.kind == ActKind.ARMS -> show
             order.kind != null -> b.acts[order.kind]
+            order.short -> quick(b, type)
             type == AnimType.ULTIMATE && b.sceneNext && show != null -> show
-            b.webbed && type != AnimType.SPECIAL -> null
-            hasOwnSheet(i, type) -> skill.takeIf { type == AnimType.SPECIAL && b.skillNext }
-            else -> skill
+            b.webbed && type != AnimType.SPECIAL -> null // berayun ke seberang
+            type == AnimType.ULTIMATE -> b.acts[ActKind.FINALE] ?: skill
+            type == AnimType.ATTACK -> quick(b, type)
+            // Hero yang punya spesial di lembar gerakannya bergantian dengan jurusnya.
+            else -> skill.takeIf { b.skillNext } ?: b.acts[ActKind.SPECIAL] ?: skill
         }
     }
 
-    private fun hasOwnSheet(i: Int, type: AnimType): Boolean =
-        states[i].def.let { it.animations.getValue(type).atlasKey != it.idle.atlasKey }
+    /** Serangan cepat; yang sedang terbang melakukannya di udara. */
+    private fun quick(b: HeroBody, type: AnimType): HeroAct? = when {
+        b.aloft -> b.acts[ActKind.AIR]
+        type == AnimType.SPECIAL -> b.acts[ActKind.SPECIAL]
+        type == AnimType.ULTIMATE -> b.acts[ActKind.FINALE]
+        else -> null
+    } ?: b.acts[ActKind.QUICK]
 
     /**
-     * Hero ditap. [HeroStageMath.TapMove.QUICK] = serangan singkat bagi yang punya lembarnya sendiri, dan gerak cepat bagi
-     * yang lain: meloncat, berayun, atau terbang keliling layar.
+     * Hero ditap. [HeroStageMath.TapMove.QUICK] = serangan cepat, bergantian dengan spesialnya (yang punya di lembar
+     * gerakannya) atau dengan gerak badannya: meloncat, berayun, atau terbang keliling layar.
      */
     fun tapped(i: Int, move: HeroStageMath.TapMove) {
         if (i !in roster || i == held) return
@@ -1389,14 +1408,15 @@ class DesktopHeroWorld(
             i,
             when (move) {
                 HeroStageMath.TapMove.SKILL ->
-                    ActOrder(AnimType.SPECIAL, asked = true, kind = if (ActKind.SKILL in b.acts) ActKind.SKILL else ActKind.ARMS)
-                HeroStageMath.TapMove.QUICK -> if (b.webbed) {
-                    ActOrder(AnimType.ATTACK, asked = true)
-                } else if (hasOwnSheet(i, AnimType.ATTACK)) {
-                    b.quickSpecial = !b.quickSpecial
-                    ActOrder(if (b.quickSpecial) AnimType.ATTACK else AnimType.SPECIAL, short = true, asked = true)
-                } else {
-                    ActOrder(AnimType.MOVEMENT, asked = true)
+                    ActOrder(AnimType.SPECIAL, asked = true, kind = skillOf(b))
+                HeroStageMath.TapMove.QUICK -> {
+                    b.quickTurn = !b.quickTurn
+                    when {
+                        b.quickTurn -> ActOrder(AnimType.ATTACK, short = true, asked = true)
+                        ActKind.SPECIAL in b.acts -> ActOrder(AnimType.SPECIAL, short = true, asked = true)
+                        b.webbed -> ActOrder(AnimType.ATTACK, asked = true)
+                        else -> ActOrder(AnimType.MOVEMENT, asked = true)
+                    }
                 }
                 HeroStageMath.TapMove.STYLE -> ActOrder(AnimType.SPECIAL, asked = true, kind = ActKind.STYLE)
                 HeroStageMath.TapMove.FINALE -> ActOrder(AnimType.ULTIMATE, asked = true)
@@ -1409,17 +1429,18 @@ class DesktopHeroWorld(
         idleMs = 0f
     }
 
-    /** Jari turun di atas hero ini: gambar jurusnya mulai dimuat sebelum tapnya selesai. */
+    /** Jari turun di atas hero ini: gambar jurus dan serangan cepatnya mulai dimuat sebelum tapnya selesai. */
     fun getReady(i: Int) {
-        val acts = bodies.getOrNull(i)?.acts ?: return
-        (acts[ActKind.SKILL] ?: acts[ActKind.ARMS])?.let(library::request)
+        val b = bodies.getOrNull(i) ?: return
+        (b.acts[ActKind.SKILL] ?: b.acts[ActKind.ARMS])?.let(library::request)
+        quick(b, AnimType.ATTACK)?.let(library::request)
     }
 
-    // ------------------------------------------------------------------ memutar aksi panjang
+    // ------------------------------------------------------------------ memutar aksi
 
     /**
      * Aksi yang menunggu dimulai begitu gambarnya dimuat dan napas hero kembali ke gambar pertama, jadi badannya
-     * menyambung tanpa loncatan. Yang diminta pengguna tidak menunggu: sisa napasnya dilewati dengan cepat.
+     * menyambung tanpa loncatan. Yang diminta pengguna dan yang serentak tidak menunggu: sisa napasnya dilewati dengan cepat.
      * true = tick ini sudah terpakai.
      */
     private fun cueUp(i: Int): Boolean {
@@ -1429,25 +1450,40 @@ class DesktopHeroWorld(
         val state = library.request(act)
         if (state == ActState.LOADING && ++b.nextTicks <= ACT_PATIENCE) return false
         if (state != ActState.READY) {
-            // Gambarnya tidak bisa dimuat: pakai aksi singkatnya.
+            // Gambarnya tidak bisa dimuat: ia tetap bergerak dengan sheet geraknya.
             val order = b.order
             b.stopAct()
-            if (order != null && order.kind != ActKind.STYLE) perform(i, order.copy(short = true, kind = null))
+            if (order != null && order.kind != ActKind.STYLE) perform(i, ActOrder(AnimType.MOVEMENT, asked = order.asked))
             return true
         }
-        val asked = b.order?.asked == true
-        var left = if (asked) BREATH_SKIP else 0
+        val rush = b.order?.let { it.asked || it.short } == true
+        var left = if (rush) BREATH_SKIP else 0
         while (b.frame != 0 && left-- > 0) b.skip()
-        if (b.frame != 0) return asked
-        begin(i)
+        if (b.frame != 0) return rush
+        if (!waitsForPartner(i)) begin(i)
         return true
+    }
+
+    /** Tinggal mulai: gambarnya sudah dimuat dan napasnya di gambar pertama. */
+    private fun cued(b: HeroBody): Boolean = b.next?.let { b.frame == 0 && library.request(it) == ActState.READY } ?: true
+
+    /** Dalam duet keduanya menunggu sampai sama-sama siap, lalu mulai dengan selisih tepat [HeroStageMath.Duet.delay] tick. */
+    private fun waitsForPartner(i: Int): Boolean {
+        val d = duet ?: return false
+        if (!duetOn || nowMs > duetDeadlineMs || !inDuet(i)) return false
+        if (duetFrame < 0) {
+            val ready = cued(bodies[heroes.indexOf(d.lead.heroId)]) && cued(bodies[heroes.indexOf(d.partner.heroId)])
+            if (!ready) return true
+            duetFrame = frameNo + 1
+        }
+        return frameNo < duetFrame + if (heroes[i] == d.partner.heroId) d.delay else 0
     }
 
     private fun begin(i: Int) {
         val b = bodies[i]
         val act = b.next ?: return
         val order = b.order ?: return
-        if (order.aim && !b.aloft) {
+        if (order.aim && (!b.aloft || act.kind == ActKind.AIR)) {
             val ahead = (if (b.facingLeft) b.x else width - b.x) / unit
             if (ahead < act.front && ahead < width / unit / 2f) b.facingLeft = !b.facingLeft
         }
@@ -1458,6 +1494,7 @@ class DesktopHeroWorld(
             b.sceneNext = true
         }
         if (act.kind == ActKind.SKILL) b.skillNext = false
+        if (act.kind == ActKind.SPECIAL) b.skillNext = true
         b.begin()
         if (act.kind != ActKind.STYLE) onAct(i, order.type)
     }
@@ -1487,7 +1524,7 @@ class DesktopHeroWorld(
         b.play(if (b.aloft) Move.HOVER else Move.STAND)
         if (done != null && done.asked && done.type == AnimType.ULTIMATE) {
             // Kejutan: setelah tinju Hulk mengguncang layar, semua hero ikut menyerang.
-            if (states[i].def.id == HeroStageMath.ID_HULK) rally(i) else cheer(i)
+            if (heroes[i] == HeroStageMath.ID_HULK) rally(i) else cheer(i)
         }
         if (waiting != null) {
             b.queued = null
@@ -1501,7 +1538,9 @@ class DesktopHeroWorld(
      */
     private fun thump(i: Int, strength: Int) {
         val b = bodies[i]
-        val power = if (strength > 0 && isFinale(i)) strength + 1 else strength
+        // Di atas tombol atau di udara tidak ada lantai yang bergelombang.
+        val quake = if (b.ledge == floor.id) strength else 0
+        val power = if (quake > 0 && isFinale(i)) quake + 1 else quake
         val x = b.x + (b.actX + (if (b.facingLeft) -STRIKE else STRIKE)) * unit
         onThump(i, x, power)
         if (power <= 0) return
@@ -1533,7 +1572,7 @@ class DesktopHeroWorld(
         }
     }
 
-    /** Semua hero yang bebas ikut menyerang; aksinya yang singkat karena serentak. */
+    /** Semua hero yang bebas ikut menyerang serentak. */
     private fun rally(i: Int) {
         for (j in roster) if (j != i && ready(j) && bodies[j].phase != BodyPhase.WALK) perform(j, ActOrder(AnimType.ATTACK, short = true))
     }
@@ -1541,23 +1580,20 @@ class DesktopHeroWorld(
     /** Hero yang sedang (atau segera) memainkan adegan atau jurus yang diminta pengguna; -1 bila tidak ada. */
     private fun star(): Int = roster.firstOrNull { i ->
         val b = bodies[i]
-        val act = b.act ?: b.next
-        act != null && (act.isShow || (b.order?.asked == true && act.kind != ActKind.STYLE))
+        val act = performing(i)
+        act != null && (act.isShow || b.order?.asked == true)
     } ?: -1
 
-    /** Hero lain yang aksi panjangnya (sedang atau segera dimainkan) berlangsung di sekitar [x]; -1 bila tidak ada. */
+    /** Hero lain yang jurus atau adegannya (sedang atau segera dimainkan) berlangsung di sekitar [x]; -1 bila tidak ada. */
     private fun performerAt(i: Int, x: Float): Int = roster.firstOrNull { j ->
-        val b = bodies[j]
-        val act = b.act ?: b.next
-        j != i && act != null && act.kind != ActKind.STYLE && (!b.aloft || bodies[i].aloft) && abs(stageX(j) - x) < stageHalf(j)
+        j != i && performing(j) != null && (!bodies[j].aloft || bodies[i].aloft) && abs(stageX(j) - x) < stageHalf(j)
     } ?: -1
 
     private fun onStage(i: Int, x: Float): Boolean = performerAt(i, x) >= 0
 
     /** Dari tempatnya sekarang, hero [i] harus lewat di depan hero lain yang sedang beraksi panjang untuk sampai ke [x]. */
     private fun passesStage(i: Int, x: Float): Boolean = roster.any { j ->
-        val kind = (bodies[j].act ?: bodies[j].next)?.kind
-        j != i && kind != null && kind != ActKind.STYLE && (!bodies[j].aloft || bodies[i].aloft) && enters(j, bodies[i].x, x)
+        j != i && performing(j) != null && (!bodies[j].aloft || bodies[i].aloft) && enters(j, bodies[i].x, x)
     }
 
     private fun enters(star: Int, from: Float, to: Float): Boolean =
@@ -1619,7 +1655,7 @@ class DesktopHeroWorld(
         }
     }
 
-    /** Aksi panjang yang diminta pengguna sebagai pamungkas (lima tap cepat). */
+    /** Aksi yang diminta pengguna sebagai pamungkas (lima tap cepat). */
     private fun isFinale(i: Int): Boolean =
         bodies[i].act != null && bodies[i].order?.let { it.asked && it.type == AnimType.ULTIMATE } == true
 
@@ -1631,18 +1667,9 @@ class DesktopHeroWorld(
         if (!swung) startHop(i, b.ledge, at = b.x, flip = true) else b.swingAgain = type == AnimType.ULTIMATE
     }
 
-    /** Aksi dengan sheet sendiri menjangkau jauh ke depan: hero dekat tepi layar menghadap ke sisi yang lapang. */
-    private fun faceOpenSide(i: Int) {
-        val anim = states[i].current
-        if (anim.atlasKey == states[i].def.idle.atlasKey) return
-        val b = bodies[i]
-        val ahead = if (b.facingLeft) b.x else width - b.x
-        if (ahead < (anim.frameWidth - anim.pivotX) * unit && ahead < width / 2f) b.facingLeft = !b.facingLeft
-    }
-
     // ------------------------------------------------------------------ sutradara: ultimate, duet, kumpul
 
-    private fun inDuet(i: Int): Boolean = duet?.let { i == it.leadId - 1 || i == it.partnerId - 1 } ?: false
+    private fun inDuet(i: Int): Boolean = duet?.let { heroes[i] == it.lead.heroId || heroes[i] == it.partner.heroId } ?: false
 
     /** Bebas diperintah: tampil, tidak dipegang, tidak sedang atau akan beraksi, dan tidak di udara. */
     private fun ready(i: Int): Boolean {
@@ -1660,7 +1687,7 @@ class DesktopHeroWorld(
         if (assembleUntilMs > 0f) {
             if (nowMs >= assembleUntilMs || roster.all { settled(it) }) {
                 assembleUntilMs = 0f
-                // Semuanya serentak, jadi memakai aksi singkat; hanya hero hari ini yang menampilkan jurusnya.
+                // Semuanya serentak, jadi memakai serangan cepat; hanya hero hari ini yang menampilkan pamungkasnya.
                 roster.forEachIndexed { n, i ->
                     val type = if (i == heroOfDay) AnimType.ULTIMATE else if (n % 2 == 0) AnimType.SPECIAL else AnimType.ATTACK
                     perform(i, ActOrder(type, short = i != heroOfDay))
@@ -1679,12 +1706,17 @@ class DesktopHeroWorld(
                 nowMs > tagDeadlineMs || ids.toList().any { it !in roster || it == held } -> tag = null
                 ready(ids.first) && ready(ids.second) -> {
                     tag = null
-                    startDuet(HeroStageMath.duetOf(states[ids.first].def.id, states[ids.second].def.id), asked = true)
+                    startDuet(HeroStageMath.duetOf(heroes[ids.first], heroes[ids.second]), asked = true)
                 }
             }
             return
         }
-        if (quiet || mode != DesktopMode.AUTO || star() >= 0) return
+        if (quiet || mode != DesktopMode.AUTO) return
+        if (star() >= 0) {
+            // Duet yang tertunda adegan mendapat giliran penuh sesudahnya.
+            nextDuetMs = max(nextDuetMs, nowMs)
+            return
+        }
         if (nowMs >= nextSceneMs && startShow()) return
         if (nowMs >= nextDuetMs) {
             // Pasangannya masih beraksi atau di udara: tunggu sebentar, baru lewati duet ini.
@@ -1701,7 +1733,7 @@ class DesktopHeroWorld(
 
     /** Adegan panjang bergiliran: Doctor Strange, Iron Man, lalu Thor. */
     private fun startShow(): Boolean {
-        val stars = HeroStageMath.SHOW_IDS.map { id -> states.indexOfFirst { it.def.id == id } }.filter { it in roster }
+        val stars = HeroStageMath.SHOW_IDS.map(heroes::indexOf).filter { it in roster }
         if (stars.isEmpty()) {
             nextSceneMs = nowMs + SCENE_GAP_MS
             return false
@@ -1714,31 +1746,33 @@ class DesktopHeroWorld(
         return true
     }
 
-    /** Dua hero berlari saling mendekat, berhadapan, baru beraksi berurutan. false = salah satunya belum siap. */
+    /** Dua hero berlari ke tempatnya masing-masing, baru beraksi bersama. false = salah satunya belum siap. */
     private fun startDuet(d: HeroStageMath.Duet, asked: Boolean = false): Boolean {
-        val lead = d.leadId - 1
-        val partner = d.partnerId - 1
+        val lead = heroes.indexOf(d.lead.heroId)
+        val partner = heroes.indexOf(d.partner.heroId)
         if (lead !in roster || partner !in roster) return true // tidak dipilih di toolbar: langsung ke duet berikutnya
         if (!ready(lead) || !ready(partner)) return false
         val a = bodies[lead]
         val b = bodies[partner]
         duet = d
         duetAsked = asked
-        duetPartnerAtMs = -1f
+        duetOn = false
         duetDeadlineMs = nowMs + 5_000f
-        val gap = d.gap * unit
-        val low = restLeft + gap
-        val mid = ((a.x + b.x) / 2f).coerceIn(low, max(low, restRight - gap))
+        val half = (restRight - restLeft) / 2f
+        val gap = min(d.gap * unit, half)
+        // Yang beradu punggung butuh ruang ke dua arah, jadi tempatnya di sekitar tengah layar.
+        val room = if (d.apart) min(half, SKILL_REACH * unit) else gap
+        val mid = ((a.x + b.x) / 2f).coerceIn(restLeft + room, max(restLeft + room, restRight - room))
         val side = if (a.x <= b.x) -1f else 1f
-        meet(lead, mid + side * gap, d.leadAnim)
-        meet(partner, mid - side * gap, d.partnerAnim)
+        meet(lead, mid + side * gap, d.lead.kind)
+        meet(partner, mid - side * gap, d.partner.kind)
         return true
     }
 
     /** Menuju tempat duetnya. Hero terbang turun ke lantai, kecuali bila bagiannya memang terbang. */
-    private fun meet(i: Int, x: Float, type: AnimType) {
+    private fun meet(i: Int, x: Float, kind: ActKind?) {
         val b = bodies[i]
-        val onFoot = b.flyer && type != AnimType.MOVEMENT
+        val onFoot = b.flyer && kind != null
         if (onFoot && b.aloft) {
             approach(i, x, hurry = true)
         } else {
@@ -1749,29 +1783,45 @@ class DesktopHeroWorld(
 
     private fun directDuet() {
         val d = duet ?: return
-        val lead = d.leadId - 1
-        val partner = d.partnerId - 1
+        val lead = heroes.indexOf(d.lead.heroId)
+        val partner = heroes.indexOf(d.partner.heroId)
         if (lead !in roster || partner !in roster || lead == held || partner == held) {
             duet = null
             return
         }
         val a = bodies[lead]
         val b = bodies[partner]
-        if (duetPartnerAtMs < 0f) {
+        if (!duetOn) {
             if (nowMs <= duetDeadlineMs && !(settled(lead) && settled(partner))) return
-            a.facingLeft = b.x < a.x
-            b.facingLeft = a.x < b.x
-            perform(lead, ActOrder(d.leadAnim, aim = false, asked = duetAsked))
-            duetPartnerAtMs = nowMs + d.delayMs
-        } else if (nowMs >= duetPartnerAtMs) {
-            perform(partner, ActOrder(d.partnerAnim, aim = false, asked = duetAsked))
+            a.facingLeft = (b.x < a.x) != d.apart
+            b.facingLeft = !a.facingLeft
+            duetOn = true
+            duetFrame = -1
+            duetDeadlineMs = nowMs + DUET_CUE_MS
+            duetPartnerAtMs = nowMs + d.delay * Move.FRAME_MS
+            take(lead, d.lead)
+            if (d.partner.kind != null) take(partner, d.partner)
+        } else if (d.partner.kind == null) {
+            if (nowMs < duetPartnerAtMs) return
+            take(partner, d.partner)
+            duet = null
+        } else if (b.next == null || nowMs > duetDeadlineMs) {
             duet = null
         }
     }
 
+    /** Memainkan bagiannya dalam duet. Yang berupa gambar menunggu tick yang tepat di [waitsForPartner]. */
+    private fun take(i: Int, part: HeroStageMath.Part) {
+        val kind = if (part.kind == ActKind.SKILL) skillOf(bodies[i]) else part.kind
+        val type = if (kind == null) AnimType.MOVEMENT else if (part.kind == ActKind.SKILL) AnimType.SPECIAL else AnimType.ATTACK
+        perform(i, ActOrder(type, aim = false, short = true, asked = duetAsked, kind = kind))
+    }
+
+    /** Jurusnya; yang tidak punya memakai pergantian senjatanya. */
+    private fun skillOf(b: HeroBody): ActKind = if (ActKind.SKILL in b.acts) ActKind.SKILL else ActKind.ARMS
+
     private fun goTo(i: Int, x: Float, act: AnimType?, slack: Float = GOAL_SLACK) {
         val b = bodies[i]
-        states[i].resetToIdle()
         if (b.act == null) b.stopAct() // yang sedang berlangsung diselesaikan dulu (dipercepat)
         b.queued = null
         b.hopNext = null
@@ -1827,7 +1877,7 @@ class DesktopHeroWorld(
      * ([speaker]). Kalau tidak dipilih di toolbar, ia datang sebagai tamu dan pergi lagi setelah selesai.
      */
     fun foresee() {
-        val i = states.indexOfFirst { it.def.id == HeroStageMath.ID_DOCTOR_STRANGE }
+        val i = heroes.indexOf(HeroStageMath.ID_DOCTOR_STRANGE)
         if (!placed || i < 0 || roster.isEmpty() || i == held || assembleUntilMs > 0f) return
         val b = bodies[i]
         if (i !in roster) {
@@ -1855,7 +1905,7 @@ class DesktopHeroWorld(
 
     /** Waktunya bicara di tengah adegan. Doctor Strange hanya melaporkan hasilnya bila ditanya: feed di-refresh atau ia ditap. */
     private fun talk(i: Int) {
-        if (states[i].def.id == HeroStageMath.ID_DOCTOR_STRANGE) {
+        if (heroes[i] == HeroStageMath.ID_DOCTOR_STRANGE) {
             if (i != seer && bodies[i].order?.asked != true) return
             seer = i
         }
@@ -1864,7 +1914,7 @@ class DesktopHeroWorld(
 
     private fun say(i: Int) {
         speaker = i
-        saying = HeroStageMath.lineOf(states[i].def.id)
+        saying = HeroStageMath.lineOf(heroes[i])
         speechEndsMs = nowMs + if (i == seer) SPEECH_MS else SHORT_SPEECH_MS
     }
 
@@ -1933,7 +1983,6 @@ class DesktopHeroWorld(
             val side = rnd.nextFloat() * 2f - 1f
             val waiting = b.act != null || b.next != null
             moveIntoView(b)
-            states[i].resetToIdle()
             b.halt()
             when {
                 b.aloft -> {
@@ -1957,8 +2006,8 @@ class DesktopHeroWorld(
     /** Pengisi daya dicolok: Thor memanggil petir, Iron Man memeriksa dayanya. */
     fun charge() {
         if (!placed || roster.isEmpty()) return
-        val thor = states.indexOfFirst { it.def.id == HeroStageMath.ID_THOR }
-        val iron = states.indexOfFirst { it.def.id == HeroStageMath.ID_IRON_MAN }
+        val thor = heroes.indexOf(HeroStageMath.ID_THOR)
+        val iron = heroes.indexOf(HeroStageMath.ID_IRON_MAN)
         perform(thor, ActOrder(AnimType.SPECIAL, short = true, asked = true))
         if (thor in roster) perform(iron, ActOrder(AnimType.SPECIAL, asked = true, kind = ActKind.STYLE))
         else perform(iron, ActOrder(AnimType.SPECIAL, short = true, asked = true))
@@ -1993,7 +2042,7 @@ class DesktopHeroWorld(
         when {
             i == held -> 5
             i == seer || b.act?.isShow == true -> 4
-            b.act?.kind == ActKind.SKILL -> 3
+            b.act != null && b.act?.kind != ActKind.STYLE -> 3
             b.aloft -> 0
             b.ledge != floor.id -> 1
             else -> 2
@@ -2013,7 +2062,6 @@ class DesktopHeroWorld(
         b.glideMs = 0f
         b.phase = BodyPhase.HELD
         held = i
-        states[i].resetToIdle()
         when {
             b.flyer -> {
                 if (!wasAloft) b.y -= b.moves.hoverY * unit
@@ -2152,8 +2200,12 @@ class DesktopHeroWorld(
         const val MAX_LANDED = 2
         const val ULTIMATE_GAP_MS = 12_000f
 
-        /** Selama ini duet menunggu pasangannya selesai beraksi. */
+        /** Selama ini duet menunggu pasangannya selesai beraksi, lalu menunggu gambar keduanya siap. */
         const val DUET_PATIENCE_MS = 4_000f
+        const val DUET_CUE_MS = 3_000f
+
+        /** Jangkauan jurus terjauh (px sprite). */
+        const val SKILL_REACH = 142f
         const val LAP_GAP_MS = 26_000f
 
         /** Adegan panjang tampil sendiri: pertama kali tidak lama setelah aplikasi dibuka, lalu sesekali. */
@@ -2167,7 +2219,7 @@ class DesktopHeroWorld(
         /** Hero sedekat ini dari yang sedang memainkan adegannya (px sprite) berhenti dan menonton. */
         const val AUDIENCE = 90f
 
-        /** Ruang yang dikosongkan di kiri dan kanan hero yang beraksi panjang, di lantai dan di udara (px sprite). */
+        /** Ruang yang dikosongkan di kiri dan kanan hero yang memainkan jurus atau adegannya, di lantai dan di udara (px sprite). */
         const val FLOOR_STAGE = 42f
         const val SKY_STAGE = 78f
 

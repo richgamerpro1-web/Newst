@@ -1,7 +1,7 @@
 package id.hpdealfinder.ui.components.desktop
 
 /**
- * Waktu tiap jurus, gaya santai, dan adegan di assets/atlas/aksi: gambar yang diputar dan lamanya (1/30 detik), perpindahan badan
+ * Waktu tiap serangan, jurus, gaya santai, dan adegan di assets/atlas/aksi: gambar yang diputar dan lamanya (1/30 detik), perpindahan badan
  * (px sprite, y ke bawah), dan kejadiannya. Letak potongan gambarnya ada di berkas .txt di samping sheet-nya.
  * Dibuat oleh avengers-13/anim/gerak/paket_aksi.py; jangan diubah dengan tangan.
  *
@@ -11,6 +11,16 @@ package id.hpdealfinder.ui.components.desktop
 internal object HeroActData {
     private val acts: Map<Int, List<HeroAct>> = mapOf(
         1 to listOf(
+            // war_machine_serang: 39 gambar
+            HeroAct(
+                heroId = 1, sheet = "aksi/war_machine_serang", width = 848, height = 148, front = 136, back = 13, top = -54, bottom = 0,
+                "serang|0-38 0|1*40|0*40|0*40|12:K 17:K 23:K",
+            ),
+            // war_machine_udara: 32 gambar
+            HeroAct(
+                heroId = 1, sheet = "aksi/war_machine_udara", width = 1848, height = 83, front = 114, back = 24, top = -58, bottom = -14,
+                "udara|0-31 0|1*33|0*7 -2 -1 -1 -2 -1 -1 -2 -1 -1 -2 -1 -1 -2 -1 -1 -2 -1 -1 0*8|0*33|7:K 13:K 19:K",
+            ),
             // war_machine_jurus: 114 gambar
             HeroAct(
                 heroId = 1, sheet = "aksi/war_machine_jurus", width = 1016, height = 820, front = 138, back = 55, top = -92, bottom = 11,
@@ -23,6 +33,16 @@ internal object HeroActData {
             ),
         ),
         2 to listOf(
+            // falcon_serang: 41 gambar
+            HeroAct(
+                heroId = 2, sheet = "aksi/falcon_serang", width = 1216, height = 190, front = 103, back = 39, top = -69, bottom = 9,
+                "serang|0-40 0|1*42|0*42|0*8 -4 -7 -9 -11*3 -9 -7 -4 0*25|16:K",
+            ),
+            // falcon_udara: 36 gambar
+            HeroAct(
+                heroId = 2, sheet = "aksi/falcon_udara", width = 744, height = 333, front = 117, back = 38, top = -61, bottom = 0,
+                "udara|0-35 0|1*37|0*37|0*10 -1 -1 -2*9 -1 -1 0*14|15:K 19:K 23:K",
+            ),
             // falcon_jurus: 127 gambar
             HeroAct(
                 heroId = 2, sheet = "aksi/falcon_jurus", width = 1808, height = 469, front = 133, back = 63, top = -77, bottom = 17,
@@ -36,6 +56,16 @@ internal object HeroActData {
             ),
         ),
         3 to listOf(
+            // doctor_strange_serang: 41 gambar
+            HeroAct(
+                heroId = 3, sheet = "aksi/doctor_strange_serang", width = 576, height = 273, front = 79, back = 33, top = -65, bottom = 0,
+                "serang|0-40 0|1*42|0*42|0*42|18:K",
+            ),
+            // doctor_strange_udara: 36 gambar
+            HeroAct(
+                heroId = 3, sheet = "aksi/doctor_strange_udara", width = 1184, height = 195, front = 98, back = 35, top = -70, bottom = 7,
+                "udara|0-35 0|1*37|0*9 -1*3 -2*3 1 2*8 1*3 0*10|0*37|18:K",
+            ),
             // doctor_strange_jurus: 120 gambar
             HeroAct(
                 heroId = 3, sheet = "aksi/doctor_strange_jurus", width = 1744, height = 327, front = 124, back = 34, top = -67, bottom = 1,
@@ -53,6 +83,12 @@ internal object HeroActData {
             ),
         ),
         4 to listOf(
+            // spider_man_serang: 43 gambar
+            HeroAct(
+                heroId = 4, sheet = "aksi/spider_man_serang", width = 592, height = 180, front = 80, back = 14, top = -53, bottom = 0,
+                "serang|0-42 0|1*44|0*7 9 15 19 22 24*3 25*3 26 28 29*11 25 21 17 12 8 4 0*8|0*8 -2 -3 -3 -2 0*18 -5 -8 -10 -10 " +
+                    "-8 -5 0*8|12:K 20:K",
+            ),
             // spider_man_jurus: 125 gambar
             HeroAct(
                 heroId = 4, sheet = "aksi/spider_man_jurus", width = 448, height = 718, front = 104, back = 14, top = -88, bottom = 9,
@@ -69,6 +105,16 @@ internal object HeroActData {
             ),
         ),
         5 to listOf(
+            // vision_serang: 41 gambar
+            HeroAct(
+                heroId = 5, sheet = "aksi/vision_serang", width = 592, height = 307, front = 100, back = 32, top = -65, bottom = 0,
+                "serang|0-40 0|1*42|0*42|0*42|14:K",
+            ),
+            // vision_udara: 36 gambar
+            HeroAct(
+                heroId = 5, sheet = "aksi/vision_udara", width = 384, height = 585, front = 100, back = 23, top = -74, bottom = 18,
+                "udara|0-35 0|1*37|0*12 -1 -2*14 -1 -1 0*8|0*37|13:K",
+            ),
             // vision_jurus: 132 gambar
             HeroAct(
                 heroId = 5, sheet = "aksi/vision_jurus", width = 1168, height = 694, front = 133, back = 42, top = -93, bottom = 16,
@@ -82,10 +128,15 @@ internal object HeroActData {
             ),
         ),
         6 to listOf(
-            // hawkeye_jurus: 105 gambar
+            // hawkeye_serang: 43 gambar
             HeroAct(
-                heroId = 6, sheet = "aksi/hawkeye_jurus", width = 752, height = 519, front = 136, back = 16, top = -66, bottom = 1,
-                "jurus|0-104 0|1*106|0*106|0*106|30:K 51:K 77:K 82:G1",
+                heroId = 6, sheet = "aksi/hawkeye_serang", width = 600, height = 170, front = 136, back = 16, top = -49, bottom = 0,
+                "serang|0-42 0|1*42 3 1|0*44|0*44|24:K",
+            ),
+            // hawkeye_jurus: 104 gambar
+            HeroAct(
+                heroId = 6, sheet = "aksi/hawkeye_jurus", width = 744, height = 519, front = 136, back = 16, top = -66, bottom = 1,
+                "jurus|0-103 0|1*104 2|0*105|0*105|30:K 51:K 77:K 82:G1",
             ),
             // hawkeye_gaya: 76 gambar
             HeroAct(
@@ -94,6 +145,11 @@ internal object HeroActData {
             ),
         ),
         7 to listOf(
+            // scarlet_witch_serang: 43 gambar
+            HeroAct(
+                heroId = 7, sheet = "aksi/scarlet_witch_serang", width = 1944, height = 117, front = 106, back = 24, top = -58, bottom = 1,
+                "serang|0-42 0|1*44|0*44|0*44|16:K",
+            ),
             // scarlet_witch_jurus: 83 gambar
             HeroAct(
                 heroId = 7, sheet = "aksi/scarlet_witch_jurus", width = 1168, height = 410, front = 126, back = 28, top = -70, bottom = 10,
@@ -107,11 +163,26 @@ internal object HeroActData {
             ),
         ),
         8 to listOf(
+            // captain_america_serang: 46 gambar
+            HeroAct(
+                heroId = 8, sheet = "aksi/captain_america_serang", width = 1152, height = 141, front = 119, back = 18, top = -52, bottom = 0,
+                "serang|0-45 0|1*45 2 5|0*32 -1 -2 -3*5 -2 -2 -1 -1 0*4|0*47|20:K 31:K",
+            ),
+            // captain_america_spesial: 11 gambar
+            HeroAct(
+                heroId = 8, sheet = "aksi/captain_america_spesial", width = 592, height = 47, front = 84, back = 14, top = -47, bottom = 0,
+                "spesial|0-10 0|1 3*7 6 3 3 1|0 1 2 0 -1 -1 2 11*3 5 0|0 5 6*5 3*3 2 0|8:K",
+            ),
             // captain_america_jurus: 60 gambar
             HeroAct(
                 heroId = 8, sheet = "aksi/captain_america_jurus", width = 640, height = 311, front = 91, back = 20, top = -60, bottom = 11,
                 "jurus|0-59 0|1*7 2 1*53|0*10 1 7 16 21 27 32 37 39 40*23 39 38 34 30 27 23 19 15 11 8 4 0*9|0*12 -2 -3*3 -2 " +
                     "0*26 -5 -10 -13 -14 -15 -14 -13 -10 -5 0*9|17:K 35:G2",
+            ),
+            // captain_america_pamungkas: 16 gambar
+            HeroAct(
+                heroId = 8, sheet = "aksi/captain_america_pamungkas", width = 408, height = 126, front = 55, back = 47, top = -85, bottom = 7,
+                "pamungkas|0-15 0|1 5 1 3 3 5 3 3 4 5 3*3 6 6 3 1|0 1 1 -1*3 4 5*4 2 0*5|0 4 -1 -26 -31 -30 7*5 3 1 0*4|6:G2",
             ),
             // captain_america_gaya: 57 gambar
             HeroAct(
@@ -120,6 +191,22 @@ internal object HeroActData {
             ),
         ),
         9 to listOf(
+            // thor_serang: 51 gambar
+            HeroAct(
+                heroId = 9, sheet = "aksi/thor_serang", width = 320, height = 782, front = 108, back = 37, top = -97, bottom = 12,
+                "serang|0-50 0|1*52|0*52|0*52|12:K 20:G2",
+            ),
+            // thor_spesial: 12 gambar
+            HeroAct(
+                heroId = 9, sheet = "aksi/thor_spesial", width = 336, height = 167, front = 46, back = 49, top = -105, bottom = 7,
+                "spesial|0-8 6 8 7 9-11 0|1 3*8 2 1 3*3 5 1|0 0 -1*12 0 0|0*3 1*9 2 3 3 0|4:K 13:G1",
+            ),
+            // thor_pamungkas: 16 gambar
+            HeroAct(
+                heroId = 9, sheet = "aksi/thor_pamungkas", width = 280, height = 326, front = 87, back = 51, top = -105, bottom = 7,
+                "pamungkas|0-15 0|1 5 3 1 3 3 5 1 3 3 5 3*5 1|0 1 1 -1 -2*3 -1 8 9*5 6 3 0|0 4 0 -24 -32 -33 -35 -28 10*5 9 7 3 " +
+                    "0|8:G3",
+            ),
             // thor_gaya: 59 gambar
             HeroAct(
                 heroId = 9, sheet = "aksi/thor_gaya", width = 1472, height = 99, front = 28, back = 24, top = -50, bottom = 0,
@@ -133,6 +220,11 @@ internal object HeroActData {
             ),
         ),
         10 to listOf(
+            // hulk_serang: 41 gambar
+            HeroAct(
+                heroId = 10, sheet = "aksi/hulk_serang", width = 1552, height = 135, front = 117, back = 28, top = -68, bottom = 10,
+                "serang|0-40 0|1*42|0*42|0*42|15:G1",
+            ),
             // hulk_jurus: 76 gambar
             HeroAct(
                 heroId = 10, sheet = "aksi/hulk_jurus", width = 752, height = 650, front = 91, back = 46, top = -94, bottom = 18,
@@ -145,11 +237,27 @@ internal object HeroActData {
             ),
         ),
         11 to listOf(
+            // iron_man_serang: 52 gambar
+            HeroAct(
+                heroId = 11, sheet = "aksi/iron_man_serang", width = 320, height = 643, front = 131, back = 21, top = -62, bottom = 1,
+                "serang|0-51 0|1*52 2|0*15 -1 -2 -2 -3 -3 -4*3 -5*15 -4 -4 -3 -3 -2 -2 -1 -1 0*7|0*53|16:K",
+            ),
+            // iron_man_spesial: 11 gambar
+            HeroAct(
+                heroId = 11, sheet = "aksi/iron_man_spesial", width = 696, height = 45, front = 82, back = 27, top = -45, bottom = 1,
+                "spesial|0-7 6-10 0|1 3 3 5 1 3 3 5 1 3*4 1|0 -1 -2 -2 -7 -7 -8*4 -9 -7 -2 0|0 2 5 5 3*7 2 1 0|5:K",
+            ),
             // iron_man_jurus: 112 gambar
             HeroAct(
                 heroId = 11, sheet = "aksi/iron_man_jurus", width = 504, height = 564, front = 54, back = 43, top = -93, bottom = 16,
                 "jurus|0-111 0|3 3 1*90 4 1*20|0*113|0*42 -5 -10 -14 -18 -21 -24 -27 -29 -30 -32 -33 -34*11 -32 -27 -20 -11 " +
                     "0*45|68:G3",
+            ),
+            // iron_man_pamungkas: 37 gambar
+            HeroAct(
+                heroId = 11, sheet = "aksi/iron_man_pamungkas", width = 424, height = 239, front = 89, back = 40, top = -69, bottom = 4,
+                "pamungkas|0-36 0|1 5 3*9 4 3*3 6 2 4 1*19 2|0 1 1 0*6 -1*5 1 4 0*22|0 4 -9 -21 -19 -20 -22 -22 -21 -22 -23 -21 " +
+                    "-20 -22 -9 9 0*22|7:K 11:K 15:G1",
             ),
             // iron_man_gaya: 51 gambar
             HeroAct(
@@ -163,6 +271,12 @@ internal object HeroActData {
             ),
         ),
         12 to listOf(
+            // black_widow_serang: 43 gambar
+            HeroAct(
+                heroId = 12, sheet = "aksi/black_widow_serang", width = 416, height = 274, front = 69, back = 19, top = -57, bottom = 2,
+                "serang|0-42 0|1*44|0*7 8 14 19 23 25 26*3 27 27 28 29 30 31*10 27 22 18 13 9 4 0*8|0*30 -5 -9 -11 -11 -9 -5 " +
+                    "0*8|13:K 20:K",
+            ),
             // black_widow_jurus: 73 gambar
             HeroAct(
                 heroId = 12, sheet = "aksi/black_widow_jurus", width = 560, height = 411, front = 84, back = 19, top = -62, bottom = 14,
@@ -176,6 +290,12 @@ internal object HeroActData {
             ),
         ),
         13 to listOf(
+            // black_panther_serang: 41 gambar
+            HeroAct(
+                heroId = 13, sheet = "aksi/black_panther_serang", width = 392, height = 262, front = 72, back = 22, top = -53, bottom = 0,
+                "serang|0-40 0|1*42|0*8 4 8 12 16 20 24 28 28 29 30 31 32*7 27 23 18 14 9 5 0*10|0*8 -5 -8 -10 -10 -8 -5 0*12 -5 " +
+                    "-9 -11 -11 -9 -5 0*10|14:K 20:K",
+            ),
             // black_panther_jurus: 73 gambar
             HeroAct(
                 heroId = 13, sheet = "aksi/black_panther_jurus", width = 704, height = 441, front = 86, back = 22, top = -86, bottom = 18,

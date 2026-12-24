@@ -48,7 +48,7 @@ class HeroWorldChaosTest : HeroWorldTestBase() {
 
     private fun play(seed: Int, log: ArrayDeque<String>) {
         val rnd = Random(seed)
-        val world = world(crowd = 13, seed = seed, heroOfDay = seed % 13)
+        val world = world(crowd = everyone, seed = seed, heroOfDay = seed % everyone)
         var screen = screens[0]
         var loadedAt = 0
         var turnedAt = 0
@@ -61,7 +61,6 @@ class HeroWorldChaosTest : HeroWorldTestBase() {
         while (now < 45_000) {
             val step = if (rnd.nextInt(40) == 0) 95 else 33
             now += step
-            world.states.forEach { it.advance(step.toFloat()) }
             world.updateWorld(screen.width, screen.height, u, dp(if (screen.height < dp(400f)) 60f else 120f), screen.ledges)
             world.tick(step.toFloat())
             check(world, screen, waiting, step, settled = now - turnedAt > 2_500)
@@ -87,7 +86,7 @@ class HeroWorldChaosTest : HeroWorldTestBase() {
                 15, 16 -> world.sendTo(i, rnd.nextFloat() * screen.width, AnimType.SPECIAL)
                 17 -> world.act(i, AnimType.entries.random(rnd))
                 18 -> world.setRoster(DesktopHeroWorld.CROWDS.random(rnd))
-                19 -> world.setRoster(13)
+                19 -> world.setRoster(everyone)
                 20 -> world.mode = DesktopMode.entries.random(rnd)
                 21 -> {
                     world.quiet = rnd.nextInt(3) == 0

@@ -2,7 +2,6 @@ package id.hpdealfinder
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import id.hpdealfinder.pixelengine.data.CharacterCatalog
 import id.hpdealfinder.ui.components.HeroStageMath
 import id.hpdealfinder.ui.components.desktop.DesktopHeroLooks
 import id.hpdealfinder.ui.components.desktop.HeroMoveData
@@ -27,7 +26,7 @@ import kotlin.math.hypot
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class HeroMovesTest {
-    private val names = CharacterCatalog.characters.associate { it.id to it.name }
+    private val names = HeroStageMath.HERO_IDS.associateWith { DesktopHeroLooks.of(it).name }
 
     private fun sheet(id: Int): Bitmap = BitmapFactory.decodeResource(
         RuntimeEnvironment.getApplication().resources,
@@ -47,7 +46,7 @@ class HeroMovesTest {
 
     @Test
     fun everyHeroHasItsMovesAndEveryCellIsDrawn() {
-        assertEquals((1..13).toSet(), HeroMoveData.all.keys)
+        assertEquals(HeroStageMath.HERO_IDS.toSet(), HeroMoveData.all.keys)
         for ((id, m) in HeroMoveData.all) {
             val sheet = sheet(id)
             assertEquals("${names[id]} lebar", m.columns * m.frameWidth, sheet.width)
