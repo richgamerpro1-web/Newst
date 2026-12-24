@@ -591,7 +591,7 @@ private fun DeckButton(
 @Composable
 private fun EmptyDeck(filter: DeckFilter, onRestart: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Doctor Strange beraura api emas merayakan dek yang selesai (emoji bila "Hapus animasi" aktif).
+        // Lembar gambar pemilik repo bergantian merayakan dek yang selesai (emoji bila "Hapus animasi" aktif).
         if (rememberReduceMotion()) Text("🎉", fontSize = 64.sp) else StrangeAuraBadge()
         Text("Semua kartu ${filter.label.lowercase()} sudah dilihat", color = Color.White, style = MaterialTheme.typography.titleMedium)
         Text("Tekan Sync di beranda untuk promo baru.", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
