@@ -27,3 +27,7 @@ gerbang-emas/renders/preview/*.mp4
 gerbang-emas/renders/preview/*.gif
 intro-portal/*.mp4
 intro-portal/*.gif
+
+# Hasil sampingan Python
+__pycache__/
+*.pyc

@@ -10,7 +10,7 @@ ST['hawk']=lambda m:dict(b=1,bh=1,bq=1,tw=0,aF=(8,78),hx=0,hy=1,tl=0,fl=0,lN=(-1
 ST['hulk']=lambda m:dict(b=1,bh=1,tw=0,aN=(-58,2),aF=(14,82),hx=0,lN=(-15.4,70,'flat'),lF=(9.2,70,'flat'))
 ST['thor']=lambda m:dict(b=1,bh=1,bf=1,tw=0,aN=(-22,-20),sw=48,fx=0,p=0,lN=(-6.0,71,'flat'),lF=(4.6,71,'flat'))
 ST['scarlet']=lambda m:dict(b=1,bh=1,tw=0,aF=(2,18),cx=0,cy=1,hx=0,hv=0,sk=0,hip=0,p=0,lN=(-7.6,71,'flat'),lF=(5.6,71,'flat'))
-for q in ('iron','spider','vision','falcon','strange','war'): ST[q]=lambda m:m.standP()
+for q in ('iron','spider','vision','falcon','strange','war','shang'): ST[q]=lambda m:m.standP()
 FLY=('spider','vision','falcon','strange','war')
 def napas(st,i,n=16,amp=1.0,arm=2.0,lag=1):
     """satu tarikan napas; i=0 persis pose diam. Dada naik dulu, kepala, senjata, dan lengan menyusul"""
@@ -21,6 +21,7 @@ def napas(st,i,n=16,amp=1.0,arm=2.0,lag=1):
         if k in st: P[k]=st[k]+amp*c(i-l)
     for k,g in (('rN',-2.2),('rF',2.6),('hv',.7),('sw',1.6)):
         if k in st: P[k]=st[k]+g*s
+    if 'ut' in st: P['ry']=st['ry']+1.3*amp*c(i-2.2); P['li']=.7       # cincin api Shang-Chi melayang menyusul napasnya
     return P
 def tenang(st):
     """ayunan sisa sesudah berhenti: badan mengendap, lengan masih berayun lalu diam"""
@@ -70,6 +71,7 @@ def gambar(mod,m):
     if mod=='thor': return lambda P,t,cp=None,p=None: compose(m.WISP.at((t/16)%1),m.draw(P,m.cloth(cp,thorshade(m,(t/16)%1))).rgba())
     if mod=='scarlet': return lambda P,t,cp=None: compose(m.aura((t/16)%1),m.draw(P).rgba())
     if mod in('vision','strange'): return lambda P,t,cp=None: m.draw(P,m.cloth(cp,m.shade)).rgba()
+    if mod=='shang': return lambda P,t,cp=None: m.gbr(P,t)
     return lambda P,t,cp=None: m.draw(P).rgba()
 def thorshade(m,ph):
     def shade(u,v,x,y):
@@ -96,13 +98,14 @@ def dasar(mod):
         if K: cp=K.jalan(t) if kind=='jalan' else K.mulai(t,TM) if kind=='mulai' else K.henti(t,TS,Ts,Pt); return G(P,t-TM if kind=='mulai' else ah(t) if kind=='henti' else t,cp)
         return G(P,t-TM if kind=='mulai' else ah(t) if kind=='henti' else t)
     walkset(S,NF,R); startset(S,st,TM,R,k=1.36); stopset(S,st,TS,R,tn,Ts,k=1.5)
-    fr=[]; ND=24 if K or mod=='scarlet' else 16
+    fr=[]; ND=24 if K or mod in('scarlet','shang') else 16
     for i in range(ND):
         q=i*16/ND; P=napas(st,q)
         if mod=='falcon':
             p=i/ND; w=lambda k:.9*(k/7)*math.sin(2*math.pi*(p-.05*k)); fr.append(m.draw(P,m.wing(P,m.OL,m.FL,lambda k:0,lambda k:-w(k),1),m.wing(P,m.OR,m.FR,lambda k:0,lambda k:.7*w(k),1),m.drone(1.2*math.sin(2*math.pi*p),1.5+1.5*math.sin(2*math.pi*(p+.2)))).rgba())
         else:
             if mod=='war': P['gy']=.8*(.5-.5*math.cos(2*math.pi*(q-2)/16))
+            if mod=='shang' and 9.2<q<11.5: P['kd']=1 if 9.9<q<11 else .5
             fr.append(G(P,q,K.diam(q*K.LD/16) if K else None))
     S.add('diam',fr,hold=[48//ND]*ND,loop=True)
     S.K=K; S.G=G; S.st=st; S.mod=mod; return S

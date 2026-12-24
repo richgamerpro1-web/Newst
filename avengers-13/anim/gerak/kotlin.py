@@ -1,7 +1,7 @@
 """Salin sheet gerak ke aplikasi dan tulis datanya sebagai Kotlin (tanpa Android, supaya dunia hero bisa diuji di JVM)."""
 import json,os,shutil
 REPO=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','..')); P=REPO+'/build/hero-paket/'; APP=REPO+'/app/src/main/'
-ID=['war_machine','falcon','doctor_strange','spider_man','vision','hawkeye','scarlet_witch','captain_america','thor','hulk','iron_man','black_widow','black_panther']
+ID=['war_machine','falcon','doctor_strange','spider_man','vision','hawkeye','scarlet_witch','captain_america','thor','hulk','iron_man','black_widow','black_panther','shang_chi']
 LAYANG={'war_machine':(-11,38),'falcon':(-1,44),'vision':(1,39),'doctor_strange':(1,43)}
 URUT=['diam','mulai','jalan','henti','henti2','ancang','udara','tapak','bangun','layang','turun','naik','tembak','ayun','salto','jatuh','darat']
 def rentang(v):

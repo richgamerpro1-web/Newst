@@ -1,11 +1,11 @@
-"""Bungkus gerak dasar 13 hero: satu sheet per hero + data gerak (Kotlin)."""
+"""Bungkus gerak dasar 14 hero: satu sheet per hero + data gerak (Kotlin)."""
 import sys,json,hashlib,os
 from dasar import *
 import udara, laba, layang
 from lompat import lompat, henti2
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','..','build','hero-paket',''); os.makedirs(OUT,exist_ok=True)
-NAMES={'war':'war_machine','falcon':'falcon','strange':'doctor_strange','spider':'spider_man','vision':'vision','hawk':'hawkeye','scarlet':'scarlet_witch','cap':'captain_america','thor':'thor','hulk':'hulk','iron':'iron_man','widow':'black_widow','panther':'black_panther'}
-ORDER=['war','falcon','strange','spider','vision','hawk','scarlet','cap','thor','hulk','iron','widow','panther']
+NAMES={'war':'war_machine','falcon':'falcon','strange':'doctor_strange','spider':'spider_man','vision':'vision','hawk':'hawkeye','scarlet':'scarlet_witch','cap':'captain_america','thor':'thor','hulk':'hulk','iron':'iron_man','widow':'black_widow','panther':'black_panther','shang':'shang_chi'}
+ORDER=['war','falcon','strange','spider','vision','hawk','scarlet','cap','thor','hulk','iron','widow','panther','shang']
 def susun(mod):
     S=dasar(mod); henti2(S)
     if mod not in('vision','falcon','strange','war'): lompat(S)

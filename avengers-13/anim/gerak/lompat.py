@@ -7,7 +7,7 @@ def arms(st,aN,aF):
     if 'aF' in st: o['aF']=aF
     return o
 def pose_lompat(mod,m,st):
-    H_=mod=='hulk'; G=m.G; k=1.25 if H_ else 1.0; nx,fx_=st['lN'][0],st['lF'][0]; e={}
+    H_=mod=='hulk'; G=m.G; k=1.25 if H_ else .74 if mod=='shang' else 1.0; nx,fx_=st['lN'][0],st['lF'][0]; e={}
     J=lambda P,**q:{**P,**q}
     bow=mod=='hawk'
     ax=lambda a,b:arms(st,a,b)
@@ -32,6 +32,8 @@ def pose_lompat(mod,m,st):
         for P,sx,sy in ((C,1.0,6.4),(L,.5,-3.0),(U,1.5,-4.0),(A_,2.2,-3.6),(D,1.6,-4.4),(T,.6,1.0),(Q,.8,8.2)): P['sx']=sx; P['sy']=sy
     if mod=='hawk':
         for P,hx,hy,tl,fl in ((C,-1.0,6.2,1.0,.10),(L,.4,-2.2,-1.0,.22),(U,.8,-3.4,-2.2,.36),(A_,.4,-2.2,-1.0,.55),(D,0,-2.8,1.8,.80),(T,-.2,1.0,1.6,.92),(Q,-.6,7.8,-1.4,1.10),(X,0,0,0,1.3)): P['hx']=hx; P['hy']=hy; P['tl']=tl; P['fl']=fl; P['bq']=P['b']
+    if mod=='shang':       # menoleh ke arah lompatan; cincin apinya menyusul badan
+        for P,hd,ry,ut in ((C,.8,-1.6,1),(L,1,2.4,1),(U,1,3.0,1),(A_,1,.6,1),(D,1,-2.6,1),(T,1,-3.0,1),(Q,.9,2.2,1),(X,.3,.8,.4)): P['hd']=hd; P['ry']=ry; P['ut']=ut; P['li']=.9*ut
     if mod=='thor':
         for P,sw in ((C,66),(L,40),(U,30),(A_,52),(D,74),(T,66),(Q,44)): P['sw']=sw; P['bf']=P['b']
     return dict(C=C,L=L,U=U,A=A_,D=D,T=T,Q=Q,X=X)

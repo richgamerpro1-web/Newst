@@ -8,8 +8,8 @@ import sys,os,json,importlib
 import numpy as np
 from PIL import Image
 from kotlin import rentang,ulang,pecah,P,APP
-ORDER=['war','falcon','strange','spider','vision','hawk','scarlet','cap','thor','hulk','iron','widow','panther']
-NAMES={'war':'war_machine','falcon':'falcon','strange':'doctor_strange','spider':'spider_man','vision':'vision','hawk':'hawkeye','scarlet':'scarlet_witch','cap':'captain_america','thor':'thor','hulk':'hulk','iron':'iron_man','widow':'black_widow','panther':'black_panther'}
+ORDER=['war','falcon','strange','spider','vision','hawk','scarlet','cap','thor','hulk','iron','widow','panther','shang']
+NAMES={'war':'war_machine','falcon':'falcon','strange':'doctor_strange','spider':'spider_man','vision':'vision','hawk':'hawkeye','scarlet':'scarlet_witch','cap':'captain_america','thor':'thor','hulk':'hulk','iron':'iron_man','widow':'black_widow','panther':'black_panther','shang':'shang_chi'}
 JENIS=['serang','udara','spesial','jurus','pamungkas','gaya','senjata','adegan']; OUT=APP+'assets/atlas/aksi/'
 # kejadian yang dirasakan dunia: G = lantai bergetar (1 ringan .. 3 dahsyat), K = benturan, B = mulai bicara
 SAAT={('cap','jurus'):dict(kena='K',hantam='G2'),('thor','senjata'):dict(palu='G1',hantam='G3',kapak='K',tebas='G2'),('hulk','jurus'):dict(tepuk='G1',hantam='G3'),('hulk','gaya'):dict(raung='G1'),
