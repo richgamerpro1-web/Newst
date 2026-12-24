@@ -1,6 +1,7 @@
 package id.newst.data.local
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
@@ -15,6 +16,9 @@ import id.newst.data.ai.FreeAiGuardState
 import id.newst.data.ai.FreeAiGuardStore
 import id.newst.data.ai.LocalModelOption
 import id.newst.data.scraper.ScraperConfig
+import id.newst.location.SavedLocation
+import id.newst.notify.NotificationPrefs
+import id.newst.smartfeed.SmartFeedPrefs
 import id.newst.ui.theme.AppThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -23,7 +27,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-private val Context.mallHuntPrefs by preferencesDataStore(name = "mallhunt_prefs")
+internal val Context.mallHuntPrefs by preferencesDataStore(name = "mallhunt_prefs")
 
 private const val LEGACY_HANDLES_V1 =
     "giladiskon, katalogpromosi, grandindonesia, centralparkmall, aeonmall_bsdcity, kotakasablanka, senayancity"
@@ -62,9 +66,9 @@ data class UserPrefs(
     val liveRefreshSeconds: Int = 30,
     val periodicSyncEnabled: Boolean = true,
     val periodicIntervalHours: Int = 1,
-    val mallSortMode: SortMode = SortMode.NEWEST,
-    val promoSortMode: SortMode = SortMode.NEWEST,
-    val gratisanSortMode: SortMode = SortMode.NEWEST,
+    val mallSortMode: SortMode = SortMode.RECOMMENDED,
+    val promoSortMode: SortMode = SortMode.RECOMMENDED,
+    val gratisanSortMode: SortMode = SortMode.RECOMMENDED,
     val aiSortMode: SortMode = SortMode.NEWEST,
     val threadsAccounts: List<ThreadsAccountProfile> = emptyList(),
     val activeAccountId: String? = null,
@@ -80,7 +84,12 @@ data class UserPrefs(
     val notifyNewPromos: Boolean = true,
     val notifyExpiringSaved: Boolean = true,
     /** Pengunci "AI cloud gratis saja": penyedia yang dinonaktifkan otomatis, konfirmasi Spark, jatah harian. */
-    val freeAiGuard: FreeAiGuardState = FreeAiGuardState()
+    val freeAiGuard: FreeAiGuardState = FreeAiGuardState(),
+    /** Urutan untuk For You, Berita, dan Belanja. */
+    val forYouSortMode: SortMode = SortMode.RECOMMENDED,
+    val smartFeed: SmartFeedPrefs = SmartFeedPrefs(),
+    val notifications: NotificationPrefs = NotificationPrefs(),
+    val location: SavedLocation = SavedLocation()
 ) {
     val activeAccount: ThreadsAccountProfile?
         get() = threadsAccounts.firstOrNull { it.id == activeAccountId }
@@ -91,6 +100,7 @@ data class UserPrefs(
         "PROMO" -> promoSortMode
         "GRATISAN" -> gratisanSortMode
         "AI" -> aiSortMode
+        "FOR_YOU" -> forYouSortMode
         else -> mallSortMode
     }
 
@@ -126,6 +136,9 @@ private fun decodeGuard(raw: String?): FreeAiGuardState =
         runCatching { prefsJson.decodeFromString<FreeAiGuardState>(raw) }.getOrDefault(FreeAiGuardState())
     }
 
+private inline fun <reified T> decodeOr(raw: String?, default: T): T =
+    if (raw.isNullOrBlank()) default else runCatching { prefsJson.decodeFromString<T>(raw) }.getOrDefault(default)
+
 class UserPrefsRepository(private val context: Context) : FreeAiGuardStore {
     private object Keys {
         val SELECTED_CITY = stringPreferencesKey("selected_city")
@@ -155,7 +168,29 @@ class UserPrefsRepository(private val context: Context) : FreeAiGuardStore {
         val NOTIFY_NEW_PROMOS = booleanPreferencesKey("notify_new_promos")
         val NOTIFY_EXPIRING_SAVED = booleanPreferencesKey("notify_expiring_saved")
         val FREE_AI_GUARD = stringPreferencesKey("free_ai_guard_v1")
+        val FOR_YOU_SORT_MODE = stringPreferencesKey("for_you_sort_mode")
+        val SMART_FEED = stringPreferencesKey("smart_feed_v1")
+        val NOTIFICATIONS = stringPreferencesKey("notification_prefs_v1")
+        val LOCATION = stringPreferencesKey("saved_location_v1")
+
+        /** Ada setelah pengguna memilih urutan sendiri sejak urutan "Relevan" tersedia. */
+        val SORT_CHOSEN = booleanPreferencesKey("sort_chosen_v2")
     }
+
+    /**
+     * Sebelum ada "Relevan", "Terbaru" adalah nilai bawaan yang juga ikut tersimpan saat menekan Simpan. Jadi nilai itu
+     * belum tentu pilihan pengguna dan dibaca sebagai Relevan. Pilihan lain (mis. Like & Komen) tetap dihormati.
+     */
+    private fun Preferences.sortMode(key: Preferences.Key<String>): SortMode {
+        val stored = SortMode.fromName(this[key])
+        return if (this[Keys.SORT_CHOSEN] != true && stored == SortMode.NEWEST) SortMode.RECOMMENDED else stored
+    }
+
+    private fun Preferences.forYouSortMode(): SortMode =
+        this[Keys.FOR_YOU_SORT_MODE]?.let(SortMode::fromName) ?: sortMode(Keys.MALL_SORT_MODE)
+
+    private fun Preferences.location(): SavedLocation =
+        decodeOr(this[Keys.LOCATION], SavedLocation.fromLegacyCity(this[Keys.SELECTED_CITY].orEmpty()))
 
     val prefsFlow: Flow<UserPrefs> = context.mallHuntPrefs.data.map { prefs ->
         val rawHandles = prefs[Keys.MONITORED_HANDLES]?.trim().orEmpty()
@@ -183,9 +218,9 @@ class UserPrefsRepository(private val context: Context) : FreeAiGuardStore {
             liveRefreshSeconds = refreshSeconds.coerceAtLeast(15),
             periodicSyncEnabled = prefs[Keys.PERIODIC_SYNC_ENABLED] ?: true,
             periodicIntervalHours = prefs[Keys.PERIODIC_INTERVAL_HOURS] ?: 1,
-            mallSortMode = SortMode.fromName(prefs[Keys.MALL_SORT_MODE]),
-            promoSortMode = SortMode.fromName(prefs[Keys.PROMO_SORT_MODE]),
-            gratisanSortMode = SortMode.fromName(prefs[Keys.GRATISAN_SORT_MODE]),
+            mallSortMode = prefs.sortMode(Keys.MALL_SORT_MODE),
+            promoSortMode = prefs.sortMode(Keys.PROMO_SORT_MODE),
+            gratisanSortMode = prefs.sortMode(Keys.GRATISAN_SORT_MODE),
             aiSortMode = SortMode.fromName(prefs[Keys.AI_SORT_MODE]),
             threadsAccounts = accounts,
             activeAccountId = prefs[Keys.ACTIVE_ACCOUNT_ID],
@@ -198,8 +233,33 @@ class UserPrefsRepository(private val context: Context) : FreeAiGuardStore {
             scraperBridgeUrl = prefs[Keys.SCRAPER_BRIDGE_URL].orEmpty(),
             notifyNewPromos = prefs[Keys.NOTIFY_NEW_PROMOS] ?: true,
             notifyExpiringSaved = prefs[Keys.NOTIFY_EXPIRING_SAVED] ?: true,
-            freeAiGuard = decodeGuard(prefs[Keys.FREE_AI_GUARD])
+            freeAiGuard = decodeGuard(prefs[Keys.FREE_AI_GUARD]),
+            forYouSortMode = prefs.forYouSortMode(),
+            smartFeed = decodeOr(prefs[Keys.SMART_FEED], SmartFeedPrefs()),
+            notifications = decodeOr(prefs[Keys.NOTIFICATIONS], NotificationPrefs()),
+            location = prefs.location()
         )
+    }
+
+    suspend fun updateSmartFeed(transform: (SmartFeedPrefs) -> SmartFeedPrefs) {
+        context.mallHuntPrefs.edit {
+            it[Keys.SMART_FEED] = prefsJson.encodeToString(transform(decodeOr(it[Keys.SMART_FEED], SmartFeedPrefs())))
+        }
+    }
+
+    suspend fun updateNotifications(transform: (NotificationPrefs) -> NotificationPrefs) {
+        context.mallHuntPrefs.edit {
+            it[Keys.NOTIFICATIONS] = prefsJson.encodeToString(transform(decodeOr(it[Keys.NOTIFICATIONS], NotificationPrefs())))
+        }
+    }
+
+    /** [cityOf] menerjemahkan kode wilayah ke filter kota lama, supaya keduanya tidak pernah berbeda. */
+    suspend fun updateLocation(cityOf: (String) -> String, transform: (SavedLocation) -> SavedLocation) {
+        context.mallHuntPrefs.edit {
+            val next = transform(it.location())
+            it[Keys.LOCATION] = prefsJson.encodeToString(next)
+            it[Keys.SELECTED_CITY] = cityOf(next.regionId).ifBlank { SavedLocation.ALL_CITIES }
+        }
     }
 
     suspend fun getSnapshot(): UserPrefs = prefsFlow.first()
@@ -218,7 +278,10 @@ class UserPrefsRepository(private val context: Context) : FreeAiGuardStore {
     }
 
     suspend fun setSelectedCity(city: String) {
-        context.mallHuntPrefs.edit { it[Keys.SELECTED_CITY] = city }
+        context.mallHuntPrefs.edit {
+            it[Keys.SELECTED_CITY] = city
+            it[Keys.LOCATION] = prefsJson.encodeToString(SavedLocation.fromLegacyCity(city))
+        }
     }
 
     suspend fun setHideSoldOut(hide: Boolean) {
@@ -235,7 +298,14 @@ class UserPrefsRepository(private val context: Context) : FreeAiGuardStore {
 
     suspend fun setCategorySortMode(section: String, mode: SortMode) {
         context.mallHuntPrefs.edit {
+            if (it[Keys.SORT_CHOSEN] != true) {
+                // Kunci dulu urutan yang sedang berlaku di kategori lain, supaya hanya kategori ini yang berubah.
+                it[Keys.FOR_YOU_SORT_MODE] = it.forYouSortMode().name
+                listOf(Keys.MALL_SORT_MODE, Keys.PROMO_SORT_MODE, Keys.GRATISAN_SORT_MODE).forEach { key -> it[key] = it.sortMode(key).name }
+                it[Keys.SORT_CHOSEN] = true
+            }
             when (section) {
+                "FOR_YOU" -> it[Keys.FOR_YOU_SORT_MODE] = mode.name
                 "MALL" -> it[Keys.MALL_SORT_MODE] = mode.name
                 "PROMO" -> it[Keys.PROMO_SORT_MODE] = mode.name
                 "GRATISAN" -> it[Keys.GRATISAN_SORT_MODE] = mode.name
@@ -315,6 +385,8 @@ class UserPrefsRepository(private val context: Context) : FreeAiGuardStore {
             it[Keys.PROMO_SORT_MODE] = updated.promoSortMode.name
             it[Keys.GRATISAN_SORT_MODE] = updated.gratisanSortMode.name
             it[Keys.AI_SORT_MODE] = updated.aiSortMode.name
+            it[Keys.FOR_YOU_SORT_MODE] = updated.forYouSortMode.name
+            it[Keys.SORT_CHOSEN] = true
             it[Keys.LIQUID_GLASS_ENABLED] = updated.liquidGlassEnabled
             it[Keys.REDUCE_TRANSPARENCY] = updated.reduceTransparency
             it[Keys.AUTO_LITE_MODE] = updated.autoLiteMode

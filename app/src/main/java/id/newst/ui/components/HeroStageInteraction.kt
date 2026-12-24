@@ -71,7 +71,7 @@ class FeedCardRegistry {
 data class HeroScan(val rect: Rect, val startedAtMs: Long)
 
 /** Elemen UI asli yang dikenal panggung hero: tempat berpijak, atau sekadar bagian yang sentuhannya selalu diutamakan. */
-enum class HeroSpot { BAR, ADD, CHAT, PLAYER, HEADER, RAIL, TOOLS, MENU, SNACKBAR }
+enum class HeroSpot { BAR, ADD, CHAT, PLAYER, HEADER, RAIL, TOOLS, MENU, SNACKBAR, MALL_ROW }
 
 /**
  * Penghubung feed -> panggung hero. Feed mengirim event lewat [emit]; [scrollConnection] dipasang sebagai

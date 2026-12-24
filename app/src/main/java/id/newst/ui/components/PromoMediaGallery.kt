@@ -2,6 +2,8 @@ package id.newst.ui.components
 
 import id.newst.ui.icons.MhIcons
 
+import android.content.Context
+import android.net.ConnectivityManager
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
@@ -54,8 +56,10 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import coil.imageLoader
 import coil.request.ImageRequest
 import coil.size.Precision
+import id.newst.data.local.PromoItem
 import id.newst.ui.theme.LocalMallHuntColors
 
 @Composable
@@ -317,6 +321,49 @@ fun PromoMediaPreview(
     }
 }
 
+/** Foto diperkecil saat dibuka (paling besar 720x540) supaya hemat memori. */
+private fun photoRequest(context: Context, url: String): ImageRequest = ImageRequest.Builder(context)
+    .data(url)
+    .size(720, 540)
+    .precision(Precision.INEXACT)
+    .crossfade(false)
+    .apply {
+        // Hanya CDN Threads/Instagram yang memerlukan perujuk ini, bukan foto dari situs mall atau berita.
+        if (url.contains("cdninstagram.com") || url.contains("fbcdn.net")) addHeader("Referer", "https://www.threads.com/")
+    }
+    .build()
+
+/** Memuat foto beberapa kartu berikutnya lebih dulu. Dibatasi supaya tidak memboroskan kuota dan memori. */
+class PhotoPrefetcher internal constructor(private val context: Context) {
+    private val requested = object : LinkedHashMap<String, Unit>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>) = size > REMEMBERED
+    }
+
+    fun prefetch(items: List<PromoItem>, from: Int) {
+        for (index in from until minOf(from + AHEAD, items.size)) {
+            val url = items[index].imageUrls.firstOrNull() ?: continue
+            if (requested.put(url, Unit) == null) context.imageLoader.enqueue(photoRequest(context, url))
+        }
+    }
+
+    private companion object {
+        const val AHEAD = 3
+        const val REMEMBERED = 60
+    }
+}
+
+/** null saat "Penghemat Data" menyala: foto hanya dimuat ketika kartunya tampil. */
+@Composable
+fun rememberPhotoPrefetcher(): PhotoPrefetcher? {
+    val context = LocalContext.current.applicationContext
+    return remember(context) {
+        val network = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val savingData = network?.isActiveNetworkMetered == true &&
+            network.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+        if (savingData) null else PhotoPrefetcher(context)
+    }
+}
+
 @Composable
 private fun ThreadsAsyncImage(
     url: String,
@@ -324,15 +371,7 @@ private fun ThreadsAsyncImage(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val request = remember(url) {
-        ImageRequest.Builder(context)
-            .data(url)
-            .size(720, 540)
-            .precision(Precision.INEXACT)
-            .crossfade(false)
-            .addHeader("Referer", "https://www.threads.com/")
-            .build()
-    }
+    val request = remember(url) { photoRequest(context, url) }
     AsyncImage(
         model = request,
         contentDescription = contentDescription,

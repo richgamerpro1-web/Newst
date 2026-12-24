@@ -58,7 +58,7 @@ class ExpiryReminderWorker(
     }
 
     companion object {
-        private const val WORK_NAME = "mallhunt_saved_expiry_reminder"
+        internal const val WORK_NAME = "mallhunt_saved_expiry_reminder"
         private const val STORE_NAME = "mallhunt_expiry_reminders"
         private const val KEY_SENT = "sent_keys"
 
@@ -66,7 +66,8 @@ class ExpiryReminderWorker(
             val request = PeriodicWorkRequestBuilder<ExpiryReminderWorker>(6, TimeUnit.HOURS).build()
             WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
                 WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
+                // Jadwal lama menyimpan nama kelasnya; UPDATE menggantinya setelah nama paket berubah, tanpa mengulang hitungan jamnya.
+                ExistingPeriodicWorkPolicy.UPDATE,
                 request
             )
         }

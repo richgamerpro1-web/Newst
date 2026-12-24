@@ -90,6 +90,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Lokasi hanya boleh dibaca di antara onStart dan onStop. */
+    override fun onStart() {
+        super.onStart()
+        viewModel.smart.onAppVisible()
+    }
+
+    override fun onStop() {
+        viewModel.smart.onAppHidden()
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

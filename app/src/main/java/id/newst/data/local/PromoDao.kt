@@ -11,13 +11,15 @@ interface PromoDao {
 
     /**
      * Yang baru, ditambah promo lama yang tanggal berakhirnya tertulis dan belum lewat. "Belum disebutkan" bukan tanggal:
-     * hurufnya selalu di atas '3', sedangkan tahun "20xx" di bawahnya.
+     * hurufnya selalu di atas '3', sedangkan tahun "20xx" di bawahnya. Batas umurnya tidak berlaku untuk situs resmi
+     * (sourceId), karena promonya memang masih diterbitkan di sana.
      */
     @Query(
         """
         SELECT * FROM promos
-        WHERE isInFeed = 1 AND (eventTimestampMillis >= :feedCutoffMillis
-              OR (eventTimestampMillis >= :validCutoffMillis AND tanggalBerakhir >= :todayIso AND tanggalBerakhir < '3'))
+        WHERE isInFeed = 1 AND (eventTimestampMillis >= :feedCutoffMillis OR (
+              tanggalBerakhir >= :todayIso AND tanggalBerakhir < '3'
+              AND (sourceId IS NOT NULL OR eventTimestampMillis >= :validCutoffMillis)))
         ORDER BY CASE WHEN statusStok = 'HABIS' THEN 1 ELSE 0 END ASC,
                  likeCount DESC,
                  eventTimestampMillis DESC,
@@ -54,6 +56,20 @@ interface PromoDao {
     @Query("SELECT id FROM promos WHERE isInFeed = 1 AND aiSourceLabel NOT LIKE '%AI Offline%'")
     suspend fun getRemoteAiEnrichedIds(): List<String>
 
+    /** Baris lama dari sebelum versi 5 yang belum punya wilayah dan status verifikasi. */
+    @Query("SELECT * FROM promos WHERE lastCheckedAtMillis = 0 LIMIT :limit")
+    suspend fun getUnchecked(limit: Int): List<PromoEntity>
+
+    /** Promo aktif yang baru masuk, untuk notifikasi. Semuanya dari database, tanpa GPS. */
+    @Query(
+        """
+        SELECT * FROM promos
+        WHERE isInFeed = 1 AND eventTimestampMillis >= :sinceMillis AND statusStok != 'HABIS'
+        ORDER BY eventTimestampMillis DESC LIMIT :limit
+        """
+    )
+    suspend fun getRecent(sinceMillis: Long, limit: Int): List<PromoEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<PromoEntity>)
 
@@ -89,7 +105,8 @@ interface PromoDao {
         """
         UPDATE promos SET isInFeed = 0
         WHERE isInFeed = 1 AND eventTimestampMillis < :feedCutoffMillis
-              AND NOT (eventTimestampMillis >= :validCutoffMillis AND tanggalBerakhir >= :todayIso AND tanggalBerakhir < '3')
+              AND NOT (tanggalBerakhir >= :todayIso AND tanggalBerakhir < '3'
+              AND (sourceId IS NOT NULL OR eventTimestampMillis >= :validCutoffMillis))
         """
     )
     suspend fun expireOldFeedItems(feedCutoffMillis: Long, validCutoffMillis: Long, todayIso: String): Int

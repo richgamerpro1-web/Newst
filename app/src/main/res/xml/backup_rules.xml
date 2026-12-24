@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 ke bawah: jangan ikutkan sesi login Threads, token, dan cookie WebView di backup Google. -->
+<!-- Android 11 ke bawah: jangan ikutkan sesi login Threads, token, cookie WebView,
+     dan riwayat aktivitas feed di backup Google. -->
 <full-backup-content>
     <exclude domain="file" path="datastore/mallhunt_prefs.preferences_pb" />
     <exclude domain="root" path="app_webview/" />
+    <exclude domain="database" path="newst_activity.db" />
+    <exclude domain="database" path="newst_activity.db-wal" />
+    <exclude domain="database" path="newst_activity.db-shm" />
     <exclude domain="sharedpref" path="." />
 </full-backup-content>

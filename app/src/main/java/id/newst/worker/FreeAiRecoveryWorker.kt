@@ -19,6 +19,7 @@ import id.newst.data.ai.SafeAiQueueProcessor
 import id.newst.data.local.AppDatabase
 import id.newst.data.local.UserPrefsRepository
 import id.newst.data.scraper.ThreadsScraperService
+import id.newst.smartfeed.SmartFeedRepository
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
@@ -41,7 +42,7 @@ class FreeAiRecoveryWorker(
         val db = AppDatabase.getInstance(applicationContext)
         val repo = PromoRepository(
             db.promoDao(), prefs, LocalTransformersEngine.getInstance(applicationContext), router,
-            ThreadsScraperService(applicationContext)
+            ThreadsScraperService(applicationContext), SmartFeedRepository(applicationContext)
         )
         val feed = repo.observeActiveFeed().first()
         val saved = repo.observeSavedPromos().first()

@@ -54,6 +54,8 @@ import id.newst.data.scraper.articleLabel
 import id.newst.data.PromoValidityStatus
 import id.newst.data.StockStatus
 import id.newst.data.local.PromoItem
+import id.newst.discovery.PromoAnnotator
+import id.newst.discovery.PromoVerifier
 import id.newst.ui.discover.CategoryStyles
 import id.newst.ui.discover.DealTicket
 import id.newst.ui.discover.deadlineLabel
@@ -76,11 +78,17 @@ fun PromoCard(
     onDeleteSaved: (() -> Unit)? = null,
     onUpdateStock: (StockStatus) -> Unit,
     onOpenSource: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Alasan peringkat dari mesin rekomendasi; kosong = tidak ada yang ditampilkan. */
+    reasons: List<String> = emptyList(),
+    /** null = tanpa menu "..." */
+    feedback: CardFeedback? = null
 ) {
     val semantic = LocalMallHuntColors.current
     val isSoldOut = item.statusStok == StockStatus.HABIS ||
         item.validityStatus == PromoValidityStatus.KEDALUWARSA
+    val isDeal = PromoVerifier.isDeal(item)
+    val isNews = item.kategori == KategoriPromo.BERITA
     val shortRelTime = remember(item.eventTimestampMillis, nowMillis) {
         formatThreadsCompactAge(item.eventTimestampMillis, nowMillis)
     }
@@ -160,16 +168,20 @@ fun PromoCard(
                                 )
                             }
                         }
+                        // "Sumber resmi" dan "Baru muncul" sudah punya lencana sendiri di kartu ini.
+                        val why = reasons.firstOrNull { it != "Sumber resmi" && it != "Baru muncul" }
                         Text(
                             text = when {
                                 isAiCard -> "$shortRelTime · AI · $wibClockOnly"
                                 isPersonalChannel -> "$shortRelTime · Threads-ku"
-                                article != null -> "$shortRelTime · $article"
+                                article != null -> listOfNotNull(shortRelTime, article, why).joinToString(" · ")
+                                why != null -> "$shortRelTime · $why"
                                 else -> shortRelTime
                             },
                             style = MaterialTheme.typography.bodySmall.tabularNumbers(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                         if (isSavedTab && onDeleteSaved != null) {
@@ -221,6 +233,7 @@ fun PromoCard(
                                 )
                             }
                         }
+                    if (feedback != null) CardMenu(item, reasons, feedback)
                 }
 
                 // 2. Judul & ringkasan
@@ -243,18 +256,20 @@ fun PromoCard(
                     }
                 }
 
-                // 3. Tiket benefit + sisa hari
-                DealTicket(
-                    benefit = item.freeItem,
-                    style = categoryStyle,
-                    caption = when {
-                        referralUrl != null -> "Coba Claude Pro 7 hari"
-                        isAiCard -> "Info AI"
-                        isGeneralSocialCard -> "Sorotan"
-                        else -> "Yang kamu dapat"
-                    },
-                    deadline = remember(item.tanggalBerakhir) { deadlineLabel(item) }
-                )
+                // 3. Tiket benefit + sisa hari. Besaran yang tidak disebut sumber tidak diganti dengan tebakan.
+                if (item.freeItem.isNotBlank()) {
+                    DealTicket(
+                        benefit = item.freeItem,
+                        style = categoryStyle,
+                        caption = when {
+                            referralUrl != null -> "Coba Claude Pro 7 hari"
+                            isAiCard -> "Info AI"
+                            isGeneralSocialCard -> "Sorotan"
+                            else -> "Yang kamu dapat"
+                        },
+                        deadline = remember(item.tanggalBerakhir) { deadlineLabel(item) }
+                    )
+                }
                 if (referralUrl != null) {
                     ReferralActions(url = referralUrl, onOpen = onOpenSource)
                 }
@@ -288,7 +303,8 @@ fun PromoCard(
                     }
                 }
 
-                Row(
+                val place = if (isDeal || isNews) placeOf(item) else "${item.namaMall} · ${item.kotaLokasi}"
+                if (place != null || isDeal) Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -299,7 +315,7 @@ fun PromoCard(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "${item.namaMall} · ${item.kotaLokasi}",
+                        text = place ?: "Lokasi tidak disebutkan",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -307,20 +323,24 @@ fun PromoCard(
                     )
                 }
 
-                // 6. MyDealz Deal Temperature + Location + Effort + Validity Pills
-                FlowRow(
+                // 6. Status verifikasi + MyDealz Deal Temperature + Effort + Stok
+                if (!isNews) FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    DealTemperatureBadge(item = item)
-                    if (referralUrl == null) EffortBadge(item.effortLevel)
-                    StockBadge(item.statusStok)
+                    if (isDeal) VerificationBadge(PromoVerifier.currentStatus(item, nowMillis))
+                    // Suhu dan tingkat usaha dihitung dari postingan media sosial; RSS resmi tidak menyebutkannya.
+                    if (!item.isFromFeed) {
+                        DealTemperatureBadge(item = item)
+                        if (referralUrl == null) EffortBadge(item.effortLevel)
+                    }
+                    if (item.statusStok == StockStatus.TERSEDIA || !isDeal && article == null) StockBadge(item.statusStok)
                 }
 
                 // 7. Authentic Threads Engagement Bar + Quick Actions
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Berita dan katalog tidak punya like; "0 like" di situ menyesatkan.
-                    if (article == null) Row(
+                    if (!item.isFromFeed && article == null) Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
@@ -348,7 +368,7 @@ fun PromoCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        if (!isAiCard && !isGeneralSocialCard) {
+                        if (isDeal) {
                             MiniTogglePill(
                                 label = "Ada",
                                 active = item.statusStok == StockStatus.TERSEDIA,
@@ -372,10 +392,7 @@ fun PromoCard(
                                 testTag = "btn_stock_habis_${item.id}"
                             )
                         }
-                        if (item.namaMall != "Cek Sumber" &&
-                            item.namaMall != "Lokasi tidak disebutkan" &&
-                            item.namaMall !in SOCIAL_MALL_NAMES
-                        ) {
+                        if (!isNews && !PromoAnnotator.isUnknownPlace(item.namaMall) && item.namaMall !in SOCIAL_MALL_NAMES) {
                             CardActionChip(
                                 label = "Maps",
                                 icon = MhIcons.LocationOn,
@@ -395,6 +412,7 @@ fun PromoCard(
                                 primaryUrl.contains("instagram.com/") -> "Instagram"
                                 primaryUrl.contains("tiktok.com/") -> "TikTok"
                                 primaryUrl.contains("threads.") -> "Threads"
+                                isNews -> "Baca di sumber"
                                 else -> "Sumber"
                             }
                             CardActionChip(

@@ -77,7 +77,10 @@ class PacedAudioTrack : ShadowAudioTrack() {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xhdpi", shadows = [PacedAudioTrack::class])
 class HomeToolsAndMusicFlowTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val offline = OfflineRule()
+
+    @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
 
     private fun promo(id: String, title: String) = PromoItem(

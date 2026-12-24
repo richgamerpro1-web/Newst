@@ -12,8 +12,10 @@ import id.newst.data.PromoPeriod
 import id.newst.data.PromoValidityStatus
 import id.newst.data.StockStatus
 import id.newst.data.local.PromoItem
+import id.newst.smartfeed.FeedCategory
 import id.newst.ui.AppTab
 import id.newst.ui.icons.MhIcons
+import id.newst.ui.tab
 
 /**
  * Identitas warna tiap kategori. Satu sumber untuk header, tiket, spotlight, dan navigasi.
@@ -50,7 +52,10 @@ object CategoryStyles {
         AppTab.SAVED -> Saved
     }
 
+    fun of(category: FeedCategory): CategoryStyle = if (category == FeedCategory.NEWS) Sosial else of(category.tab)
+
     fun of(item: PromoItem): CategoryStyle = when {
+        item.kategori == KategoriPromo.BERITA -> Sosial
         item.kategori == KategoriPromo.AI || item.cachedSection == "AI" -> Ai
         item.kategori == KategoriPromo.SOSIAL || item.cachedSection == "SOSIAL" -> Sosial
         item.effortLevel == EffortLevel.GRATIS_MURNI -> Gratis

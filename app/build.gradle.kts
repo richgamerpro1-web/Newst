@@ -161,6 +161,8 @@ dependencies {
   coreLibraryDesugaring(libs.desugar.jdk.libs)
   // implementation(libs.converter.moshi)
   implementation(libs.firebase.ai)
+  // Push opsional (gratis): hanya aktif bila google-services.json ada dan pengguna mengizinkan notifikasi.
+  implementation(libs.firebase.messaging)
   // Uncomment to use Firestore:
   // implementation(libs.firebase.firestore)
 

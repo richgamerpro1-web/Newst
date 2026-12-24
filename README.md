@@ -4,6 +4,10 @@ Aplikasi Android (Kotlin + Jetpack Compose) untuk memantau promo mall, gratis/gi
 
 ## Fitur
 
+- **Feed pintar**: berita, promo, mall, makanan, barang gratis, giveaway, voucher, dan flash sale dalam satu feed, diurutkan menurut wilayah, minat, kebaruan, dan kualitas sumber. Filternya menempel saat digulir. Semua dihitung di HP. Detail: [`docs/SMART_FEED.md`](docs/SMART_FEED.md).
+- **Wilayah**: otomatis, terakhir diketahui, atau pilih sendiri (Jakarta, Badung, dan sekitarnya). GPS hanya dibaca saat Newst terbuka.
+- **Mall**: 41 mall dengan alamat, tautan resmi, promo, acara, dan daftar tenant bila tersedia.
+- **Status promo**: sumber resmi, belum terverifikasi, kedaluwarsa, atau habis, lengkap dengan tautan asli dan waktu terakhir diperiksa.
 - **Radar multi-kategori**: Semua, Mall, Promo, Gratisan, AI, dan Tersimpan.
 - **Sumber Threads**: postingan publik, akun yang dipantau, serta feed pribadi/Following/My Profile setelah login lewat browser dalam aplikasi. Token **Threads Graph API resmi** (opsional, di Pengaturan → 4b) dipakai lebih dulu karena paling stabil; scraping web punya percobaan ulang dan batas waktu total 45 detik.
 - **Sumber lain, tanpa kunci**: berita promo, acara, dan AI dari RSS Google Berita, serta promo dan acara harian dari RSS katalogpromosi.com. Keduanya punya tanggal terbit asli dan selalu ditautkan ke sumbernya.
@@ -17,7 +21,7 @@ Aplikasi Android (Kotlin + Jetpack Compose) untuk memantau promo mall, gratis/gi
 - **Mode Swipe 3D** (menu ⋯): kartu promo bertumpuk yang miring 3D mengikuti jari; geser kanan simpan, kiri lewati, tombol kembali; filter Makanan & Minuman / Gratisan / Event; promo makanan yang disimpan memicu semburan emoji ☕🍔🍕. Hero pixel ikut bereaksi (lihat [Reaksi hero pixel](#reaksi-hero-pixel-di-mode-swipe)).
 - **Intro pembuka**: logo berputar 3D, titik-titik mengorbit, nama aplikasi jatuh per huruf, lalu lingkaran menyingkap aplikasi (±1,9 detik, ketuk untuk lewati, otomatis singkat bila animasi dimatikan).
 - **Tanggal promo**: tanggal berakhir dibaca dari teks ("s/d 31 Des", "dari tgl 20-27 Des", "hingga 25/12", "terakhir besok" dihitung dari hari postingannya). Promo yang lewat tanggal ditandai kedaluwarsa; filter "Sembunyikan Habis/Berakhir" ikut menyembunyikannya.
-- **Notifikasi**: promo baru setelah sinkronisasi latar belakang (mengikuti filter kota), serta pengingat H-1 dan hari terakhir untuk promo tersimpan. Bisa dimatikan di Pengaturan → 4c.
+- **Notifikasi**: promo baru setelah sinkronisasi latar belakang (mengikuti wilayah tersimpan, tanpa GPS), serta pengingat H-1 dan hari terakhir untuk promo tersimpan. Jenis promo, jam tenang, dan batas per hari bisa diatur di Pengaturan → 4c. Push lewat Firebase opsional.
 - **Bagikan promo**: tombol bagikan di detail promo mengirim ringkasan rapi ke WhatsApp, Telegram, dll.
 - **Kartu promo**: indikator suhu promo, status stok/validitas, media, tautan sumber, dan penyimpanan sementara.
 - **Sinkronisasi**: sync manual, live auto-sync saat aplikasi terbuka, dan sync periodik lewat WorkManager.
@@ -225,6 +229,7 @@ RUN_LIVE_SCRAPER_TESTS=true ./gradlew testDebugUnitTest --tests "id.newst.Thread
 
 ## Dokumentasi
 
+- [`docs/SMART_FEED.md`](docs/SMART_FEED.md): feed pintar, wilayah, mall, verifikasi promo, dan cara menyalakan push.
 - [`docs/REKOMENDASI_REPO.md`](docs/REKOMENDASI_REPO.md): repo GitHub open source yang cocok untuk memperbagus aplikasi.
 - Skill Claude Code `last30days` ada di `.claude/skills/last30days` (lihat `NEWST.md` di folder itu).
 - `DESIGN.md` — sistem desain dan token visual.

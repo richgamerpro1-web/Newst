@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -111,6 +112,22 @@ class HeroStageTouchTest {
     private fun planned(): ActKind? = engine.world.bodies[cap].let { it.act ?: it.next }?.kind
 
     private fun chest() = Offset(engine.world.bodies[cap].x, engine.world.bodies[cap].y - 24f * engine.world.unit)
+
+    /** Kartu mall kecil dan rapat, jadi ketukannya tidak boleh jatuh ke hero yang kebetulan lewat. */
+    @Test
+    fun aHeroInFrontOfTheMallRowDoesNotStealItsTap() {
+        aloneAt(400f)
+        val at = chest()
+        compose.onRoot().performTouchInput { click(at) }
+        step(50)
+        assertEquals("tanpa pendaftaran, hero yang kena", 0, cardClicks)
+
+        controller.spots[HeroSpot.MALL_ROW] = Rect(0f, at.y - 60f, 800f, at.y + 60f)
+        aloneAt(400f)
+        compose.onRoot().performTouchInput { click(chest()) }
+        step(50)
+        assertEquals("yang di belakang hero terbuka", 1, cardClicks)
+    }
 
     @Test
     fun tappingAHeroPlaysAnActionInsteadOfOpeningTheCardBehind() {

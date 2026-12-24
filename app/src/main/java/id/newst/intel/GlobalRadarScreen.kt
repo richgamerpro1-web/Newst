@@ -198,7 +198,7 @@ private fun NewsTab(vm: IntelViewModel) {
                         .testTag("intel_search")
                 )
                 ChipRow(DateWindow.entries, filters.window, { it.label }) { vm.setWindow(it) }
-                ChipRow(listOf<IntelCategory?>(null) + IntelCategory.entries, filters.category, { it?.label ?: "Semua topik" }) {
+                ChipRow(listOf<IntelCategory?>(null) + IntelCategory.RADAR, filters.category, { it?.label ?: "Semua topik" }) {
                     vm.setCategory(it)
                 }
                 ChipRow(listOf<Reliability?>(null) + Reliability.entries, filters.reliability, { it?.label ?: "Semua sumber" }) {
@@ -782,7 +782,7 @@ private fun AddSourceDialog(
                 )
                 Text("Topik", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    IntelCategory.entries.forEach { c ->
+                    IntelCategory.RADAR.forEach { c ->
                         FilterChip(selected = category == c, onClick = { category = c }, label = { Text(c.label) })
                     }
                 }

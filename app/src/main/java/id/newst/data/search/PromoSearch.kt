@@ -390,7 +390,7 @@ object PromoSearch {
                 "mall", "mal" -> item.cachedSection == "MALL"
                 "ai" -> item.kategori == KategoriPromo.AI
                 "event", "acara" -> item.kategori == KategoriPromo.EVENT
-                in NEWS_WORDS -> item.sourceChannel == NewsFeed.CHANNEL
+                in NEWS_WORDS -> item.sourceChannel == NewsFeed.CHANNEL || item.kategori == KategoriPromo.BERITA
                 else -> false
             }
         }

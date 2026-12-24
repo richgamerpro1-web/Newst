@@ -1,15 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+: sesi login Threads, token GitHub/Reddit, dan cookie WebView tidak ikut backup cloud
+<!-- Android 12+: sesi login Threads, token GitHub/Reddit, cookie WebView, dan riwayat aktivitas feed tidak ikut backup cloud
      maupun pindah perangkat. Promo tersimpan & pengaturan Radar Global tetap ikut. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="datastore/mallhunt_prefs.preferences_pb" />
         <exclude domain="root" path="app_webview/" />
+        <exclude domain="database" path="newst_activity.db" />
+        <exclude domain="database" path="newst_activity.db-wal" />
+        <exclude domain="database" path="newst_activity.db-shm" />
         <exclude domain="sharedpref" path="." />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="datastore/mallhunt_prefs.preferences_pb" />
         <exclude domain="root" path="app_webview/" />
+        <exclude domain="database" path="newst_activity.db" />
+        <exclude domain="database" path="newst_activity.db-wal" />
+        <exclude domain="database" path="newst_activity.db-shm" />
         <exclude domain="sharedpref" path="." />
     </device-transfer>
 </data-extraction-rules>

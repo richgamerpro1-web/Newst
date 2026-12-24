@@ -14,7 +14,6 @@ import id.newst.data.local.ThreadsAccountProfile
 import id.newst.data.local.UserPrefs
 import id.newst.data.local.UserPrefsRepository
 import id.newst.data.local.toDomain
-import id.newst.data.local.toEntity
 import id.newst.data.scraper.PromoCatalog
 import id.newst.data.scraper.RawThreadPost
 import id.newst.data.scraper.SocialPostClock
@@ -23,6 +22,8 @@ import id.newst.data.scraper.ThreadsScraperService
 import id.newst.data.scraper.ThreadsSessionGuard
 import id.newst.data.search.PromoSearch
 import id.newst.data.search.SearchQuery
+import id.newst.discovery.AnnotatedPromo
+import id.newst.smartfeed.SmartFeedRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -55,7 +56,8 @@ class PromoRepository(
     private val prefs: UserPrefsRepository,
     private val localTransformers: LocalTransformersEngine,
     private val freeAiRouter: FreeAiRouter,
-    private val scraper: ThreadsScraperService
+    private val scraper: ThreadsScraperService,
+    private val smartFeed: SmartFeedRepository
 ) {
     val userPrefsFlow: Flow<UserPrefs> = prefs.prefsFlow
     val modelStatusFlow: StateFlow<LocalModelStatus> = localTransformers.modelStatus
@@ -139,7 +141,11 @@ class PromoRepository(
         val knownIds = withContext(Dispatchers.IO) {
             items.map { it.id }.chunked(400).flatMap { dao.getExistingIds(it) }.toHashSet()
         }
-        upsertWithMerge(items, undatedIds = refined.filter { it.post.takenAtMillis <= 0L }.mapTo(HashSet()) { it.item.id })
+        upsertWithMerge(
+            incoming = items,
+            sourceTexts = refined.associate { it.item.id to it.post.text },
+            undatedIds = refined.filter { it.post.takenAtMillis <= 0L }.mapTo(HashSet()) { it.item.id }
+        )
 
         if (useCloudAi) enrichWithCloudAi(refined, snap.toFreeAiConfig(), depth, isSearch = query != null, onProgress = onProgress)
         purgeExpiredRecords()
@@ -214,7 +220,7 @@ class PromoRepository(
             onProgress("AI sedang membaca ${batch.size} postingan terbaru...")
             val outcomes = freeAiRouter.extractBatch(batch.map { ClassifiedPost(it.post, it.local) }, config)
             if (outcomes.isEmpty()) return
-            upsertWithMerge(outcomes.map { it.item })
+            upsertWithMerge(outcomes.map { it.item }, batch.associate { it.item.id to it.post.text })
         }
     }
 
@@ -276,18 +282,28 @@ class PromoRepository(
             expiresAtMillis = if (autoSave) now + MallHuntConstants.SAVED_TTL_MILLIS else null
         )
 
-        upsertWithMerge(listOf(finalItem))
-        return Result.success(finalItem)
+        val stored = upsertWithMerge(listOf(finalItem), mapOf(finalItem.id to targetPost.text))
+        return Result.success(stored.firstOrNull() ?: finalItem)
     }
 
-    /** [undatedIds]: item yang waktu unggahnya tidak diketahui (bridge), jadi waktu pertama terlihat yang dipakai. */
-    private suspend fun upsertWithMerge(incoming: List<PromoItem>, undatedIds: Set<String> = emptySet()) {
+    /**
+     * [sourceTexts]: teks postingan aslinya per id, dipakai memeriksa promo dan wilayahnya.
+     * [undatedIds]: item yang waktu unggahnya tidak diketahui (bridge), jadi waktu pertama terlihat yang dipakai.
+     */
+    private suspend fun upsertWithMerge(
+        incoming: List<PromoItem>,
+        sourceTexts: Map<String, String> = emptyMap(),
+        undatedIds: Set<String> = emptySet()
+    ): List<PromoItem> {
+        val textsByFinalId = HashMap<String, String>()
         val merged = incoming.map { item ->
             val existing = dao.getById(item.id)?.toDomain()
                 ?: item.dedupSignature.takeIf { it.isNotBlank() }?.let { dao.getByDedupSignature(it)?.toDomain() }
-            (if (existing == null) item else merge(existing, item, isUndated = item.id in undatedIds)).toEntity()
+            val final = if (existing == null) item else merge(existing, item, isUndated = item.id in undatedIds)
+            sourceTexts[item.id]?.let { textsByFinalId[final.id] = it }
+            final
         }.distinctBy { it.id }
-        dao.upsertAll(merged)
+        return smartFeed.store.save(merged, textsByFinalId)
     }
 
     private fun merge(existing: PromoItem, item: PromoItem, isUndated: Boolean): PromoItem {
@@ -336,7 +352,12 @@ class PromoRepository(
             eventTimestampMillis = postedAt(existing, item, isUndated, sources),
             isSaved = existing.isSaved || item.isSaved,
             savedAtMillis = existing.savedAtMillis ?: item.savedAtMillis,
-            expiresAtMillis = existing.expiresAtMillis ?: item.expiresAtMillis
+            expiresAtMillis = existing.expiresAtMillis ?: item.expiresAtMillis,
+            regionIds = item.regionIds.ifEmpty { existing.regionIds },
+            mallId = item.mallId ?: existing.mallId,
+            sourceId = item.sourceId ?: existing.sourceId,
+            verification = existing.verification,
+            lastCheckedAtMillis = existing.lastCheckedAtMillis
         )
     }
 
@@ -351,6 +372,31 @@ class PromoRepository(
         return known.maxOrNull() ?: minOf(existing.eventTimestampMillis, item.eventTimestampMillis)
     }
 
+    /** Baca ulang postingan aslinya lalu verifikasi lagi. Dipakai tombol "Cek ulang" di detail promo. */
+    suspend fun recheck(item: PromoItem): Result<AnnotatedPromo> {
+        if (item.sourceId != null) {
+            if (!smartFeed.refreshSource(item.sourceId)) {
+                return Result.failure(IllegalStateException("Situs resminya belum bisa dihubungi. Status terakhir tidak diubah."))
+            }
+            val current = dao.getById(item.id)?.toDomain() ?: item
+            return Result.success(smartFeed.store.recheck(current, null))
+        }
+        val postUrl = item.sourceLinks.map { it.url }.firstOrNull { ThreadsSessionGuard.isThreadsUrl(it) }
+            ?: return Result.failure(IllegalStateException("Promo ini tidak punya postingan asli yang bisa diperiksa ulang."))
+        val post = withContext(Dispatchers.IO) { scraper.fetchSinglePublicPostUrl(postUrl) }
+            .getOrElse { return Result.failure(it) }.firstOrNull()
+            ?: return Result.failure(IllegalStateException("Postingan aslinya tidak bisa dibuka lagi."))
+        val current = dao.getById(item.id)?.toDomain() ?: item
+        val soldOut = MallHuntConstants.looksSoldOutOrEnded(post.text)
+        val refreshed = current.copy(
+            statusStok = if (soldOut) StockStatus.HABIS else current.statusStok,
+            likeCount = maxOf(current.likeCount, post.likeCount),
+            replyCount = maxOf(current.replyCount, post.replyCount),
+            updatedAtMillis = System.currentTimeMillis()
+        )
+        return Result.success(smartFeed.store.recheck(refreshed, post.text))
+    }
+
     suspend fun updateStockStatus(id: String, status: StockStatus) {
         dao.updateStockStatus(id, status.code, System.currentTimeMillis())
     }
@@ -358,6 +404,7 @@ class PromoRepository(
     suspend fun toggleSave(item: PromoItem): Boolean {
         val now = System.currentTimeMillis()
         val nextSaved = !item.isSaved
+        smartFeed.ensureStored(item)
         dao.updateSavedState(
             id = item.id,
             isSaved = nextSaved,

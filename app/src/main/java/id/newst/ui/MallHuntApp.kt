@@ -6,13 +6,9 @@ import id.newst.music.MusicPlayer
 import id.newst.ui.motion.tabSlideIn
 import id.newst.ui.motion.AuroraBackdrop
 import kotlin.math.roundToInt
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import id.newst.ui.icons.MhIcons
 
 import id.newst.intel.GlobalRadarScreen
@@ -72,8 +68,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -83,9 +81,11 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import id.newst.ui.motion.LocalAmbientPaused
@@ -101,6 +101,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -114,6 +116,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.newst.data.EffortLevel
+import id.newst.data.KategoriPromo
 import id.newst.data.MallHuntConstants
 import id.newst.data.PromoPeriod
 import id.newst.data.SortMode
@@ -122,9 +125,14 @@ import id.newst.data.ai.AiProviderId
 import id.newst.data.ai.LocalModelStatus
 import id.newst.data.local.PromoItem
 import id.newst.R
+import id.newst.location.LocationDetection
 import id.newst.pixelworlds.PixelWorldsHost
+import id.newst.smartfeed.FeedAction
+import id.newst.discovery.MallBrowser
+import id.newst.smartfeed.FeedCategory
 import id.newst.ui.components.AddManualSheet
 import id.newst.ui.components.AiChatbotSheet
+import id.newst.ui.components.CardFeedback
 import id.newst.ui.components.CloudDegradedBanner
 import id.newst.ui.swipe.PromoSwipeDeckScreen
 import id.newst.ui.components.AiSettingsSheet
@@ -133,6 +141,9 @@ import id.newst.ui.components.HeroStageController
 import id.newst.ui.components.HeroStageEvent
 import id.newst.ui.components.HeroStageMath
 import id.newst.ui.components.PromoCard
+import id.newst.ui.components.PromoTrustSection
+import id.newst.ui.components.SmartFeedActions
+import id.newst.ui.components.SmartFeedSheet
 import id.newst.ui.components.SourceCodeExportDialog
 import id.newst.ui.components.ThreadsInAppBrowserDialog
 import id.newst.ui.components.desktop.DesktopHeroStage
@@ -147,6 +158,10 @@ import id.newst.ui.glasmio.GlasmioSearchBar
 import id.newst.ui.glasmio.GlasmioSegmentedControl
 import id.newst.ui.glasmio.GlasmioTheme
 import id.newst.ui.glasmio.glasmioGlassSurface
+import id.newst.ui.location.LocationActions
+import id.newst.ui.location.LocationSheet
+import id.newst.ui.mall.MallSheet
+import id.newst.ui.mall.MallShelf
 import id.newst.ui.theme.LocalMallHuntColors
 import id.newst.ui.discover.CategoryStyles
 import id.newst.ui.discover.PixelFx
@@ -156,6 +171,7 @@ import id.newst.ui.tools.ToolIcons
 import id.newst.ui.tools.ToolsScreen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import kotlinx.coroutines.launch
 
 /** Tinggi jalur hero berjalan di atas bar bawah; setinggi tombol + di sebelahnya. */
 private val HERO_LANE = 58.dp
@@ -165,6 +181,21 @@ private val HERO_SKY = 150.dp
 
 /** Lebar kolom tombol + dan chatbot di kanan bawah. */
 private val FAB_COLUMN = 70.dp
+
+/** Baris filter kategori: bagian header yang tetap menempel di atas saat feed digulir. */
+private val STRIP_HEIGHT = 44.dp
+private val STRIP_BOTTOM = 2.dp
+
+/** Kata kunci pencarian luar untuk filter yang tidak punya tab sendiri di bar bawah. */
+private val FeedCategory.searchTerm: String?
+    get() = when (this) {
+        FeedCategory.NEWS -> "berita hari ini"
+        FeedCategory.SHOPPING -> "promo belanja"
+        FeedCategory.GIVEAWAYS -> "giveaway"
+        FeedCategory.VOUCHERS -> "voucher diskon"
+        FeedCategory.FLASH_SALES -> "flash sale"
+        else -> null
+    }
 
 /** Letak ikon tab di bar bawah: 0 = paling kiri, 1 = paling kanan. */
 private val AppTab.barPosition: Float get() = (ordinal + 0.5f) / AppTab.entries.size
@@ -210,6 +241,23 @@ fun MallHuntApp(viewModel: RadarViewModel) {
         }
     }
 
+    val hiddenNotice by viewModel.smart.hiddenNotice.collectAsStateWithLifecycle()
+    LaunchedEffect(hiddenNotice) {
+        hiddenNotice?.let { notice ->
+            val result = snackbarHostState.showSnackbar(notice.message, actionLabel = "Urungkan", duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) viewModel.smart.undoHide(notice)
+            viewModel.smart.clearHiddenNotice()
+        }
+    }
+
+    var showLocation by rememberSaveable { mutableStateOf(false) }
+    var showSmartFeed by rememberSaveable { mutableStateOf(false) }
+    var showMalls by rememberSaveable { mutableStateOf(false) }
+    var openMallId by rememberSaveable { mutableStateOf<String?>(null) }
+    /** Artikel dibuka dari halaman mall: halaman itu muncul lagi saat artikelnya ditutup. */
+    var returnToMalls by remember { mutableStateOf(false) }
+    val detection by viewModel.smart.detection.collectAsStateWithLifecycle()
+    val feedTail by viewModel.feedTail.collectAsStateWithLifecycle()
     var showPixelWorlds by rememberSaveable { mutableStateOf(false) }
     var showMusic by rememberSaveable { mutableStateOf(false) }
     var showSwipeDeck by rememberSaveable { mutableStateOf(false) }
@@ -228,8 +276,31 @@ fun MallHuntApp(viewModel: RadarViewModel) {
         return
     }
 
-    if (state.activeTab != AppTab.ALL &&
+    // Header, posisi gulir, dan arah geser tiap daftar.
+    val header = remember { CollapsingHeader() }
+    val scrollStates = rememberSaveable(saver = FeedScrollStates.Saver) { FeedScrollStates() }
+    val navigation = remember { FeedNavigation() }
+    val scope = rememberCoroutineScope()
+    val openTab: (AppTab) -> Unit = { tab ->
+        navigation.isFromStrip = false
+        viewModel.selectTab(tab)
+    }
+    val openCategory: (FeedCategory) -> Unit = { category ->
+        if (category == state.category) {
+            // Menekan filter yang sedang aktif = kembali ke atas.
+            header.expand()
+            scope.launch { scrollStates.of(state.feedKey).animateScrollToItem(0) }
+        } else {
+            navigation.isFromStrip = true
+            viewModel.selectCategory(category)
+        }
+    }
+
+    if ((state.activeTab != AppTab.ALL || state.category != FeedCategory.FOR_YOU) &&
         selectedPromo == null &&
+        !showLocation &&
+        !showSmartFeed &&
+        !showMalls &&
         !showAddSheet &&
         !showSettingsSheet &&
         !showCodeExportDialog &&
@@ -237,7 +308,26 @@ fun MallHuntApp(viewModel: RadarViewModel) {
         threadsBrowserRequest == null
     ) {
         BackHandler {
-            viewModel.selectTab(AppTab.ALL)
+            openTab(AppTab.ALL)
+        }
+    }
+
+    val catalog by viewModel.smart.catalog.collectAsStateWithLifecycle()
+    // Jumlah info dihitung dari yang memang tampil di filter Mall, bukan dari seluruh database.
+    val mallShelf = remember(catalog, state.region, state.prefs.smartFeed, state.filteredFeed, state.category) {
+        catalog?.takeIf { state.category == FeedCategory.MALL }?.let {
+            val counts = state.filteredFeed.mapNotNull { item -> item.mallId }.groupingBy { id -> id }.eachCount()
+            MallShelf(
+                malls = MallBrowser.inReach(it, state.region.regionId, state.region.district, state.prefs.smartFeed, counts),
+                onOpen = { id ->
+                    openMallId = id
+                    showMalls = true
+                },
+                onOpenAll = {
+                    openMallId = null
+                    showMalls = true
+                }
+            )
         }
     }
 
@@ -329,29 +419,51 @@ fun MallHuntApp(viewModel: RadarViewModel) {
         )
     }
 
+    val stripSearchTerm = state.category.searchTerm.takeIf { state.activeTab.category != null }
+
     // Urutan & filter disembunyikan di balik satu tombol supaya feed mendapat ruang.
     var filtersOpen by rememberSaveable { mutableStateOf(false) }
 
     // Konfeti pixel tiap kali promo benar-benar bertambah di Tersimpan.
     var confettiKey by remember { mutableIntStateOf(0) }
-    var headerHeightPx by remember { mutableIntStateOf(0) }
-    val headerHeightDp: Dp = with(density) { headerHeightPx.toDp() }
-    // Header kaca menyingkir saat feed digulir ke bawah dan kembali saat digulir ke atas
-    // (seperti aplikasi Threads), jadi ruang baca jauh lebih lega.
-    var headerOffsetPx by remember { mutableFloatStateOf(0f) }
-    val collapseHeader = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val limit = headerHeightPx.toFloat()
-                if (limit > 0f) headerOffsetPx = (headerOffsetPx + available.y).coerceIn(-limit, 0f)
-                return Offset.Zero
-            }
+    val headerHeightDp: Dp = with(density) { header.heightPx.toDp() }
+    // Filter kategori tidak dipakai di tab AI dan Tersimpan; di sana header boleh hilang seluruhnya.
+    val hasStrip = state.activeTab.category != null
+    val pinnedHeight = if (hasStrip) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + STRIP_HEIGHT + STRIP_BOTTOM else 0.dp
+    val pinnedPx = with(density) { pinnedHeight.roundToPx() }
+    // Dijalankan sebelum daftar baru diukur, jadi tidak ada kedipan di posisi yang salah.
+    DisposableEffect(state.feedKey, state.sessionId) {
+        val list = scrollStates.of(state.feedKey)
+        val restarted = scrollStates.isRestarted(state.feedKey, state.sessionId) && state.activeTab != AppTab.SAVED
+        if (restarted) list.requestScrollToItem(0)
+        if (navigation.isFromStrip) header.align(list) else header.expand()
+        navigation.isFromStrip = false
+        onDispose { }
+    }
+    LaunchedEffect(state.feedKey, state.sessionId, state.visibleFeed.size) {
+        if (state.visibleFeed.isEmpty()) {
+            header.expand()
+        } else {
+            withFrameNanos { }
+            header.closeGap(scrollStates.of(state.feedKey))
         }
     }
-    LaunchedEffect(state.activeTab, state.aiMode) { headerOffsetPx = 0f }
-    val tabListStates = rememberSaveable(saver = TabListStatesSaver) { mutableMapOf() }
-    fun listStateOf(tab: AppTab) =
-        tabListStates.getOrPut(if (tab == AppTab.AI) "${tab.name}_${state.aiMode.name}" else tab.name) { LazyListState() }
+    val feedActions = remember(viewModel) {
+        FeedListActions(
+            onLoadMore = viewModel::loadMoreFeed,
+            onRetry = viewModel::retryFeedTail,
+            onTouched = { viewModel.screenState.value.let { viewModel.smart.touch(it.feedKey, it.sessionId) } },
+            onSeen = { ids -> viewModel.smart.markSeen(viewModel.screenState.value.sessionId, ids) },
+            onOpenLocation = { showLocation = true },
+            onSourceOpened = { viewModel.smart.record(it, FeedAction.SOURCE_CLICK) },
+            feedback = CardFeedback(
+                onHide = viewModel.smart::hide,
+                onLessLikeThis = viewModel.smart::lessLikeThis,
+                onReport = viewModel.smart::report,
+                onOpenPreferences = { showSmartFeed = true }
+            )
+        )
+    }
     // Tab Tersimpan muncul dengan pudar; feed yang memudar tetap memakai isi terakhirnya, bukan daftar kosong.
     val lastFeed = remember { arrayOf(state) }
     if (state.activeTab != AppTab.SAVED) lastFeed[0] = state
@@ -405,7 +517,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
             .drawWithContent { if (!covered) drawContent() }
             .then(if (covered) Modifier.clearAndSetSemantics { } else Modifier)
             .background(MaterialTheme.colorScheme.background)
-            .nestedScroll(collapseHeader)
+            .nestedScroll(header.scrollConnection)
             .nestedScroll(heroStage.scrollConnection)
             .heroStageTouch(heroStage)
     ) {
@@ -429,7 +541,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                     contentAlignment = Alignment.TopCenter
                 ) {
                     // Aksen aurora di belakang header kaca (dibiaskan oleh kaca, bukan warna utama baru).
-                    val tabStyle = CategoryStyles.of(state.activeTab)
+                    val tabStyle = if (hasStrip) CategoryStyles.of(state.category) else CategoryStyles.of(state.activeTab)
                     val glow by animateColorAsState(tabStyle.glow, tween(700), label = "tabGlow")
                     AuroraBackdrop(
                         tint = glow,
@@ -443,7 +555,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                             .fillMaxHeight()
                             .widthIn(max = 640.dp)
                             .fillMaxWidth()
-                            .tabSlideIn(state.activeTab.ordinal)
+                            .tabSlideIn(navigation.positionOf(state.activeTab, state.category))
                     ) {
                         Crossfade(
                             targetState = state.activeTab == AppTab.SAVED,
@@ -480,11 +592,11 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                 RadarFeedList(
                                     activeTab = feed.activeTab,
                                     aiMode = feed.aiMode,
-                                    listState = listStateOf(feed.activeTab),
+                                    listState = scrollStates.of(feed.feedKey),
                                     scrollTo = scrollTargets,
                                     onScrolled = { scrollTargets = emptyList() },
                                     sortMode = feed.sortMode,
-                                    items = feed.filteredFeed,
+                                    items = feed.visibleFeed,
                                     nowMillis = state.nowMillis,
                                     isSyncing = isManualRefreshing,
                                     topContentPadding = headerHeightDp,
@@ -499,8 +611,20 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                     onUpdateStock = viewModel::updateStockStatus,
                                     onOpenSource = openExternalUrl,
                                     cardRegistry = heroStage.cards,
-                                    quickActions = if (feed.searchQuery.isBlank() && feed.activeTab == AppTab.ALL) quickActions else emptyList(),
-                                    showSpotlight = feed.searchQuery.isBlank() && feed.activeTab != AppTab.AI,
+                                    quickActions = if (feed.searchQuery.isBlank() && feed.feedKey == FeedCategory.FOR_YOU.name) quickActions else emptyList(),
+                                    showSpotlight = feed.searchQuery.isBlank() && feed.activeTab != AppTab.AI && feed.category != FeedCategory.NEWS,
+                                    category = feed.category.takeIf { feed.activeTab.category != null },
+                                    totalCount = feed.filteredFeed.size,
+                                    spotlightFrom = feed.filteredFeed,
+                                    region = feed.region,
+                                    reasons = feed.reasons,
+                                    tail = feedTail.takeIf { it.key == feed.feedKey } ?: FeedTail(feed.feedKey),
+                                    sessionId = feed.sessionId,
+                                    isReady = feed.isFeedReady,
+                                    actions = feedActions,
+                                    malls = mallShelf.takeIf { feed.feedKey == FeedCategory.MALL.name && feed.searchQuery.isBlank() },
+                                    // Hero yang terbang lewat tidak boleh merebut ketukan ke kartu mall.
+                                    mallRowModifier = Modifier.heroSpot(heroStage, HeroSpot.MALL_ROW),
                                     searchQuery = feed.searchQuery,
                                     isSearchingOnline = feed.isSearchingOnline,
                                     searchNote = feed.searchNote,
@@ -513,7 +637,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                         } else {
                             SavedSummaryList(
                                 items = state.filteredSaved,
-                                listState = listStateOf(AppTab.SAVED),
+                                listState = scrollStates.of("SAVED"),
                                 scrollTo = scrollTargets,
                                 onScrolled = { scrollTargets = emptyList() },
                                 nowMillis = state.nowMillis,
@@ -558,7 +682,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                     val selected = state.activeTab == dest.tab
                                     NavigationRailItem(
                                         selected = selected,
-                                        onClick = { viewModel.selectTab(dest.tab) },
+                                        onClick = { openTab(dest.tab) },
                                         icon = {
                                             BadgedBox(
                                                 badge = {
@@ -592,12 +716,17 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                         contentAlignment = Alignment.TopCenter
                     ) {
                         val headerShape = RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp)
+                        FreshContentPill(
+                            count = state.freshCount,
+                            onClick = { viewModel.smart.restart(state.feedKey) },
+                            modifier = Modifier.offset { IntOffset(0, (header.heightPx + header.offsetPx + 8.dp.toPx()).roundToInt()) }
+                        )
                         Column(
                             modifier = Modifier
                                 .widthIn(max = 640.dp)
                                 .fillMaxWidth()
-                                .offset { IntOffset(0, headerOffsetPx.roundToInt()) }
-                                .onSizeChanged { headerHeightPx = it.height }
+                                .offset { IntOffset(0, header.offsetPx.roundToInt()) }
+                                .onSizeChanged { header.onMeasured(it.height, pinnedPx) }
                                 .heroSpot(heroStage, HeroSpot.HEADER)
                                 .glasmioGlassSurface(
                                     shape = headerShape,
@@ -607,13 +736,25 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                     elevationShadow = true
                                 )
                                 .windowInsetsPadding(WindowInsets.statusBars)
-                                .padding(bottom = 6.dp)
+                                .padding(bottom = if (hasStrip) STRIP_BOTTOM else 6.dp)
                         ) {
+                            // Memudar selagi menyingkir, supaya tidak tersisa di belakang jam saat tinggal filternya.
+                            Column(
+                                modifier = if (hasStrip) {
+                                    Modifier.graphicsLayer {
+                                        alpha = 1f - header.collapsedFraction
+                                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                                    }
+                                } else {
+                                    Modifier
+                                }
+                            ) {
                             GlassPanelContent {
                                 ThreadsHeaderBar(
                                     state = state,
                                     isSyncing = syncState is OperationUiState.Loading,
-                                    onCitySelected = viewModel::selectCity,
+                                    isLocating = detection is LocationDetection.Detecting,
+                                    onOpenLocation = { showLocation = true },
                                     onAiProviderSelected = viewModel::selectAiProvider,
                                     onOpenThreadsLogin = viewModel::openThreadsLogin,
                                     onAddSecondAccount = viewModel::openThreadsAddSecondAccount,
@@ -718,7 +859,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                     onOpenCodeExport = viewModel::openCodeExportDialog,
                                     onOpenThreadsExternal = {
                                         val q = state.searchQuery.ifBlank {
-                                            when (state.activeTab) {
+                                            stripSearchTerm ?: when (state.activeTab) {
                                                 AppTab.ALL, AppTab.PROMO, AppTab.SAVED -> "promo hari ini"
                                                 AppTab.MALL -> "grand opening"
                                                 AppTab.MAKAN -> "kuliner"
@@ -730,7 +871,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                     },
                                     onOpenThreadsInApp = {
                                         val q = state.searchQuery.ifBlank {
-                                            when (state.activeTab) {
+                                            stripSearchTerm ?: when (state.activeTab) {
                                                 AppTab.ALL, AppTab.PROMO, AppTab.SAVED -> "promo hari ini"
                                                 AppTab.MALL -> "grand opening"
                                                 AppTab.MAKAN -> "kuliner"
@@ -745,7 +886,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                     },
                                     onOpenGoogleSearch = {
                                         val base = state.searchQuery.trim().ifBlank {
-                                            when (state.activeTab) {
+                                            stripSearchTerm ?: when (state.activeTab) {
                                                 AppTab.ALL -> "media sosial viral indonesia terbaru"
                                                 AppTab.MALL -> "event mall grand opening bazaar"
                                                 AppTab.PROMO -> "promo diskon voucher cashback mall"
@@ -757,7 +898,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                         }
                                         val googleQ = if (state.activeTab == AppTab.AI) {
                                             "$base ai terbaru hari ini"
-                                        } else if (state.activeTab == AppTab.ALL) {
+                                        } else if (state.activeTab == AppTab.ALL && stripSearchTerm == null) {
                                             "$base threads instagram x"
                                         } else {
                                             "$base (gratis OR freebie OR diskon OR voucher OR mall) indonesia"
@@ -767,6 +908,15 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                     onOpenPixelWorlds = { showPixelWorlds = true }
                                 )
                                 }
+                            }
+                            }
+
+                            if (hasStrip) {
+                                FeedCategoryStrip(
+                                    selected = state.category,
+                                    onSelect = openCategory,
+                                    modifier = Modifier.height(STRIP_HEIGHT).clip(headerShape)
+                                )
                             }
                         }
                     }
@@ -841,7 +991,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                         GlasmioFloatingBottomBar(
                             items = destinations,
                             selectedTab = state.activeTab,
-                            onSelectTab = viewModel::selectTab,
+                            onSelectTab = openTab,
                             modifier = Modifier.align(Alignment.BottomCenter),
                             selectedBrush = CategoryStyles.of(state.activeTab).brush,
                             pillModifier = Modifier.heroSpot(heroStage, HeroSpot.BAR)
@@ -920,7 +1070,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                 },
                 onFindFood = { food ->
                     showTools = false
-                    viewModel.selectTab(AppTab.MAKAN)
+                    openTab(AppTab.MAKAN)
                     viewModel.updateSearchQuery(food)
                 },
                 modifier = if (readerCovers) Modifier.clearAndSetSemantics { } else Modifier
@@ -928,6 +1078,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
         }
     }
 
+    val recheck by viewModel.recheck.collectAsStateWithLifecycle()
     selectedPromo?.let { promo ->
         key(promo.id) {
             ArticleReader(
@@ -937,19 +1088,31 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                 onClosing = { targets ->
                     readerClosing = true
                     if (targets.isNotEmpty() && calendarNeighbors == null) {
-                        headerOffsetPx = 0f
+                        header.expand()
+                        viewModel.revealUpTo(targets.first())
                         scrollTargets = targets
                     }
                 },
                 onClosed = {
                     viewModel.closeDetail()
                     calendarNeighbors = null
+                    if (returnToMalls) {
+                        returnToMalls = false
+                        showMalls = true
+                    }
                 },
                 onToggleSave = viewModel::toggleSave,
                 onDeleteSaved = viewModel::deleteSaved,
                 onUpdateStock = viewModel::updateStockStatus,
                 onOpenSource = openExternalUrl,
-                onOpenInAppThreads = { item, url -> viewModel.openThreadsInApp(url = url, title = item.namaEvent) }
+                onOpenInAppThreads = { item, url -> viewModel.openThreadsInApp(url = url, title = item.namaEvent) },
+                onInteract = viewModel.smart::record,
+                rechecked = recheck.updated,
+                trustSection = { item ->
+                    val history by remember(item.id) { viewModel.smart.repository.observeVerifications(item.id) }
+                        .collectAsStateWithLifecycle(emptyList())
+                    PromoTrustSection(item, history, recheck, onRecheck = { viewModel.recheckPromo(item) })
+                }
             )
         }
     }
@@ -979,8 +1142,77 @@ fun MallHuntApp(viewModel: RadarViewModel) {
             onConfirmFirebaseNoBilling = viewModel::setFirebaseNoBillingConfirmed,
             onReenableProvider = viewModel::reenableAiProvider,
             onCheckFreeAiNow = viewModel::checkFreeAiCatalogNow,
+            onOpenSmartFeed = { showSmartFeed = true },
             onGatewayChange = viewModel::setGatewayAccepted
         )
+    }
+
+    if (showSmartFeed) {
+        val profile by viewModel.smart.profile.collectAsStateWithLifecycle()
+        val smart = viewModel.smart
+        SmartFeedSheet(
+            prefs = liveState.prefs.smartFeed,
+            notifications = liveState.prefs.notifications,
+            notificationsOn = liveState.prefs.notifyNewPromos,
+            region = liveState.region,
+            profile = profile,
+            actions = remember(smart) {
+                SmartFeedActions(
+                    onUpdatePrefs = smart::updatePrefs,
+                    onUpdateNotifications = smart::updateNotifications,
+                    onResetLearning = smart::resetLearning,
+                    onUnhideAll = smart::unhideAll,
+                    onOpenLocation = { showLocation = true }
+                )
+            },
+            onDismiss = { showSmartFeed = false }
+        )
+    }
+
+    if (showMalls) {
+        val offers by viewModel.mallOffers.collectAsStateWithLifecycle()
+        catalog?.let {
+            MallSheet(
+                catalog = it,
+                offers = offers,
+                mallId = openMallId,
+                homeRegionId = state.region.regionId,
+                nowMillis = state.nowMillis,
+                onSelect = { id -> openMallId = id },
+                onOpenOffer = { item, others ->
+                    calendarNeighbors = others
+                    showMalls = false
+                    returnToMalls = true
+                    viewModel.openDetail(item)
+                },
+                onOpenLink = openExternalUrl,
+                onDismiss = { showMalls = false }
+            )
+        }
+    }
+
+    if (showLocation) {
+        val smart = viewModel.smart
+        catalog?.let {
+            LocationSheet(
+                regions = it.regions,
+                saved = liveState.prefs.location,
+                active = liveState.region,
+                prefs = liveState.prefs.smartFeed,
+                detection = detection,
+                hasPermission = smart::hasLocationPermission,
+                actions = remember(smart) {
+                    LocationActions(
+                        onUseAutomatic = smart::useAutomaticLocation,
+                        onUseLastKnown = smart::useLastKnownLocation,
+                        onSelectRegion = smart::selectRegion,
+                        onClear = smart::clearRegion,
+                        onUpdatePrefs = smart::updatePrefs
+                    )
+                },
+                onDismiss = { showLocation = false }
+            )
+        }
     }
 
     if (showMusic) {
@@ -990,11 +1222,11 @@ fun MallHuntApp(viewModel: RadarViewModel) {
     if (showSwipeDeck) {
         val today = MallHuntConstants.currentWibDateIso(state.nowMillis)
         PromoSwipeDeckScreen(
+            // Kartu geser hanya untuk promo dan konten; berita dibaca di feed.
             // Yang sudah lewat tidak ditawarkan; di tab Tersimpan tetap ada, karena pengguna sendiri yang menyimpannya.
-            items = if (state.activeTab == AppTab.SAVED) {
-                state.filteredSaved
-            } else {
-                remember(state.filteredFeed, today) { state.filteredFeed.filterNot { PromoPeriod.hasEnded(it, today) } }
+            items = remember(state.activeTab, state.filteredSaved, state.filteredFeed, today) {
+                val source = if (state.activeTab == AppTab.SAVED) state.filteredSaved else state.filteredFeed.filterNot { PromoPeriod.hasEnded(it, today) }
+                source.filter { it.kategori != KategoriPromo.BERITA }
             },
             onClose = { showSwipeDeck = false },
             // Geser kanan hanya MENYIMPAN (tidak membatalkan simpanan yang sudah ada).

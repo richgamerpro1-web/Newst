@@ -102,7 +102,7 @@ object Places {
         "tmii" to "Jakarta Timur", "taman mini" to "Jakarta Timur", "ancol" to "Jakarta Utara", "dufan" to "Jakarta Utara",
         "pantai indah kapuk" to "Jakarta Utara", "pik 2" to "Jakarta Utara", "gbk" to "Jakarta Pusat", "gelora bung karno" to "Jakarta Pusat",
         "kemayoran" to "Jakarta Pusat", "jiexpo" to "Jakarta Pusat", "menteng" to "Jakarta Pusat", "cikini" to "Jakarta Pusat",
-        "sarinah" to "Jakarta Pusat", "monas" to "Jakarta Pusat", "scbd" to "Jakarta Selatan", "ragunan" to "Jakarta Selatan", "kota tua" to "Jakarta Barat",
+        "sarinah" to "Jakarta Pusat", "medan merdeka" to "Jakarta Pusat", "monas" to "Jakarta Pusat", "scbd" to "Jakarta Selatan", "ragunan" to "Jakarta Selatan", "kota tua" to "Jakarta Barat",
         "jakarta" to "Jakarta", "jkt" to "Jakarta",
         "bsd" to "Tangerang & BSD", "serpong" to "Tangerang & BSD", "bintaro" to "Tangerang & BSD", "tangsel" to "Tangerang & BSD",
         "alam sutera" to "Tangerang & BSD", "karawaci" to "Tangerang & BSD", "tangerang" to "Tangerang & BSD",
@@ -148,11 +148,14 @@ object Places {
         "(?<!(?:nasi|nasib|masakan|makan|sate|rendang|bumbu|kari|soto|pecel|lele|dodol|tahu|bubur|rujak|ayam|bebek|malam|roh|" +
             "main|debut|album|penyanyi|artis|mode|rank|player|traveling|travelling|vs|lawan) )"
 
+    /** "Di Medan Merdeka Barat" ada di Jakarta. */
+    private const val NOT_A_PLACE_BEFORE = "(?![a-z]|\\s+(?:merdeka|perang|magnet))"
+
     private class City(val name: String, val pattern: Regex)
 
     private val CITY_PATTERNS = CITIES.map { (alias, name) ->
         val pattern = if (alias in AMBIGUOUS) {
-            "(?<![a-z])$PLACE_CUE\\s+$alias(?![a-z])|(?:^|[\\n,/(📍&-])\\s*$alias(?![a-z ])|(?<![a-z])$NOT_A_PLACE_AFTER$alias\\s*(?:,|/|📍|$)"
+            "(?<![a-z])$PLACE_CUE\\s+$alias$NOT_A_PLACE_BEFORE|(?:^|[\\n,/(📍&-])\\s*$alias(?![a-z ])|(?<![a-z])$NOT_A_PLACE_AFTER$alias\\s*(?:,|/|📍|$)"
         } else {
             "(?<![a-z])$alias(?![a-z])"
         }

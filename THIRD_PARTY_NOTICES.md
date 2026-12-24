@@ -86,6 +86,18 @@ Alat untuk agen pemrograman, tidak ikut masuk APK. Semuanya MIT, teks lisensi ad
 - Suara alam (hujan, ombak, api unggun, dan lainnya), equalizer, dan visualizer adalah kode sendiri di `music/audio/`; tidak ada
   rekaman suara di dalam APK.
 
+## 14. Data wilayah, mall, dan berita (feed pintar)
+
+- **Batas wilayah** (`assets/smartfeed/boundaries.json`): Badan Pusat Statistik (BPS) melalui OCHA, *Indonesia - Subnational
+  Administrative Boundaries* (https://data.humdata.org/dataset/cod-ab-idn), lisensi Creative Commons Attribution 3.0 IGO
+  (CC BY 3.0 IGO, https://creativecommons.org/licenses/by/3.0/igo/). Diubah: hanya Jakarta, Bali, dan sekitarnya, lalu disederhanakan.
+- **Koordinat mall** (`assets/smartfeed/malls.json`): © kontributor OpenStreetMap, Open Database License (ODbL),
+  https://www.openstreetmap.org/copyright. Alamat berasal dari situs resmi mall bila `addressSource` berupa tautan.
+- **Nama tenant** (`assets/smartfeed/tenants.json`): direktori publik di situs resmi mallnya; tautan sumber dan tanggalnya ikut dicatat.
+- **RSS**: Mall of Indonesia, PIK Avenue, Discovery Mall Bali, dan LKBN ANTARA. Hanya judul, ringkasan, gambar, dan tautan yang
+  diterbitkan di RSS yang ditampilkan; artikel lengkapnya dibuka di situs aslinya. Hak cipta tetap milik penerbitnya.
+- **Firebase Cloud Messaging** (`firebase-messaging`), Apache License 2.0: push opsional.
+
 ## Pixcil (`app/src/main/assets/pixcil/`)
 - **License:** MIT OR Apache-2.0 (`LICENSE-MIT` and `LICENSE-APACHE` are shipped beside the files)
 - **Attribution:** Copyright (c) Takeru Ohta, https://github.com/sile/pixcil

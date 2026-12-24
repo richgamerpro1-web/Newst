@@ -2,6 +2,7 @@ package id.newst.data.ai
 
 import id.newst.data.DayFit
 import id.newst.data.DayWindow
+import id.newst.data.KategoriPromo
 import id.newst.data.MallHuntConstants
 import id.newst.data.Places
 import id.newst.data.PlainText
@@ -195,7 +196,7 @@ object ChatContext {
 
     /** Boleh dikirim ke AI cloud? Beranda, yang diikuti, dan profil bisa memuat akun terkunci; berita hanya untuk dibaca. */
     fun isShareable(item: PromoItem): Boolean =
-        item.sourceChannel !in MallHuntConstants.PERSONAL_CHANNELS && item.sourceChannel != NewsFeed.CHANNEL
+        item.sourceChannel !in MallHuntConstants.PERSONAL_CHANNELS && item.sourceChannel != NewsFeed.CHANNEL && item.kategori != KategoriPromo.BERITA
 
     /**
      * Isi dan syaratnya juga boleh dikirim? Dari katalog promo hanya fakta di kartunya: judul, satu kalimat keuntungan,

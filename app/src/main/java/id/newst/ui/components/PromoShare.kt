@@ -14,9 +14,7 @@ fun buildPromoShareText(item: PromoItem): String = buildString {
     appendLine("🛍️ ${item.namaEvent}")
     if (item.freeItem.isNotBlank()) appendLine("🎁 ${item.freeItem}")
     val isPlace = item.kategori != KategoriPromo.AI && item.kategori != KategoriPromo.SOSIAL
-    if (isPlace && item.namaMall.isNotBlank() && item.namaMall != "Cek Sumber") {
-        appendLine("📍 ${item.namaMall} (${item.kotaLokasi})")
-    }
+    if (isPlace) placeOf(item)?.let { appendLine("📍 $it") }
     if (item.tanggalBerakhir != PromoDateParser.NOT_MENTIONED && item.tanggalBerakhir.isNotBlank()) {
         appendLine("⏰ Berlaku s/d ${item.tanggalBerakhir}")
     }
