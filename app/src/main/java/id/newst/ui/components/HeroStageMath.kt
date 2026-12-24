@@ -1,0 +1,145 @@
+package id.newst.ui.components
+
+import id.newst.ui.components.desktop.ActKind
+import kotlin.math.abs
+
+/**
+ * Aturan murni panggung hero di feed (dites di JVM, tanpa Android): combo tap, hero hari ini, penjaga tab,
+ * ambang scroll cepat, jadwal duet antar-hero, dan kondisi malam / hemat baterai. Waktu dalam ms.
+ * Gerak dan fisikanya ada di [id.newst.ui.components.desktop.DesktopHeroWorld].
+ */
+object HeroStageMath {
+    const val TAP_COMBO_WINDOW_MS = 2500L
+    const val ULTIMATE_TAPS = 5
+    const val FAST_SCROLL_DP_PER_S = 1600f
+    const val REACTION_COOLDOWN_MS = 1500L
+    /** Kata Doctor Strange setelah feed di-refresh dan ia selesai melihat masa depan. Angkanya tidak boleh terpisah baris. */
+    const val FORESEE_LINE = "Aku sudah melihat 19\u00A0juta kemungkinan"
+    /** Kata Iron Man tepat sebelum menjentikkan jarinya. */
+    const val SNAP_LINE = "I am Iron Man."
+    /** Tahan sekian lama untuk mengangkat hero (menggeser lebih cepat = scroll feed biasa). */
+    const val LONG_PRESS_MS = 320L
+
+    const val ID_WAR_MACHINE = 1
+    const val ID_FALCON = 2
+    const val ID_DOCTOR_STRANGE = 3
+    const val ID_SPIDER_MAN = 4
+    const val ID_VISION = 5
+    const val ID_HAWKEYE = 6
+    const val ID_SCARLET_WITCH = 7
+    const val ID_CAPTAIN_AMERICA = 8
+    const val ID_THOR = 9
+    const val ID_HULK = 10
+    const val ID_IRON_MAN = 11
+    const val ID_BLACK_WIDOW = 12
+    const val ID_BLACK_PANTHER = 13
+    const val ID_SHANG_CHI = 14
+
+    /** Semua hero di panggung. */
+    val HERO_IDS: List<Int> = (ID_WAR_MACHINE..ID_SHANG_CHI).toList()
+
+    /** Yang dimainkan hero saat ditap: jurus panjang, gerakan singkat, gaya santai, atau pamungkas. */
+    enum class TapMove { SKILL, QUICK, STYLE, FINALE }
+
+    private val TAP_TURNS = listOf(TapMove.SKILL, TapMove.QUICK, TapMove.STYLE)
+
+    /**
+     * Tap bergiliran jurus, gerakan singkat, dan gaya santai; giliran ke-[turn] tetap berlanjut walau ditap pelan-pelan.
+     * Ketukan ke-5 dalam satu combo selalu pamungkas.
+     */
+    fun tapMove(tapsInCombo: Int, turn: Int): TapMove =
+        if (tapsInCombo >= ULTIMATE_TAPS) TapMove.FINALE else TAP_TURNS[turn.mod(TAP_TURNS.size)]
+
+    /** Hero yang punya adegan panjang, menurut giliran tampilnya. */
+    val SHOW_IDS: List<Int> get() = listOf(ID_DOCTOR_STRANGE, ID_IRON_MAN, ID_THOR)
+
+    /** Kalimat hero [heroId] di tengah adegannya. */
+    fun lineOf(heroId: Int): String = if (heroId == ID_IRON_MAN) SNAP_LINE else FORESEE_LINE
+
+    fun localEpochDay(nowMillis: Long, utcOffsetMillis: Int): Long = (nowMillis + utcOffsetMillis).floorDiv(86_400_000L)
+
+    /** Hero hari ini: bergantian tiap hari dan melewati ke-14 hero dalam 14 hari (5 dan 14 saling prima). */
+    fun heroOfDay(epochDay: Long, count: Int): Int =
+        if (count <= 0) 0 else (epochDay * 5L + 2L).mod(count.toLong()).toInt()
+
+    /** Penjaga tiap tab feed (id karakter). */
+    fun tabHeroId(tabName: String): Int = when (tabName) {
+        "MALL" -> ID_BLACK_PANTHER
+        "PROMO" -> ID_BLACK_WIDOW
+        "MAKAN" -> ID_THOR
+        "GRATISAN" -> ID_HULK
+        "AI" -> ID_VISION
+        "SAVED" -> ID_CAPTAIN_AMERICA
+        else -> ID_IRON_MAN
+    }
+
+    fun isFastScroll(velocityPxPerS: Float, density: Float): Boolean =
+        abs(velocityPxPerS) / density.coerceAtLeast(0.5f) >= FAST_SCROLL_DP_PER_S
+
+    // ------------------------------------------------------------------ duet antar-hero
+    /**
+     * Bagian satu hero: aksinya, dan tick ke-[beat] sejak aksinya mulai, saat ia bertemu aksi lawannya.
+     * [kind] null = benar-benar berpindah tempat: berayun, terbang keliling, atau meloncat.
+     */
+    data class Part(val heroId: Int, val kind: ActKind?, val beat: Int = 0)
+
+    /**
+     * Dua hero beraksi bersama. [partner] mulai [delay] tick setelah [lead], sehingga kedua aksinya bertemu tepat pada saat
+     * yang sama. [gap] = jarak masing-masing dari titik tengah (px sprite), diukur dari gambarnya: perisai berbalik tepat di
+     * ujung tebasan, panah sampai tepat di cakar. [apart] = punggung ke punggung, menyerang ke dua arah.
+     */
+    data class Duet(val lead: Part, val partner: Part, val gap: Int, val label: String, val apart: Boolean = false) {
+        val delay: Int get() = lead.beat - partner.beat
+
+        fun pairs(a: Int, b: Int): Boolean =
+            (lead.heroId == a && partner.heroId == b) || (lead.heroId == b && partner.heroId == a)
+    }
+
+    val DUETS: List<Duet> = listOf(
+        Duet(Part(ID_CAPTAIN_AMERICA, ActKind.QUICK, 20), Part(ID_THOR, ActKind.QUICK, 20), 75, "Perisai Cap ditebas pedang petir Thor"),
+        Duet(Part(ID_HAWKEYE, ActKind.QUICK, 29), Part(ID_BLACK_PANTHER, ActKind.QUICK, 14), 88, "Panah Hawkeye dicakar Black Panther"),
+        Duet(Part(ID_IRON_MAN, ActKind.QUICK, 16), Part(ID_WAR_MACHINE, ActKind.QUICK, 14), 15, "Iron Man & War Machine beradu punggung", apart = true),
+        Duet(Part(ID_SCARLET_WITCH, ActKind.QUICK, 22), Part(ID_VISION, ActKind.QUICK, 15), 89, "Bola sihir Wanda bertemu sinar Vision"),
+        Duet(Part(ID_SPIDER_MAN, null, 5), Part(ID_FALCON, null), 21, "Kejar-kejaran Spider-Man & Falcon"),
+        Duet(Part(ID_DOCTOR_STRANGE, ActKind.QUICK, 18), Part(ID_BLACK_WIDOW, ActKind.QUICK, 13), 56, "Mandala Strange menahan tongkat Black Widow"),
+        Duet(Part(ID_THOR, ActKind.QUICK, 20), Part(ID_HULK, ActKind.QUICK, 15), 49, "Adu kekuatan Hulk & Thor"),
+        Duet(Part(ID_DOCTOR_STRANGE, ActKind.QUICK, 18), Part(ID_SHANG_CHI, ActKind.QUICK, 15), 72, "Lima gelang Shang-Chi ditahan mandala Strange"),
+    )
+
+    fun duetAt(n: Int): Duet = DUETS[n.mod(DUETS.size)]
+
+    /** Duet untuk dua hero yang dipertemukan pengguna: pasangan aslinya bila ada, selain itu mereka beradu punggung dan mengeluarkan jurus. */
+    fun duetOf(firstId: Int, secondId: Int): Duet =
+        DUETS.firstOrNull { it.pairs(firstId, secondId) }
+            ?: Duet(Part(firstId, ActKind.SKILL, 9), Part(secondId, ActKind.SKILL), 17, "Dipertemukan pengguna", apart = true)
+
+    /** Jeda sebelum duet berikutnya: 13–20 detik, berbeda tiap putaran. */
+    fun duetGapMs(n: Int): Long = 13_000L + (n * 7919 + 17).mod(8) * 1_000L
+
+    const val FIRST_DUET_MS = 9_000L
+
+    // ------------------------------------------------------------------ kondisi HP
+    const val FPS_NORMAL = 30
+    const val FPS_SAVER = 15
+    const val CONDITION_POLL_MS = 60_000L
+
+    /** Malam (22.00–04.59 waktu lokal): hero lebih santai. */
+    fun isNight(hourOfDay: Int): Boolean = hourOfDay >= 22 || hourOfDay < 5
+
+    /** Hemat baterai: mode hemat daya Android aktif, atau baterai ≤15% dan tidak sedang diisi. */
+    fun batterySaver(levelPercent: Int, charging: Boolean, powerSaveMode: Boolean): Boolean =
+        powerSaveMode || (!charging && levelPercent in 0..15)
+
+    // ------------------------------------------------------------------ Black Widow memindai kartu
+    /** Lama denyut Widow's Bite di kartu, dan jeda sebelum detail kartu dibuka. */
+    const val SCAN_PULSE_MS = 700L
+    const val SCAN_OPEN_DELAY_MS = 450L
+
+    /** Frame maju lalu mundur (0..n-1..1) agar animasi berulang tanpa lompatan. */
+    fun pingPongFrame(elapsedMs: Long, frameMs: Int, count: Int): Int {
+        if (count <= 1) return 0
+        val period = 2 * count - 2
+        val i = ((elapsedMs.coerceAtLeast(0L) / frameMs.coerceAtLeast(1)) % period).toInt()
+        return if (i < count) i else period - i
+    }
+}

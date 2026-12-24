@@ -1,4 +1,4 @@
-//! Jembatan JNI: fungsi di sini dipanggil oleh `id.hpdealfinder.core.NewstCore` (Kotlin).
+//! Jembatan JNI: fungsi di sini dipanggil oleh `id.newst.core.NewstCore` (Kotlin).
 //! Setiap panggilan dibungkus `catch_unwind`; jika Rust panik, Kotlin menerima exception
 //! dan otomatis memakai implementasi Kotlin sebagai cadangan.
 
@@ -51,7 +51,7 @@ macro_rules! guarded {
 }
 
 #[no_mangle]
-pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeVersion<'local>(
+pub extern "system" fn Java_id_newst_core_NewstCore_nativeVersion<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
 ) -> jstring {
@@ -59,7 +59,7 @@ pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeVersion<'local>
 }
 
 #[no_mangle]
-pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeLooksSoldOut<'local>(
+pub extern "system" fn Java_id_newst_core_NewstCore_nativeLooksSoldOut<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     text: JString<'local>,
@@ -76,7 +76,7 @@ pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeLooksSoldOut<'l
 }
 
 #[no_mangle]
-pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeExtractEndDate<'local>(
+pub extern "system" fn Java_id_newst_core_NewstCore_nativeExtractEndDate<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     text: JString<'local>,
@@ -90,7 +90,7 @@ pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeExtractEndDate<
 }
 
 #[no_mangle]
-pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeNormalizeDate<'local>(
+pub extern "system" fn Java_id_newst_core_NewstCore_nativeNormalizeDate<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     raw: JString<'local>,
@@ -104,7 +104,7 @@ pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeNormalizeDate<'
 }
 
 #[no_mangle]
-pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeDaysUntil<'local>(
+pub extern "system" fn Java_id_newst_core_NewstCore_nativeDaysUntil<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     iso: JString<'local>,
@@ -119,7 +119,7 @@ pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeDaysUntil<'loca
 }
 
 #[no_mangle]
-pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeIsPast<'local>(
+pub extern "system" fn Java_id_newst_core_NewstCore_nativeIsPast<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     iso: JString<'local>,
@@ -137,7 +137,7 @@ pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeIsPast<'local>(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeDedupSignature<'local>(
+pub extern "system" fn Java_id_newst_core_NewstCore_nativeDedupSignature<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     event: JString<'local>,
@@ -157,7 +157,7 @@ pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeDedupSignature<
 
 /// Token dipisah '\n' (token tidak pernah berisi baris baru).
 #[no_mangle]
-pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeNormalizeTokens<'local>(
+pub extern "system" fn Java_id_newst_core_NewstCore_nativeNormalizeTokens<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     text: JString<'local>,
@@ -171,7 +171,7 @@ pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeNormalizeTokens
 
 /// Baris 1: token dipisah spasi. Baris 2: entitas dipisah spasi.
 #[no_mangle]
-pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeTitleSignature<'local>(
+pub extern "system" fn Java_id_newst_core_NewstCore_nativeTitleSignature<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     title: JString<'local>,
@@ -190,7 +190,7 @@ pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeTitleSignature<
 }
 
 #[no_mangle]
-pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeLooksIndonesian<'local>(
+pub extern "system" fn Java_id_newst_core_NewstCore_nativeLooksIndonesian<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     text: JString<'local>,
@@ -202,7 +202,7 @@ pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeLooksIndonesian
 }
 
 #[no_mangle]
-pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeIsFoodText<'local>(
+pub extern "system" fn Java_id_newst_core_NewstCore_nativeIsFoodText<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     lower: JString<'local>,
@@ -215,7 +215,7 @@ pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeIsFoodText<'loc
 
 /// Indeks postingan yang dipertahankan; null bila masukan tidak bisa dibaca.
 #[no_mangle]
-pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeDedupPosts<'local>(
+pub extern "system" fn Java_id_newst_core_NewstCore_nativeDedupPosts<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     texts: JObjectArray<'local>,
@@ -287,7 +287,7 @@ unsafe fn event_index<'a>(handle: jlong) -> &'a mut EventIndex {
 }
 
 #[no_mangle]
-pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeEventIndexNew<'local>(
+pub extern "system" fn Java_id_newst_core_NewstCore_nativeEventIndexNew<'local>(
     _env: JNIEnv<'local>,
     _class: JClass<'local>,
 ) -> jlong {
@@ -295,7 +295,7 @@ pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeEventIndexNew<'
 }
 
 #[no_mangle]
-pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeEventIndexFree<'local>(
+pub extern "system" fn Java_id_newst_core_NewstCore_nativeEventIndexFree<'local>(
     _env: JNIEnv<'local>,
     _class: JClass<'local>,
     handle: jlong,
@@ -304,7 +304,7 @@ pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeEventIndexFree<
 }
 
 #[no_mangle]
-pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeEventIndexPushFront<'local>(
+pub extern "system" fn Java_id_newst_core_NewstCore_nativeEventIndexPushFront<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     handle: jlong,
@@ -320,7 +320,7 @@ pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeEventIndexPushF
 }
 
 #[no_mangle]
-pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeEventIndexReplace<'local>(
+pub extern "system" fn Java_id_newst_core_NewstCore_nativeEventIndexReplace<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     handle: jlong,
@@ -340,7 +340,7 @@ pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeEventIndexRepla
 
 /// Indeks peristiwa pertama yang sama, atau -1.
 #[no_mangle]
-pub extern "system" fn Java_id_hpdealfinder_core_NewstCore_nativeEventIndexFind<'local>(
+pub extern "system" fn Java_id_newst_core_NewstCore_nativeEventIndexFind<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     handle: jlong,

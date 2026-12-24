@@ -1,0 +1,152 @@
+{
+ "character": "iron_man",
+ "animation": "special",
+ "source": "gambar gerakan dari pemilik repo",
+ "image": "iron_man_special_sheet_1x.png",
+ "image_4x": "iron_man_special_sheet_4x.png",
+ "frame_width": 109,
+ "frame_height": 47,
+ "columns": 6,
+ "rows": 2,
+ "frame_count": 12,
+ "foot_x": 29,
+ "foot_y": 46,
+ "loop": false,
+ "filter": "nearest",
+ "play": [
+  {
+   "frame": 1,
+   "ms": 100
+  },
+  {
+   "frame": 2,
+   "ms": 100
+  },
+  {
+   "frame": 3,
+   "ms": 150
+  },
+  {
+   "frame": 4,
+   "ms": 50
+  },
+  {
+   "frame": 5,
+   "ms": 100
+  },
+  {
+   "frame": 6,
+   "ms": 100
+  },
+  {
+   "frame": 7,
+   "ms": 150
+  },
+  {
+   "frame": 6,
+   "ms": 50
+  },
+  {
+   "frame": 7,
+   "ms": 100
+  },
+  {
+   "frame": 8,
+   "ms": 100
+  },
+  {
+   "frame": 9,
+   "ms": 100
+  },
+  {
+   "frame": 10,
+   "ms": 100
+  }
+ ],
+ "frames": [
+  {
+   "index": 0,
+   "x": 0,
+   "y": 0,
+   "w": 109,
+   "h": 47
+  },
+  {
+   "index": 1,
+   "x": 109,
+   "y": 0,
+   "w": 109,
+   "h": 47
+  },
+  {
+   "index": 2,
+   "x": 218,
+   "y": 0,
+   "w": 109,
+   "h": 47
+  },
+  {
+   "index": 3,
+   "x": 327,
+   "y": 0,
+   "w": 109,
+   "h": 47
+  },
+  {
+   "index": 4,
+   "x": 436,
+   "y": 0,
+   "w": 109,
+   "h": 47
+  },
+  {
+   "index": 5,
+   "x": 545,
+   "y": 0,
+   "w": 109,
+   "h": 47
+  },
+  {
+   "index": 6,
+   "x": 0,
+   "y": 47,
+   "w": 109,
+   "h": 47
+  },
+  {
+   "index": 7,
+   "x": 109,
+   "y": 47,
+   "w": 109,
+   "h": 47
+  },
+  {
+   "index": 8,
+   "x": 218,
+   "y": 47,
+   "w": 109,
+   "h": 47
+  },
+  {
+   "index": 9,
+   "x": 327,
+   "y": 47,
+   "w": 109,
+   "h": 47
+  },
+  {
+   "index": 10,
+   "x": 436,
+   "y": 47,
+   "w": 109,
+   "h": 47
+  },
+  {
+   "index": 11,
+   "x": 545,
+   "y": 47,
+   "w": 109,
+   "h": 47
+  }
+ ]
+}

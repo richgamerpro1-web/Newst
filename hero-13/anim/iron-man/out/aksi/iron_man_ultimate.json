@@ -1,0 +1,192 @@
+{
+ "character": "iron_man",
+ "animation": "ultimate",
+ "source": "gambar gerakan dari pemilik repo",
+ "image": "iron_man_ultimate_sheet_1x.png",
+ "image_4x": "iron_man_ultimate_sheet_4x.png",
+ "frame_width": 129,
+ "frame_height": 73,
+ "columns": 6,
+ "rows": 3,
+ "frame_count": 16,
+ "foot_x": 42,
+ "foot_y": 69,
+ "loop": false,
+ "filter": "nearest",
+ "play": [
+  {
+   "frame": 1,
+   "ms": 150
+  },
+  {
+   "frame": 2,
+   "ms": 100
+  },
+  {
+   "frame": 3,
+   "ms": 100
+  },
+  {
+   "frame": 4,
+   "ms": 100
+  },
+  {
+   "frame": 5,
+   "ms": 100
+  },
+  {
+   "frame": 6,
+   "ms": 100
+  },
+  {
+   "frame": 7,
+   "ms": 100
+  },
+  {
+   "frame": 8,
+   "ms": 100
+  },
+  {
+   "frame": 9,
+   "ms": 100
+  },
+  {
+   "frame": 10,
+   "ms": 100
+  },
+  {
+   "frame": 11,
+   "ms": 150
+  },
+  {
+   "frame": 12,
+   "ms": 100
+  },
+  {
+   "frame": 13,
+   "ms": 100
+  },
+  {
+   "frame": 14,
+   "ms": 100
+  },
+  {
+   "frame": 15,
+   "ms": 200
+  }
+ ],
+ "frames": [
+  {
+   "index": 0,
+   "x": 0,
+   "y": 0,
+   "w": 129,
+   "h": 73
+  },
+  {
+   "index": 1,
+   "x": 129,
+   "y": 0,
+   "w": 129,
+   "h": 73
+  },
+  {
+   "index": 2,
+   "x": 258,
+   "y": 0,
+   "w": 129,
+   "h": 73
+  },
+  {
+   "index": 3,
+   "x": 387,
+   "y": 0,
+   "w": 129,
+   "h": 73
+  },
+  {
+   "index": 4,
+   "x": 516,
+   "y": 0,
+   "w": 129,
+   "h": 73
+  },
+  {
+   "index": 5,
+   "x": 645,
+   "y": 0,
+   "w": 129,
+   "h": 73
+  },
+  {
+   "index": 6,
+   "x": 0,
+   "y": 73,
+   "w": 129,
+   "h": 73
+  },
+  {
+   "index": 7,
+   "x": 129,
+   "y": 73,
+   "w": 129,
+   "h": 73
+  },
+  {
+   "index": 8,
+   "x": 258,
+   "y": 73,
+   "w": 129,
+   "h": 73
+  },
+  {
+   "index": 9,
+   "x": 387,
+   "y": 73,
+   "w": 129,
+   "h": 73
+  },
+  {
+   "index": 10,
+   "x": 516,
+   "y": 73,
+   "w": 129,
+   "h": 73
+  },
+  {
+   "index": 11,
+   "x": 645,
+   "y": 73,
+   "w": 129,
+   "h": 73
+  },
+  {
+   "index": 12,
+   "x": 0,
+   "y": 146,
+   "w": 129,
+   "h": 73
+  },
+  {
+   "index": 13,
+   "x": 129,
+   "y": 146,
+   "w": 129,
+   "h": 73
+  },
+  {
+   "index": 14,
+   "x": 258,
+   "y": 146,
+   "w": 129,
+   "h": 73
+  },
+  {
+   "index": 15,
+   "x": 387,
+   "y": 146,
+   "w": 129,
+   "h": 73
+  }
+ ]
+}

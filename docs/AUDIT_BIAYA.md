@@ -1,7 +1,8 @@
 # Audit Biaya & Jalur Request
 
-Tanggal audit: 20 Desember 2026. Cakupan: seluruh kode `app/src/main`, dependensi Gradle
-(`gradle/libs.versions.toml`, `app/build.gradle.kts`), dan workflow CI (`.github/workflows/build-apk.yml`).
+Tanggal audit: 20 Desember 2026, jalur Kilo, Google Berita, dan katalog promo ditambahkan 23 Desember 2026.
+Cakupan: seluruh kode `app/src/main`, dependensi Gradle (`gradle/libs.versions.toml`, `app/build.gradle.kts`),
+dan workflow CI (`.github/workflows/build-apk.yml`).
 
 ## Aturan final
 
@@ -12,7 +13,7 @@ Tanggal audit: 20 Desember 2026. Cakupan: seluruh kode `app/src/main`, dependens
 
 ## Status: belum boleh diklaim "bebas biaya"
 
-Seluruh jalur request di dalam kode sudah diaudit (tabel di bawah), tetapi **dua hal tidak bisa
+Seluruh jalur request di dalam kode sudah diaudit (tabel di bawah), tetapi **tiga hal tidak bisa
 diverifikasi dari repositori** sehingga aplikasi dan dokumen ini **tidak** mengklaim sistem bebas biaya:
 
 1. **Paket billing proyek Firebase** (Spark atau Blaze). `google-services.json` hanya ada sebagai secret CI,
@@ -23,6 +24,9 @@ diverifikasi dari repositori** sehingga aplikasi dan dokumen ini **tidak** mengk
    secara teknis tidak bisa menagih siapa pun; risikonya layanan berubah (butuh tier/akun/bayar) atau
    berhenti melayani. → Aplikasi mengecek katalog sendiri tiap 12 jam dan mematikan model yang berubah
    atau hilang. Hasil cek langsung saat audit ada di bagian berikut.
+3. **Model berharga nol di gerbang Kilo juga bisa berubah kapan saja.** Jalur ini tanpa akun dan tanpa kartu,
+   jadi tidak ada yang bisa ditagih, tetapi penyedianya bisa mengubah harga, batas, atau syaratnya. → Hanya model
+   yang semua harganya tertulis nol yang dipakai, dan jalurnya mati sampai pengguna sendiri menyalakannya.
 
 ## Cek langsung Pollinations (20 Desember 2026)
 
@@ -41,15 +45,44 @@ sedang error). Sesuai aturan, Newst tidak mencari jalur berbayar: ekstraksi mema
 menunggu/berhenti dengan pesan jujur. AI-9 (Gemini via Firebase) hanya bisa dipakai setelah pemilik
 memastikan paket Spark.
 
+## Cek langsung gerbang Kilo (22–23 Desember 2026)
+
+Dicek tanpa akun dan tanpa API key, seperti yang dikirim aplikasi:
+
+| Yang dicek | Hasil | Arti untuk Newst |
+|---|---|---|
+| `GET /api/v1/models` | Katalog memuat model berbayar dan model gratis; harga tiap model tertulis | Model dipakai hanya bila `isFree` benar, **semua** harga di katalog terbaca nol, dan namanya berakhiran `free`. Harga tidak ada atau tidak terbaca = ditolak. |
+| `POST /api/v1/chat/completions` | `upstage/solar-mini-4-5-free` menjawab dengan baik; model gratis lain sering ramai atau lambat | Satu permintaan mencoba paling banyak 3 model dalam 40 detik. Model yang ramai, lambat, atau hilang diistirahatkan sendiri. |
+| Ketentuan layanan | Isi permintaan ke model gratis boleh disimpan dan dipakai melatih AI; pengguna minimal 18 tahun | Mati secara bawaan. Kartu persetujuan menjelaskan apa saja yang dikirim, dan sebelum disetujui **tidak ada request apa pun** ke Kilo, termasuk cek katalog. |
+
 ## Jalur AI cloud
 
 | Jalur | Host | Untuk | Kredensial | Bisa menagih? | Penjaga di kode |
 |---|---|---|---|---|---|
 | AI-1..AI-8 (Pollinations, tanpa akun) | `text.pollinations.ai` | Ekstraksi promo, chatbot | Tidak ada | Tidak: tanpa akun, API key, atau metode bayar | `FreeOnlyInterceptor` (host lain, header `Authorization`/API key, parameter `token`/`key`/`referrer`, dan redirect ke host lain ditolak sebelum keluar HP). `KeylessRateGate`: semua request tanpa akun (sinkronisasi + chatbot) dijatah **1 per 45 detik** sesuai batas gratis per jaringan. Hanya POST JSON (prompt tidak pernah ditaruh di URL). HTTP 402 tanpa pesan batas gratis, HTTP 401, pesan tier/kredit → nonaktif otomatis; 402/429 "Free limit reached" → menunggu sesuai detik yang diminta. HTTP 404 / model hilang dari katalog → nonaktif otomatis. Katalog `/models` dicek tiap 12 jam. Request memakai `private: true`. |
+| AI-10 (gerbang Kilo, tanpa akun) | `ai-gateway.kilo.ai` | Ekstraksi promo, chatbot | Tidak ada | Tidak: tanpa akun, API key, atau metode bayar | Mati bawaan; menyala setelah pengguna menekan "Nyalakan" dan bisa dimatikan lagi di Pengaturan. Hanya model yang semua harganya nol di katalog (dicek tiap 12 jam, kedaluwarsa setelah 36 jam). Batas sendiri 120 panggilan/jam, dipesan sebelum request. HTTP 401 → nonaktif otomatis; 402 → model dicoret; 429 → menunggu jam berikutnya, atau hanya modelnya yang istirahat bila batasnya dari pembuat model. Penjaga host dan kredensialnya sama dengan AI-1..AI-8. |
 | AI-9 Gemini via Firebase AI Logic | Endpoint Firebase AI Logic (`*.googleapis.com`) | Ekstraksi (cadangan), chatbot | `google-services.json` + token App Check | **Ya, jika proyek di paket Blaze** | Terkunci bawaan; dibuka hanya setelah pengguna mengonfirmasi paket Spark. Jatah aman 100 panggilan/hari (reset tengah malam Pasifik, sama dengan kuota gratis Gemini), dipesan sebelum request. Error billing → nonaktif otomatis. Kuota habis (429) → menunggu, tidak pindah ke jalur lain yang berbayar. |
 | Firebase App Check | Layanan App Check / reCAPTCHA (rilis), penyedia debug (debug & cepat) | Token untuk Firebase AI Logic | Kunci situs reCAPTCHA di resource | Penilaian reCAPTCHA di atas kuota gratis bisa ditagih di proyek ber-billing | Perbarui-otomatis token dimatikan (`isTokenAutoRefreshEnabled = false`): token hanya diminta saat AI-9 benar-benar dipakai, dan AI-9 terkunci bawaan. |
 | AI lokal (Transformers.js di WebView) | `cdn.jsdelivr.net`, `huggingface.co` | Unduh library & model, lalu jalan di HP | Tidak ada | Tidak | CDN publik; inferensi di perangkat. |
 | AI Offline v1.0 | — | Ekstraksi lokal | — | Tidak | Selalu tersedia; dipakai saat AI cloud gratis belum siap. |
+
+### Apa yang dikirim ke AI cloud
+
+Berlaku untuk semua penyedia di atas. Aturannya ada di `ChatContext.isShareable`, `ChatContext.isFullyShareable`, dan
+`AI_READABLE_CHANNELS`, dan diuji di `ChatContextTest` dengan memeriksa isi request yang keluar.
+
+| Data | Perapian promo | Chatbot |
+|---|---|---|
+| Teks postingan publik Threads | Dikirim. Nama akun hanya untuk akun resmi. | Dikirim dengan nama akun publik dan tautannya, paling banyak 24 postingan yang cocok dengan pertanyaan |
+| Teks yang ditempel pengguna dan pertanyaan chat | Dikirim | Dikirim |
+| Artikel katalogpromosi.com | **Tidak** | Hanya fakta kartunya: judul, satu kalimat keuntungan, masa berlaku, tempat, tautan. Syarat dan isi artikelnya tidak. |
+| Judul dari Google Berita | **Tidak** | **Tidak** |
+| Postingan dari Feed Pribadi, Following, dan My Profile | **Tidak** | **Tidak** |
+| Jawaban chat yang dibuat dari data di HP | — | **Tidak**: riwayatnya hanya memuat keterangan "dijawab dari data di HP" |
+
+Pertanyaan tentang isi yang tidak boleh dikirim ("berita chatgpt terbaru", atau "nomor 2 syaratnya apa?" untuk artikel dan
+postingan pribadi) dijawab langsung dari HP, tanpa request ke AI mana pun. Ringkasan dari AI ditutup dengan berita AI
+terbaru yang ditulis HP sendiri; bagian itu dibuang lagi sebelum jawabannya dikirim sebagai riwayat.
 
 ### Auto Free Cloud Recovery (pemulihan otomatis)
 
@@ -66,7 +99,9 @@ Kode: `data/ai/FreeAiRecovery.kt`, dipakai router ekstraksi, chatbot, dan `FreeA
 
 ### Saat semua AI cloud gratis habis: Offline Degraded Mode
 
-- **Spanduk jujur** di beranda & chatbot: "Mode Offline Terbatas · AI cloud gratis tidak tersedia", dengan perkiraan jam cek ulang.
+- **Spanduk jujur** di beranda & chatbot: "Mode Offline · AI cloud gratis tidak tersedia", dengan perkiraan jam cek ulang.
+  Selama tawaran AI Kilo belum dijawab, tawaran itu yang tampil di sana. Tombol "Nyalakan" baru ada setelah penjelasan
+  tentang teks yang dikirim terbuka (`FreeAiOfferCardTest`).
 - **Ekstraksi promo**: postingan tetap masuk dengan label `Dijawab oleh AI Offline v1.0`; sinkronisasi berikutnya
   memperkayanya lagi saat AI gratis pulih. Berita tersimpan, Radar Global, dan terjemahan ML Kit tidak bergantung pada AI cloud.
 - **Chatbot**: jeda singkat (≤ 3 menit) → hitung mundur *Menunggu AI gratis*. Lebih lama → jawaban **tersimpan** dari cache
@@ -83,14 +118,24 @@ Kode: `data/ai/FreeAiRecovery.kt`, dipakai router ekstraksi, chatbot, dan `FreeA
 |---|---|---|---|
 | Threads web (scraping) | `www.threads.com`, `www.threads.net` | Cookie login milik pengguna (opsional) | Tidak |
 | Threads Graph API resmi (opsional) | `graph.threads.net` | Token pengguna (opsional) | Tidak (API gratis) |
-| Pencarian publik | `www.bing.com` (RSS) | Tidak ada | Tidak |
+| Berita promo, acara, dan AI | `news.google.com` (RSS) | Tidak ada | Tidak. Umpannya untuk pembaca pribadi non-komersial, jadi judulnya hanya tampil di HP dengan nama media dan tautannya. |
+| Katalog promo | `katalogpromosi.com` (RSS dan gambar posternya) | Tidak ada | Tidak. Diambil judul, kutipan singkat, dan keterangan klaim, selalu dengan tautan ke artikelnya. Umpan disimpan di cache HP dan dicek ulang secara kondisional; gagal karena jaringan atau server dicoba sekali lagi, ditolak (4xx) tidak. |
 | Radar Global: RSS/Atom (60+ sumber), GitHub REST/Atom, arXiv, CISA, dll. | Lihat `intel/IntelSources.kt` | Token GitHub opsional | Tidak |
 | Reddit Data API (opsional) | `www.reddit.com`, `oauth.reddit.com` | Client ID pengguna | Tidak untuk pemakaian pribadi dalam batas gratis Reddit |
 | Terjemahan ML Kit | Server unduhan model Google | Tidak ada | Tidak (model gratis, inferensi di HP) |
 | Gambar/video postingan (Coil, Media3) | CDN media sumber | Tidak ada | Tidak |
-| Peta & pencarian Google | `www.google.com` (dibuka di aplikasi lain lewat intent) | Tidak ada | Tidak (bukan panggilan API) |
-| Musik latar | — (file lokal MediaStore) | — | Tidak |
+| Peta & pencarian Google (termasuk "Cari terdekat" di Roda makan) | `www.google.com` / tautan `geo:` (dibuka di aplikasi lain lewat intent) | Tidak ada | Tidak (bukan panggilan API) |
+| Lagu di HP | — (file lokal MediaStore) | — | Tidak |
+| Katalog & pratinjau 30 detik | `api.deezer.com`, `itunes.apple.com`, `rss.applemarketingtools.com`, CDN suara & sampulnya | Tidak ada | Tidak |
+| Radio: daftar stasiun | `all.api.radio-browser.info` dan server Radio Browser lain yang didaftarkannya | Tidak ada | Tidak (direktori komunitas) |
+| Radio: suara | Server masing-masing stasiun (`https` saja) | Tidak ada | Tidak dari stasiun; **kuota internet terpakai terus** selama siaran berjalan |
+| Lagu penuh | `api.audius.co` dan server isi Audius | Tidak ada (hanya nama aplikasi) | Tidak |
+| Lirik | `lrclib.net` | Tidak ada | Tidak; diminta hanya saat panel lirik dibuka, menunggu bila server meminta (429/503) |
+| Suara tenang, equalizer, visualizer, Alat | — (dihitung di HP) | — | Tidak |
 | Scraper bridge (opsional) | URL `https://` milik pengguna | Diatur pengguna | Biaya server itu di luar aplikasi |
+
+Jalur musik dan Alat ditambahkan & diperiksa 23 Desember 2026: tidak satu pun memakai AI, API key, akun, atau
+library baru, jadi aturan "AI cloud gratis saja" di atas tidak berubah.
 
 ## Konfigurasi billing yang diperiksa
 
@@ -111,12 +156,17 @@ Kode: `data/ai/FreeAiRecovery.kt`, dipakai router ekstraksi, chatbot, dan `FreeA
 
 ## Pengujian
 
-`app/src/test/java/id/hpdealfinder/FreeAiRecoveryTest.kt` menjalankan skenario lewat server palsu di BELAKANG
+Jalur yang ditambahkan 23 Desember 2026: `FreeGatewayTest` (hanya model berharga nol, tidak ada request sebelum
+disetujui, batas per jam, arti 401/402/429), `PromoReaderTest` (jawaban AI dicocokkan ke teks asli), `ChatContextTest`
+(isi request chatbot, termasuk yang tidak boleh ada di dalamnya), serta `FreshSourcesTest`, `NewsFeedTest`, dan
+`PromoCatalogTest` (umpan berita dan katalog).
+
+`app/src/test/java/id/newst/FreeAiRecoveryTest.kt` menjalankan skenario lewat server palsu di BELAKANG
 `FreeOnlyInterceptor`: penyedia A kuota habis, penyedia B kena rate limit (backoff ×2), penyedia gratis berikutnya
 menjawab; semua penyedia tidak tersedia (Offline Degraded Mode, antrean, nol request); penyedia gratis pulih (antrean
 dijawab, cache terisi); penyedia berubah jadi berbayar (katalog & HTTP 402 → diblokir, tidak dipanggil lagi). Setelah
 setiap skenario dicek bahwa tidak ada request ke host lain atau yang membawa kredensial/bukti bayar.
-`app/src/test/java/id/hpdealfinder/FreeAiPolicyTest.kt` menguji klasifikasi 402/401/429/billing (termasuk
+`app/src/test/java/id/newst/FreeAiPolicyTest.kt` menguji klasifikasi 402/401/429/billing (termasuk
 teks asli "Free limit reached" dari Pollinations → menunggu 45 detik), 404/400 model, isi katalog asli
 (hanya `openai-fast` → AI-2..AI-8 nonaktif, AI-1 memakai nama resmi), jatah 1 request/45 detik, deteksi
 perubahan katalog (termasuk keputusan pengguna mengaktifkan lagi), jatah harian Firebase & reset Pasifik,

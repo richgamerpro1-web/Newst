@@ -1,0 +1,111 @@
+{
+ "character": "captain_america",
+ "animation": "attack",
+ "source": "gambar gerakan dari pemilik repo",
+ "image": "captain_america_attack_sheet_1x.png",
+ "image_4x": "captain_america_attack_sheet_4x.png",
+ "frame_width": 104,
+ "frame_height": 49,
+ "columns": 6,
+ "rows": 2,
+ "frame_count": 9,
+ "foot_x": 22,
+ "foot_y": 49,
+ "loop": false,
+ "filter": "nearest",
+ "play": [
+  {
+   "frame": 1,
+   "ms": 100
+  },
+  {
+   "frame": 2,
+   "ms": 150
+  },
+  {
+   "frame": 3,
+   "ms": 100
+  },
+  {
+   "frame": 4,
+   "ms": 150
+  },
+  {
+   "frame": 5,
+   "ms": 100
+  },
+  {
+   "frame": 6,
+   "ms": 150
+  },
+  {
+   "frame": 7,
+   "ms": 100
+  }
+ ],
+ "frames": [
+  {
+   "index": 0,
+   "x": 0,
+   "y": 0,
+   "w": 104,
+   "h": 49
+  },
+  {
+   "index": 1,
+   "x": 104,
+   "y": 0,
+   "w": 104,
+   "h": 49
+  },
+  {
+   "index": 2,
+   "x": 208,
+   "y": 0,
+   "w": 104,
+   "h": 49
+  },
+  {
+   "index": 3,
+   "x": 312,
+   "y": 0,
+   "w": 104,
+   "h": 49
+  },
+  {
+   "index": 4,
+   "x": 416,
+   "y": 0,
+   "w": 104,
+   "h": 49
+  },
+  {
+   "index": 5,
+   "x": 520,
+   "y": 0,
+   "w": 104,
+   "h": 49
+  },
+  {
+   "index": 6,
+   "x": 0,
+   "y": 49,
+   "w": 104,
+   "h": 49
+  },
+  {
+   "index": 7,
+   "x": 104,
+   "y": 49,
+   "w": 104,
+   "h": 49
+  },
+  {
+   "index": 8,
+   "x": 208,
+   "y": 49,
+   "w": 104,
+   "h": 49
+  }
+ ]
+}

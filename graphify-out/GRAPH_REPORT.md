@@ -34,7 +34,7 @@
 - AnimationState
 - MusicHub
 - GlasmioBackdrop.kt
-- AvengersPixelAnimation.kt
+- HeroPixelAnimation.kt
 - FreeAiPolicyTest
 - LocalTransformersEngine.kt
 - LiquidSwipeTransition
@@ -62,7 +62,7 @@
 - text.rs
 - FreeAiRouter
 - MusicRepository
-- AvengersSheet.kt
+- HeroSheet.kt
 - PixelCanvasRenderer.kt
 - DesktopHeroStage
 - FreeAiRecoveryTest.kt
@@ -166,15 +166,15 @@
 
 ## Surprising Connections (you probably didn't know these)
 - `Cara kerja di aplikasi` --references--> `RustParityTest`  [INFERRED]
-  rust/README.md → app/src/test/java/id/hpdealfinder/RustParityTest.kt
+  rust/README.md → app/src/test/java/id/newst/RustParityTest.kt
 - `Rust di MallHunt AI (Newst)` --references--> `NewstCore`  [INFERRED]
-  rust/README.md → app/src/main/java/id/hpdealfinder/core/NewstCore.kt
+  rust/README.md → app/src/main/java/id/newst/core/NewstCore.kt
 - `Fungsi yang sudah di Rust` --references--> `FreeAiRouter`  [INFERRED]
-  rust/README.md → app/src/main/java/id/hpdealfinder/data/ai/FreeAiRouter.kt
+  rust/README.md → app/src/main/java/id/newst/data/ai/FreeAiRouter.kt
 - `Fungsi yang sudah di Rust` --references--> `EventMatcher`  [INFERRED]
-  rust/README.md → app/src/main/java/id/hpdealfinder/intel/IntelIntelligence.kt
+  rust/README.md → app/src/main/java/id/newst/intel/IntelIntelligence.kt
 - `Fungsi yang sudah di Rust` --references--> `looksIndonesian()`  [INFERRED]
-  rust/README.md → app/src/main/java/id/hpdealfinder/intel/IntelTranslator.kt
+  rust/README.md → app/src/main/java/id/newst/intel/IntelTranslator.kt
 
 ## Import Cycles
 - 2-file cycle: `rust/newst-core/src/dates.rs -> rust/newst-core/src/lib.rs -> rust/newst-core/src/dates.rs`
@@ -258,9 +258,9 @@ Nodes (13): MusicStore, MusicHub(), MusicRoute, Album, Artist, Favorites, Local,
 Cohesion: 0.06
 Nodes (9): createBlurRenderEffect(), createLiquidGlassRenderEffect(), GlasmioBackdropHost(), NestedScrollConnection, GlasmioBackdropState, glasmioGlassSurface(), glasmioInteractiveScale(), GlassPanelContent() (+1 more)
 
-### Community 18 - "AvengersPixelAnimation.kt"
+### Community 18 - "HeroPixelAnimation.kt"
 Cohesion: 0.08
-Nodes (26): AvengersCategoryRef, AvengersCinematicScreen(), AvengersEnsembleState, AvengersMotionCatalog, AvengersMotionProfile, AvengersPixelAnimationStage(), createDustEffect(), createSnapEffect() (+18 more)
+Nodes (26): HeroCategoryRef, HeroCinematicScreen(), HeroEnsembleState, HeroMotionCatalog, HeroMotionProfile, HeroPixelAnimationStage(), createDustEffect(), createSnapEffect() (+18 more)
 
 ### Community 19 - "FreeAiPolicyTest"
 Cohesion: 0.10
@@ -312,7 +312,7 @@ Nodes (11): AiSettingsSheet(), CategorySortRow(), SectionHeader(), GlasmioDiffus
 
 ### Community 32 - "newst-jni/src/lib.rs"
 Cohesion: 0.20
-Nodes (24): event_index(), Java_id_hpdealfinder_core_NewstCore_nativeDaysUntil(), Java_id_hpdealfinder_core_NewstCore_nativeDedupPosts(), Java_id_hpdealfinder_core_NewstCore_nativeDedupSignature(), Java_id_hpdealfinder_core_NewstCore_nativeEventIndexFind(), Java_id_hpdealfinder_core_NewstCore_nativeEventIndexFree(), Java_id_hpdealfinder_core_NewstCore_nativeEventIndexNew(), Java_id_hpdealfinder_core_NewstCore_nativeEventIndexPushFront() (+16 more)
+Nodes (24): event_index(), Java_id_newst_core_NewstCore_nativeDaysUntil(), Java_id_newst_core_NewstCore_nativeDedupPosts(), Java_id_newst_core_NewstCore_nativeDedupSignature(), Java_id_newst_core_NewstCore_nativeEventIndexFind(), Java_id_newst_core_NewstCore_nativeEventIndexFree(), Java_id_newst_core_NewstCore_nativeEventIndexNew(), Java_id_newst_core_NewstCore_nativeEventIndexPushFront() (+16 more)
 
 ### Community 33 - "events.rs"
 Cohesion: 0.11
@@ -358,9 +358,9 @@ Nodes (9): FreeAiRouter, toDomain(), KategoriPromo, AI, EVENT, FREEBIES, GIVEAWA
 Cohesion: 0.14
 Nodes (11): CacheEntry, MusicCache, Entry, MusicErrorKind, EMPTY, OFFLINE, SERVER, MusicRepository (+3 more)
 
-### Community 46 - "AvengersSheet.kt"
+### Community 46 - "HeroSheet.kt"
 Cohesion: 0.11
-Nodes (18): AvengersAction, ATTACK, CAST, DIE, HURT, IDLE, JUMP, RUN (+10 more)
+Nodes (18): HeroAction, ATTACK, CAST, DIE, HURT, IDLE, JUMP, RUN (+10 more)
 
 ### Community 47 - "PixelCanvasRenderer.kt"
 Cohesion: 0.11
