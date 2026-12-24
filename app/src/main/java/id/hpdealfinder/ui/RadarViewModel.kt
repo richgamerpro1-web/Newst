@@ -285,13 +285,13 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
 
     private val newsFlow = smartFeed.observeNews(System.currentTimeMillis() - SmartFeedRepository.NEWS_WINDOW_MILLIS)
 
-    /** Promo dan berita dalam satu daftar tanpa kembaran. Hanya dihitung ulang bila isi database berubah. */
     /** Promo dan kabar yang masih berlaku per mall. Hanya aktif selama halaman mall terbuka. */
     val mallOffers: StateFlow<Map<String, List<PromoItem>>> = combine(feedFlow, newsFlow, smartFeed.observeHistory()) { feed, news, history ->
         MallBrowser.offersByMall(feed + news, history.filterValues { it.hidden }.keys, System.currentTimeMillis())
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
+    /** Promo dan berita dalam satu daftar tanpa kembaran. Hanya dihitung ulang bila isi database berubah. */
     private val contentFlow = combine(smart.assembler, feedFlow, newsFlow, savedFlow) { assembler, feed, news, saved ->
         ContentParams(assembler.merge(feed, news, saved.mapTo(HashSet()) { it.id }), saved)
     }
@@ -1132,6 +1132,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     fun saveAiAndScraperSettings(updated: UserPrefs) {
         viewModelScope.launch {
             repository.saveSettings(updated)
+            smart.syncPush(updated.notifyNewPromos)
             PromoSyncWorker.schedule(
                 context = getApplication(),
                 enabled = updated.periodicSyncEnabled,

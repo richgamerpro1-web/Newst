@@ -5,6 +5,7 @@ import android.util.Log
 import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.local.PromoItem
 import id.hpdealfinder.data.local.UserPrefsRepository
+import id.hpdealfinder.discovery.CatalogUpdater
 import id.hpdealfinder.discovery.SmartCatalog
 import id.hpdealfinder.location.LocationController
 import id.hpdealfinder.location.LocationDetection
@@ -12,6 +13,8 @@ import id.hpdealfinder.location.LocationMode
 import id.hpdealfinder.location.ResolvedRegion
 import id.hpdealfinder.location.SavedLocation
 import id.hpdealfinder.notify.NotificationPrefs
+import id.hpdealfinder.notify.PromoNotifier
+import id.hpdealfinder.notify.PushCheck
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -100,8 +103,13 @@ class SmartFeedController(
             _assembler.value = FeedAssembler(loaded)
             // Promo dari versi lama belum punya wilayah dan status.
             quietly("Melengkapi promo lama") { repository.store.annotateOldRows() }
+            // Untuk yang mematikan sinkron latar belakang. Hasilnya dipakai mulai pembukaan berikutnya.
+            quietly("Memperbarui katalog") { CatalogUpdater(app).updateIfDue() }
         }
     }
+
+    /** Ikuti pilihan notifikasi: push hanya aktif selama pengguna memintanya. */
+    fun syncPush(wanted: Boolean) = PushCheck.sync(app, wanted && PromoNotifier.canPostNotifications(app))
 
     suspend fun awaitAssembler(): FeedAssembler = assembler.first()
 
@@ -217,6 +225,8 @@ class SmartFeedController(
     /** Newst terlihat di layar. Satu-satunya tempat deteksi otomatis dimulai. */
     fun onAppVisible(nowMillis: Long = System.currentTimeMillis()) {
         location.onVisible()
+        // Izin notifikasi bisa berubah di pengaturan Android selagi Newst di latar.
+        scope.launch { syncPush(prefs.getSnapshot().notifyNewPromos) }
         val away = if (hiddenSinceMillis == 0L) 0L else nowMillis - hiddenSinceMillis
         if (away > NEW_VISIT_MILLIS) restartAll()
         scope.launch {

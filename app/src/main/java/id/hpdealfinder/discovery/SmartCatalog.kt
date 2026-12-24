@@ -66,6 +66,19 @@ class SmartCatalog private constructor(files: CatalogFiles) {
 
         internal fun updateDir(context: Context) = File(context.filesDir, ASSET_DIR)
 
+        internal const val ACTIVE_DIR = "aktif"
+        internal const val INSTALL_MARK = "pemasangan"
+
+        /** Berganti setiap kali APK dipasang atau diperbarui (versionCode aplikasi ini tidak selalu naik). */
+        internal fun installId(context: Context): Long =
+            runCatching { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime }.getOrDefault(0L)
+
+        /** Katalog unduhan untuk APK yang terpasang sekarang, atau null. APK baru membawa katalognya sendiri. */
+        internal fun activeUpdate(context: Context, installId: Long = installId(context)): File? =
+            File(updateDir(context), ACTIVE_DIR).takeIf { dir ->
+                runCatching { File(dir, INSTALL_MARK).readText().trim() }.getOrNull() == installId.toString()
+            }
+
         internal fun asset(context: Context, name: String): String? =
             runCatching { context.assets.open("$ASSET_DIR/$name").bufferedReader().use { it.readText() } }.getOrNull()
 
@@ -75,8 +88,8 @@ class SmartCatalog private constructor(files: CatalogFiles) {
         }
 
         private fun load(app: Context): SmartCatalog {
-            val updated = File(updateDir(app), "aktif")
-            if (updated.isDirectory) {
+            val updated = activeUpdate(app)
+            if (updated != null) {
                 val catalog = runCatching {
                     from { name -> File(updated, name).takeIf { it.isFile }?.readText() ?: asset(app, name) }
                 }.getOrNull()
