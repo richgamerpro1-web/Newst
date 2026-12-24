@@ -24,9 +24,9 @@ Pixel Worlds & VFX subsystems in this Android application incorporate structural
 - **Attribution:** Copyright (c) shivas1432 / Animated-DesignsP1 contributors
 - **Scope in app:** Native Jetpack Compose behavioural interaction utilities (`InteractionPatterns`: scroll reveal stagger, whole-pixel press offset, deterministic glitch jitter, staged loading cells, snapped slider steps, and toggle position curves). No HTML, CSS, or JavaScript is bundled.
 
-## 4. pixelfx rendered sheets (`assets/avengers/fx/`)
-- **License:** MIT (rendered samples generated and verified under `docs/avengers-research/samples/`)
-- **Scope in app:** `portal`, `disintegrate`, `arcane-beam`, `chain-lightning`, and `shield-block` sprite sheets (PNG + Aseprite JSON) loaded by `AvengersSheetLoader.loadFx`. Sheets are copied verbatim; no source asset is modified at runtime.
+## 4. pixelfx rendered sheets (`assets/hero/fx/`)
+- **License:** MIT (rendered samples generated and verified under `docs/hero-research/samples/`)
+- **Scope in app:** `portal`, `disintegrate`, `arcane-beam`, `chain-lightning`, and `shield-block` sprite sheets (PNG + Aseprite JSON) loaded by `HeroSheetLoader.loadFx`. Sheets are copied verbatim; no source asset is modified at runtime.
 
 ## 5. Agent skills (`.claude/skills/`)
 These files are tooling for coding agents (Claude Code). They are **not** compiled into or shipped with the Android app. Each is copied verbatim from upstream with its license kept beside it; see `.claude/skills/README.md`.
@@ -44,7 +44,7 @@ These files are tooling for coding agents (Claude Code). They are **not** compil
 ## 7. pixelfx (`patch-gg/pixelfx`) — efek tambahan
 
 - Lisensi: MIT, Copyright (c) 2026 Patch, Copyright (c) 2026 Hugo Duprez. https://github.com/patch-gg/pixelfx
-- Dipakai: `gem-spin`, `confetti`, `hologram`, `campfire` (PNG + JSON) di `app/src/main/assets/avengers/fx/`,
+- Dipakai: `gem-spin`, `confetti`, `hologram`, `campfire` (PNG + JSON) di `app/src/main/assets/hero/fx/`,
   dirender dengan `node tools/render.mjs <id> --sheet --no-actor --fps 15`.
 
 ## 8. Mirage (`AndroidPoet/mirage`) — shader mesh gradient
@@ -85,6 +85,18 @@ Alat untuk agen pemrograman, tidak ikut masuk APK. Semuanya MIT, teks lisensi ad
 - **Deezer API**, **iTunes Search API**, dan **Apple Marketing Tools RSS**: judul, sampul, dan pratinjau resmi ±30 detik.
 - Suara alam (hujan, ombak, api unggun, dan lainnya), equalizer, dan visualizer adalah kode sendiri di `music/audio/`; tidak ada
   rekaman suara di dalam APK.
+
+## 14. Data wilayah, mall, dan berita (feed pintar)
+
+- **Batas wilayah** (`assets/smartfeed/boundaries.json`): Badan Pusat Statistik (BPS) melalui OCHA, *Indonesia - Subnational
+  Administrative Boundaries* (https://data.humdata.org/dataset/cod-ab-idn), lisensi Creative Commons Attribution 3.0 IGO
+  (CC BY 3.0 IGO, https://creativecommons.org/licenses/by/3.0/igo/). Diubah: hanya Jakarta, Bali, dan sekitarnya, lalu disederhanakan.
+- **Koordinat mall** (`assets/smartfeed/malls.json`): © kontributor OpenStreetMap, Open Database License (ODbL),
+  https://www.openstreetmap.org/copyright. Alamat berasal dari situs resmi mall bila `addressSource` berupa tautan.
+- **Nama tenant** (`assets/smartfeed/tenants.json`): direktori publik di situs resmi mallnya; tautan sumber dan tanggalnya ikut dicatat.
+- **RSS**: Mall of Indonesia, PIK Avenue, Discovery Mall Bali, dan LKBN ANTARA. Hanya judul, ringkasan, gambar, dan tautan yang
+  diterbitkan di RSS yang ditampilkan; artikel lengkapnya dibuka di situs aslinya. Hak cipta tetap milik penerbitnya.
+- **Firebase Cloud Messaging** (`firebase-messaging`), Apache License 2.0: push opsional.
 
 ## Pixcil (`app/src/main/assets/pixcil/`)
 - **License:** MIT OR Apache-2.0 (`LICENSE-MIT` and `LICENSE-APACHE` are shipped beside the files)

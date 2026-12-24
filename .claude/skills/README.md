@@ -7,7 +7,7 @@ Skill ini **tidak** ikut masuk ke APK dan tidak memengaruhi build Gradle.
 
 | Skill | Sumber | Lisensi |
 |---|---|---|
-| **`pixel-hero`** | Dibuat untuk repo ini: satu perintah yang menggabungkan pembaca piksel agent-sprite-forge, rig `avengers-13/anim/gerak`, dan codebase-memory-mcp. `forge_pixelgrid.py` disalin apa adanya dari [0x0funky/agent-sprite-forge](https://github.com/0x0funky/agent-sprite-forge) commit `5375f7d` | `forge_pixelgrid.py`: MIT (`pixel-hero/LICENSE-agent-sprite-forge`). [codebase-memory-mcp](https://github.com/DeusData/codebase-memory-mcp) (MIT) tidak ikut disimpan di repo; `alat.py pasang` mengunduhnya |
+| **`pixel-hero`** | Dibuat untuk repo ini: satu perintah yang menggabungkan pembaca piksel agent-sprite-forge, rig `hero-13/anim/gerak`, dan codebase-memory-mcp. `forge_pixelgrid.py` disalin apa adanya dari [0x0funky/agent-sprite-forge](https://github.com/0x0funky/agent-sprite-forge) commit `5375f7d` | `forge_pixelgrid.py`: MIT (`pixel-hero/LICENSE-agent-sprite-forge`). [codebase-memory-mcp](https://github.com/DeusData/codebase-memory-mcp) (MIT) tidak ikut disimpan di repo; `alat.py pasang` mengunduhnya |
 | `pixelbolt-pixel-art` | [skulitom/Pixelbolt](https://github.com/skulitom/Pixelbolt) 0.26.0 (`npx pixelbolt skill install`) | MIT (`pixelbolt-pixel-art/LICENSE`) |
 | `ui-ux-pro-max`, `design`, `design-system`, `brand`, `ui-styling`, `banner-design`, `slides` | [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (`.claude/skills`) | MIT (`_licenses/ui-ux-pro-max-skill-LICENSE`); `ui-styling` memakai Apache-2.0 (`ui-styling/LICENSE.txt`), font di `ui-styling/canvas-fonts` memakai SIL OFL (file `*-OFL.txt`) |
 | `design-md`, `taste-design`, `extract-design-md`, `enhance-prompt`, `shadcn-ui`, `site-md`, `extract-static-html`, `generate-design`, `manage-design-system`, `upload-to-stitch`, `code-to-design`, `stitch-loop`, `react-components`, `react-native`, `react-vite-dashboard`, `remotion` | [google-labs-code/stitch-skills](https://github.com/google-labs-code/stitch-skills) (`plugins/*/skills`) | Apache-2.0 (`_licenses/stitch-skills-LICENSE`) |
@@ -33,10 +33,10 @@ Selain `pixel-hero`, semua skill disalin apa adanya dari upstream, tanpa diubah.
 - **Hanya jalur gratis.** Skill lain di agent-sprite-forge (`generate2dsprite`, `generate2dmedia`, `video2dsprite`, `generate2dmap`) sengaja tidak dipasang: bawaannya memanggil API gambar/video berbayar. Karena itu, lewati cek `route_media.py` di `codeart2d` dan anggap hasilnya `no-route`. Abaikan juga resep Higgsfield di `pixel-art-motion`.
 - `pixel-art-studio` menulis contoh path milik pembuatnya; di repo ini pakai `.claude/skills/pixel-art-studio/scripts`.
 - [asaeed/sprite-animation-skill](https://github.com/asaeed/sprite-animation-skill) tidak disalin karena tidak punya lisensi; cukup dibaca di sumbernya.
-- **Yang sudah diterapkan di aplikasi:** ancang-ancang, tahanan benturan, dan kilatan ada di lama tiap gambar (`HeroActData.kt`), yang ditulis rig `avengers-13/anim/gerak` dan diuji di `HeroActSheetsTest`.
+- **Yang sudah diterapkan di aplikasi:** ancang-ancang, tahanan benturan, dan kilatan ada di lama tiap gambar (`HeroActData.kt`), yang ditulis rig `hero-13/anim/gerak` dan diuji di `HeroActSheetsTest`.
 
 ## Catatan untuk repo ini
 
 - Aplikasi ini memakai Kotlin + Jetpack Compose. Skill yang menghasilkan React, Vite, shadcn atau React Native berguna untuk mockup dan pratinjau HTML, bukan untuk kode aplikasi.
 - `DESIGN.md` di akar repo bisa diperbarui dengan `design-md` atau `taste-design`.
-- Aturan repo tetap berlaku: jangan ubah aset Avengers.
+- Aturan repo tetap berlaku: jangan ubah aset Hero.

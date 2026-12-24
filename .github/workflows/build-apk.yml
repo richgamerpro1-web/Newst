@@ -97,6 +97,9 @@ jobs:
           cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -t x86 --output-dir ../../app/src/main/jniLibs build --release 2>&1 | tee -a ../../build-rust.log
           ls -la ../../app/src/main/jniLibs/*/
 
+      - name: Test push script
+        run: python3 -m unittest tools/smartfeed/test_push_ping.py
+
       # Robolectric mengunduh jar Android sendiri, di luar cache Gradle, dan Maven kadang menolaknya (HTTP 429).
       - name: Cache Robolectric Android jars
         uses: actions/cache@v4
@@ -128,7 +131,7 @@ jobs:
           for f in app/build/test-results/testDebugUnitTest/TEST-*.xml; do
             [ -f "$f" ] || continue
             found=1
-            name=$(basename "$f" .xml | sed 's/^TEST-id.hpdealfinder.//')
+            name=$(basename "$f" .xml | sed 's/^TEST-id.newst.//')
             line=$(grep -o '<testsuite[^>]*>' "$f" | head -1 | grep -o 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"')
             echo "::notice title=$name::$line"
           done
@@ -144,7 +147,7 @@ jobs:
           # Robolectric mengunduh jar Android dari Maven; kadang gagal sesaat, jadi dicoba ulang.
           for i in 1 2 3; do
             if gradle --no-daemon testDebugUnitTest 2>&1 | tail -20; then
-              grep -q 'failures="0"' app/build/test-results/testDebugUnitTest/TEST-id.hpdealfinder.UiScreenshotTest.xml 2>/dev/null && break
+              grep -q 'failures="0"' app/build/test-results/testDebugUnitTest/TEST-id.newst.UiScreenshotTest.xml 2>/dev/null && break
             fi
             sleep 15
           done
@@ -156,7 +159,7 @@ jobs:
         run: |
           # Screenshot dari UiScreenshotTest dicetak sebagai base64 supaya bisa diperiksa dari log publik.
           set +e +o pipefail
-          for x in app/build/test-results/testDebugUnitTest/TEST-id.hpdealfinder.Ui*.xml; do
+          for x in app/build/test-results/testDebugUnitTest/TEST-id.newst.Ui*.xml; do
             [ -f "$x" ] && grep -E "UI-SHOT" "$x" | cut -c1-6000 | head -20
           done
           ls -la app/build/ui-shots 2>&1 | head

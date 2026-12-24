@@ -132,15 +132,23 @@ Kode: `data/ai/FreeAiRecovery.kt`, dipakai router ekstraksi, chatbot, dan `FreeA
 | Lagu penuh | `api.audius.co` dan server isi Audius | Tidak ada (hanya nama aplikasi) | Tidak |
 | Lirik | `lrclib.net` | Tidak ada | Tidak; diminta hanya saat panel lirik dibuka, menunggu bila server meminta (429/503) |
 | Suara tenang, equalizer, visualizer, Alat | — (dihitung di HP) | — | Tidak |
+| Feed pintar: RSS resmi mall & ANTARA | Lihat `assets/smartfeed/sources.json` | Tidak ada | Tidak |
+| Feed pintar: pembaruan katalog, paling sering sekali sehari | `raw.githubusercontent.com` (repo publik ini) | Tidak ada | Tidak |
+| Push (opsional) | Firebase Cloud Messaging | `google-services.json`; pengirimnya memakai secret CI `FIREBASE_SERVICE_ACCOUNT` | Tidak: FCM termasuk layanan tanpa biaya di paket Spark maupun Blaze |
+| Lokasi HP | — (`LocationManager` Android, bukan API berbayar) | — | Tidak |
 | Scraper bridge (opsional) | URL `https://` milik pengguna | Diatur pengguna | Biaya server itu di luar aplikasi |
 
 Jalur musik dan Alat ditambahkan & diperiksa 23 Desember 2026: tidak satu pun memakai AI, API key, akun, atau
 library baru, jadi aturan "AI cloud gratis saja" di atas tidak berubah.
 
+Jalur feed pintar ditambahkan & diperiksa 24 Desember 2026. Peringkat, wilayah, dan verifikasi dihitung di HP tanpa AI. Promo dari
+RSS resmi tidak dikirim ke AI untuk dirapikan; saat pengguna bertanya ke chatbot, faktanya bisa ikut sebagai bahan jawaban. Berita
+tidak pernah dikirim. Promo dari Threads tetap memakai jalur AI gratis yang lama, dengan penjaga yang sama.
+
 ## Konfigurasi billing yang diperiksa
 
 - Tidak ada Google Play Billing, pembelian dalam aplikasi, SDK iklan, atau API pembayaran di dependensi.
-- Firebase yang aktif hanya `firebase-ai`, `firebase-appcheck-recaptcha`, `firebase-appcheck-debug`
+- Firebase yang aktif hanya `firebase-ai`, `firebase-appcheck-recaptcha`, `firebase-appcheck-debug`, `firebase-messaging`
   (Firestore & Auth dikomentari). Tidak ada API key AI di kode; `.env.example` tidak mewajibkan key apa pun.
 - Tidak ada kode yang bisa mengubah paket Firebase/Google Cloud atau mengaktifkan billing ("upgrade otomatis" tidak mungkin dari aplikasi).
 - CI (GitHub Actions) berjalan di repo publik → menit Actions gratis. Jika repo dijadikan privat,
@@ -161,12 +169,12 @@ disetujui, batas per jam, arti 401/402/429), `PromoReaderTest` (jawaban AI dicoc
 (isi request chatbot, termasuk yang tidak boleh ada di dalamnya), serta `FreshSourcesTest`, `NewsFeedTest`, dan
 `PromoCatalogTest` (umpan berita dan katalog).
 
-`app/src/test/java/id/hpdealfinder/FreeAiRecoveryTest.kt` menjalankan skenario lewat server palsu di BELAKANG
+`app/src/test/java/id/newst/FreeAiRecoveryTest.kt` menjalankan skenario lewat server palsu di BELAKANG
 `FreeOnlyInterceptor`: penyedia A kuota habis, penyedia B kena rate limit (backoff ×2), penyedia gratis berikutnya
 menjawab; semua penyedia tidak tersedia (Offline Degraded Mode, antrean, nol request); penyedia gratis pulih (antrean
 dijawab, cache terisi); penyedia berubah jadi berbayar (katalog & HTTP 402 → diblokir, tidak dipanggil lagi). Setelah
 setiap skenario dicek bahwa tidak ada request ke host lain atau yang membawa kredensial/bukti bayar.
-`app/src/test/java/id/hpdealfinder/FreeAiPolicyTest.kt` menguji klasifikasi 402/401/429/billing (termasuk
+`app/src/test/java/id/newst/FreeAiPolicyTest.kt` menguji klasifikasi 402/401/429/billing (termasuk
 teks asli "Free limit reached" dari Pollinations → menunggu 45 detik), 404/400 model, isi katalog asli
 (hanya `openai-fast` → AI-2..AI-8 nonaktif, AI-1 memakai nama resmi), jatah 1 request/45 detik, deteksi
 perubahan katalog (termasuk keputusan pengguna mengaktifkan lagi), jatah harian Firebase & reset Pasifik,

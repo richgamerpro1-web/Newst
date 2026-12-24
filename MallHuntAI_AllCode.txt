@@ -87,11 +87,11 @@ plugins {
 }
 
 android {
-  namespace = "id.hpdealfinder"
+  namespace = "id.newst"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "id.hpdealfinder"
+    applicationId = "id.newst"
     minSdk = 24
     targetSdk = 36
     versionCode = 1
@@ -3465,9 +3465,9 @@ if (document.readyState === 'loading') {
 </body>
 </html>
 
-===== FILE [8/171]: app/src/main/java/id/hpdealfinder/AvengersPixelAnimation.kt =====
-// AvengersPixelAnimation.kt
-package id.hpdealfinder
+===== FILE [8/171]: app/src/main/java/id/newst/HeroPixelAnimation.kt =====
+// HeroPixelAnimation.kt
+package id.newst
 
 import android.content.Context
 import androidx.compose.animation.core.animateFloatAsState
@@ -3487,20 +3487,20 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import id.hpdealfinder.pixelengine.data.CharacterCatalog
-import id.hpdealfinder.pixelengine.engine.*
-import id.hpdealfinder.pixelworlds.core.model.EffectDefinition
-import id.hpdealfinder.pixelworlds.core.model.EffectKnobs
-import id.hpdealfinder.pixelworlds.core.model.Pivot
-import id.hpdealfinder.pixelworlds.core.model.VfxLayer
-import id.hpdealfinder.pixelworlds.core.vfx.ParticlePool
-import id.hpdealfinder.pixelworlds.core.vfx.ParticleSystem
+import id.newst.pixelengine.data.CharacterCatalog
+import id.newst.pixelengine.engine.*
+import id.newst.pixelworlds.core.model.EffectDefinition
+import id.newst.pixelworlds.core.model.EffectKnobs
+import id.newst.pixelworlds.core.model.Pivot
+import id.newst.pixelworlds.core.model.VfxLayer
+import id.newst.pixelworlds.core.vfx.ParticlePool
+import id.newst.pixelworlds.core.vfx.ParticleSystem
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /*
- * AVENGERS PIXEL ANIMATION — pusat implementasi 13 karakter x 5 kategori = 65 animasi.
+ * HERO PIXEL ANIMATION — pusat implementasi 13 karakter x 5 kategori = 65 animasi.
  *
  * Sumber data animasi: CharacterCatalog + AnimBuilders (frame asli atlas char_01..char_13,
  * 12 kolom x 5 baris, cell 80x80 — IDLE/MOVEMENT/ATTACK/SPECIAL/ULTIMATE). Tidak ada frame
@@ -3509,7 +3509,7 @@ import kotlin.random.Random
  */
 
 /** Identitas kategori animasi per karakter (5 x 13 = 65, tervalidasi oleh CharacterDef.init). */
-data class AvengersCategoryRef(
+data class HeroCategoryRef(
     val characterId: Int,
     val type: AnimType,
 ) {
@@ -3517,9 +3517,9 @@ data class AvengersCategoryRef(
 }
 
 /** Semua 65 kategori, urut karakter lalu tipe. */
-val AllAvengersCategories: List<AvengersCategoryRef> by lazy {
+val AllHeroCategories: List<HeroCategoryRef> by lazy {
     CharacterCatalog.characters.flatMap { def ->
-        AnimType.entries.map { AvengersCategoryRef(def.id, it) }
+        AnimType.entries.map { HeroCategoryRef(def.id, it) }
     }
 }
 
@@ -3527,7 +3527,7 @@ val AllAvengersCategories: List<AvengersCategoryRef> by lazy {
  * Profil gerak khusus per karakter. Bobot menentukan kecenderungan pemilihan aksi,
  * rentang cooldown menentukan ritme — sehingga tidak ada dua karakter bergerak sama.
  */
-data class AvengersMotionProfile(
+data class HeroMotionProfile(
     val characterId: Int,
     val label: String,
     val signature: String,
@@ -3564,44 +3564,44 @@ data class AvengersMotionProfile(
  * Travel frame-level tetap ditangani TravelMode di CharacterCatalog; profil ini
  * mengatur KAPAN dan APE aksi dimainkan supaya tiap hero punya gaya sendiri.
  */
-object AvengersMotionCatalog {
-    val profiles: List<AvengersMotionProfile> = listOf(
+object HeroMotionCatalog {
+    val profiles: List<HeroMotionProfile> = listOf(
         // 1 War Machine (slot Iron Man berat): hover stabil, repulsor, energi besar
-        AvengersMotionProfile(1, "War Machine", "hover/repulsor heavy", 2, 3, 1, 1800f, 3400f),
+        HeroMotionProfile(1, "War Machine", "hover/repulsor heavy", 2, 3, 1, 1800f, 3400f),
         // 2 Falcon: kepakan sayap, menyelam, serangan angin — lincah, sering bergerak
-        AvengersMotionProfile(2, "Falcon", "wing flap/dive/gust", 3, 2, 2, 1200f, 2600f),
+        HeroMotionProfile(2, "Falcon", "wing flap/dive/gust", 3, 2, 2, 1200f, 2600f),
         // 3 Doctor Strange: melayang tenang, sihir tangan, portal — jarang, mistis
-        AvengersMotionProfile(3, "Doctor Strange", "float/spell/portal", 1, 1, 3, 2200f, 4200f),
+        HeroMotionProfile(3, "Doctor Strange", "float/spell/portal", 1, 1, 3, 2200f, 4200f),
         // 4 Spider-Man: lincah, lompat, jaring — paling sering bergerak
-        AvengersMotionProfile(4, "Spider-Man", "agile/jump/web swing", 4, 2, 2, 900f, 1900f),
+        HeroMotionProfile(4, "Spider-Man", "agile/jump/web swing", 4, 2, 2, 900f, 1900f),
         // 5 Vision: melayang, Mind Stone beam — tenang, sinar presisi
-        AvengersMotionProfile(5, "Vision", "phase flight/mind beam", 2, 1, 3, 2000f, 3800f),
+        HeroMotionProfile(5, "Vision", "phase flight/mind beam", 2, 1, 3, 2000f, 3800f),
         // 6 Hawkeye: membidik, panah, serangan beruntun — rutme cepat beruntun
-        AvengersMotionProfile(6, "Hawkeye", "aim/draw/release volley", 2, 4, 2, 1000f, 2200f),
+        HeroMotionProfile(6, "Hawkeye", "aim/draw/release volley", 2, 4, 2, 1000f, 2200f),
         // 7 Scarlet Witch: melayang, telekinesis, Chaos Magic
-        AvengersMotionProfile(7, "Scarlet Witch", "levitate/chaos magic", 2, 1, 4, 1700f, 3300f),
+        HeroMotionProfile(7, "Scarlet Witch", "levitate/chaos magic", 2, 1, 4, 1700f, 3300f),
         // 8 Captain America: bertahan, lempar perisai, kombinasi
-        AvengersMotionProfile(8, "Captain America", "guard/shield throw combo", 3, 3, 2, 1300f, 2800f),
+        HeroMotionProfile(8, "Captain America", "guard/shield throw combo", 3, 3, 2, 1300f, 2800f),
         // 9 Thor: palu, petir, hantaman tanah — lambat, dahsyat
-        AvengersMotionProfile(9, "Thor", "hammer arc/lightning slam", 2, 3, 3, 2000f, 4000f),
+        HeroMotionProfile(9, "Thor", "hammer arc/lightning slam", 2, 3, 3, 2000f, 4000f),
         // 10 Hulk: napas, memukul, lompat hantam — paling lambat, paling dahsyat
-        AvengersMotionProfile(10, "Hulk", "breathe/smash/leap slam", 2, 4, 2, 2400f, 4600f),
+        HeroMotionProfile(10, "Hulk", "breathe/smash/leap slam", 2, 4, 2, 2400f, 4600f),
         // 11 Iron Man kedua: hover, repulsor, terbang cepat, energi armor
-        AvengersMotionProfile(11, "Iron Man", "hover/repulsor/fast fly", 3, 3, 2, 1100f, 2400f),
+        HeroMotionProfile(11, "Iron Man", "hover/repulsor/fast fly", 3, 3, 2, 1100f, 2400f),
         // 12 Black Widow: bertarung, baton, pukulan-tendangan, Widow's Bite
-        AvengersMotionProfile(12, "Black Widow", "combat/baton/bite", 3, 4, 2, 1000f, 2100f),
+        HeroMotionProfile(12, "Black Widow", "combat/baton/bite", 3, 4, 2, 1000f, 2100f),
         // 13 Black Panther: merunduk, cakar, menerkam, energi kinetik
-        AvengersMotionProfile(13, "Black Panther", "crouch/pounce/kinetic", 4, 3, 2, 950f, 2000f),
+        HeroMotionProfile(13, "Black Panther", "crouch/pounce/kinetic", 4, 3, 2, 950f, 2000f),
     )
 
-    fun byCharacter(characterId: Int): AvengersMotionProfile =
+    fun byCharacter(characterId: Int): HeroMotionProfile =
         profiles.first { it.characterId == characterId }
 }
 
 /** Kontrol ansamble 13 karakter: jadwal aksi per karakter + resolusi kategori. */
-class AvengersEnsembleState(
+class HeroEnsembleState(
     val states: List<CharacterAnimState>,
-    private val profiles: List<AvengersMotionProfile> = AvengersMotionCatalog.profiles,
+    private val profiles: List<HeroMotionProfile> = HeroMotionCatalog.profiles,
 ) {
     private val nextActionAtMs = FloatArray(states.size) { 600f + it * 260f }
     private val actionCounters = IntArray(states.size) { it }
@@ -3609,7 +3609,7 @@ class AvengersEnsembleState(
     private var nextUltAtMs = 1600f
     private val ultimateIndex = Random.nextInt(states.size)
 
-    val allCategories: List<AvengersCategoryRef> get() = AllAvengersCategories
+    val allCategories: List<HeroCategoryRef> get() = AllHeroCategories
 
     /** Memaksa satu kategori animasi pada karakter tertentu. */
     fun play(characterId: Int, type: AnimType, force: Boolean = true) {
@@ -3661,16 +3661,16 @@ class AvengersEnsembleState(
  * nearest-neighbor via SpriteScene (FilterQuality.None, skala integer).
  */
 @Composable
-fun AvengersPixelAnimationStage(
+fun HeroPixelAnimationStage(
     modifier: Modifier = Modifier,
     running: Boolean = true,
     targetFps: Int = 24,
-    onEnsembleReady: (AvengersEnsembleState?) -> Unit = {},
+    onEnsembleReady: (HeroEnsembleState?) -> Unit = {},
 ) {
     val context = LocalContext.current
     val characters = remember { CharacterCatalog.characters }
     val states = remember(characters) { characters.map { CharacterAnimState(it) } }
-    val ensemble = remember(states) { AvengersEnsembleState(states) }
+    val ensemble = remember(states) { HeroEnsembleState(states) }
     val particleSystem = remember { ParticleSystem(ParticlePool(128)) }
     var particleTick by remember { mutableIntStateOf(0) }
     var heroSpawnCounter by remember { mutableIntStateOf(0) }
@@ -3909,7 +3909,7 @@ private fun spawnHeroVfx(
 /** Jembatan tipis ke registri VFX pixelworlds (tidak mengubah engine). */
 private object EffectsBridge {
     fun byId(fxId: String): EffectDefinition? = runCatching {
-        id.hpdealfinder.pixelworlds.content.vfx.Effects.byId(fxId)
+        id.newst.pixelworlds.content.vfx.Effects.byId(fxId)
     }.getOrNull()
 }
 
@@ -3924,7 +3924,7 @@ private object EffectsBridge {
  * 3. Tony Stark sacrifices himself with the Infinity Gauntlet.
  */
 @Composable
-fun AvengersCinematicScreen(
+fun HeroCinematicScreen(
     modifier: Modifier = Modifier,
     onComplete: () -> Unit
 ) {
@@ -4205,8 +4205,8 @@ private fun createDustEffect(): EffectDefinition {
     )
 }
 
-===== FILE [9/171]: app/src/main/java/id/hpdealfinder/MainActivity.kt =====
-package id.hpdealfinder
+===== FILE [9/171]: app/src/main/java/id/newst/MainActivity.kt =====
+package id.newst
 
 import android.Manifest
 import android.content.Context
@@ -4231,13 +4231,13 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import id.hpdealfinder.data.ai.configureAppCheck
-import id.hpdealfinder.notify.PromoNotifier
-import id.hpdealfinder.ui.MallHuntApp
-import id.hpdealfinder.ui.RadarViewModel
-import id.hpdealfinder.ui.glasmio.GlassAppearance
-import id.hpdealfinder.ui.intro.NewstIntro
-import id.hpdealfinder.ui.theme.MallHuntTheme
+import id.newst.data.ai.configureAppCheck
+import id.newst.notify.PromoNotifier
+import id.newst.ui.MallHuntApp
+import id.newst.ui.RadarViewModel
+import id.newst.ui.glasmio.GlassAppearance
+import id.newst.ui.intro.NewstIntro
+import id.newst.ui.theme.MallHuntTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -4326,8 +4326,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-===== FILE [10/171]: app/src/main/java/id/hpdealfinder/core/NewstCore.kt =====
-package id.hpdealfinder.core
+===== FILE [10/171]: app/src/main/java/id/newst/core/NewstCore.kt =====
+package id.newst.core
 
 import android.util.Log
 
@@ -4377,8 +4377,8 @@ object NewstCore {
     @JvmStatic external fun nativeNormalizeTokens(text: String): String?
 }
 
-===== FILE [11/171]: app/src/main/java/id/hpdealfinder/core/TextCore.kt =====
-package id.hpdealfinder.core
+===== FILE [11/171]: app/src/main/java/id/newst/core/TextCore.kt =====
+package id.newst.core
 
 import java.util.Locale
 
@@ -4444,10 +4444,10 @@ object TextCore {
     }
 }
 
-===== FILE [12/171]: app/src/main/java/id/hpdealfinder/data/PromoDates.kt =====
-package id.hpdealfinder.data
+===== FILE [12/171]: app/src/main/java/id/newst/data/PromoDates.kt =====
+package id.newst.data
 
-import id.hpdealfinder.core.NewstCore
+import id.newst.core.NewstCore
 import java.util.Calendar
 import java.util.Locale
 
@@ -4659,24 +4659,24 @@ object PromoDateParser {
     private fun toIso(millis: Long): String = MallHuntConstants.currentWibDateIso(millis)
 }
 
-===== FILE [13/171]: app/src/main/java/id/hpdealfinder/data/PromoRepository.kt =====
-package id.hpdealfinder.data
+===== FILE [13/171]: app/src/main/java/id/newst/data/PromoRepository.kt =====
+package id.newst.data
 
-import id.hpdealfinder.data.ai.AiProviderId
-import id.hpdealfinder.data.ai.FreeAiRouter
-import id.hpdealfinder.data.ai.LocalClassificationResult
-import id.hpdealfinder.data.ai.LocalModelOption
-import id.hpdealfinder.data.ai.LocalModelStatus
-import id.hpdealfinder.data.ai.LocalTransformersEngine
-import id.hpdealfinder.data.local.PromoDao
-import id.hpdealfinder.data.local.PromoItem
-import id.hpdealfinder.data.local.ThreadsAccountProfile
-import id.hpdealfinder.data.local.UserPrefs
-import id.hpdealfinder.data.local.UserPrefsRepository
-import id.hpdealfinder.data.local.toDomain
-import id.hpdealfinder.data.local.toEntity
-import id.hpdealfinder.data.scraper.RawThreadPost
-import id.hpdealfinder.data.scraper.ThreadsScraperService
+import id.newst.data.ai.AiProviderId
+import id.newst.data.ai.FreeAiRouter
+import id.newst.data.ai.LocalClassificationResult
+import id.newst.data.ai.LocalModelOption
+import id.newst.data.ai.LocalModelStatus
+import id.newst.data.ai.LocalTransformersEngine
+import id.newst.data.local.PromoDao
+import id.newst.data.local.PromoItem
+import id.newst.data.local.ThreadsAccountProfile
+import id.newst.data.local.UserPrefs
+import id.newst.data.local.UserPrefsRepository
+import id.newst.data.local.toDomain
+import id.newst.data.local.toEntity
+import id.newst.data.scraper.RawThreadPost
+import id.newst.data.scraper.ThreadsScraperService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -5167,8 +5167,8 @@ class PromoRepository(
     }
 }
 
-===== FILE [14/171]: app/src/main/java/id/hpdealfinder/data/SemanticLexicon.kt =====
-package id.hpdealfinder.data
+===== FILE [14/171]: app/src/main/java/id/newst/data/SemanticLexicon.kt =====
+package id.newst.data
 
 import kotlinx.serialization.Serializable
 import java.text.SimpleDateFormat
@@ -5312,8 +5312,8 @@ object MallHuntConstants {
      * Deteksi postingan yang menyatakan promo sudah habis / berakhir, tanpa salah menangkap
      * kalimat seperti "berlaku sampai stok habis" atau "promo berakhir 31 Des".
      */
-    fun looksSoldOutOrEnded(text: String): Boolean = id.hpdealfinder.core.NewstCore.viaRust(
-        native = { id.hpdealfinder.core.NewstCore.nativeLooksSoldOut(text) },
+    fun looksSoldOutOrEnded(text: String): Boolean = id.newst.core.NewstCore.viaRust(
+        native = { id.newst.core.NewstCore.nativeLooksSoldOut(text) },
         kotlin = { kotlinLooksSoldOutOrEnded(text) }
     )
 
@@ -5451,8 +5451,8 @@ object MallHuntConstants {
     }
 }
 
-===== FILE [15/171]: app/src/main/java/id/hpdealfinder/data/ai/AiChatbotRepository.kt =====
-package id.hpdealfinder.data.ai
+===== FILE [15/171]: app/src/main/java/id/newst/data/ai/AiChatbotRepository.kt =====
+package id.newst.data.ai
 
 import android.util.Log
 import com.google.firebase.Firebase
@@ -5466,8 +5466,8 @@ import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
-import id.hpdealfinder.data.MallHuntConstants
-import id.hpdealfinder.data.local.PromoItem
+import id.newst.data.MallHuntConstants
+import id.newst.data.local.PromoItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -5869,8 +5869,8 @@ class AiChatbotRepository(
     }
 }
 
-===== FILE [16/171]: app/src/main/java/id/hpdealfinder/data/ai/AppCheckInitializer.kt =====
-package id.hpdealfinder.data.ai
+===== FILE [16/171]: app/src/main/java/id/newst/data/ai/AppCheckInitializer.kt =====
+package id.newst.data.ai
 
 import android.content.Context
 import android.content.Intent
@@ -5879,7 +5879,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
-import id.hpdealfinder.BuildConfig
+import id.newst.BuildConfig
 
 private const val TAG = "AppCheckInit"
 
@@ -5942,8 +5942,8 @@ fun configureAppCheck(context: Context, intent: Intent?) {
     }
 }
 
-===== FILE [17/171]: app/src/main/java/id/hpdealfinder/data/ai/FreeAiNetwork.kt =====
-package id.hpdealfinder.data.ai
+===== FILE [17/171]: app/src/main/java/id/newst/data/ai/FreeAiNetwork.kt =====
+package id.newst.data.ai
 
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -6025,8 +6025,8 @@ object KeylessRateGate {
     internal fun resetForTest() = nextAllowedAt.set(0L)
 }
 
-===== FILE [18/171]: app/src/main/java/id/hpdealfinder/data/ai/FreeAiPolicy.kt =====
-package id.hpdealfinder.data.ai
+===== FILE [18/171]: app/src/main/java/id/newst/data/ai/FreeAiPolicy.kt =====
+package id.newst.data.ai
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -6736,8 +6736,8 @@ object PollinationsCatalog {
     }
 }
 
-===== FILE [19/171]: app/src/main/java/id/hpdealfinder/data/ai/FreeAiRecovery.kt =====
-package id.hpdealfinder.data.ai
+===== FILE [19/171]: app/src/main/java/id/newst/data/ai/FreeAiRecovery.kt =====
+package id.newst.data.ai
 
 import kotlinx.serialization.Serializable
 import java.util.Locale
@@ -7081,8 +7081,8 @@ object AiAnswerCache {
     }
 }
 
-===== FILE [20/171]: app/src/main/java/id/hpdealfinder/data/ai/FreeAiRouter.kt =====
-package id.hpdealfinder.data.ai
+===== FILE [20/171]: app/src/main/java/id/newst/data/ai/FreeAiRouter.kt =====
+package id.newst.data.ai
 
 import android.util.Log
 import com.google.firebase.Firebase
@@ -7092,16 +7092,16 @@ import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
-import id.hpdealfinder.core.TextCore
-import id.hpdealfinder.data.EffortLevel
-import id.hpdealfinder.data.KategoriPromo
-import id.hpdealfinder.data.MallHuntConstants
-import id.hpdealfinder.data.PromoDateParser
-import id.hpdealfinder.data.PromoValidityStatus
-import id.hpdealfinder.data.SourceLink
-import id.hpdealfinder.data.StockStatus
-import id.hpdealfinder.data.local.PromoItem
-import id.hpdealfinder.data.scraper.RawThreadPost
+import id.newst.core.TextCore
+import id.newst.data.EffortLevel
+import id.newst.data.KategoriPromo
+import id.newst.data.MallHuntConstants
+import id.newst.data.PromoDateParser
+import id.newst.data.PromoValidityStatus
+import id.newst.data.SourceLink
+import id.newst.data.StockStatus
+import id.newst.data.local.PromoItem
+import id.newst.data.scraper.RawThreadPost
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -8186,8 +8186,8 @@ class FreeAiRouter(
     }
 }
 
-===== FILE [21/171]: app/src/main/java/id/hpdealfinder/data/ai/LocalTransformersEngine.kt =====
-package id.hpdealfinder.data.ai
+===== FILE [21/171]: app/src/main/java/id/newst/data/ai/LocalTransformersEngine.kt =====
+package id.newst.data.ai
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -8470,10 +8470,10 @@ class LocalTransformersEngine private constructor(private val appContext: Contex
     }
 }
 
-===== FILE [22/171]: app/src/main/java/id/hpdealfinder/data/ai/OfflineDigest.kt =====
-package id.hpdealfinder.data.ai
+===== FILE [22/171]: app/src/main/java/id/newst/data/ai/OfflineDigest.kt =====
+package id.newst.data.ai
 
-import id.hpdealfinder.data.local.PromoItem
+import id.newst.data.local.PromoItem
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
@@ -8590,16 +8590,16 @@ object OfflineDigest {
     }
 }
 
-===== FILE [23/171]: app/src/main/java/id/hpdealfinder/data/ai/SafeAiQueueProcessor.kt =====
-package id.hpdealfinder.data.ai
+===== FILE [23/171]: app/src/main/java/id/newst/data/ai/SafeAiQueueProcessor.kt =====
+package id.newst.data.ai
 
-import id.hpdealfinder.data.local.PromoItem
+import id.newst.data.local.PromoItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 /**
  * Menjawab antrean permintaan AI aman saat AI cloud GRATIS pulih. Dipakai ViewModel (aplikasi terbuka) dan
- * [id.hpdealfinder.worker.FreeAiRecoveryWorker] (terjadwal). Tidak ada jalur berbayar: setiap jawaban lewat
+ * [id.newst.worker.FreeAiRecoveryWorker] (terjadwal). Tidak ada jalur berbayar: setiap jawaban lewat
  * [AiChatbotRepository] yang sama (Free Tier Validator + backoff + jatah 1 request/45 detik).
  */
 class SafeAiQueueProcessor(
@@ -8656,8 +8656,8 @@ class SafeAiQueueProcessor(
     }
 }
 
-===== FILE [24/171]: app/src/main/java/id/hpdealfinder/data/local/AppDatabase.kt =====
-package id.hpdealfinder.data.local
+===== FILE [24/171]: app/src/main/java/id/newst/data/local/AppDatabase.kt =====
+package id.newst.data.local
 
 import android.content.Context
 import androidx.room.Database
@@ -8717,8 +8717,8 @@ abstract class AppDatabase : RoomDatabase() {
     }
 }
 
-===== FILE [25/171]: app/src/main/java/id/hpdealfinder/data/local/PromoDao.kt =====
-package id.hpdealfinder.data.local
+===== FILE [25/171]: app/src/main/java/id/newst/data/local/PromoDao.kt =====
+package id.newst.data.local
 
 import androidx.room.Dao
 import androidx.room.Insert
@@ -8809,17 +8809,17 @@ interface PromoDao {
     suspend fun deleteOrphanItems(): Int
 }
 
-===== FILE [26/171]: app/src/main/java/id/hpdealfinder/data/local/PromoEntity.kt =====
-package id.hpdealfinder.data.local
+===== FILE [26/171]: app/src/main/java/id/newst/data/local/PromoEntity.kt =====
+package id.newst.data.local
 
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import id.hpdealfinder.data.EffortLevel
-import id.hpdealfinder.data.KategoriPromo
-import id.hpdealfinder.data.PromoValidityStatus
-import id.hpdealfinder.data.SourceLink
-import id.hpdealfinder.data.StockStatus
+import id.newst.data.EffortLevel
+import id.newst.data.KategoriPromo
+import id.newst.data.PromoValidityStatus
+import id.newst.data.SourceLink
+import id.newst.data.StockStatus
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -9010,8 +9010,8 @@ fun PromoItem.toEntity(): PromoEntity = PromoEntity(
     updatedAtMillis = updatedAtMillis
 )
 
-===== FILE [27/171]: app/src/main/java/id/hpdealfinder/data/local/UserPrefsRepository.kt =====
-package id.hpdealfinder.data.local
+===== FILE [27/171]: app/src/main/java/id/newst/data/local/UserPrefsRepository.kt =====
+package id.newst.data.local
 
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -9021,14 +9021,14 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import id.hpdealfinder.data.SortMode
-import id.hpdealfinder.data.ai.AiProviderId
-import id.hpdealfinder.data.ai.FreeAiConfig
-import id.hpdealfinder.data.ai.FreeAiGuardState
-import id.hpdealfinder.data.ai.FreeAiGuardStore
-import id.hpdealfinder.data.ai.LocalModelOption
-import id.hpdealfinder.data.scraper.ScraperConfig
-import id.hpdealfinder.ui.theme.AppThemeMode
+import id.newst.data.SortMode
+import id.newst.data.ai.AiProviderId
+import id.newst.data.ai.FreeAiConfig
+import id.newst.data.ai.FreeAiGuardState
+import id.newst.data.ai.FreeAiGuardStore
+import id.newst.data.ai.LocalModelOption
+import id.newst.data.scraper.ScraperConfig
+import id.newst.ui.theme.AppThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -9333,16 +9333,16 @@ class UserPrefsRepository(private val context: Context) : FreeAiGuardStore {
     }
 }
 
-===== FILE [28/171]: app/src/main/java/id/hpdealfinder/data/scraper/ThreadsScraperService.kt =====
-package id.hpdealfinder.data.scraper
+===== FILE [28/171]: app/src/main/java/id/newst/data/scraper/ThreadsScraperService.kt =====
+package id.newst.data.scraper
 
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.util.Log
-import id.hpdealfinder.core.TextCore
-import id.hpdealfinder.data.MallHuntConstants
-import id.hpdealfinder.data.local.DEFAULT_THREADS_HANDLES_CSV
+import id.newst.core.TextCore
+import id.newst.data.MallHuntConstants
+import id.newst.data.local.DEFAULT_THREADS_HANDLES_CSV
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -10417,8 +10417,8 @@ class ThreadsScraperService(private val context: Context? = null) {
     }
 }
 
-===== FILE [29/171]: app/src/main/java/id/hpdealfinder/intel/FeedParsing.kt =====
-package id.hpdealfinder.intel
+===== FILE [29/171]: app/src/main/java/id/newst/intel/FeedParsing.kt =====
+package id.newst.intel
 
 import org.json.JSONArray
 import org.json.JSONObject
@@ -10765,15 +10765,15 @@ object ApiParsers {
     }
 }
 
-===== FILE [30/171]: app/src/main/java/id/hpdealfinder/intel/GlobalRadarScreen.kt =====
-package id.hpdealfinder.intel
+===== FILE [30/171]: app/src/main/java/id/newst/intel/GlobalRadarScreen.kt =====
+package id.newst.intel
 
-import id.hpdealfinder.ui.animation.liquid.LiquidSwipeTransition
-import id.hpdealfinder.ui.icons.MhIcons
+import id.newst.ui.animation.liquid.LiquidSwipeTransition
+import id.newst.ui.icons.MhIcons
 
 import androidx.activity.compose.BackHandler
-import id.hpdealfinder.ui.pixel.PixelSprite
-import id.hpdealfinder.ui.pixel.intelCategorySprite
+import id.newst.ui.pixel.PixelSprite
+import id.newst.ui.pixel.intelCategorySprite
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10848,7 +10848,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
-import id.hpdealfinder.data.MallHuntConstants
+import id.newst.data.MallHuntConstants
 import kotlin.math.roundToInt
 
 /** Layar penuh Radar Global: berita, dashboard, sumber, dan pengaturan hemat sumber daya. */
@@ -11737,13 +11737,13 @@ private fun SettingSwitch(title: String, subtitle: String, checked: Boolean, onC
     }
 }
 
-===== FILE [31/171]: app/src/main/java/id/hpdealfinder/intel/IntelCollector.kt =====
-package id.hpdealfinder.intel
+===== FILE [31/171]: app/src/main/java/id/newst/intel/IntelCollector.kt =====
+package id.newst.intel
 
 import android.content.Context
 import android.util.Log
 import androidx.room.withTransaction
-import id.hpdealfinder.data.MallHuntConstants
+import id.newst.data.MallHuntConstants
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -12120,7 +12120,7 @@ class IntelCollector(
             }
             val request = Request.Builder()
                 .url(pageUrl)
-                .header("User-Agent", "android:id.hpdealfinder:1.1 (MallHunt AI)")
+                .header("User-Agent", "android:id.newst:1.1 (MallHunt AI)")
                 .header("Authorization", "Bearer $token")
                 .build()
             val result = execute(request) { response, body ->
@@ -12143,7 +12143,7 @@ class IntelCollector(
         redditToken?.let { (token, expiry) -> if (System.currentTimeMillis() < expiry - 60_000L) return token }
         val request = Request.Builder()
             .url("https://www.reddit.com/api/v1/access_token")
-            .header("User-Agent", "android:id.hpdealfinder:1.1 (MallHunt AI)")
+            .header("User-Agent", "android:id.newst:1.1 (MallHunt AI)")
             .header("Authorization", Credentials.basic(settings.redditClientId, ""))
             .post(
                 FormBody.Builder()
@@ -12445,8 +12445,8 @@ class IntelCollector(
     }
 }
 
-===== FILE [32/171]: app/src/main/java/id/hpdealfinder/intel/IntelDatabase.kt =====
-package id.hpdealfinder.intel
+===== FILE [32/171]: app/src/main/java/id/newst/intel/IntelDatabase.kt =====
+package id.newst.intel
 
 import android.content.Context
 import androidx.room.Dao
@@ -12697,8 +12697,8 @@ abstract class IntelDatabase : RoomDatabase() {
     }
 }
 
-===== FILE [33/171]: app/src/main/java/id/hpdealfinder/intel/IntelImages.kt =====
-package id.hpdealfinder.intel
+===== FILE [33/171]: app/src/main/java/id/newst/intel/IntelImages.kt =====
+package id.newst.intel
 
 import android.content.Context
 import coil.ImageLoader
@@ -12748,8 +12748,8 @@ object IntelImages {
     }
 }
 
-===== FILE [34/171]: app/src/main/java/id/hpdealfinder/intel/IntelIntelligence.kt =====
-package id.hpdealfinder.intel
+===== FILE [34/171]: app/src/main/java/id/newst/intel/IntelIntelligence.kt =====
+package id.newst.intel
 
 import java.util.Locale
 import kotlin.math.abs
@@ -12991,8 +12991,8 @@ object EventClusterer {
     }
 }
 
-===== FILE [35/171]: app/src/main/java/id/hpdealfinder/intel/IntelModels.kt =====
-package id.hpdealfinder.intel
+===== FILE [35/171]: app/src/main/java/id/newst/intel/IntelModels.kt =====
+package id.newst.intel
 
 import androidx.room.Entity
 import androidx.room.Index
@@ -13197,8 +13197,8 @@ data class IntelStats(
     val errorsToday: Int
 )
 
-===== FILE [36/171]: app/src/main/java/id/hpdealfinder/intel/IntelSettings.kt =====
-package id.hpdealfinder.intel
+===== FILE [36/171]: app/src/main/java/id/newst/intel/IntelSettings.kt =====
+package id.newst.intel
 
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
@@ -13324,8 +13324,8 @@ class IntelSettingsRepository(private val context: Context) {
     )
 }
 
-===== FILE [37/171]: app/src/main/java/id/hpdealfinder/intel/IntelSources.kt =====
-package id.hpdealfinder.intel
+===== FILE [37/171]: app/src/main/java/id/newst/intel/IntelSources.kt =====
+package id.newst.intel
 
 /**
  * Sumber bawaan Radar Global. Semua gratis dan resmi (RSS/Atom atau API publik).
@@ -13486,8 +13486,8 @@ object BuiltInSources {
     )
 }
 
-===== FILE [38/171]: app/src/main/java/id/hpdealfinder/intel/IntelSyncWorker.kt =====
-package id.hpdealfinder.intel
+===== FILE [38/171]: app/src/main/java/id/newst/intel/IntelSyncWorker.kt =====
+package id.newst.intel
 
 import android.content.Context
 import android.net.ConnectivityManager
@@ -13583,8 +13583,8 @@ class IntelSyncWorker(appContext: Context, params: WorkerParameters) : Coroutine
     }
 }
 
-===== FILE [39/171]: app/src/main/java/id/hpdealfinder/intel/IntelTranslator.kt =====
-package id.hpdealfinder.intel
+===== FILE [39/171]: app/src/main/java/id/newst/intel/IntelTranslator.kt =====
+package id.newst.intel
 
 import android.util.Log
 import com.google.android.gms.tasks.Task
@@ -13682,8 +13682,8 @@ internal fun looksIndonesian(text: String): Boolean {
     return words.count { it in markers }.toDouble() / words.size >= 0.12
 }
 
-===== FILE [40/171]: app/src/main/java/id/hpdealfinder/intel/IntelViewModel.kt =====
-package id.hpdealfinder.intel
+===== FILE [40/171]: app/src/main/java/id/newst/intel/IntelViewModel.kt =====
+package id.newst.intel
 
 import kotlinx.coroutines.flow.Flow
 import android.app.Application
@@ -13691,7 +13691,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import id.hpdealfinder.data.MallHuntConstants
+import id.newst.data.MallHuntConstants
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -14001,8 +14001,8 @@ suspend fun startIntelOnAppOpen(application: Application) {
     }
 }
 
-===== FILE [41/171]: app/src/main/java/id/hpdealfinder/music/MusicLibrary.kt =====
-package id.hpdealfinder.music
+===== FILE [41/171]: app/src/main/java/id/newst/music/MusicLibrary.kt =====
+package id.newst.music
 
 import android.Manifest
 import android.content.ContentUris
@@ -14116,8 +14116,8 @@ fun filterSongs(songs: List<Song>, query: String): List<Song> {
     }
 }
 
-===== FILE [42/171]: app/src/main/java/id/hpdealfinder/music/MusicPlayer.kt =====
-package id.hpdealfinder.music
+===== FILE [42/171]: app/src/main/java/id/newst/music/MusicPlayer.kt =====
+package id.newst.music
 
 import android.content.ComponentName
 import android.content.Context
@@ -14275,8 +14275,8 @@ private fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
     )
     .build()
 
-===== FILE [43/171]: app/src/main/java/id/hpdealfinder/music/PlaybackService.kt =====
-package id.hpdealfinder.music
+===== FILE [43/171]: app/src/main/java/id/newst/music/PlaybackService.kt =====
+package id.newst.music
 
 import android.app.PendingIntent
 import android.content.Intent
@@ -14289,8 +14289,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
-import id.hpdealfinder.MainActivity
-import id.hpdealfinder.R
+import id.newst.MainActivity
+import id.newst.R
 
 /**
  * Satu-satunya pemilik ExoPlayer untuk musik. UI hanya mengendalikannya lewat MediaController
@@ -14359,8 +14359,8 @@ class PlaybackService : MediaSessionService() {
     }
 }
 
-===== FILE [44/171]: app/src/main/java/id/hpdealfinder/notify/PromoNotifier.kt =====
-package id.hpdealfinder.notify
+===== FILE [44/171]: app/src/main/java/id/newst/notify/PromoNotifier.kt =====
+package id.newst.notify
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -14374,10 +14374,10 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import id.hpdealfinder.MainActivity
-import id.hpdealfinder.R
-import id.hpdealfinder.data.PromoValidityStatus
-import id.hpdealfinder.data.local.PromoItem
+import id.newst.MainActivity
+import id.newst.R
+import id.newst.data.PromoValidityStatus
+import id.newst.data.local.PromoItem
 
 /**
  * Notifikasi lokal MallHunt AI: promo baru dari sinkronisasi latar belakang dan
@@ -14390,7 +14390,7 @@ object PromoNotifier {
 
     private const val NOTIF_ID_NEW_PROMOS = 41_001
     private const val NOTIF_ID_EXPIRING_BASE = 42_000
-    private const val GROUP_EXPIRING = "id.hpdealfinder.EXPIRING"
+    private const val GROUP_EXPIRING = "id.newst.EXPIRING"
 
     /** Bagian feed yang layak dikabari (AI & media sosial umum terlalu ramai untuk notifikasi). */
     private val NOTIFIABLE_SECTIONS = setOf("MALL", "PROMO", "GRATISAN")
@@ -14516,14 +14516,14 @@ object PromoNotifier {
     }
 }
 
-===== FILE [45/171]: app/src/main/java/id/hpdealfinder/pixelengine/data/AnimBuilders.kt =====
-package id.hpdealfinder.pixelengine.data
+===== FILE [45/171]: app/src/main/java/id/newst/pixelengine/data/AnimBuilders.kt =====
+package id.newst.pixelengine.data
 
 import androidx.compose.ui.geometry.Offset
-import id.hpdealfinder.pixelengine.engine.AnimType
-import id.hpdealfinder.pixelengine.engine.SpriteAnimation
-import id.hpdealfinder.pixelengine.engine.SpriteFrame
-import id.hpdealfinder.pixelengine.engine.TravelMode
+import id.newst.pixelengine.engine.AnimType
+import id.newst.pixelengine.engine.SpriteAnimation
+import id.newst.pixelengine.engine.SpriteFrame
+import id.newst.pixelengine.engine.TravelMode
 
 /**
  * Konstanta layout atlas PNG hasil ekstraksi sprite komposit:
@@ -14666,8 +14666,8 @@ fun ultimateAnim(
     nextOnFinish = AnimType.IDLE,
 )
 
-===== FILE [46/171]: app/src/main/java/id/hpdealfinder/pixelengine/data/AvengersSheet.kt =====
-package id.hpdealfinder.pixelengine.data
+===== FILE [46/171]: app/src/main/java/id/newst/pixelengine/data/HeroSheet.kt =====
+package id.newst.pixelengine.data
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -14687,13 +14687,13 @@ import java.io.IOException
 import kotlin.math.roundToInt
 
 /*
- * Data-driven sheet layer untuk aset Avengers (di atas pixelengine yang sudah ada).
+ * Data-driven sheet layer untuk aset Hero (di atas pixelengine yang sudah ada).
  *
  * Aset (MIT, hasil ekspor pixelfx / PixelForge — lihat THIRD_PARTY_NOTICES.md):
- *   assets/avengers/hero/testhero_sheet.{png,json}   — PixelForge "simple" format
- *   assets/avengers/fx/<efek>.{png,json}             — pixelfx, format JSON Aseprite
+ *   assets/hero/hero/testhero_sheet.{png,json}   — PixelForge "simple" format
+ *   assets/hero/fx/<efek>.{png,json}             — pixelfx, format JSON Aseprite
  *
- * Format manifest karakter (AVENGERS_RESEARCH.md §4.2):
+ * Format manifest karakter (HERO_RESEARCH.md §4.2):
  * {
  *   "cell": {"w":64,"h":64},
  *   "pivot": {"x":32,"y":60},
@@ -14702,12 +14702,12 @@ import kotlin.math.roundToInt
  * }
  */
 
-/** Delapan aksi standar dari checklist P0 riset Avengers. */
-enum class AvengersAction {
+/** Delapan aksi standar dari checklist P0 riset Hero. */
+enum class HeroAction {
     IDLE, WALK, RUN, JUMP, ATTACK, CAST, HURT, DIE;
 
     companion object {
-        fun from(raw: String): AvengersAction? =
+        fun from(raw: String): HeroAction? =
             entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }
     }
 }
@@ -14716,20 +14716,20 @@ enum class AvengersAction {
  * Pemetaan jujur aksi 8-nama ke AnimType atlas char_01..char_13 (5 baris asli).
  * HURT dan DIE tidak punya baris di atlas asli -> null (jangan diklaim sebagai animasi).
  */
-fun AvengersAction.toEngineAnimType(): id.hpdealfinder.pixelengine.engine.AnimType? =
+fun HeroAction.toEngineAnimType(): id.newst.pixelengine.engine.AnimType? =
     when (this) {
-        AvengersAction.IDLE -> id.hpdealfinder.pixelengine.engine.AnimType.IDLE
-        AvengersAction.WALK,
-        AvengersAction.RUN,
-        AvengersAction.JUMP -> id.hpdealfinder.pixelengine.engine.AnimType.MOVEMENT
-        AvengersAction.ATTACK -> id.hpdealfinder.pixelengine.engine.AnimType.ATTACK
-        AvengersAction.CAST -> id.hpdealfinder.pixelengine.engine.AnimType.SPECIAL
-        AvengersAction.HURT,
-        AvengersAction.DIE -> null
+        HeroAction.IDLE -> id.newst.pixelengine.engine.AnimType.IDLE
+        HeroAction.WALK,
+        HeroAction.RUN,
+        HeroAction.JUMP -> id.newst.pixelengine.engine.AnimType.MOVEMENT
+        HeroAction.ATTACK -> id.newst.pixelengine.engine.AnimType.ATTACK
+        HeroAction.CAST -> id.newst.pixelengine.engine.AnimType.SPECIAL
+        HeroAction.HURT,
+        HeroAction.DIE -> null
     }
 
 data class SheetActionSpec(
-    val action: AvengersAction,
+    val action: HeroAction,
     val row: Int,
     val frames: Int,
     val fps: Int,
@@ -14741,30 +14741,30 @@ data class SheetActionSpec(
     }
 }
 
-data class AvengersSheetManifest(
+data class HeroSheetManifest(
     val cellWidth: Int,
     val cellHeight: Int,
     val pivotX: Int,
     val pivotY: Int,
     val footBaseline: Int,
-    val actions: Map<AvengersAction, SheetActionSpec>,
+    val actions: Map<HeroAction, SheetActionSpec>,
 ) {
     init {
         require(cellWidth > 0 && cellHeight > 0) { "cell tidak valid" }
-        require(actions.containsKey(AvengersAction.IDLE)) { "manifest wajib punya idle" }
+        require(actions.containsKey(HeroAction.IDLE)) { "manifest wajib punya idle" }
     }
 
     companion object {
-        fun fromJson(text: String): AvengersSheetManifest {
+        fun fromJson(text: String): HeroSheetManifest {
             val root = JSONObject(text)
             val cell = root.optJSONObject("cell")
                 ?: throw IOException("manifest tanpa cell")
             val pivot = root.optJSONObject("pivot") ?: JSONObject()
             val actionsJson = root.optJSONObject("actions")
                 ?: throw IOException("manifest tanpa actions")
-            val actions = LinkedHashMap<AvengersAction, SheetActionSpec>()
+            val actions = LinkedHashMap<HeroAction, SheetActionSpec>()
             for (key in actionsJson.keys()) {
-                val action = AvengersAction.from(key) ?: continue
+                val action = HeroAction.from(key) ?: continue
                 val spec = actionsJson.getJSONObject(key)
                 actions[action] = SheetActionSpec(
                     action = action,
@@ -14774,7 +14774,7 @@ data class AvengersSheetManifest(
                     loop = spec.optBoolean("loop", true),
                 )
             }
-            return AvengersSheetManifest(
+            return HeroSheetManifest(
                 cellWidth = cell.getInt("w"),
                 cellHeight = cell.getInt("h"),
                 pivotX = pivot.optInt("x", cell.getInt("w") / 2),
@@ -14796,17 +14796,17 @@ data class SheetFrame(
 )
 
 /** Sheet karakter yang sudah dimuat + tervalidasi. */
-data class AvengersCharacterSheet(
+data class HeroCharacterSheet(
     val name: String,
     val image: ImageBitmap,
-    val manifest: AvengersSheetManifest,
-    val framesByAction: Map<AvengersAction, List<SheetFrame>>,
+    val manifest: HeroSheetManifest,
+    val framesByAction: Map<HeroAction, List<SheetFrame>>,
 ) {
-    fun frames(action: AvengersAction): List<SheetFrame>? = framesByAction[action]
+    fun frames(action: HeroAction): List<SheetFrame>? = framesByAction[action]
 }
 
 /** Sheet efek pixelfx (JSON Aseprite) yang sudah dimuat. */
-data class AvengersFxSheet(
+data class HeroFxSheet(
     val id: String,
     val image: ImageBitmap,
     val frames: List<SheetFrame>,
@@ -14820,22 +14820,22 @@ data class AvengersFxSheet(
  * Loader tunggal untuk sheet karakter manifest-driven dan sheet FX Aseprite.
  * Pixel-perfect: inScaled=false, ARGB_8888; rendering memakai FilterQuality.None.
  */
-object AvengersSheetLoader {
+object HeroSheetLoader {
 
-    private const val ASSET_ROOT = "avengers"
+    private const val ASSET_ROOT = "hero"
 
-    suspend fun loadCharacter(context: Context, name: String): AvengersCharacterSheet? =
+    suspend fun loadCharacter(context: Context, name: String): HeroCharacterSheet? =
         withContext(Dispatchers.IO) {
             runCatching {
                 val manifestText = context.assets.open("$ASSET_ROOT/$name/manifest.json")
                     .bufferedReader().use { it.readText() }
-                val manifest = AvengersSheetManifest.fromJson(manifestText)
+                val manifest = HeroSheetManifest.fromJson(manifestText)
                 val imageFile = JSONObject(manifestText).optString("image", "sheet.png")
                 val bitmap = decode(context, "$ASSET_ROOT/$name/$imageFile")
 
                 val columns = bitmap.width / manifest.cellWidth
                 val rows = bitmap.height / manifest.cellHeight
-                val framesByAction = LinkedHashMap<AvengersAction, List<SheetFrame>>()
+                val framesByAction = LinkedHashMap<HeroAction, List<SheetFrame>>()
                 for ((action, spec) in manifest.actions) {
                     val frames = (0 until spec.frames).map { i ->
                         // PixelForge simple format: baris = grid 4 kolom, aksi saling ikuti
@@ -14860,12 +14860,12 @@ object AvengersSheetLoader {
                     }
                     framesByAction[action] = frames
                 }
-                AvengersCharacterSheet(name, bitmap.asImageBitmap(), manifest, framesByAction)
+                HeroCharacterSheet(name, bitmap.asImageBitmap(), manifest, framesByAction)
             }.getOrNull()
         }
 
-    /** Memuat FX pixelfx: assets/avengers/fx/<id>.png + <id>.json (format Aseprite). */
-    suspend fun loadFx(context: Context, id: String): AvengersFxSheet? =
+    /** Memuat FX pixelfx: assets/hero/fx/<id>.png + <id>.json (format Aseprite). */
+    suspend fun loadFx(context: Context, id: String): HeroFxSheet? =
         withContext(Dispatchers.IO) {
             runCatching {
                 val json = JSONObject(
@@ -14890,7 +14890,7 @@ object AvengersSheetLoader {
                 val frameTags = meta.optJSONArray("frameTags")
                 val loop = pixelfx?.optBoolean("loop", true)
                     ?: (frameTags?.getJSONObject(0)?.optString("direction", "forward") != "once")
-                AvengersFxSheet(
+                HeroFxSheet(
                     id = id,
                     image = bitmap.asImageBitmap(),
                     frames = frames,
@@ -14921,7 +14921,7 @@ object AvengersSheetLoader {
  * Playback state satu sheet (karakter atau FX). Pola sama dengan CharacterAnimState:
  * pemanggil memanggil advance(dtMs) dari SceneClock/onTick — tidak punya coroutine sendiri.
  */
-class AvengersSheetState(
+class HeroSheetState(
     private val frames: List<SheetFrame>,
     private val loop: Boolean,
     private val onFinished: (() -> Unit)? = null,
@@ -14960,7 +14960,7 @@ class AvengersSheetState(
  * Menggambar satu frame sheet dengan pivot. [additive] untuk glow FX (blend plus).
  * Nearest-neighbor + skala integer menjaga pixel art tetap tajam.
  */
-fun DrawScope.drawAvengersFrame(
+fun DrawScope.drawHeroFrame(
     image: ImageBitmap,
     frame: SheetFrame,
     destX: Float,
@@ -14991,15 +14991,15 @@ fun DrawScope.drawAvengersFrame(
     }
 }
 
-===== FILE [47/171]: app/src/main/java/id/hpdealfinder/pixelengine/data/CharacterCatalog.kt =====
-package id.hpdealfinder.pixelengine.data
+===== FILE [47/171]: app/src/main/java/id/newst/pixelengine/data/CharacterCatalog.kt =====
+package id.newst.pixelengine.data
 
 import androidx.compose.ui.unit.IntOffset
-import id.hpdealfinder.pixelengine.engine.AnimType
-import id.hpdealfinder.pixelengine.engine.CharacterDef
-import id.hpdealfinder.pixelengine.engine.SceneSize
-import id.hpdealfinder.pixelengine.engine.SpriteAnimation
-import id.hpdealfinder.pixelengine.engine.TravelMode
+import id.newst.pixelengine.engine.AnimType
+import id.newst.pixelengine.engine.CharacterDef
+import id.newst.pixelengine.engine.SceneSize
+import id.newst.pixelengine.engine.SpriteAnimation
+import id.newst.pixelengine.engine.TravelMode
 
 /**
  * Katalog 13 karakter asli hasil pipeline 65 animasi dari gambar komposit.
@@ -15073,8 +15073,8 @@ object CharacterCatalog {
     }
 }
 
-===== FILE [48/171]: app/src/main/java/id/hpdealfinder/pixelengine/engine/AnimModel.kt =====
-package id.hpdealfinder.pixelengine.engine
+===== FILE [48/171]: app/src/main/java/id/newst/pixelengine/engine/AnimModel.kt =====
+package id.newst.pixelengine.engine
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Offset
@@ -15161,8 +15161,8 @@ data class CharacterDef(
 @Immutable
 data class SceneSize(val width: Int, val height: Int)
 
-===== FILE [49/171]: app/src/main/java/id/hpdealfinder/pixelengine/engine/AnimState.kt =====
-package id.hpdealfinder.pixelengine.engine
+===== FILE [49/171]: app/src/main/java/id/newst/pixelengine/engine/AnimState.kt =====
+package id.newst.pixelengine.engine
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -15278,8 +15278,8 @@ class CharacterAnimState(val def: CharacterDef) {
             "travel=(${travel.x},${travel.y}) cycles=$completedCycles"
 }
 
-===== FILE [50/171]: app/src/main/java/id/hpdealfinder/pixelengine/engine/AtlasLoader.kt =====
-package id.hpdealfinder.pixelengine.engine
+===== FILE [50/171]: app/src/main/java/id/newst/pixelengine/engine/AtlasLoader.kt =====
+package id.newst.pixelengine.engine
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -15369,8 +15369,8 @@ object AtlasLoader {
     }
 }
 
-===== FILE [51/171]: app/src/main/java/id/hpdealfinder/pixelengine/engine/SceneClock.kt =====
-package id.hpdealfinder.pixelengine.engine
+===== FILE [51/171]: app/src/main/java/id/newst/pixelengine/engine/SceneClock.kt =====
+package id.newst.pixelengine.engine
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15411,8 +15411,8 @@ fun SceneClock(
     }
 }
 
-===== FILE [52/171]: app/src/main/java/id/hpdealfinder/pixelengine/engine/SpriteRenderer.kt =====
-package id.hpdealfinder.pixelengine.engine
+===== FILE [52/171]: app/src/main/java/id/newst/pixelengine/engine/SpriteRenderer.kt =====
+package id.newst.pixelengine.engine
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
@@ -15577,8 +15577,8 @@ private fun rememberOrdered(states: List<CharacterAnimState>): List<CharacterAni
         states.sortedBy { it.def.zOrder }
     }
 
-===== FILE [53/171]: app/src/main/java/id/hpdealfinder/pixelworlds/PixelWorldsHost.kt =====
-package id.hpdealfinder.pixelworlds
+===== FILE [53/171]: app/src/main/java/id/newst/pixelworlds/PixelWorldsHost.kt =====
+package id.newst.pixelworlds
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -15615,17 +15615,17 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import id.hpdealfinder.pixelworlds.core.performance.PerformanceGovernor
-import id.hpdealfinder.pixelworlds.core.renderer.LocalSpriteLoader
-import id.hpdealfinder.pixelworlds.core.renderer.SpriteSheetLoader
-import id.hpdealfinder.pixelworlds.data.settings.SettingsStore
-import id.hpdealfinder.pixelworlds.feature.challenge.ChallengeScreen
-import id.hpdealfinder.pixelworlds.feature.characterworld.CharacterWorldScreen
-import id.hpdealfinder.pixelworlds.feature.herofeed.HeroFeedScreen
-import id.hpdealfinder.pixelworlds.feature.notices.ThirdPartyNoticesScreen
-import id.hpdealfinder.pixelworlds.feature.selection.CharacterSelectionScreen
-import id.hpdealfinder.pixelworlds.feature.settings.SettingsScreen
-import id.hpdealfinder.pixelworlds.feature.vfxlab.VfxLabScreen
+import id.newst.pixelworlds.core.performance.PerformanceGovernor
+import id.newst.pixelworlds.core.renderer.LocalSpriteLoader
+import id.newst.pixelworlds.core.renderer.SpriteSheetLoader
+import id.newst.pixelworlds.data.settings.SettingsStore
+import id.newst.pixelworlds.feature.challenge.ChallengeScreen
+import id.newst.pixelworlds.feature.characterworld.CharacterWorldScreen
+import id.newst.pixelworlds.feature.herofeed.HeroFeedScreen
+import id.newst.pixelworlds.feature.notices.ThirdPartyNoticesScreen
+import id.newst.pixelworlds.feature.selection.CharacterSelectionScreen
+import id.newst.pixelworlds.feature.settings.SettingsScreen
+import id.newst.pixelworlds.feature.vfxlab.VfxLabScreen
 
 object PixelWorldRoutes {
     const val FEED = "feed"
@@ -15838,17 +15838,17 @@ private fun TabButton(
     }
 }
 
-===== FILE [54/171]: app/src/main/java/id/hpdealfinder/pixelworlds/content/vfx/Effects.kt =====
-package id.hpdealfinder.pixelworlds.content.vfx
+===== FILE [54/171]: app/src/main/java/id/newst/pixelworlds/content/vfx/Effects.kt =====
+package id.newst.pixelworlds.content.vfx
 
-import id.hpdealfinder.pixelworlds.content.worlds.Worlds
-import id.hpdealfinder.pixelworlds.core.model.EffectDefinition
-import id.hpdealfinder.pixelworlds.core.model.EffectKnobs
-import id.hpdealfinder.pixelworlds.core.model.Pivot
-import id.hpdealfinder.pixelworlds.core.model.TimingBeats
-import id.hpdealfinder.pixelworlds.core.model.VfxLayer
-import id.hpdealfinder.pixelworlds.core.vfx.kit.VfxKit
-import id.hpdealfinder.pixelworlds.data.character.Characters
+import id.newst.pixelworlds.content.worlds.Worlds
+import id.newst.pixelworlds.core.model.EffectDefinition
+import id.newst.pixelworlds.core.model.EffectKnobs
+import id.newst.pixelworlds.core.model.Pivot
+import id.newst.pixelworlds.core.model.TimingBeats
+import id.newst.pixelworlds.core.model.VfxLayer
+import id.newst.pixelworlds.core.vfx.kit.VfxKit
+import id.newst.pixelworlds.data.character.Characters
 
 object Effects {
     private val ultimateIds =
@@ -15981,14 +15981,14 @@ object Effects {
     }
 }
 
-===== FILE [55/171]: app/src/main/java/id/hpdealfinder/pixelworlds/content/worlds/Worlds.kt =====
-package id.hpdealfinder.pixelworlds.content.worlds
+===== FILE [55/171]: app/src/main/java/id/newst/pixelworlds/content/worlds/Worlds.kt =====
+package id.newst.pixelworlds.content.worlds
 
-import id.hpdealfinder.pixelworlds.core.model.EnvironmentReaction
-import id.hpdealfinder.pixelworlds.core.model.InteractionKind
-import id.hpdealfinder.pixelworlds.core.model.InteractiveObject
-import id.hpdealfinder.pixelworlds.core.model.ParallaxLayer
-import id.hpdealfinder.pixelworlds.core.model.WorldDefinition
+import id.newst.pixelworlds.core.model.EnvironmentReaction
+import id.newst.pixelworlds.core.model.InteractionKind
+import id.newst.pixelworlds.core.model.InteractiveObject
+import id.newst.pixelworlds.core.model.ParallaxLayer
+import id.newst.pixelworlds.core.model.WorldDefinition
 
 private data class WorldSpec(
     val id: String,
@@ -16112,8 +16112,8 @@ object Worlds {
     }
 }
 
-===== FILE [56/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/animation/AnimationClock.kt =====
-package id.hpdealfinder.pixelworlds.core.animation
+===== FILE [56/171]: app/src/main/java/id/newst/pixelworlds/core/animation/AnimationClock.kt =====
+package id.newst.pixelworlds.core.animation
 
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.CoroutineScope
@@ -16176,15 +16176,15 @@ class AnimationClock {
     }
 }
 
-===== FILE [57/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/animation/CharacterController.kt =====
-package id.hpdealfinder.pixelworlds.core.animation
+===== FILE [57/171]: app/src/main/java/id/newst/pixelworlds/core/animation/CharacterController.kt =====
+package id.newst.pixelworlds.core.animation
 
-import id.hpdealfinder.pixelworlds.core.model.AnimationDefinition
-import id.hpdealfinder.pixelworlds.core.model.AnimationState
-import id.hpdealfinder.pixelworlds.core.model.AssetAvailability
-import id.hpdealfinder.pixelworlds.core.model.CharacterDefinition
-import id.hpdealfinder.pixelworlds.core.model.FrameEvent
-import id.hpdealfinder.pixelworlds.core.model.PlayMode
+import id.newst.pixelworlds.core.model.AnimationDefinition
+import id.newst.pixelworlds.core.model.AnimationState
+import id.newst.pixelworlds.core.model.AssetAvailability
+import id.newst.pixelworlds.core.model.CharacterDefinition
+import id.newst.pixelworlds.core.model.FrameEvent
+import id.newst.pixelworlds.core.model.PlayMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -16278,11 +16278,11 @@ class CharacterController(
     }
 }
 
-===== FILE [58/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/animation/FrameResolver.kt =====
-package id.hpdealfinder.pixelworlds.core.animation
+===== FILE [58/171]: app/src/main/java/id/newst/pixelworlds/core/animation/FrameResolver.kt =====
+package id.newst.pixelworlds.core.animation
 
-import id.hpdealfinder.pixelworlds.core.model.AnimationDefinition
-import id.hpdealfinder.pixelworlds.core.model.PlayMode
+import id.newst.pixelworlds.core.model.AnimationDefinition
+import id.newst.pixelworlds.core.model.PlayMode
 
 object FrameResolver {
     data class Resolved(val frameIndex: Int, val finished: Boolean)
@@ -16321,8 +16321,8 @@ object FrameResolver {
     }
 }
 
-===== FILE [59/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/interaction/GestureArbiter.kt =====
-package id.hpdealfinder.pixelworlds.core.interaction
+===== FILE [59/171]: app/src/main/java/id/newst/pixelworlds/core/interaction/GestureArbiter.kt =====
+package id.newst.pixelworlds.core.interaction
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
@@ -16376,8 +16376,8 @@ class GestureArbiter(
     }
 }
 
-===== FILE [60/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/interaction/InteractionPatterns.kt =====
-package id.hpdealfinder.pixelworlds.core.interaction
+===== FILE [60/171]: app/src/main/java/id/newst/pixelworlds/core/interaction/InteractionPatterns.kt =====
+package id.newst.pixelworlds.core.interaction
 
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -16441,11 +16441,11 @@ object InteractionPatterns {
     }
 }
 
-===== FILE [61/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/interaction/InteractionRouter.kt =====
-package id.hpdealfinder.pixelworlds.core.interaction
+===== FILE [61/171]: app/src/main/java/id/newst/pixelworlds/core/interaction/InteractionRouter.kt =====
+package id.newst.pixelworlds.core.interaction
 
 import androidx.compose.ui.geometry.Offset
-import id.hpdealfinder.pixelworlds.core.model.InteractiveObject
+import id.newst.pixelworlds.core.model.InteractiveObject
 
 sealed interface Gesture {
     val at: Offset
@@ -16490,8 +16490,8 @@ class InteractionRouter(private val objects: List<InteractiveObject>) {
     }
 }
 
-===== FILE [62/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/model/AnimationDefinition.kt =====
-package id.hpdealfinder.pixelworlds.core.model
+===== FILE [62/171]: app/src/main/java/id/newst/pixelworlds/core/model/AnimationDefinition.kt =====
+package id.newst.pixelworlds.core.model
 
 data class FrameEvent(
     val frameIndex: Int,
@@ -16552,8 +16552,8 @@ data class AnimationDefinition(
     }
 }
 
-===== FILE [63/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/model/CharacterDefinition.kt =====
-package id.hpdealfinder.pixelworlds.core.model
+===== FILE [63/171]: app/src/main/java/id/newst/pixelworlds/core/model/CharacterDefinition.kt =====
+package id.newst.pixelworlds.core.model
 
 data class CharacterDefinition(
     val id: String,
@@ -16587,8 +16587,8 @@ data class CharacterDefinition(
     }
 }
 
-===== FILE [64/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/model/EffectDefinition.kt =====
-package id.hpdealfinder.pixelworlds.core.model
+===== FILE [64/171]: app/src/main/java/id/newst/pixelworlds/core/model/EffectDefinition.kt =====
+package id.newst.pixelworlds.core.model
 
 enum class VfxLayer {
     CHARGE, CORE, GLOW, TRAIL, PROJECTILE, IMPACT, SHOCKWAVE,
@@ -16657,8 +16657,8 @@ data class EffectDefinition(
     override fun hashCode(): Int = 31 * id.hashCode() + seed.hashCode()
 }
 
-===== FILE [65/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/model/Types.kt =====
-package id.hpdealfinder.pixelworlds.core.model
+===== FILE [65/171]: app/src/main/java/id/newst/pixelworlds/core/model/Types.kt =====
+package id.newst.pixelworlds.core.model
 
 enum class IdentityStatus { CONFIRMED, PROVISIONAL, UNKNOWN }
 enum class AnchorType { GROUND, FLYING, VIRTUAL_GROUND }
@@ -16688,8 +16688,8 @@ enum class CameraMode(
     TWO_POINT_FIVE_D(320, 180, true, false, 20)
 }
 
-===== FILE [66/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/model/WorldDefinition.kt =====
-package id.hpdealfinder.pixelworlds.core.model
+===== FILE [66/171]: app/src/main/java/id/newst/pixelworlds/core/model/WorldDefinition.kt =====
+package id.newst.pixelworlds.core.model
 
 enum class InteractionKind { TAP, DOUBLE_TAP, LONG_PRESS, DRAG, SWIPE_H, SWIPE_V, ATTACKABLE, HIDDEN }
 
@@ -16748,8 +16748,8 @@ data class WorldDefinition(
     }
 }
 
-===== FILE [67/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/performance/FeedPlaybackCoordinator.kt =====
-package id.hpdealfinder.pixelworlds.core.performance
+===== FILE [67/171]: app/src/main/java/id/newst/pixelworlds/core/performance/FeedPlaybackCoordinator.kt =====
+package id.newst.pixelworlds.core.performance
 
 class FeedPlaybackCoordinator(private val governor: PerformanceGovernor) {
     enum class PlaybackLevel { FULL, LOW_FPS, POSTER }
@@ -16770,15 +16770,15 @@ class FeedPlaybackCoordinator(private val governor: PerformanceGovernor) {
     }
 }
 
-===== FILE [68/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/performance/LifecycleAnimationController.kt =====
-package id.hpdealfinder.pixelworlds.core.performance
+===== FILE [68/171]: app/src/main/java/id/newst/pixelworlds/core/performance/LifecycleAnimationController.kt =====
+package id.newst.pixelworlds.core.performance
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import id.hpdealfinder.pixelworlds.core.animation.AnimationClock
+import id.newst.pixelworlds.core.animation.AnimationClock
 
 @Composable
 fun LifecycleAwareClock(clock: AnimationClock) {
@@ -16800,8 +16800,8 @@ fun LifecycleAwareClock(clock: AnimationClock) {
     }
 }
 
-===== FILE [69/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/performance/PerformanceGovernor.kt =====
-package id.hpdealfinder.pixelworlds.core.performance
+===== FILE [69/171]: app/src/main/java/id/newst/pixelworlds/core/performance/PerformanceGovernor.kt =====
+package id.newst.pixelworlds.core.performance
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16877,10 +16877,10 @@ class PerformanceGovernor(initial: QualityMode = QualityMode.MEDIUM) {
     }
 }
 
-===== FILE [70/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/renderer/CameraProjection.kt =====
-package id.hpdealfinder.pixelworlds.core.renderer
+===== FILE [70/171]: app/src/main/java/id/newst/pixelworlds/core/renderer/CameraProjection.kt =====
+package id.newst.pixelworlds.core.renderer
 
-import id.hpdealfinder.pixelworlds.core.model.CameraMode
+import id.newst.pixelworlds.core.model.CameraMode
 import kotlin.math.roundToInt
 
 /**
@@ -16917,8 +16917,8 @@ object CameraProjection {
     }
 }
 
-===== FILE [71/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/renderer/PixelCanvasRenderer.kt =====
-package id.hpdealfinder.pixelworlds.core.renderer
+===== FILE [71/171]: app/src/main/java/id/newst/pixelworlds/core/renderer/PixelCanvasRenderer.kt =====
+package id.newst.pixelworlds.core.renderer
 
 import android.graphics.Bitmap
 import android.graphics.Paint
@@ -17021,8 +17021,8 @@ fun PixelStage(
     }
 }
 
-===== FILE [72/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/renderer/SpriteSheetLoader.kt =====
-package id.hpdealfinder.pixelworlds.core.renderer
+===== FILE [72/171]: app/src/main/java/id/newst/pixelworlds/core/renderer/SpriteSheetLoader.kt =====
+package id.newst.pixelworlds.core.renderer
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -17065,8 +17065,8 @@ class SpriteSheetLoader(
     fun clear() = cache.evictAll()
 }
 
-===== FILE [73/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/renderer/dither/BayerDither.kt =====
-package id.hpdealfinder.pixelworlds.core.renderer.dither
+===== FILE [73/171]: app/src/main/java/id/newst/pixelworlds/core/renderer/dither/BayerDither.kt =====
+package id.newst.pixelworlds.core.renderer.dither
 
 /**
  * Technique ported from pixel-plays (MIT, (c) Amir Mushich) as used by
@@ -17101,14 +17101,14 @@ object BayerDither {
     }
 }
 
-===== FILE [74/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/vfx/EffectInstance.kt =====
-package id.hpdealfinder.pixelworlds.core.vfx
+===== FILE [74/171]: app/src/main/java/id/newst/pixelworlds/core/vfx/EffectInstance.kt =====
+package id.newst.pixelworlds.core.vfx
 
-import id.hpdealfinder.pixelworlds.core.model.EffectDefinition
-import id.hpdealfinder.pixelworlds.core.vfx.timing.Beat
-import id.hpdealfinder.pixelworlds.core.vfx.timing.BeatKind
-import id.hpdealfinder.pixelworlds.core.vfx.timing.PxfxTiming
-import id.hpdealfinder.pixelworlds.core.vfx.timing.TimingSample
+import id.newst.pixelworlds.core.model.EffectDefinition
+import id.newst.pixelworlds.core.vfx.timing.Beat
+import id.newst.pixelworlds.core.vfx.timing.BeatKind
+import id.newst.pixelworlds.core.vfx.timing.PxfxTiming
+import id.newst.pixelworlds.core.vfx.timing.TimingSample
 import kotlin.math.abs
 
 /**
@@ -17180,8 +17180,8 @@ class EffectInstance(
     }
 }
 
-===== FILE [75/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/vfx/ParticlePool.kt =====
-package id.hpdealfinder.pixelworlds.core.vfx
+===== FILE [75/171]: app/src/main/java/id/newst/pixelworlds/core/vfx/ParticlePool.kt =====
+package id.newst.pixelworlds.core.vfx
 
 data class Particle(
     var x: Float = 0f,
@@ -17232,11 +17232,11 @@ class ParticlePool(private val capacity: Int = 256) {
     val active: Int get() = pool.count { it.active }
 }
 
-===== FILE [76/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/vfx/ParticleSystem.kt =====
-package id.hpdealfinder.pixelworlds.core.vfx
+===== FILE [76/171]: app/src/main/java/id/newst/pixelworlds/core/vfx/ParticleSystem.kt =====
+package id.newst.pixelworlds.core.vfx
 
-import id.hpdealfinder.pixelworlds.core.model.EffectDefinition
-import id.hpdealfinder.pixelworlds.core.model.VfxLayer
+import id.newst.pixelworlds.core.model.EffectDefinition
+import id.newst.pixelworlds.core.model.VfxLayer
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -17353,8 +17353,8 @@ class ParticleSystem(val pool: ParticlePool = ParticlePool(256)) {
     }
 }
 
-===== FILE [77/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/vfx/SeededRandom.kt =====
-package id.hpdealfinder.pixelworlds.core.vfx
+===== FILE [77/171]: app/src/main/java/id/newst/pixelworlds/core/vfx/SeededRandom.kt =====
+package id.newst.pixelworlds.core.vfx
 
 /** xorshift64*. java.util.Random is banned everywhere in vfx. */
 class SeededRandom(seed: Long) {
@@ -17379,8 +17379,8 @@ class SeededRandom(seed: Long) {
     }
 }
 
-===== FILE [78/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/vfx/kit/ArmoryPaths.kt =====
-package id.hpdealfinder.pixelworlds.core.vfx.kit
+===== FILE [78/171]: app/src/main/java/id/newst/pixelworlds/core/vfx/kit/ArmoryPaths.kt =====
+package id.newst.pixelworlds.core.vfx.kit
 
 import kotlin.math.roundToInt
 
@@ -17452,10 +17452,10 @@ object ArmoryPaths {
     }
 }
 
-===== FILE [79/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/vfx/kit/CrowdModule.kt =====
-package id.hpdealfinder.pixelworlds.core.vfx.kit
+===== FILE [79/171]: app/src/main/java/id/newst/pixelworlds/core/vfx/kit/CrowdModule.kt =====
+package id.newst.pixelworlds.core.vfx.kit
 
-import id.hpdealfinder.pixelworlds.core.vfx.SeededRandom
+import id.newst.pixelworlds.core.vfx.SeededRandom
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -17565,12 +17565,12 @@ object CrowdModule {
     }
 }
 
-===== FILE [80/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/vfx/kit/VfxKit.kt =====
-package id.hpdealfinder.pixelworlds.core.vfx.kit
+===== FILE [80/171]: app/src/main/java/id/newst/pixelworlds/core/vfx/kit/VfxKit.kt =====
+package id.newst.pixelworlds.core.vfx.kit
 
-import id.hpdealfinder.pixelworlds.core.model.VfxLayer
-import id.hpdealfinder.pixelworlds.core.vfx.timing.Beat
-import id.hpdealfinder.pixelworlds.core.vfx.timing.BeatKind
+import id.newst.pixelworlds.core.model.VfxLayer
+import id.newst.pixelworlds.core.vfx.timing.Beat
+import id.newst.pixelworlds.core.vfx.timing.BeatKind
 
 /**
  * Ported from Pixel VFX Codex engine/kit.js (MIT): an ultimate is composed
@@ -17656,8 +17656,8 @@ object VfxKit {
             .distinct()
 }
 
-===== FILE [81/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/vfx/timing/Beat.kt =====
-package id.hpdealfinder.pixelworlds.core.vfx.timing
+===== FILE [81/171]: app/src/main/java/id/newst/pixelworlds/core/vfx/timing/Beat.kt =====
+package id.newst.pixelworlds.core.vfx.timing
 
 /** Ported concept from Pixel VFX Codex PXFX.timing (MIT). */
 enum class BeatKind { HIT, BURST, CAST, PULSE }
@@ -17675,8 +17675,8 @@ data class TimingSample(
     val flash: Float
 )
 
-===== FILE [82/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/vfx/timing/Easing.kt =====
-package id.hpdealfinder.pixelworlds.core.vfx.timing
+===== FILE [82/171]: app/src/main/java/id/newst/pixelworlds/core/vfx/timing/Easing.kt =====
+package id.newst.pixelworlds.core.vfx.timing
 
 import kotlin.math.PI
 import kotlin.math.exp
@@ -17709,10 +17709,10 @@ object Easing {
     }
 }
 
-===== FILE [83/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/vfx/timing/PxfxTiming.kt =====
-package id.hpdealfinder.pixelworlds.core.vfx.timing
+===== FILE [83/171]: app/src/main/java/id/newst/pixelworlds/core/vfx/timing/PxfxTiming.kt =====
+package id.newst.pixelworlds.core.vfx.timing
 
-import id.hpdealfinder.pixelworlds.core.vfx.SeededRandom
+import id.newst.pixelworlds.core.vfx.SeededRandom
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
@@ -17783,22 +17783,22 @@ class PxfxTiming(
     }
 }
 
-===== FILE [84/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/world/WorldRenderer.kt =====
-package id.hpdealfinder.pixelworlds.core.world
+===== FILE [84/171]: app/src/main/java/id/newst/pixelworlds/core/world/WorldRenderer.kt =====
+package id.newst.pixelworlds.core.world
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import id.hpdealfinder.pixelworlds.core.model.AnimationState
-import id.hpdealfinder.pixelworlds.core.model.CameraMode
-import id.hpdealfinder.pixelworlds.core.model.InteractionKind
-import id.hpdealfinder.pixelworlds.core.model.WorldDefinition
-import id.hpdealfinder.pixelworlds.core.renderer.CameraProjection
-import id.hpdealfinder.pixelworlds.core.renderer.PixelCanvasRenderer
-import id.hpdealfinder.pixelworlds.core.renderer.dither.BayerDither
-import id.hpdealfinder.pixelworlds.core.vfx.SeededRandom
-import id.hpdealfinder.pixelworlds.core.vfx.kit.ArmoryPaths
+import id.newst.pixelworlds.core.model.AnimationState
+import id.newst.pixelworlds.core.model.CameraMode
+import id.newst.pixelworlds.core.model.InteractionKind
+import id.newst.pixelworlds.core.model.WorldDefinition
+import id.newst.pixelworlds.core.renderer.CameraProjection
+import id.newst.pixelworlds.core.renderer.PixelCanvasRenderer
+import id.newst.pixelworlds.core.renderer.dither.BayerDither
+import id.newst.pixelworlds.core.vfx.SeededRandom
+import id.newst.pixelworlds.core.vfx.kit.ArmoryPaths
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -18048,19 +18048,19 @@ object WorldRenderer {
     }
 }
 
-===== FILE [85/171]: app/src/main/java/id/hpdealfinder/pixelworlds/core/world/WorldSceneState.kt =====
-package id.hpdealfinder.pixelworlds.core.world
+===== FILE [85/171]: app/src/main/java/id/newst/pixelworlds/core/world/WorldSceneState.kt =====
+package id.newst.pixelworlds.core.world
 
-import id.hpdealfinder.pixelworlds.content.vfx.Effects
-import id.hpdealfinder.pixelworlds.core.animation.CharacterController
-import id.hpdealfinder.pixelworlds.core.model.AnimationState
-import id.hpdealfinder.pixelworlds.core.model.CameraMode
-import id.hpdealfinder.pixelworlds.core.model.FrameEvent
-import id.hpdealfinder.pixelworlds.core.model.InteractiveObject
-import id.hpdealfinder.pixelworlds.core.model.WorldDefinition
-import id.hpdealfinder.pixelworlds.core.performance.QualityProfile
-import id.hpdealfinder.pixelworlds.core.vfx.EffectInstance
-import id.hpdealfinder.pixelworlds.core.vfx.ParticleSystem
+import id.newst.pixelworlds.content.vfx.Effects
+import id.newst.pixelworlds.core.animation.CharacterController
+import id.newst.pixelworlds.core.model.AnimationState
+import id.newst.pixelworlds.core.model.CameraMode
+import id.newst.pixelworlds.core.model.FrameEvent
+import id.newst.pixelworlds.core.model.InteractiveObject
+import id.newst.pixelworlds.core.model.WorldDefinition
+import id.newst.pixelworlds.core.performance.QualityProfile
+import id.newst.pixelworlds.core.vfx.EffectInstance
+import id.newst.pixelworlds.core.vfx.ParticleSystem
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -18248,19 +18248,19 @@ class WorldSceneState(
     }
 }
 
-===== FILE [86/171]: app/src/main/java/id/hpdealfinder/pixelworlds/data/character/Characters.kt =====
-package id.hpdealfinder.pixelworlds.data.character
+===== FILE [86/171]: app/src/main/java/id/newst/pixelworlds/data/character/Characters.kt =====
+package id.newst.pixelworlds.data.character
 
-import id.hpdealfinder.pixelworlds.core.model.AnchorType
-import id.hpdealfinder.pixelworlds.core.model.AnimationDefinition
-import id.hpdealfinder.pixelworlds.core.model.AnimationState
-import id.hpdealfinder.pixelworlds.core.model.AssetAvailability
-import id.hpdealfinder.pixelworlds.core.model.BoundingBox
-import id.hpdealfinder.pixelworlds.core.model.CharacterDefinition
-import id.hpdealfinder.pixelworlds.core.model.FrameEvent
-import id.hpdealfinder.pixelworlds.core.model.IdentityStatus
-import id.hpdealfinder.pixelworlds.core.model.Pivot
-import id.hpdealfinder.pixelworlds.core.model.PlayMode
+import id.newst.pixelworlds.core.model.AnchorType
+import id.newst.pixelworlds.core.model.AnimationDefinition
+import id.newst.pixelworlds.core.model.AnimationState
+import id.newst.pixelworlds.core.model.AssetAvailability
+import id.newst.pixelworlds.core.model.BoundingBox
+import id.newst.pixelworlds.core.model.CharacterDefinition
+import id.newst.pixelworlds.core.model.FrameEvent
+import id.newst.pixelworlds.core.model.IdentityStatus
+import id.newst.pixelworlds.core.model.Pivot
+import id.newst.pixelworlds.core.model.PlayMode
 
 private data class CharacterSpec(
     val id: String,
@@ -18511,12 +18511,12 @@ object Characters {
     )
 }
 
-===== FILE [87/171]: app/src/main/java/id/hpdealfinder/pixelworlds/data/export/AsepriteSheet.kt =====
-package id.hpdealfinder.pixelworlds.data.export
+===== FILE [87/171]: app/src/main/java/id/newst/pixelworlds/data/export/AsepriteSheet.kt =====
+package id.newst.pixelworlds.data.export
 
-import id.hpdealfinder.pixelworlds.core.model.EffectDefinition
-import id.hpdealfinder.pixelworlds.core.model.Pivot
-import id.hpdealfinder.pixelworlds.core.model.VfxLayer
+import id.newst.pixelworlds.core.model.EffectDefinition
+import id.newst.pixelworlds.core.model.Pivot
+import id.newst.pixelworlds.core.model.VfxLayer
 import org.json.JSONObject
 
 /**
@@ -18605,8 +18605,8 @@ object AsepriteSheet {
     )
 }
 
-===== FILE [88/171]: app/src/main/java/id/hpdealfinder/pixelworlds/data/export/JeffFxPreset.kt =====
-package id.hpdealfinder.pixelworlds.data.export
+===== FILE [88/171]: app/src/main/java/id/newst/pixelworlds/data/export/JeffFxPreset.kt =====
+package id.newst.pixelworlds.data.export
 
 /**
  * Kotlin representation of the data model documented by Jeff FX forge (MIT).
@@ -18637,8 +18637,8 @@ data class JeffFxPreset(
     )
 }
 
-===== FILE [89/171]: app/src/main/java/id/hpdealfinder/pixelworlds/data/settings/SettingsStore.kt =====
-package id.hpdealfinder.pixelworlds.data.settings
+===== FILE [89/171]: app/src/main/java/id/newst/pixelworlds/data/settings/SettingsStore.kt =====
+package id.newst.pixelworlds.data.settings
 
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
@@ -18725,8 +18725,8 @@ class SettingsStore(private val context: Context) {
     }
 }
 
-===== FILE [90/171]: app/src/main/java/id/hpdealfinder/pixelworlds/feature/challenge/ChallengeEngine.kt =====
-package id.hpdealfinder.pixelworlds.feature.challenge
+===== FILE [90/171]: app/src/main/java/id/newst/pixelworlds/feature/challenge/ChallengeEngine.kt =====
+package id.newst.pixelworlds.feature.challenge
 
 import androidx.compose.ui.geometry.Offset
 import kotlin.math.hypot
@@ -18766,8 +18766,8 @@ class ChallengeEngine(val id: String, val title: String, val targetHits: Int = 5
     }
 }
 
-===== FILE [91/171]: app/src/main/java/id/hpdealfinder/pixelworlds/feature/challenge/ChallengeScreen.kt =====
-package id.hpdealfinder.pixelworlds.feature.challenge
+===== FILE [91/171]: app/src/main/java/id/newst/pixelworlds/feature/challenge/ChallengeScreen.kt =====
+package id.newst.pixelworlds.feature.challenge
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -18813,12 +18813,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.hpdealfinder.pixelworlds.content.worlds.Worlds
-import id.hpdealfinder.pixelworlds.core.animation.AnimationClock
-import id.hpdealfinder.pixelworlds.core.performance.LifecycleAwareClock
-import id.hpdealfinder.pixelworlds.core.renderer.PixelCanvasRenderer
-import id.hpdealfinder.pixelworlds.core.renderer.PixelStage
-import id.hpdealfinder.pixelworlds.data.character.Characters
+import id.newst.pixelworlds.content.worlds.Worlds
+import id.newst.pixelworlds.core.animation.AnimationClock
+import id.newst.pixelworlds.core.performance.LifecycleAwareClock
+import id.newst.pixelworlds.core.renderer.PixelCanvasRenderer
+import id.newst.pixelworlds.core.renderer.PixelStage
+import id.newst.pixelworlds.data.character.Characters
 
 @Composable
 fun ChallengeScreen(
@@ -19013,8 +19013,8 @@ fun ChallengeScreen(
     }
 }
 
-===== FILE [92/171]: app/src/main/java/id/hpdealfinder/pixelworlds/feature/characterworld/CharacterWorldHud.kt =====
-package id.hpdealfinder.pixelworlds.feature.characterworld
+===== FILE [92/171]: app/src/main/java/id/newst/pixelworlds/feature/characterworld/CharacterWorldHud.kt =====
+package id.newst.pixelworlds.feature.characterworld
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -19041,8 +19041,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.hpdealfinder.pixelworlds.core.model.AnimationState
-import id.hpdealfinder.pixelworlds.core.model.CameraMode
+import id.newst.pixelworlds.core.model.AnimationState
+import id.newst.pixelworlds.core.model.CameraMode
 
 @Composable
 fun CharacterWorldTopBar(
@@ -19235,8 +19235,8 @@ fun WorldTutorialHintBar(
     }
 }
 
-===== FILE [93/171]: app/src/main/java/id/hpdealfinder/pixelworlds/feature/characterworld/CharacterWorldScreen.kt =====
-package id.hpdealfinder.pixelworlds.feature.characterworld
+===== FILE [93/171]: app/src/main/java/id/newst/pixelworlds/feature/characterworld/CharacterWorldScreen.kt =====
+package id.newst.pixelworlds.feature.characterworld
 
 import android.graphics.Bitmap
 import android.graphics.Paint
@@ -19279,32 +19279,32 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.hpdealfinder.pixelworlds.content.worlds.Worlds
-import id.hpdealfinder.pixelworlds.core.animation.AnimationClock
-import id.hpdealfinder.pixelworlds.core.animation.CharacterController
-import id.hpdealfinder.pixelworlds.core.interaction.Gesture
-import id.hpdealfinder.pixelworlds.core.interaction.GestureArbiter
-import id.hpdealfinder.pixelworlds.core.interaction.InteractionRouter
-import id.hpdealfinder.pixelworlds.core.model.AnimationState
-import id.hpdealfinder.pixelworlds.core.model.CameraMode
-import id.hpdealfinder.pixelworlds.core.performance.LifecycleAwareClock
-import id.hpdealfinder.pixelworlds.core.performance.PerformanceGovernor
-import id.hpdealfinder.pixelworlds.core.renderer.LocalSpriteLoader
-import id.hpdealfinder.pixelworlds.core.renderer.PixelCanvasRenderer
-import id.hpdealfinder.pixelworlds.core.renderer.PixelCanvasRenderer.drawSpriteFrame
-import id.hpdealfinder.pixelworlds.core.renderer.PixelStage
-import id.hpdealfinder.pixelworlds.core.renderer.SpriteSheetLoader
-import id.hpdealfinder.pixelworlds.core.world.WorldRenderer.drawArmoryActionBeam
-import id.hpdealfinder.pixelworlds.core.world.WorldRenderer.drawBackground
-import id.hpdealfinder.pixelworlds.core.world.WorldRenderer.drawFlash
-import id.hpdealfinder.pixelworlds.core.world.WorldRenderer.drawObjects
-import id.hpdealfinder.pixelworlds.core.world.WorldRenderer.drawParticles
-import id.hpdealfinder.pixelworlds.core.world.WorldSceneState
-import id.hpdealfinder.pixelworlds.data.character.Characters
-import id.hpdealfinder.pixelworlds.data.settings.AppSettings
-import id.hpdealfinder.pixelworlds.data.settings.SettingsStore
-import id.hpdealfinder.pixelworlds.feature.photomode.PhotoModeController
-import id.hpdealfinder.pixelworlds.placeholder.PlaceholderSpriteFactory
+import id.newst.pixelworlds.content.worlds.Worlds
+import id.newst.pixelworlds.core.animation.AnimationClock
+import id.newst.pixelworlds.core.animation.CharacterController
+import id.newst.pixelworlds.core.interaction.Gesture
+import id.newst.pixelworlds.core.interaction.GestureArbiter
+import id.newst.pixelworlds.core.interaction.InteractionRouter
+import id.newst.pixelworlds.core.model.AnimationState
+import id.newst.pixelworlds.core.model.CameraMode
+import id.newst.pixelworlds.core.performance.LifecycleAwareClock
+import id.newst.pixelworlds.core.performance.PerformanceGovernor
+import id.newst.pixelworlds.core.renderer.LocalSpriteLoader
+import id.newst.pixelworlds.core.renderer.PixelCanvasRenderer
+import id.newst.pixelworlds.core.renderer.PixelCanvasRenderer.drawSpriteFrame
+import id.newst.pixelworlds.core.renderer.PixelStage
+import id.newst.pixelworlds.core.renderer.SpriteSheetLoader
+import id.newst.pixelworlds.core.world.WorldRenderer.drawArmoryActionBeam
+import id.newst.pixelworlds.core.world.WorldRenderer.drawBackground
+import id.newst.pixelworlds.core.world.WorldRenderer.drawFlash
+import id.newst.pixelworlds.core.world.WorldRenderer.drawObjects
+import id.newst.pixelworlds.core.world.WorldRenderer.drawParticles
+import id.newst.pixelworlds.core.world.WorldSceneState
+import id.newst.pixelworlds.data.character.Characters
+import id.newst.pixelworlds.data.settings.AppSettings
+import id.newst.pixelworlds.data.settings.SettingsStore
+import id.newst.pixelworlds.feature.photomode.PhotoModeController
+import id.newst.pixelworlds.placeholder.PlaceholderSpriteFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -19645,8 +19645,8 @@ fun CharacterWorldScreen(
     }
 }
 
-===== FILE [94/171]: app/src/main/java/id/hpdealfinder/pixelworlds/feature/characterworld/PhotoModeHud.kt =====
-package id.hpdealfinder.pixelworlds.feature.characterworld
+===== FILE [94/171]: app/src/main/java/id/newst/pixelworlds/feature/characterworld/PhotoModeHud.kt =====
+package id.newst.pixelworlds.feature.characterworld
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -19761,8 +19761,8 @@ fun PhotoModeHud(
     }
 }
 
-===== FILE [95/171]: app/src/main/java/id/hpdealfinder/pixelworlds/feature/herofeed/HeroFeedScreen.kt =====
-package id.hpdealfinder.pixelworlds.feature.herofeed
+===== FILE [95/171]: app/src/main/java/id/newst/pixelworlds/feature/herofeed/HeroFeedScreen.kt =====
+package id.newst.pixelworlds.feature.herofeed
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19779,11 +19779,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import id.hpdealfinder.pixelworlds.core.performance.FeedPlaybackCoordinator
-import id.hpdealfinder.pixelworlds.core.performance.PerformanceGovernor
-import id.hpdealfinder.pixelworlds.data.character.Characters
-import id.hpdealfinder.pixelworlds.data.settings.AppSettings
-import id.hpdealfinder.pixelworlds.data.settings.SettingsStore
+import id.newst.pixelworlds.core.performance.FeedPlaybackCoordinator
+import id.newst.pixelworlds.core.performance.PerformanceGovernor
+import id.newst.pixelworlds.data.character.Characters
+import id.newst.pixelworlds.data.settings.AppSettings
+import id.newst.pixelworlds.data.settings.SettingsStore
 
 @Composable
 fun HeroFeedScreen(
@@ -19823,8 +19823,8 @@ fun HeroFeedScreen(
     }
 }
 
-===== FILE [96/171]: app/src/main/java/id/hpdealfinder/pixelworlds/feature/herofeed/HeroPostCard.kt =====
-package id.hpdealfinder.pixelworlds.feature.herofeed
+===== FILE [96/171]: app/src/main/java/id/newst/pixelworlds/feature/herofeed/HeroPostCard.kt =====
+package id.newst.pixelworlds.feature.herofeed
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
@@ -19865,25 +19865,25 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.hpdealfinder.pixelworlds.content.worlds.Worlds
-import id.hpdealfinder.pixelworlds.core.animation.AnimationClock
-import id.hpdealfinder.pixelworlds.core.animation.CharacterController
-import id.hpdealfinder.pixelworlds.core.model.AnimationState
-import id.hpdealfinder.pixelworlds.core.model.CharacterDefinition
-import id.hpdealfinder.pixelworlds.core.performance.FeedPlaybackCoordinator
-import id.hpdealfinder.pixelworlds.core.performance.LifecycleAwareClock
-import id.hpdealfinder.pixelworlds.core.performance.PerformanceGovernor
-import id.hpdealfinder.pixelworlds.core.renderer.LocalSpriteLoader
-import id.hpdealfinder.pixelworlds.core.renderer.PixelCanvasRenderer.drawSpriteFrame
-import id.hpdealfinder.pixelworlds.core.renderer.PixelStage
-import id.hpdealfinder.pixelworlds.core.renderer.SpriteSheetLoader
-import id.hpdealfinder.pixelworlds.core.world.WorldRenderer.drawBackground
-import id.hpdealfinder.pixelworlds.core.world.WorldRenderer.drawFlash
-import id.hpdealfinder.pixelworlds.core.world.WorldRenderer.drawObjects
-import id.hpdealfinder.pixelworlds.core.world.WorldRenderer.drawParticles
-import id.hpdealfinder.pixelworlds.core.world.WorldSceneState
-import id.hpdealfinder.pixelworlds.data.settings.AppSettings
-import id.hpdealfinder.pixelworlds.placeholder.PlaceholderSpriteFactory
+import id.newst.pixelworlds.content.worlds.Worlds
+import id.newst.pixelworlds.core.animation.AnimationClock
+import id.newst.pixelworlds.core.animation.CharacterController
+import id.newst.pixelworlds.core.model.AnimationState
+import id.newst.pixelworlds.core.model.CharacterDefinition
+import id.newst.pixelworlds.core.performance.FeedPlaybackCoordinator
+import id.newst.pixelworlds.core.performance.LifecycleAwareClock
+import id.newst.pixelworlds.core.performance.PerformanceGovernor
+import id.newst.pixelworlds.core.renderer.LocalSpriteLoader
+import id.newst.pixelworlds.core.renderer.PixelCanvasRenderer.drawSpriteFrame
+import id.newst.pixelworlds.core.renderer.PixelStage
+import id.newst.pixelworlds.core.renderer.SpriteSheetLoader
+import id.newst.pixelworlds.core.world.WorldRenderer.drawBackground
+import id.newst.pixelworlds.core.world.WorldRenderer.drawFlash
+import id.newst.pixelworlds.core.world.WorldRenderer.drawObjects
+import id.newst.pixelworlds.core.world.WorldRenderer.drawParticles
+import id.newst.pixelworlds.core.world.WorldSceneState
+import id.newst.pixelworlds.data.settings.AppSettings
+import id.newst.pixelworlds.placeholder.PlaceholderSpriteFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -20104,10 +20104,10 @@ fun HeroPostCard(
     }
 }
 
-===== FILE [97/171]: app/src/main/java/id/hpdealfinder/pixelworlds/feature/notices/ThirdPartyNoticesScreen.kt =====
-package id.hpdealfinder.pixelworlds.feature.notices
+===== FILE [97/171]: app/src/main/java/id/newst/pixelworlds/feature/notices/ThirdPartyNoticesScreen.kt =====
+package id.newst.pixelworlds.feature.notices
 
-import id.hpdealfinder.ui.icons.MhIcons
+import id.newst.ui.icons.MhIcons
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20241,14 +20241,14 @@ private fun NoticeCard(title: String, license: String, body: String) {
     }
 }
 
-===== FILE [98/171]: app/src/main/java/id/hpdealfinder/pixelworlds/feature/photomode/PhotoModeController.kt =====
-package id.hpdealfinder.pixelworlds.feature.photomode
+===== FILE [98/171]: app/src/main/java/id/newst/pixelworlds/feature/photomode/PhotoModeController.kt =====
+package id.newst.pixelworlds.feature.photomode
 
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import id.hpdealfinder.pixelworlds.core.renderer.PixelCanvasRenderer
+import id.newst.pixelworlds.core.renderer.PixelCanvasRenderer
 import java.io.File
 
 class PhotoModeController {
@@ -20294,8 +20294,8 @@ class PhotoModeController {
     }
 }
 
-===== FILE [99/171]: app/src/main/java/id/hpdealfinder/pixelworlds/feature/selection/CharacterSelectionScreen.kt =====
-package id.hpdealfinder.pixelworlds.feature.selection
+===== FILE [99/171]: app/src/main/java/id/newst/pixelworlds/feature/selection/CharacterSelectionScreen.kt =====
+package id.newst.pixelworlds.feature.selection
 
 import android.graphics.Bitmap
 import android.graphics.Paint
@@ -20341,15 +20341,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.hpdealfinder.pixelworlds.content.worlds.Worlds
-import id.hpdealfinder.pixelworlds.core.model.AnimationState
-import id.hpdealfinder.pixelworlds.core.model.CharacterDefinition
-import id.hpdealfinder.pixelworlds.core.renderer.LocalSpriteLoader
-import id.hpdealfinder.pixelworlds.core.renderer.SpriteSheetLoader
-import id.hpdealfinder.pixelworlds.data.character.Characters
-import id.hpdealfinder.pixelworlds.data.settings.AppSettings
-import id.hpdealfinder.pixelworlds.data.settings.SettingsStore
-import id.hpdealfinder.pixelworlds.placeholder.PlaceholderSpriteFactory
+import id.newst.pixelworlds.content.worlds.Worlds
+import id.newst.pixelworlds.core.model.AnimationState
+import id.newst.pixelworlds.core.model.CharacterDefinition
+import id.newst.pixelworlds.core.renderer.LocalSpriteLoader
+import id.newst.pixelworlds.core.renderer.SpriteSheetLoader
+import id.newst.pixelworlds.data.character.Characters
+import id.newst.pixelworlds.data.settings.AppSettings
+import id.newst.pixelworlds.data.settings.SettingsStore
+import id.newst.pixelworlds.placeholder.PlaceholderSpriteFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -20532,8 +20532,8 @@ private fun CharacterRosterCard(
     }
 }
 
-===== FILE [100/171]: app/src/main/java/id/hpdealfinder/pixelworlds/feature/settings/SettingsScreen.kt =====
-package id.hpdealfinder.pixelworlds.feature.settings
+===== FILE [100/171]: app/src/main/java/id/newst/pixelworlds/feature/settings/SettingsScreen.kt =====
+package id.newst.pixelworlds.feature.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -20566,10 +20566,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.hpdealfinder.pixelworlds.core.performance.PerformanceGovernor
-import id.hpdealfinder.pixelworlds.core.performance.QualityMode
-import id.hpdealfinder.pixelworlds.data.settings.AppSettings
-import id.hpdealfinder.pixelworlds.data.settings.SettingsStore
+import id.newst.pixelworlds.core.performance.PerformanceGovernor
+import id.newst.pixelworlds.core.performance.QualityMode
+import id.newst.pixelworlds.data.settings.AppSettings
+import id.newst.pixelworlds.data.settings.SettingsStore
 import kotlinx.coroutines.launch
 
 @Composable
@@ -20701,8 +20701,8 @@ private fun SettingToggle(
     }
 }
 
-===== FILE [101/171]: app/src/main/java/id/hpdealfinder/pixelworlds/feature/vfxlab/VfxLabScreen.kt =====
-package id.hpdealfinder.pixelworlds.feature.vfxlab
+===== FILE [101/171]: app/src/main/java/id/newst/pixelworlds/feature/vfxlab/VfxLabScreen.kt =====
+package id.newst.pixelworlds.feature.vfxlab
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -20748,20 +20748,20 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.hpdealfinder.pixelworlds.content.worlds.Worlds
-import id.hpdealfinder.pixelworlds.core.interaction.InteractionPatterns
-import id.hpdealfinder.pixelworlds.core.model.AnimationState
-import id.hpdealfinder.pixelworlds.core.model.CharacterDefinition
-import id.hpdealfinder.pixelworlds.core.performance.PerformanceGovernor
-import id.hpdealfinder.pixelworlds.core.performance.QualityMode
-import id.hpdealfinder.pixelworlds.core.renderer.LocalSpriteLoader
-import id.hpdealfinder.pixelworlds.core.renderer.PixelCanvasRenderer.drawSpriteFrame
-import id.hpdealfinder.pixelworlds.core.renderer.PixelStage
-import id.hpdealfinder.pixelworlds.core.renderer.SpriteSheetLoader
-import id.hpdealfinder.pixelworlds.core.vfx.kit.ArmoryPaths
-import id.hpdealfinder.pixelworlds.core.vfx.kit.CrowdModule
-import id.hpdealfinder.pixelworlds.data.character.Characters
-import id.hpdealfinder.pixelworlds.placeholder.PlaceholderSpriteFactory
+import id.newst.pixelworlds.content.worlds.Worlds
+import id.newst.pixelworlds.core.interaction.InteractionPatterns
+import id.newst.pixelworlds.core.model.AnimationState
+import id.newst.pixelworlds.core.model.CharacterDefinition
+import id.newst.pixelworlds.core.performance.PerformanceGovernor
+import id.newst.pixelworlds.core.performance.QualityMode
+import id.newst.pixelworlds.core.renderer.LocalSpriteLoader
+import id.newst.pixelworlds.core.renderer.PixelCanvasRenderer.drawSpriteFrame
+import id.newst.pixelworlds.core.renderer.PixelStage
+import id.newst.pixelworlds.core.renderer.SpriteSheetLoader
+import id.newst.pixelworlds.core.vfx.kit.ArmoryPaths
+import id.newst.pixelworlds.core.vfx.kit.CrowdModule
+import id.newst.pixelworlds.data.character.Characters
+import id.newst.pixelworlds.placeholder.PlaceholderSpriteFactory
 import kotlinx.coroutines.delay
 
 @Composable
@@ -21050,14 +21050,14 @@ fun VfxLabScreen(
     }
 }
 
-===== FILE [102/171]: app/src/main/java/id/hpdealfinder/pixelworlds/placeholder/PlaceholderSpriteFactory.kt =====
-package id.hpdealfinder.pixelworlds.placeholder
+===== FILE [102/171]: app/src/main/java/id/newst/pixelworlds/placeholder/PlaceholderSpriteFactory.kt =====
+package id.newst.pixelworlds.placeholder
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
-import id.hpdealfinder.pixelworlds.core.model.AnimationDefinition
+import id.newst.pixelworlds.core.model.AnimationDefinition
 import kotlin.math.sin
 
 /**
@@ -21138,14 +21138,14 @@ object PlaceholderSpriteFactory {
     }
 }
 
-===== FILE [103/171]: app/src/main/java/id/hpdealfinder/ui/MallHuntApp.kt =====
-package id.hpdealfinder.ui
+===== FILE [103/171]: app/src/main/java/id/newst/ui/MallHuntApp.kt =====
+package id.newst.ui
 
-import id.hpdealfinder.ui.music.MusicScreen
-import id.hpdealfinder.ui.music.MiniPlayer
-import id.hpdealfinder.music.MusicPlayer
-import id.hpdealfinder.ui.motion.tabSlideIn
-import id.hpdealfinder.ui.motion.AuroraBackdrop
+import id.newst.ui.music.MusicScreen
+import id.newst.ui.music.MiniPlayer
+import id.newst.music.MusicPlayer
+import id.newst.ui.motion.tabSlideIn
+import id.newst.ui.motion.AuroraBackdrop
 import kotlin.math.roundToInt
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.layout.offset
@@ -21154,13 +21154,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import id.hpdealfinder.ui.icons.MhIcons
+import id.newst.ui.icons.MhIcons
 
-import id.hpdealfinder.intel.GlobalRadarScreen
+import id.newst.intel.GlobalRadarScreen
 import android.content.Intent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import id.hpdealfinder.ui.motion.MotionTokens
+import id.newst.ui.motion.MotionTokens
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -21243,34 +21243,34 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import id.hpdealfinder.data.EffortLevel
-import id.hpdealfinder.data.MallHuntConstants
-import id.hpdealfinder.data.SortMode
-import id.hpdealfinder.data.StockStatus
-import id.hpdealfinder.data.ai.AiProviderId
-import id.hpdealfinder.data.ai.LocalModelStatus
-import id.hpdealfinder.data.local.PromoItem
-import id.hpdealfinder.R
-import id.hpdealfinder.pixelworlds.PixelWorldsHost
-import id.hpdealfinder.ui.components.AddManualSheet
-import id.hpdealfinder.ui.components.AiChatbotSheet
-import id.hpdealfinder.ui.components.CloudDegradedBanner
-import id.hpdealfinder.ui.swipe.PromoSwipeDeckScreen
-import id.hpdealfinder.ui.components.AiSettingsSheet
-import id.hpdealfinder.ui.components.AssemblePixelStageOverlay
-import id.hpdealfinder.ui.components.PromoCard
-import id.hpdealfinder.ui.components.PromoDetailSheet
-import id.hpdealfinder.ui.components.SourceCodeExportDialog
-import id.hpdealfinder.ui.components.ThreadsInAppBrowserDialog
-import id.hpdealfinder.ui.glasmio.GlasmioBackdropHost
-import id.hpdealfinder.ui.glasmio.GlasmioFloatingBottomBar
-import id.hpdealfinder.ui.glasmio.GlasmioNavItem
-import id.hpdealfinder.ui.glasmio.GlasmioPillSurface
-import id.hpdealfinder.ui.glasmio.GlasmioSearchBar
-import id.hpdealfinder.ui.glasmio.GlasmioSegmentedControl
-import id.hpdealfinder.ui.glasmio.GlasmioTheme
-import id.hpdealfinder.ui.glasmio.glasmioGlassSurface
-import id.hpdealfinder.ui.theme.LocalMallHuntColors
+import id.newst.data.EffortLevel
+import id.newst.data.MallHuntConstants
+import id.newst.data.SortMode
+import id.newst.data.StockStatus
+import id.newst.data.ai.AiProviderId
+import id.newst.data.ai.LocalModelStatus
+import id.newst.data.local.PromoItem
+import id.newst.R
+import id.newst.pixelworlds.PixelWorldsHost
+import id.newst.ui.components.AddManualSheet
+import id.newst.ui.components.AiChatbotSheet
+import id.newst.ui.components.CloudDegradedBanner
+import id.newst.ui.swipe.PromoSwipeDeckScreen
+import id.newst.ui.components.AiSettingsSheet
+import id.newst.ui.components.AssemblePixelStageOverlay
+import id.newst.ui.components.PromoCard
+import id.newst.ui.components.PromoDetailSheet
+import id.newst.ui.components.SourceCodeExportDialog
+import id.newst.ui.components.ThreadsInAppBrowserDialog
+import id.newst.ui.glasmio.GlasmioBackdropHost
+import id.newst.ui.glasmio.GlasmioFloatingBottomBar
+import id.newst.ui.glasmio.GlasmioNavItem
+import id.newst.ui.glasmio.GlasmioPillSurface
+import id.newst.ui.glasmio.GlasmioSearchBar
+import id.newst.ui.glasmio.GlasmioSegmentedControl
+import id.newst.ui.glasmio.GlasmioTheme
+import id.newst.ui.glasmio.glasmioGlassSurface
+import id.newst.ui.theme.LocalMallHuntColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -21751,7 +21751,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                             .height(heroStageHeight)
                     )
 
-                    // Snackbar positioned cleanly above the Avengers stage & floating bottom bar
+                    // Snackbar positioned cleanly above the Hero stage & floating bottom bar
                     SnackbarHost(
                         hostState = snackbarHostState,
                         modifier = Modifier
@@ -21767,7 +21767,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                             )
                     )
 
-                    // Mini player musik: tepat di atas panggung Avengers, tidak menutupi aset maupun tombol.
+                    // Mini player musik: tepat di atas panggung Hero, tidak menutupi aset maupun tombol.
                     if (musicState.hasMedia) {
                         MiniPlayer(
                             state = musicState,
@@ -21948,12 +21948,12 @@ fun MallHuntApp(viewModel: RadarViewModel) {
     }
 }
 
-===== FILE [104/171]: app/src/main/java/id/hpdealfinder/ui/MallHuntFeedLists.kt =====
-package id.hpdealfinder.ui
+===== FILE [104/171]: app/src/main/java/id/newst/ui/MallHuntFeedLists.kt =====
+package id.newst.ui
 
-import id.hpdealfinder.ui.icons.MhIcons
+import id.newst.ui.icons.MhIcons
 
-import id.hpdealfinder.ui.pixel.ChristmasParallaxScene
+import id.newst.ui.pixel.ChristmasParallaxScene
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import android.content.Intent
@@ -21988,12 +21988,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import id.hpdealfinder.ui.motion.AnimatedCount
-import id.hpdealfinder.ui.motion.PromoCardSkeleton
-import id.hpdealfinder.ui.motion.pressScale
-import id.hpdealfinder.ui.motion.pressTilt
-import id.hpdealfinder.ui.motion.spinning
-import id.hpdealfinder.ui.motion.staggeredEntrance
+import id.newst.ui.motion.AnimatedCount
+import id.newst.ui.motion.PromoCardSkeleton
+import id.newst.ui.motion.pressScale
+import id.newst.ui.motion.pressTilt
+import id.newst.ui.motion.spinning
+import id.newst.ui.motion.staggeredEntrance
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22046,32 +22046,32 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import id.hpdealfinder.data.EffortLevel
-import id.hpdealfinder.data.MallHuntConstants
-import id.hpdealfinder.data.SortMode
-import id.hpdealfinder.data.StockStatus
-import id.hpdealfinder.data.ai.AiProviderId
-import id.hpdealfinder.data.ai.LocalModelStatus
-import id.hpdealfinder.data.local.PromoItem
-import id.hpdealfinder.R
-import id.hpdealfinder.pixelworlds.PixelWorldsHost
-import id.hpdealfinder.ui.components.AddManualSheet
-import id.hpdealfinder.ui.components.AiChatbotSheet
-import id.hpdealfinder.ui.components.AiSettingsSheet
-import id.hpdealfinder.ui.components.AssemblePixelStageOverlay
-import id.hpdealfinder.ui.components.PromoCard
-import id.hpdealfinder.ui.components.PromoDetailSheet
-import id.hpdealfinder.ui.components.SourceCodeExportDialog
-import id.hpdealfinder.ui.components.ThreadsInAppBrowserDialog
-import id.hpdealfinder.ui.glasmio.GlasmioBackdropHost
-import id.hpdealfinder.ui.glasmio.GlasmioFloatingBottomBar
-import id.hpdealfinder.ui.glasmio.GlasmioNavItem
-import id.hpdealfinder.ui.glasmio.GlasmioPillSurface
-import id.hpdealfinder.ui.glasmio.GlasmioSearchBar
-import id.hpdealfinder.ui.glasmio.GlasmioSegmentedControl
-import id.hpdealfinder.ui.glasmio.GlasmioTheme
-import id.hpdealfinder.ui.glasmio.glasmioGlassSurface
-import id.hpdealfinder.ui.theme.LocalMallHuntColors
+import id.newst.data.EffortLevel
+import id.newst.data.MallHuntConstants
+import id.newst.data.SortMode
+import id.newst.data.StockStatus
+import id.newst.data.ai.AiProviderId
+import id.newst.data.ai.LocalModelStatus
+import id.newst.data.local.PromoItem
+import id.newst.R
+import id.newst.pixelworlds.PixelWorldsHost
+import id.newst.ui.components.AddManualSheet
+import id.newst.ui.components.AiChatbotSheet
+import id.newst.ui.components.AiSettingsSheet
+import id.newst.ui.components.AssemblePixelStageOverlay
+import id.newst.ui.components.PromoCard
+import id.newst.ui.components.PromoDetailSheet
+import id.newst.ui.components.SourceCodeExportDialog
+import id.newst.ui.components.ThreadsInAppBrowserDialog
+import id.newst.ui.glasmio.GlasmioBackdropHost
+import id.newst.ui.glasmio.GlasmioFloatingBottomBar
+import id.newst.ui.glasmio.GlasmioNavItem
+import id.newst.ui.glasmio.GlasmioPillSurface
+import id.newst.ui.glasmio.GlasmioSearchBar
+import id.newst.ui.glasmio.GlasmioSegmentedControl
+import id.newst.ui.glasmio.GlasmioTheme
+import id.newst.ui.glasmio.glasmioGlassSurface
+import id.newst.ui.theme.LocalMallHuntColors
 
 // Banner sinkronisasi, daftar feed, daftar tersimpan, dan tampilan kosong.
 
@@ -22445,10 +22445,10 @@ internal fun EmptyStateView(
     }
 }
 
-===== FILE [105/171]: app/src/main/java/id/hpdealfinder/ui/MallHuntFilters.kt =====
-package id.hpdealfinder.ui
+===== FILE [105/171]: app/src/main/java/id/newst/ui/MallHuntFilters.kt =====
+package id.newst.ui
 
-import id.hpdealfinder.ui.icons.MhIcons
+import id.newst.ui.icons.MhIcons
 
 import android.content.Intent
 import android.net.Uri
@@ -22533,32 +22533,32 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import id.hpdealfinder.data.EffortLevel
-import id.hpdealfinder.data.MallHuntConstants
-import id.hpdealfinder.data.SortMode
-import id.hpdealfinder.data.StockStatus
-import id.hpdealfinder.data.ai.AiProviderId
-import id.hpdealfinder.data.ai.LocalModelStatus
-import id.hpdealfinder.data.local.PromoItem
-import id.hpdealfinder.R
-import id.hpdealfinder.pixelworlds.PixelWorldsHost
-import id.hpdealfinder.ui.components.AddManualSheet
-import id.hpdealfinder.ui.components.AiChatbotSheet
-import id.hpdealfinder.ui.components.AiSettingsSheet
-import id.hpdealfinder.ui.components.AssemblePixelStageOverlay
-import id.hpdealfinder.ui.components.PromoCard
-import id.hpdealfinder.ui.components.PromoDetailSheet
-import id.hpdealfinder.ui.components.SourceCodeExportDialog
-import id.hpdealfinder.ui.components.ThreadsInAppBrowserDialog
-import id.hpdealfinder.ui.glasmio.GlasmioBackdropHost
-import id.hpdealfinder.ui.glasmio.GlasmioFloatingBottomBar
-import id.hpdealfinder.ui.glasmio.GlasmioNavItem
-import id.hpdealfinder.ui.glasmio.GlasmioPillSurface
-import id.hpdealfinder.ui.glasmio.GlasmioSearchBar
-import id.hpdealfinder.ui.glasmio.GlasmioSegmentedControl
-import id.hpdealfinder.ui.glasmio.GlasmioTheme
-import id.hpdealfinder.ui.glasmio.glasmioGlassSurface
-import id.hpdealfinder.ui.theme.LocalMallHuntColors
+import id.newst.data.EffortLevel
+import id.newst.data.MallHuntConstants
+import id.newst.data.SortMode
+import id.newst.data.StockStatus
+import id.newst.data.ai.AiProviderId
+import id.newst.data.ai.LocalModelStatus
+import id.newst.data.local.PromoItem
+import id.newst.R
+import id.newst.pixelworlds.PixelWorldsHost
+import id.newst.ui.components.AddManualSheet
+import id.newst.ui.components.AiChatbotSheet
+import id.newst.ui.components.AiSettingsSheet
+import id.newst.ui.components.AssemblePixelStageOverlay
+import id.newst.ui.components.PromoCard
+import id.newst.ui.components.PromoDetailSheet
+import id.newst.ui.components.SourceCodeExportDialog
+import id.newst.ui.components.ThreadsInAppBrowserDialog
+import id.newst.ui.glasmio.GlasmioBackdropHost
+import id.newst.ui.glasmio.GlasmioFloatingBottomBar
+import id.newst.ui.glasmio.GlasmioNavItem
+import id.newst.ui.glasmio.GlasmioPillSurface
+import id.newst.ui.glasmio.GlasmioSearchBar
+import id.newst.ui.glasmio.GlasmioSegmentedControl
+import id.newst.ui.glasmio.GlasmioTheme
+import id.newst.ui.glasmio.glasmioGlassSurface
+import id.newst.ui.theme.LocalMallHuntColors
 
 // Strip filter chip feed (dipisah dari MallHuntApp.kt agar mudah dirawat).
 
@@ -22740,10 +22740,10 @@ internal fun FilterChipsStrip(
     }
 }
 
-===== FILE [106/171]: app/src/main/java/id/hpdealfinder/ui/MallHuntHeaderBars.kt =====
-package id.hpdealfinder.ui
+===== FILE [106/171]: app/src/main/java/id/newst/ui/MallHuntHeaderBars.kt =====
+package id.newst.ui
 
-import id.hpdealfinder.ui.icons.MhIcons
+import id.newst.ui.icons.MhIcons
 
 import android.content.Intent
 import android.net.Uri
@@ -22758,8 +22758,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.graphics.Color
-import id.hpdealfinder.ui.motion.popOnChange
-import id.hpdealfinder.ui.motion.shakeOnChange
+import id.newst.ui.motion.popOnChange
+import id.newst.ui.motion.shakeOnChange
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22831,32 +22831,32 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import id.hpdealfinder.data.EffortLevel
-import id.hpdealfinder.data.MallHuntConstants
-import id.hpdealfinder.data.SortMode
-import id.hpdealfinder.data.StockStatus
-import id.hpdealfinder.data.ai.AiProviderId
-import id.hpdealfinder.data.ai.LocalModelStatus
-import id.hpdealfinder.data.local.PromoItem
-import id.hpdealfinder.R
-import id.hpdealfinder.pixelworlds.PixelWorldsHost
-import id.hpdealfinder.ui.components.AddManualSheet
-import id.hpdealfinder.ui.components.AiChatbotSheet
-import id.hpdealfinder.ui.components.AiSettingsSheet
-import id.hpdealfinder.ui.components.AssemblePixelStageOverlay
-import id.hpdealfinder.ui.components.PromoCard
-import id.hpdealfinder.ui.components.PromoDetailSheet
-import id.hpdealfinder.ui.components.SourceCodeExportDialog
-import id.hpdealfinder.ui.components.ThreadsInAppBrowserDialog
-import id.hpdealfinder.ui.glasmio.GlasmioBackdropHost
-import id.hpdealfinder.ui.glasmio.GlasmioFloatingBottomBar
-import id.hpdealfinder.ui.glasmio.GlasmioNavItem
-import id.hpdealfinder.ui.glasmio.GlasmioPillSurface
-import id.hpdealfinder.ui.glasmio.GlasmioSearchBar
-import id.hpdealfinder.ui.glasmio.GlasmioSegmentedControl
-import id.hpdealfinder.ui.glasmio.GlasmioTheme
-import id.hpdealfinder.ui.glasmio.glasmioGlassSurface
-import id.hpdealfinder.ui.theme.LocalMallHuntColors
+import id.newst.data.EffortLevel
+import id.newst.data.MallHuntConstants
+import id.newst.data.SortMode
+import id.newst.data.StockStatus
+import id.newst.data.ai.AiProviderId
+import id.newst.data.ai.LocalModelStatus
+import id.newst.data.local.PromoItem
+import id.newst.R
+import id.newst.pixelworlds.PixelWorldsHost
+import id.newst.ui.components.AddManualSheet
+import id.newst.ui.components.AiChatbotSheet
+import id.newst.ui.components.AiSettingsSheet
+import id.newst.ui.components.AssemblePixelStageOverlay
+import id.newst.ui.components.PromoCard
+import id.newst.ui.components.PromoDetailSheet
+import id.newst.ui.components.SourceCodeExportDialog
+import id.newst.ui.components.ThreadsInAppBrowserDialog
+import id.newst.ui.glasmio.GlasmioBackdropHost
+import id.newst.ui.glasmio.GlasmioFloatingBottomBar
+import id.newst.ui.glasmio.GlasmioNavItem
+import id.newst.ui.glasmio.GlasmioPillSurface
+import id.newst.ui.glasmio.GlasmioSearchBar
+import id.newst.ui.glasmio.GlasmioSegmentedControl
+import id.newst.ui.glasmio.GlasmioTheme
+import id.newst.ui.glasmio.glasmioGlassSurface
+import id.newst.ui.theme.LocalMallHuntColors
 
 // Header Threads & status model lokal (dipisah dari MallHuntApp.kt agar mudah dirawat).
 
@@ -23398,50 +23398,50 @@ internal fun TransformersModelStatusBar(
     }
 }
 
-===== FILE [107/171]: app/src/main/java/id/hpdealfinder/ui/RadarViewModel.kt =====
-package id.hpdealfinder.ui
+===== FILE [107/171]: app/src/main/java/id/newst/ui/RadarViewModel.kt =====
+package id.newst.ui
 
 import android.app.Application
 import android.webkit.CookieManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import id.hpdealfinder.data.EffortLevel
-import id.hpdealfinder.data.KategoriPromo
-import id.hpdealfinder.data.MallHuntConstants
-import id.hpdealfinder.data.PromoRepository
-import id.hpdealfinder.data.PromoValidityStatus
-import id.hpdealfinder.data.SortMode
-import id.hpdealfinder.data.StockStatus
+import id.newst.data.EffortLevel
+import id.newst.data.KategoriPromo
+import id.newst.data.MallHuntConstants
+import id.newst.data.PromoRepository
+import id.newst.data.PromoValidityStatus
+import id.newst.data.SortMode
+import id.newst.data.StockStatus
 import android.util.Log
-import id.hpdealfinder.data.ai.AiChatbotRepository
-import id.hpdealfinder.data.ai.AiProviderId
-import id.hpdealfinder.data.ai.ApkChatMessage
-import id.hpdealfinder.data.ai.ChatbotUiState
-import id.hpdealfinder.data.ai.AiAnswerCache
-import id.hpdealfinder.data.ai.CloudMode
-import id.hpdealfinder.data.ai.CloudStatus
-import id.hpdealfinder.data.ai.EnqueueResult
-import id.hpdealfinder.data.ai.FreeAiPolicy
-import id.hpdealfinder.data.ai.FreeAiRecovery
-import id.hpdealfinder.data.ai.KeylessRateGate
-import id.hpdealfinder.data.ai.OfflineDigest
-import id.hpdealfinder.data.ai.SafeAiQueue
-import id.hpdealfinder.data.ai.SafeAiQueueProcessor
-import id.hpdealfinder.worker.FreeAiRecoveryWorker
-import id.hpdealfinder.data.ai.FreeAiRouter
-import id.hpdealfinder.data.ai.NoFreeAiAvailableException
-import id.hpdealfinder.data.ai.LocalModelStatus
-import id.hpdealfinder.data.ai.LocalTransformersEngine
-import id.hpdealfinder.data.local.AppDatabase
-import id.hpdealfinder.data.local.PromoItem
-import id.hpdealfinder.data.local.ThreadsAccountProfile
-import id.hpdealfinder.data.local.UserPrefs
-import id.hpdealfinder.data.local.UserPrefsRepository
-import id.hpdealfinder.data.scraper.ThreadsScraperService
-import id.hpdealfinder.data.PromoDateParser
-import id.hpdealfinder.intel.startIntelOnAppOpen
-import id.hpdealfinder.worker.ExpiryReminderWorker
-import id.hpdealfinder.worker.PromoSyncWorker
+import id.newst.data.ai.AiChatbotRepository
+import id.newst.data.ai.AiProviderId
+import id.newst.data.ai.ApkChatMessage
+import id.newst.data.ai.ChatbotUiState
+import id.newst.data.ai.AiAnswerCache
+import id.newst.data.ai.CloudMode
+import id.newst.data.ai.CloudStatus
+import id.newst.data.ai.EnqueueResult
+import id.newst.data.ai.FreeAiPolicy
+import id.newst.data.ai.FreeAiRecovery
+import id.newst.data.ai.KeylessRateGate
+import id.newst.data.ai.OfflineDigest
+import id.newst.data.ai.SafeAiQueue
+import id.newst.data.ai.SafeAiQueueProcessor
+import id.newst.worker.FreeAiRecoveryWorker
+import id.newst.data.ai.FreeAiRouter
+import id.newst.data.ai.NoFreeAiAvailableException
+import id.newst.data.ai.LocalModelStatus
+import id.newst.data.ai.LocalTransformersEngine
+import id.newst.data.local.AppDatabase
+import id.newst.data.local.PromoItem
+import id.newst.data.local.ThreadsAccountProfile
+import id.newst.data.local.UserPrefs
+import id.newst.data.local.UserPrefsRepository
+import id.newst.data.scraper.ThreadsScraperService
+import id.newst.data.PromoDateParser
+import id.newst.intel.startIntelOnAppOpen
+import id.newst.worker.ExpiryReminderWorker
+import id.newst.worker.PromoSyncWorker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24614,8 +24614,8 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     }
 }
 
-===== FILE [108/171]: app/src/main/java/id/hpdealfinder/ui/animation/liquid/LiquidBlobPath.kt =====
-package id.hpdealfinder.ui.animation.liquid
+===== FILE [108/171]: app/src/main/java/id/newst/ui/animation/liquid/LiquidBlobPath.kt =====
+package id.newst.ui.animation.liquid
 
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
@@ -24685,8 +24685,8 @@ class LiquidShape(
         Outline.Generic(liquidPath(progress, size, touchY, direction, minBulgePx))
 }
 
-===== FILE [109/171]: app/src/main/java/id/hpdealfinder/ui/animation/liquid/LiquidSwipeConstants.kt =====
-package id.hpdealfinder.ui.animation.liquid
+===== FILE [109/171]: app/src/main/java/id/newst/ui/animation/liquid/LiquidSwipeConstants.kt =====
+package id.newst.ui.animation.liquid
 
 object LiquidSwipeConstants {
     /** Gerak horizontal harus 1,3x gerak vertikal agar dianggap swipe antarartikel. */
@@ -24708,8 +24708,8 @@ object LiquidSwipeConstants {
     val RIPPLE_ALPHAS = floatArrayOf(0.20f, 0.09f)
 }
 
-===== FILE [110/171]: app/src/main/java/id/hpdealfinder/ui/animation/liquid/LiquidSwipeTransition.kt =====
-package id.hpdealfinder.ui.animation.liquid
+===== FILE [110/171]: app/src/main/java/id/newst/ui/animation/liquid/LiquidSwipeTransition.kt =====
+package id.newst.ui.animation.liquid
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -24742,8 +24742,8 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import id.hpdealfinder.ui.motion.rememberReduceMotion
-import id.hpdealfinder.ui.motion.rememberTapHaptic
+import id.newst.ui.motion.rememberReduceMotion
+import id.newst.ui.motion.rememberTapHaptic
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -24952,8 +24952,8 @@ fun <T : Any> LiquidSwipeTransition(
 }
 
 
-===== FILE [111/171]: app/src/main/java/id/hpdealfinder/ui/animation/liquid/SwipeDirection.kt =====
-package id.hpdealfinder.ui.animation.liquid
+===== FILE [111/171]: app/src/main/java/id/newst/ui/animation/liquid/SwipeDirection.kt =====
+package id.newst.ui.animation.liquid
 
 /** NEXT = jari bergeser ke kiri, halaman berikutnya muncul dari tepi kanan. PREVIOUS kebalikannya. */
 enum class SwipeDirection { NEXT, PREVIOUS }
@@ -24983,10 +24983,10 @@ fun rubberBand(distance: Float, limit: Float): Float {
     return limit * (1f - 1f / (distance / limit * 0.55f + 1f))
 }
 
-===== FILE [112/171]: app/src/main/java/id/hpdealfinder/ui/components/AddManualSheet.kt =====
-package id.hpdealfinder.ui.components
+===== FILE [112/171]: app/src/main/java/id/newst/ui/components/AddManualSheet.kt =====
+package id.newst.ui.components
 
-import id.hpdealfinder.ui.icons.MhIcons
+import id.newst.ui.icons.MhIcons
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -25018,10 +25018,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import id.hpdealfinder.ui.OperationUiState
-import id.hpdealfinder.ui.glasmio.GlasmioGroupedSection
-import id.hpdealfinder.ui.glasmio.GlasmioSwitchRow
-import id.hpdealfinder.ui.glasmio.GlasmioTheme
+import id.newst.ui.OperationUiState
+import id.newst.ui.glasmio.GlasmioGroupedSection
+import id.newst.ui.glasmio.GlasmioSwitchRow
+import id.newst.ui.glasmio.GlasmioTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -25135,10 +25135,10 @@ fun AddManualSheet(
     }
 }
 
-===== FILE [113/171]: app/src/main/java/id/hpdealfinder/ui/components/AiChatbotSheet.kt =====
-package id.hpdealfinder.ui.components
+===== FILE [113/171]: app/src/main/java/id/newst/ui/components/AiChatbotSheet.kt =====
+package id.newst.ui.components
 
-import id.hpdealfinder.ui.icons.MhIcons
+import id.newst.ui.icons.MhIcons
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -25197,22 +25197,22 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import id.hpdealfinder.R
-import id.hpdealfinder.data.MallHuntConstants
-import id.hpdealfinder.data.ai.ApkChatMessage
-import id.hpdealfinder.data.ai.ChatbotUiState
-import id.hpdealfinder.data.ai.CloudStatus
-import id.hpdealfinder.data.ai.OfflineDigest
-import id.hpdealfinder.ui.glasmio.GlasmioPillSurface
-import id.hpdealfinder.ui.glasmio.GlasmioTheme
-import id.hpdealfinder.ui.motion.CountdownRing
-import id.hpdealfinder.ui.motion.TypewriterText
-import id.hpdealfinder.ui.motion.TypingDots
-import id.hpdealfinder.ui.motion.auraRing
-import id.hpdealfinder.ui.motion.bubbleEntrance
-import id.hpdealfinder.ui.motion.shakeOnChange
-import id.hpdealfinder.ui.motion.spinning
-import id.hpdealfinder.ui.theme.LocalMallHuntColors
+import id.newst.R
+import id.newst.data.MallHuntConstants
+import id.newst.data.ai.ApkChatMessage
+import id.newst.data.ai.ChatbotUiState
+import id.newst.data.ai.CloudStatus
+import id.newst.data.ai.OfflineDigest
+import id.newst.ui.glasmio.GlasmioPillSurface
+import id.newst.ui.glasmio.GlasmioTheme
+import id.newst.ui.motion.CountdownRing
+import id.newst.ui.motion.TypewriterText
+import id.newst.ui.motion.TypingDots
+import id.newst.ui.motion.auraRing
+import id.newst.ui.motion.bubbleEntrance
+import id.newst.ui.motion.shakeOnChange
+import id.newst.ui.motion.spinning
+import id.newst.ui.theme.LocalMallHuntColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -25360,7 +25360,7 @@ fun AiChatbotSheet(
                 }
             }
 
-            // Dedicated unobstructed Avengers visual stage inside AI Chatbot (zero overlapping text)
+            // Dedicated unobstructed Hero visual stage inside AI Chatbot (zero overlapping text)
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = glassColors.elevatedBackground,
@@ -25369,7 +25369,7 @@ fun AiChatbotSheet(
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp)
                     .padding(bottom = 6.dp)
-                    .testTag("chatbot_avengers_banner")
+                    .testTag("chatbot_hero_banner")
             ) {
                 Box(
                     modifier = Modifier
@@ -25379,7 +25379,7 @@ fun AiChatbotSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.bg_avengers_heroes),
+                        painter = painterResource(id = R.drawable.bg_heroes),
                         contentDescription = "Ilustrasi Hero AI Chatbot",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
@@ -25697,10 +25697,10 @@ private fun ChatMessageBubble(
     }
 }
 
-===== FILE [114/171]: app/src/main/java/id/hpdealfinder/ui/components/AiSettingsSheet.kt =====
-package id.hpdealfinder.ui.components
+===== FILE [114/171]: app/src/main/java/id/newst/ui/components/AiSettingsSheet.kt =====
+package id.newst.ui.components
 
-import id.hpdealfinder.ui.icons.MhIcons
+import id.newst.ui.icons.MhIcons
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -25747,21 +25747,21 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import id.hpdealfinder.data.SortMode
-import id.hpdealfinder.data.ai.AiProviderId
-import id.hpdealfinder.data.ai.FreeAiGuardState
-import id.hpdealfinder.data.ai.LocalModelOption
-import id.hpdealfinder.data.ai.LocalModelStatus
-import id.hpdealfinder.data.local.UserPrefs
-import id.hpdealfinder.ui.glasmio.GlasmioDiffusionSlider
-import id.hpdealfinder.ui.glasmio.GlasmioGroupedSection
-import id.hpdealfinder.ui.glasmio.GlasmioSectionDivider
-import id.hpdealfinder.ui.glasmio.GlasmioSegmentedControl
-import id.hpdealfinder.ui.glasmio.GlasmioSwitchRow
-import id.hpdealfinder.ui.glasmio.GlasmioTheme
-import id.hpdealfinder.ui.glasmio.glasmioGlassSurface
-import id.hpdealfinder.ui.theme.AppThemeMode
-import id.hpdealfinder.ui.theme.LocalMallHuntColors
+import id.newst.data.SortMode
+import id.newst.data.ai.AiProviderId
+import id.newst.data.ai.FreeAiGuardState
+import id.newst.data.ai.LocalModelOption
+import id.newst.data.ai.LocalModelStatus
+import id.newst.data.local.UserPrefs
+import id.newst.ui.glasmio.GlasmioDiffusionSlider
+import id.newst.ui.glasmio.GlasmioGroupedSection
+import id.newst.ui.glasmio.GlasmioSectionDivider
+import id.newst.ui.glasmio.GlasmioSegmentedControl
+import id.newst.ui.glasmio.GlasmioSwitchRow
+import id.newst.ui.glasmio.GlasmioTheme
+import id.newst.ui.glasmio.glasmioGlassSurface
+import id.newst.ui.theme.AppThemeMode
+import id.newst.ui.theme.LocalMallHuntColors
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -26335,8 +26335,8 @@ private fun SectionHeader(
     }
 }
 
-===== FILE [115/171]: app/src/main/java/id/hpdealfinder/ui/components/AssemblePixelStage.kt =====
-package id.hpdealfinder.ui.components
+===== FILE [115/171]: app/src/main/java/id/newst/ui/components/AssemblePixelStage.kt =====
+package id.newst.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -26371,17 +26371,17 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.hpdealfinder.pixelengine.data.CharacterCatalog
-import id.hpdealfinder.pixelengine.engine.AnimType
-import id.hpdealfinder.pixelengine.engine.AtlasBundle
-import id.hpdealfinder.pixelengine.engine.AtlasLoader
-import id.hpdealfinder.pixelengine.engine.CharacterAnimState
-import id.hpdealfinder.pixelengine.engine.SceneClock
-import id.hpdealfinder.pixelengine.engine.SpriteScene
-import id.hpdealfinder.pixelworlds.content.vfx.Effects
-import id.hpdealfinder.pixelworlds.core.renderer.dither.BayerDither
-import id.hpdealfinder.pixelworlds.core.vfx.ParticlePool
-import id.hpdealfinder.pixelworlds.core.vfx.ParticleSystem
+import id.newst.pixelengine.data.CharacterCatalog
+import id.newst.pixelengine.engine.AnimType
+import id.newst.pixelengine.engine.AtlasBundle
+import id.newst.pixelengine.engine.AtlasLoader
+import id.newst.pixelengine.engine.CharacterAnimState
+import id.newst.pixelengine.engine.SceneClock
+import id.newst.pixelengine.engine.SpriteScene
+import id.newst.pixelworlds.content.vfx.Effects
+import id.newst.pixelworlds.core.renderer.dither.BayerDither
+import id.newst.pixelworlds.core.vfx.ParticlePool
+import id.newst.pixelworlds.core.vfx.ParticleSystem
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
@@ -26610,8 +26610,8 @@ private fun uHash(a: Int, b: Int): Int {
     return h and 0x7FFFFFFF
 }
 
-===== FILE [116/171]: app/src/main/java/id/hpdealfinder/ui/components/CloudStatusBanner.kt =====
-package id.hpdealfinder.ui.components
+===== FILE [116/171]: app/src/main/java/id/newst/ui/components/CloudStatusBanner.kt =====
+package id.newst.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -26637,11 +26637,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import id.hpdealfinder.data.ai.CloudMode
-import id.hpdealfinder.data.ai.CloudStatus
-import id.hpdealfinder.ui.glasmio.GlasmioTheme
-import id.hpdealfinder.ui.icons.MhIcons
-import id.hpdealfinder.ui.motion.breathing
+import id.newst.data.ai.CloudMode
+import id.newst.data.ai.CloudStatus
+import id.newst.ui.glasmio.GlasmioTheme
+import id.newst.ui.icons.MhIcons
+import id.newst.ui.motion.breathing
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -26704,8 +26704,8 @@ fun CloudDegradedBanner(status: CloudStatus, modifier: Modifier = Modifier) {
     }
 }
 
-===== FILE [117/171]: app/src/main/java/id/hpdealfinder/ui/components/FreeAiPanel.kt =====
-package id.hpdealfinder.ui.components
+===== FILE [117/171]: app/src/main/java/id/newst/ui/components/FreeAiPanel.kt =====
+package id.newst.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -26748,25 +26748,25 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import id.hpdealfinder.data.MallHuntConstants
-import id.hpdealfinder.data.ai.AiProviderId
-import id.hpdealfinder.data.ai.CostRoute
-import id.hpdealfinder.data.ai.FreeAiGuardState
-import id.hpdealfinder.data.ai.FreeTierValidator
-import id.hpdealfinder.data.ai.FreeAiRecovery
-import id.hpdealfinder.data.ai.CostSignal
-import id.hpdealfinder.data.ai.FreeAiPolicy
-import id.hpdealfinder.data.ai.costRoute
-import id.hpdealfinder.ui.glasmio.GlasmioGroupedSection
-import id.hpdealfinder.ui.glasmio.GlasmioSectionDivider
-import id.hpdealfinder.ui.glasmio.GlasmioSwitch
-import id.hpdealfinder.ui.glasmio.GlasmioTheme
-import id.hpdealfinder.ui.icons.MhIcons
-import id.hpdealfinder.ui.motion.FreeShieldBadge
-import id.hpdealfinder.ui.motion.FreeShieldMood
-import id.hpdealfinder.ui.motion.attentionPulse
-import id.hpdealfinder.ui.motion.pressScale
-import id.hpdealfinder.ui.motion.staggeredEntrance
+import id.newst.data.MallHuntConstants
+import id.newst.data.ai.AiProviderId
+import id.newst.data.ai.CostRoute
+import id.newst.data.ai.FreeAiGuardState
+import id.newst.data.ai.FreeTierValidator
+import id.newst.data.ai.FreeAiRecovery
+import id.newst.data.ai.CostSignal
+import id.newst.data.ai.FreeAiPolicy
+import id.newst.data.ai.costRoute
+import id.newst.ui.glasmio.GlasmioGroupedSection
+import id.newst.ui.glasmio.GlasmioSectionDivider
+import id.newst.ui.glasmio.GlasmioSwitch
+import id.newst.ui.glasmio.GlasmioTheme
+import id.newst.ui.icons.MhIcons
+import id.newst.ui.motion.FreeShieldBadge
+import id.newst.ui.motion.FreeShieldMood
+import id.newst.ui.motion.attentionPulse
+import id.newst.ui.motion.pressScale
+import id.newst.ui.motion.staggeredEntrance
 
 private val ColorOk = Color(0xFF30C26A)
 private val ColorWait = Color(0xFFFF9F0A)
@@ -27140,20 +27140,20 @@ private fun ProviderStatusRow(
     }
 }
 
-===== FILE [118/171]: app/src/main/java/id/hpdealfinder/ui/components/PromoCard.kt =====
-package id.hpdealfinder.ui.components
+===== FILE [118/171]: app/src/main/java/id/newst/ui/components/PromoCard.kt =====
+package id.newst.ui.components
 
-import id.hpdealfinder.ui.icons.MhIcons
+import id.newst.ui.icons.MhIcons
 
-import id.hpdealfinder.ui.motion.popOnChange
-import id.hpdealfinder.ui.motion.attentionPulse
-import id.hpdealfinder.ui.motion.flameFlicker
-import id.hpdealfinder.ui.motion.holoSheen
-import id.hpdealfinder.ui.pixel.SaveSparkleOverlay
+import id.newst.ui.motion.popOnChange
+import id.newst.ui.motion.attentionPulse
+import id.newst.ui.motion.flameFlicker
+import id.newst.ui.motion.holoSheen
+import id.newst.ui.pixel.SaveSparkleOverlay
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.graphicsLayer
-import id.hpdealfinder.ui.motion.rememberTapHaptic
-import id.hpdealfinder.ui.motion.tabularNumbers
+import id.newst.ui.motion.rememberTapHaptic
+import id.newst.ui.motion.tabularNumbers
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -27192,13 +27192,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import id.hpdealfinder.data.EffortLevel
-import id.hpdealfinder.data.KategoriPromo
-import id.hpdealfinder.data.MallHuntConstants
-import id.hpdealfinder.data.PromoValidityStatus
-import id.hpdealfinder.data.StockStatus
-import id.hpdealfinder.data.local.PromoItem
-import id.hpdealfinder.ui.theme.LocalMallHuntColors
+import id.newst.data.EffortLevel
+import id.newst.data.KategoriPromo
+import id.newst.data.MallHuntConstants
+import id.newst.data.PromoValidityStatus
+import id.newst.data.StockStatus
+import id.newst.data.local.PromoItem
+import id.newst.ui.theme.LocalMallHuntColors
 
 private val PERSONAL_CHANNELS = setOf("PERSONAL_FEED", "MY_PROFILE", "FOLLOWING")
 private val SOCIAL_MALL_NAMES = setOf("Threads", "X (Twitter)", "Instagram", "TikTok", "Media Sosial")
@@ -27856,14 +27856,14 @@ private fun CardActionChip(
     }
 }
 
-===== FILE [119/171]: app/src/main/java/id/hpdealfinder/ui/components/PromoDetailSheet.kt =====
-package id.hpdealfinder.ui.components
+===== FILE [119/171]: app/src/main/java/id/newst/ui/components/PromoDetailSheet.kt =====
+package id.newst.ui.components
 
-import id.hpdealfinder.ui.animation.liquid.LiquidSwipeTransition
-import id.hpdealfinder.ui.icons.MhIcons
+import id.newst.ui.animation.liquid.LiquidSwipeTransition
+import id.newst.ui.icons.MhIcons
 
-import id.hpdealfinder.ui.motion.popOnChange
-import id.hpdealfinder.ui.motion.rememberTapHaptic
+import id.newst.ui.motion.popOnChange
+import id.newst.ui.motion.rememberTapHaptic
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -27897,14 +27897,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import id.hpdealfinder.data.MallHuntConstants
-import id.hpdealfinder.data.PromoDateParser
-import id.hpdealfinder.data.StockStatus
-import id.hpdealfinder.data.local.PromoItem
-import id.hpdealfinder.ui.glasmio.GlasmioGroupedSection
-import id.hpdealfinder.ui.glasmio.GlasmioSectionDivider
-import id.hpdealfinder.ui.glasmio.GlasmioTheme
-import id.hpdealfinder.ui.theme.LocalMallHuntColors
+import id.newst.data.MallHuntConstants
+import id.newst.data.PromoDateParser
+import id.newst.data.StockStatus
+import id.newst.data.local.PromoItem
+import id.newst.ui.glasmio.GlasmioGroupedSection
+import id.newst.ui.glasmio.GlasmioSectionDivider
+import id.newst.ui.glasmio.GlasmioTheme
+import id.newst.ui.theme.LocalMallHuntColors
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -28393,10 +28393,10 @@ private fun DetailLine(label: String, value: String) {
     }
 }
 
-===== FILE [120/171]: app/src/main/java/id/hpdealfinder/ui/components/PromoMediaGallery.kt =====
-package id.hpdealfinder.ui.components
+===== FILE [120/171]: app/src/main/java/id/newst/ui/components/PromoMediaGallery.kt =====
+package id.newst.ui.components
 
-import id.hpdealfinder.ui.icons.MhIcons
+import id.newst.ui.icons.MhIcons
 
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -28449,7 +28449,7 @@ import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.size.Precision
-import id.hpdealfinder.ui.theme.LocalMallHuntColors
+import id.newst.ui.theme.LocalMallHuntColors
 
 @Composable
 fun ThreadsAuthorAvatar(
@@ -28788,16 +28788,16 @@ fun PromoVideoPlayer(
     )
 }
 
-===== FILE [121/171]: app/src/main/java/id/hpdealfinder/ui/components/PromoShare.kt =====
-package id.hpdealfinder.ui.components
+===== FILE [121/171]: app/src/main/java/id/newst/ui/components/PromoShare.kt =====
+package id.newst.ui.components
 
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
-import id.hpdealfinder.data.KategoriPromo
-import id.hpdealfinder.data.PromoDateParser
-import id.hpdealfinder.data.local.PromoItem
+import id.newst.data.KategoriPromo
+import id.newst.data.PromoDateParser
+import id.newst.data.local.PromoItem
 
 /** Teks ringkas untuk dibagikan ke WhatsApp, Telegram, Instagram, dll. */
 fun buildPromoShareText(item: PromoItem): String = buildString {
@@ -28835,10 +28835,10 @@ fun sharePromo(context: Context, item: PromoItem) {
     }
 }
 
-===== FILE [122/171]: app/src/main/java/id/hpdealfinder/ui/components/SourceCodeExportDialog.kt =====
-package id.hpdealfinder.ui.components
+===== FILE [122/171]: app/src/main/java/id/newst/ui/components/SourceCodeExportDialog.kt =====
+package id.newst.ui.components
 
-import id.hpdealfinder.ui.icons.MhIcons
+import id.newst.ui.icons.MhIcons
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -28914,7 +28914,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
-import id.hpdealfinder.ui.theme.LocalMallHuntColors
+import id.newst.ui.theme.LocalMallHuntColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -29815,10 +29815,10 @@ private fun splitIntoClipboardChunks(
     return chunks
 }
 
-===== FILE [123/171]: app/src/main/java/id/hpdealfinder/ui/components/ThreadsLoginSheet.kt =====
-package id.hpdealfinder.ui.components
+===== FILE [123/171]: app/src/main/java/id/newst/ui/components/ThreadsLoginSheet.kt =====
+package id.newst.ui.components
 
-import id.hpdealfinder.ui.icons.MhIcons
+import id.newst.ui.icons.MhIcons
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
@@ -29873,8 +29873,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import id.hpdealfinder.data.local.ThreadsAccountProfile
-import id.hpdealfinder.ui.theme.LocalMallHuntColors
+import id.newst.data.local.ThreadsAccountProfile
+import id.newst.ui.theme.LocalMallHuntColors
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -30226,8 +30226,8 @@ fun ThreadsInAppBrowserDialog(
     }
 }
 
-===== FILE [124/171]: app/src/main/java/id/hpdealfinder/ui/glasmio/GlasmioBackdrop.kt =====
-package id.hpdealfinder.ui.glasmio
+===== FILE [124/171]: app/src/main/java/id/newst/ui/glasmio/GlasmioBackdrop.kt =====
+package id.newst.ui.glasmio
 
 import android.graphics.RenderEffect as AndroidRenderEffect
 import android.graphics.RuntimeShader
@@ -30637,8 +30637,8 @@ fun Modifier.glasmioInteractiveScale(
         }
 }
 
-===== FILE [125/171]: app/src/main/java/id/hpdealfinder/ui/glasmio/GlasmioBottomBar.kt =====
-package id.hpdealfinder.ui.glasmio
+===== FILE [125/171]: app/src/main/java/id/newst/ui/glasmio/GlasmioBottomBar.kt =====
+package id.newst.ui.glasmio
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -30902,10 +30902,10 @@ fun <T> GlasmioFloatingBottomBar(
     }
 }
 
-===== FILE [126/171]: app/src/main/java/id/hpdealfinder/ui/glasmio/GlasmioControls.kt =====
-package id.hpdealfinder.ui.glasmio
+===== FILE [126/171]: app/src/main/java/id/newst/ui/glasmio/GlasmioControls.kt =====
+package id.newst.ui.glasmio
 
-import id.hpdealfinder.ui.icons.MhIcons
+import id.newst.ui.icons.MhIcons
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -31433,8 +31433,8 @@ fun GlasmioSwitchRow(
     }
 }
 
-===== FILE [127/171]: app/src/main/java/id/hpdealfinder/ui/glasmio/GlasmioTokens.kt =====
-package id.hpdealfinder.ui.glasmio
+===== FILE [127/171]: app/src/main/java/id/newst/ui/glasmio/GlasmioTokens.kt =====
+package id.newst.ui.glasmio
 
 import android.os.Build
 import androidx.annotation.ChecksSdkIntAtLeast
@@ -31572,8 +31572,8 @@ object GlasmioTheme {
         get() = LocalGlassDimensions.current
 }
 
-===== FILE [128/171]: app/src/main/java/id/hpdealfinder/ui/icons/MhIcons.kt =====
-package id.hpdealfinder.ui.icons
+===== FILE [128/171]: app/src/main/java/id/newst/ui/icons/MhIcons.kt =====
+package id.newst.ui.icons
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -31736,8 +31736,8 @@ object MhIcons {
     val VpnKeyFilled: ImageVector by lazy { icon("VpnKeyFilled", false, STROKE_BOLD, "M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z", "M16 7.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0Z") }
 }
 
-===== FILE [129/171]: app/src/main/java/id/hpdealfinder/ui/intro/IntroMath.kt =====
-package id.hpdealfinder.ui.intro
+===== FILE [129/171]: app/src/main/java/id/newst/ui/intro/IntroMath.kt =====
+package id.newst.ui.intro
 
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -31800,8 +31800,8 @@ object IntroMath {
         elapsedMs >= if (reducedMotion) REDUCED_MOTION_MS else TOTAL_MS
 }
 
-===== FILE [130/171]: app/src/main/java/id/hpdealfinder/ui/intro/NewstIntro.kt =====
-package id.hpdealfinder.ui.intro
+===== FILE [130/171]: app/src/main/java/id/newst/ui/intro/NewstIntro.kt =====
+package id.newst.ui.intro
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -31841,8 +31841,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.hpdealfinder.ui.icons.MhIcons
-import id.hpdealfinder.ui.motion.rememberReduceMotion
+import id.newst.ui.icons.MhIcons
+import id.newst.ui.motion.rememberReduceMotion
 
 private const val WORDMARK = "MallHunt AI"
 
@@ -31951,8 +31951,8 @@ fun NewstIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-===== FILE [131/171]: app/src/main/java/id/hpdealfinder/ui/motion/AiFx.kt =====
-package id.hpdealfinder.ui.motion
+===== FILE [131/171]: app/src/main/java/id/newst/ui/motion/AiFx.kt =====
+package id.newst.ui.motion
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -32007,7 +32007,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import id.hpdealfinder.ui.icons.MhIcons
+import id.newst.ui.icons.MhIcons
 import kotlinx.coroutines.delay
 
 /*
@@ -32333,8 +32333,8 @@ fun FreeShieldBadge(
     }
 }
 
-===== FILE [132/171]: app/src/main/java/id/hpdealfinder/ui/motion/AiFxMath.kt =====
-package id.hpdealfinder.ui.motion
+===== FILE [132/171]: app/src/main/java/id/newst/ui/motion/AiFxMath.kt =====
+package id.newst.ui.motion
 
 import kotlin.math.PI
 import kotlin.math.max
@@ -32404,8 +32404,8 @@ object AiFxMath {
         (touchFraction.coerceIn(0f, 1f) - 0.5f) * 2f * maxDegrees
 }
 
-===== FILE [133/171]: app/src/main/java/id/hpdealfinder/ui/motion/AuroraHolo.kt =====
-package id.hpdealfinder.ui.motion
+===== FILE [133/171]: app/src/main/java/id/newst/ui/motion/AuroraHolo.kt =====
+package id.newst.ui.motion
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -32497,8 +32497,8 @@ fun Modifier.holoSheen(enabled: Boolean = true): Modifier = composed {
     }
 }
 
-===== FILE [134/171]: app/src/main/java/id/hpdealfinder/ui/motion/Feedback.kt =====
-package id.hpdealfinder.ui.motion
+===== FILE [134/171]: app/src/main/java/id/newst/ui/motion/Feedback.kt =====
+package id.newst.ui.motion
 
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
@@ -32547,8 +32547,8 @@ fun Modifier.popOnChange(key: Any?): Modifier = composed {
     }
 }
 
-===== FILE [135/171]: app/src/main/java/id/hpdealfinder/ui/motion/MotionKit.kt =====
-package id.hpdealfinder.ui.motion
+===== FILE [135/171]: app/src/main/java/id/newst/ui/motion/MotionKit.kt =====
+package id.newst.ui.motion
 
 import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
@@ -32887,8 +32887,8 @@ fun Modifier.flameFlicker(enabled: Boolean = true): Modifier = composed {
     }
 }
 
-===== FILE [136/171]: app/src/main/java/id/hpdealfinder/ui/music/MusicScreens.kt =====
-package id.hpdealfinder.ui.music
+===== FILE [136/171]: app/src/main/java/id/newst/ui/music/MusicScreens.kt =====
+package id.newst.ui.music
 
 import android.app.Activity
 import android.content.Context
@@ -32959,14 +32959,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import coil.compose.AsyncImage
-import id.hpdealfinder.music.MusicLibrary
-import id.hpdealfinder.music.MusicPlayer
-import id.hpdealfinder.music.MusicUiState
-import id.hpdealfinder.music.Song
-import id.hpdealfinder.music.filterSongs
-import id.hpdealfinder.music.formatDuration
-import id.hpdealfinder.ui.icons.MhIcons
-import id.hpdealfinder.ui.motion.tabularNumbers
+import id.newst.music.MusicLibrary
+import id.newst.music.MusicPlayer
+import id.newst.music.MusicUiState
+import id.newst.music.Song
+import id.newst.music.filterSongs
+import id.newst.music.formatDuration
+import id.newst.ui.icons.MhIcons
+import id.newst.ui.motion.tabularNumbers
 import kotlinx.coroutines.delay
 
 /** Posisi seek bar diperbarui dua kali per detik selama lagu diputar. */
@@ -33279,10 +33279,10 @@ private fun SongRow(song: Song, isCurrent: Boolean, isPlaying: Boolean, onClick:
     }
 }
 
-===== FILE [137/171]: app/src/main/java/id/hpdealfinder/ui/pixel/PixelArtAssets.kt =====
-package id.hpdealfinder.ui.pixel
+===== FILE [137/171]: app/src/main/java/id/newst/ui/pixel/PixelArtAssets.kt =====
+package id.newst.ui.pixel
 
-import id.hpdealfinder.R
+import id.newst.R
 
 // DIBUAT OTOMATIS oleh art/pixelbolt/build_assets.py dari resep Pixelbolt. Jangan edit manual.
 object PixelArtAssets {
@@ -33386,8 +33386,8 @@ object PixelArtAssets {
     )
 }
 
-===== FILE [138/171]: app/src/main/java/id/hpdealfinder/ui/pixel/PixelSprite.kt =====
-package id.hpdealfinder.ui.pixel
+===== FILE [138/171]: app/src/main/java/id/newst/ui/pixel/PixelSprite.kt =====
+package id.newst.ui.pixel
 
 import android.content.Context
 import android.hardware.Sensor
@@ -33424,7 +33424,7 @@ import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import id.hpdealfinder.ui.motion.rememberReduceMotion
+import id.newst.ui.motion.rememberReduceMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.max
@@ -33618,8 +33618,8 @@ fun SaveSparkleOverlay(saved: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-===== FILE [139/171]: app/src/main/java/id/hpdealfinder/ui/swipe/PromoSwipeDeck.kt =====
-package id.hpdealfinder.ui.swipe
+===== FILE [139/171]: app/src/main/java/id/newst/ui/swipe/PromoSwipeDeck.kt =====
+package id.newst.ui.swipe
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -33683,10 +33683,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import id.hpdealfinder.data.local.PromoItem
-import id.hpdealfinder.ui.icons.MhIcons
-import id.hpdealfinder.ui.motion.pressScale
-import id.hpdealfinder.ui.motion.rememberReduceMotion
+import id.newst.data.local.PromoItem
+import id.newst.ui.icons.MhIcons
+import id.newst.ui.motion.pressScale
+import id.newst.ui.motion.rememberReduceMotion
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -34062,10 +34062,10 @@ private fun EmojiBurst(key: Int, emoji: String) {
     }
 }
 
-===== FILE [140/171]: app/src/main/java/id/hpdealfinder/ui/swipe/SwipeDeckMath.kt =====
-package id.hpdealfinder.ui.swipe
+===== FILE [140/171]: app/src/main/java/id/newst/ui/swipe/SwipeDeckMath.kt =====
+package id.newst.ui.swipe
 
-import id.hpdealfinder.data.local.PromoItem
+import id.newst.data.local.PromoItem
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
@@ -34190,8 +34190,8 @@ object SwipeDeckMath {
     }
 }
 
-===== FILE [141/171]: app/src/main/java/id/hpdealfinder/ui/theme/Color.kt =====
-package id.hpdealfinder.ui.theme
+===== FILE [141/171]: app/src/main/java/id/newst/ui/theme/Color.kt =====
+package id.newst.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
@@ -34265,8 +34265,8 @@ val WarmOrangeDarkText = Color(0xFFFF8A3D)
 val CoralDarkBg = Color(0xFF3E0F14)
 val CoralDarkText = Color(0xFFF87171)
 
-===== FILE [142/171]: app/src/main/java/id/hpdealfinder/ui/theme/Theme.kt =====
-package id.hpdealfinder.ui.theme
+===== FILE [142/171]: app/src/main/java/id/newst/ui/theme/Theme.kt =====
+package id.newst.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34280,8 +34280,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import id.hpdealfinder.ui.glasmio.GlassAppearance
-import id.hpdealfinder.ui.glasmio.ProvideGlasmioTheme
+import id.newst.ui.glasmio.GlassAppearance
+import id.newst.ui.glasmio.ProvideGlasmioTheme
 
 enum class AppThemeMode(val label: String) {
     SYSTEM("Otomatis"),
@@ -34449,8 +34449,8 @@ fun MallHuntTheme(
     }
 }
 
-===== FILE [143/171]: app/src/main/java/id/hpdealfinder/ui/theme/Type.kt =====
-package id.hpdealfinder.ui.theme
+===== FILE [143/171]: app/src/main/java/id/newst/ui/theme/Type.kt =====
+package id.newst.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
@@ -34458,7 +34458,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import id.hpdealfinder.R
+import id.newst.R
 
 /**
  * Satu keluarga huruf untuk seluruh aplikasi: Plus Jakarta Sans (Tokotype, Jakarta; SIL OFL).
@@ -34558,8 +34558,8 @@ val MallHuntTypography = Typography(
     )
 )
 
-===== FILE [144/171]: app/src/main/java/id/hpdealfinder/worker/ExpiryReminderWorker.kt =====
-package id.hpdealfinder.worker
+===== FILE [144/171]: app/src/main/java/id/newst/worker/ExpiryReminderWorker.kt =====
+package id.newst.worker
 
 import android.content.Context
 import androidx.work.CoroutineWorker
@@ -34567,13 +34567,13 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import id.hpdealfinder.data.MallHuntConstants
-import id.hpdealfinder.data.PromoDateParser
-import id.hpdealfinder.data.StockStatus
-import id.hpdealfinder.data.local.AppDatabase
-import id.hpdealfinder.data.local.UserPrefsRepository
-import id.hpdealfinder.data.local.toDomain
-import id.hpdealfinder.notify.PromoNotifier
+import id.newst.data.MallHuntConstants
+import id.newst.data.PromoDateParser
+import id.newst.data.StockStatus
+import id.newst.data.local.AppDatabase
+import id.newst.data.local.UserPrefsRepository
+import id.newst.data.local.toDomain
+import id.newst.notify.PromoNotifier
 import java.util.concurrent.TimeUnit
 
 /**
@@ -34634,8 +34634,8 @@ class ExpiryReminderWorker(
     }
 }
 
-===== FILE [145/171]: app/src/main/java/id/hpdealfinder/worker/FreeAiRecoveryWorker.kt =====
-package id.hpdealfinder.worker
+===== FILE [145/171]: app/src/main/java/id/newst/worker/FreeAiRecoveryWorker.kt =====
+package id.newst.worker
 
 import android.content.Context
 import android.util.Log
@@ -34647,15 +34647,15 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import id.hpdealfinder.data.PromoRepository
-import id.hpdealfinder.data.ai.AiChatbotRepository
-import id.hpdealfinder.data.ai.FreeAiRouter
-import id.hpdealfinder.data.ai.LocalTransformersEngine
-import id.hpdealfinder.data.ai.SafeAiQueue
-import id.hpdealfinder.data.ai.SafeAiQueueProcessor
-import id.hpdealfinder.data.local.AppDatabase
-import id.hpdealfinder.data.local.UserPrefsRepository
-import id.hpdealfinder.data.scraper.ThreadsScraperService
+import id.newst.data.PromoRepository
+import id.newst.data.ai.AiChatbotRepository
+import id.newst.data.ai.FreeAiRouter
+import id.newst.data.ai.LocalTransformersEngine
+import id.newst.data.ai.SafeAiQueue
+import id.newst.data.ai.SafeAiQueueProcessor
+import id.newst.data.local.AppDatabase
+import id.newst.data.local.UserPrefsRepository
+import id.newst.data.scraper.ThreadsScraperService
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
@@ -34725,8 +34725,8 @@ class FreeAiRecoveryWorker(
     }
 }
 
-===== FILE [146/171]: app/src/main/java/id/hpdealfinder/worker/PromoSyncWorker.kt =====
-package id.hpdealfinder.worker
+===== FILE [146/171]: app/src/main/java/id/newst/worker/PromoSyncWorker.kt =====
+package id.newst.worker
 
 import android.content.Context
 import android.util.Log
@@ -34738,13 +34738,13 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import id.hpdealfinder.data.PromoRepository
-import id.hpdealfinder.data.ai.FreeAiRouter
-import id.hpdealfinder.data.ai.LocalTransformersEngine
-import id.hpdealfinder.data.local.AppDatabase
-import id.hpdealfinder.data.local.UserPrefsRepository
-import id.hpdealfinder.data.scraper.ThreadsScraperService
-import id.hpdealfinder.notify.PromoNotifier
+import id.newst.data.PromoRepository
+import id.newst.data.ai.FreeAiRouter
+import id.newst.data.ai.LocalTransformersEngine
+import id.newst.data.local.AppDatabase
+import id.newst.data.local.UserPrefsRepository
+import id.newst.data.scraper.ThreadsScraperService
+import id.newst.notify.PromoNotifier
 import java.util.concurrent.TimeUnit
 
 class PromoSyncWorker(
@@ -34930,20 +34930,20 @@ class PromoSyncWorker(
     </domain-config>
 </network-security-config>
 
-===== FILE [158/171]: app/src/test/java/id/hpdealfinder/AiAndScraperParsingTest.kt =====
-package id.hpdealfinder
+===== FILE [158/171]: app/src/test/java/id/newst/AiAndScraperParsingTest.kt =====
+package id.newst
 
-import id.hpdealfinder.data.PromoDateParser
-import id.hpdealfinder.data.PromoValidityStatus
-import id.hpdealfinder.data.StockStatus
-import id.hpdealfinder.data.ai.AiProviderId
-import id.hpdealfinder.data.ai.FreeAiGuardState
-import id.hpdealfinder.data.ai.FreeAiRouter
-import id.hpdealfinder.data.ai.LocalClassificationResult
-import id.hpdealfinder.data.scraper.RawThreadPost
-import id.hpdealfinder.data.scraper.ThreadsScraperService
-import id.hpdealfinder.notify.PromoNotifier
-import id.hpdealfinder.ui.components.buildPromoShareText
+import id.newst.data.PromoDateParser
+import id.newst.data.PromoValidityStatus
+import id.newst.data.StockStatus
+import id.newst.data.ai.AiProviderId
+import id.newst.data.ai.FreeAiGuardState
+import id.newst.data.ai.FreeAiRouter
+import id.newst.data.ai.LocalClassificationResult
+import id.newst.data.scraper.RawThreadPost
+import id.newst.data.scraper.ThreadsScraperService
+import id.newst.notify.PromoNotifier
+import id.newst.ui.components.buildPromoShareText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -35091,10 +35091,10 @@ class AiAndScraperParsingTest {
     }
 }
 
-===== FILE [159/171]: app/src/test/java/id/hpdealfinder/AiFxMathTest.kt =====
-package id.hpdealfinder
+===== FILE [159/171]: app/src/test/java/id/newst/AiFxMathTest.kt =====
+package id.newst
 
-import id.hpdealfinder.ui.motion.AiFxMath
+import id.newst.ui.motion.AiFxMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35162,29 +35162,29 @@ class AiFxMathTest {
     }
 }
 
-===== FILE [160/171]: app/src/test/java/id/hpdealfinder/FreeAiPolicyTest.kt =====
-package id.hpdealfinder
+===== FILE [160/171]: app/src/test/java/id/newst/FreeAiPolicyTest.kt =====
+package id.newst
 
-import id.hpdealfinder.data.ai.AiChatbotRepository
-import id.hpdealfinder.data.ai.AiProviderId
-import id.hpdealfinder.data.ai.CatalogModel
-import id.hpdealfinder.data.ai.CostRoute
-import id.hpdealfinder.data.ai.CostSignal
-import id.hpdealfinder.data.ai.FreeAiConfig
-import id.hpdealfinder.data.ai.FreeAiGuardState
-import id.hpdealfinder.data.ai.FreeAiHttp
-import id.hpdealfinder.data.ai.FreeAiPolicy
-import id.hpdealfinder.data.ai.FreeAiRouter
-import id.hpdealfinder.data.ai.FreeOnlyViolationException
-import id.hpdealfinder.data.ai.InMemoryFreeAiGuardStore
-import id.hpdealfinder.data.ai.KeylessRateGate
-import id.hpdealfinder.data.ai.LocalClassificationResult
-import id.hpdealfinder.data.ai.NoFreeAiAvailableException
-import id.hpdealfinder.data.ai.PollinationsCatalog
-import id.hpdealfinder.data.ai.costRoute
-import id.hpdealfinder.data.scraper.RawThreadPost
-import id.hpdealfinder.ui.components.ProviderBadge
-import id.hpdealfinder.ui.components.providerBadge
+import id.newst.data.ai.AiChatbotRepository
+import id.newst.data.ai.AiProviderId
+import id.newst.data.ai.CatalogModel
+import id.newst.data.ai.CostRoute
+import id.newst.data.ai.CostSignal
+import id.newst.data.ai.FreeAiConfig
+import id.newst.data.ai.FreeAiGuardState
+import id.newst.data.ai.FreeAiHttp
+import id.newst.data.ai.FreeAiPolicy
+import id.newst.data.ai.FreeAiRouter
+import id.newst.data.ai.FreeOnlyViolationException
+import id.newst.data.ai.InMemoryFreeAiGuardStore
+import id.newst.data.ai.KeylessRateGate
+import id.newst.data.ai.LocalClassificationResult
+import id.newst.data.ai.NoFreeAiAvailableException
+import id.newst.data.ai.PollinationsCatalog
+import id.newst.data.ai.costRoute
+import id.newst.data.scraper.RawThreadPost
+import id.newst.ui.components.ProviderBadge
+import id.newst.ui.components.providerBadge
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -35686,35 +35686,35 @@ class FreeAiPolicyTest {
     }
 }
 
-===== FILE [161/171]: app/src/test/java/id/hpdealfinder/FreeAiRecoveryTest.kt =====
-package id.hpdealfinder
+===== FILE [161/171]: app/src/test/java/id/newst/FreeAiRecoveryTest.kt =====
+package id.newst
 
-import id.hpdealfinder.data.ai.AiAnswerCache
-import id.hpdealfinder.data.ai.AiChatbotRepository
-import id.hpdealfinder.data.ai.AiProviderId
-import id.hpdealfinder.data.ai.CloudMode
-import id.hpdealfinder.data.ai.CostRoute
-import id.hpdealfinder.data.ai.CostSignal
-import id.hpdealfinder.data.ai.CostVerdict
-import id.hpdealfinder.data.ai.EnqueueResult
-import id.hpdealfinder.data.ai.FreeAiConfig
-import id.hpdealfinder.data.ai.FreeAiGuardState
-import id.hpdealfinder.data.ai.FreeAiHttp
-import id.hpdealfinder.data.ai.FreeAiPolicy
-import id.hpdealfinder.data.ai.FreeAiRecovery
-import id.hpdealfinder.data.ai.FreeAiRouter
-import id.hpdealfinder.data.ai.FreeOnlyViolationException
-import id.hpdealfinder.data.ai.FreeTierValidator
-import id.hpdealfinder.data.ai.InMemoryFreeAiGuardStore
-import id.hpdealfinder.data.ai.KeylessRateGate
-import id.hpdealfinder.data.ai.LocalClassificationResult
-import id.hpdealfinder.data.ai.NoFreeAiAvailableException
-import id.hpdealfinder.data.ai.OfflineDigest
-import id.hpdealfinder.data.ai.ProviderHealth
-import id.hpdealfinder.data.ai.SafeAiQueue
-import id.hpdealfinder.data.ai.SafeAiQueueProcessor
-import id.hpdealfinder.data.ai.costRoute
-import id.hpdealfinder.data.scraper.RawThreadPost
+import id.newst.data.ai.AiAnswerCache
+import id.newst.data.ai.AiChatbotRepository
+import id.newst.data.ai.AiProviderId
+import id.newst.data.ai.CloudMode
+import id.newst.data.ai.CostRoute
+import id.newst.data.ai.CostSignal
+import id.newst.data.ai.CostVerdict
+import id.newst.data.ai.EnqueueResult
+import id.newst.data.ai.FreeAiConfig
+import id.newst.data.ai.FreeAiGuardState
+import id.newst.data.ai.FreeAiHttp
+import id.newst.data.ai.FreeAiPolicy
+import id.newst.data.ai.FreeAiRecovery
+import id.newst.data.ai.FreeAiRouter
+import id.newst.data.ai.FreeOnlyViolationException
+import id.newst.data.ai.FreeTierValidator
+import id.newst.data.ai.InMemoryFreeAiGuardStore
+import id.newst.data.ai.KeylessRateGate
+import id.newst.data.ai.LocalClassificationResult
+import id.newst.data.ai.NoFreeAiAvailableException
+import id.newst.data.ai.OfflineDigest
+import id.newst.data.ai.ProviderHealth
+import id.newst.data.ai.SafeAiQueue
+import id.newst.data.ai.SafeAiQueueProcessor
+import id.newst.data.ai.costRoute
+import id.newst.data.scraper.RawThreadPost
 import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -35999,7 +35999,7 @@ class FreeAiRecoveryTest {
         val verified = verifiedGuard(t0)
         assertTrue(FreeTierValidator.check(verified, AiProviderId.AI_1, t0).allowed)
         assertFalse(FreeTierValidator.check(verified, AiProviderId.AI_1, t0 + FreeAiPolicy.CATALOG_MAX_AGE_MS + 1).allowed)
-        val unknownTier = FreeAiPolicy.applyCatalog(fresh, listOf(id.hpdealfinder.data.ai.CatalogModel(setOf("openai"), null, false)), t0)
+        val unknownTier = FreeAiPolicy.applyCatalog(fresh, listOf(id.newst.data.ai.CatalogModel(setOf("openai"), null, false)), t0)
         assertFalse(FreeTierValidator.check(unknownTier, AiProviderId.AI_1, t0).allowed)
         assertFalse(FreeTierValidator.check(verified, AiProviderId.AI_9, t0).allowed) // butuh konfirmasi Spark
         assertFalse(FreeTierValidator.check(verified, AiProviderId.AUTO, t0).allowed)
@@ -36024,15 +36024,15 @@ class FreeAiRecoveryTest {
     }
 }
 
-===== FILE [162/171]: app/src/test/java/id/hpdealfinder/FreeAiTestStates.kt =====
-package id.hpdealfinder
+===== FILE [162/171]: app/src/test/java/id/newst/FreeAiTestStates.kt =====
+package id.newst
 
-import id.hpdealfinder.data.ai.AiProviderId
-import id.hpdealfinder.data.ai.CatalogModel
-import id.hpdealfinder.data.ai.CostRoute
-import id.hpdealfinder.data.ai.FreeAiGuardState
-import id.hpdealfinder.data.ai.FreeAiPolicy
-import id.hpdealfinder.data.ai.costRoute
+import id.newst.data.ai.AiProviderId
+import id.newst.data.ai.CatalogModel
+import id.newst.data.ai.CostRoute
+import id.newst.data.ai.FreeAiGuardState
+import id.newst.data.ai.FreeAiPolicy
+import id.newst.data.ai.costRoute
 
 /** Katalog uji: semua model tanpa akun tertulis jelas "anonymous" (gratis tervalidasi). */
 internal val allKeylessFreeCatalog: List<CatalogModel> = AiProviderId.entries
@@ -36043,22 +36043,22 @@ internal val allKeylessFreeCatalog: List<CatalogModel> = AiProviderId.entries
 internal fun verifiedGuard(nowMillis: Long, base: FreeAiGuardState = FreeAiGuardState()): FreeAiGuardState =
     FreeAiPolicy.applyCatalog(base, allKeylessFreeCatalog, nowMillis)
 
-===== FILE [163/171]: app/src/test/java/id/hpdealfinder/IntelEngineTest.kt =====
-package id.hpdealfinder
+===== FILE [163/171]: app/src/test/java/id/newst/IntelEngineTest.kt =====
+package id.newst
 
-import id.hpdealfinder.intel.ApiParsers
-import id.hpdealfinder.intel.ClusterConfig
-import id.hpdealfinder.intel.EventClusterer
-import id.hpdealfinder.intel.FeedParser
-import id.hpdealfinder.intel.IntelCategory
-import id.hpdealfinder.intel.IntelDates
-import id.hpdealfinder.intel.IntelSettings
-import id.hpdealfinder.intel.Reliability
-import id.hpdealfinder.intel.RobotsParser
-import id.hpdealfinder.intel.TopicClassifier
-import id.hpdealfinder.intel.UrlCanon
-import id.hpdealfinder.intel.BuiltInSources
-import id.hpdealfinder.intel.SourceType
+import id.newst.intel.ApiParsers
+import id.newst.intel.ClusterConfig
+import id.newst.intel.EventClusterer
+import id.newst.intel.FeedParser
+import id.newst.intel.IntelCategory
+import id.newst.intel.IntelDates
+import id.newst.intel.IntelSettings
+import id.newst.intel.Reliability
+import id.newst.intel.RobotsParser
+import id.newst.intel.TopicClassifier
+import id.newst.intel.UrlCanon
+import id.newst.intel.BuiltInSources
+import id.newst.intel.SourceType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -36285,16 +36285,16 @@ class IntelEngineTest {
     }
 }
 
-===== FILE [164/171]: app/src/test/java/id/hpdealfinder/LiquidSwipeAndMusicTest.kt =====
-package id.hpdealfinder
+===== FILE [164/171]: app/src/test/java/id/newst/LiquidSwipeAndMusicTest.kt =====
+package id.newst
 
-import id.hpdealfinder.music.cleanArtist
-import id.hpdealfinder.music.formatDuration
-import id.hpdealfinder.ui.animation.liquid.GestureAxis
-import id.hpdealfinder.ui.animation.liquid.decideGestureAxis
-import id.hpdealfinder.ui.animation.liquid.liquidWaveGeometry
-import id.hpdealfinder.ui.animation.liquid.rubberBand
-import id.hpdealfinder.ui.animation.liquid.shouldCommitSwipe
+import id.newst.music.cleanArtist
+import id.newst.music.formatDuration
+import id.newst.ui.animation.liquid.GestureAxis
+import id.newst.ui.animation.liquid.decideGestureAxis
+import id.newst.ui.animation.liquid.liquidWaveGeometry
+import id.newst.ui.animation.liquid.rubberBand
+import id.newst.ui.animation.liquid.shouldCommitSwipe
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -36366,11 +36366,11 @@ class LiquidSwipeAndMusicTest {
     }
 }
 
-===== FILE [165/171]: app/src/test/java/id/hpdealfinder/PromoDateParserTest.kt =====
-package id.hpdealfinder
+===== FILE [165/171]: app/src/test/java/id/newst/PromoDateParserTest.kt =====
+package id.newst
 
-import id.hpdealfinder.data.MallHuntConstants
-import id.hpdealfinder.data.PromoDateParser
+import id.newst.data.MallHuntConstants
+import id.newst.data.PromoDateParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -36449,13 +36449,13 @@ class PromoDateParserTest {
     }
 }
 
-===== FILE [166/171]: app/src/test/java/id/hpdealfinder/RustParityTest.kt =====
-package id.hpdealfinder
+===== FILE [166/171]: app/src/test/java/id/newst/RustParityTest.kt =====
+package id.newst
 
-import id.hpdealfinder.core.NewstCore
-import id.hpdealfinder.core.TextCore
-import id.hpdealfinder.data.MallHuntConstants
-import id.hpdealfinder.data.PromoDateParser
+import id.newst.core.NewstCore
+import id.newst.core.TextCore
+import id.newst.data.MallHuntConstants
+import id.newst.data.PromoDateParser
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -36619,18 +36619,18 @@ class RustParityTest {
     }
 }
 
-===== FILE [167/171]: app/src/test/java/id/hpdealfinder/SwipeIntroDigestTest.kt =====
-package id.hpdealfinder
+===== FILE [167/171]: app/src/test/java/id/newst/SwipeIntroDigestTest.kt =====
+package id.newst
 
-import id.hpdealfinder.data.EffortLevel
-import id.hpdealfinder.data.KategoriPromo
-import id.hpdealfinder.data.StockStatus
-import id.hpdealfinder.data.ai.OfflineDigest
-import id.hpdealfinder.data.local.PromoItem
-import id.hpdealfinder.ui.intro.IntroMath
-import id.hpdealfinder.ui.swipe.DeckFilter
-import id.hpdealfinder.ui.swipe.SwipeDecision
-import id.hpdealfinder.ui.swipe.SwipeDeckMath
+import id.newst.data.EffortLevel
+import id.newst.data.KategoriPromo
+import id.newst.data.StockStatus
+import id.newst.data.ai.OfflineDigest
+import id.newst.data.local.PromoItem
+import id.newst.ui.intro.IntroMath
+import id.newst.ui.swipe.DeckFilter
+import id.newst.ui.swipe.SwipeDecision
+import id.newst.ui.swipe.SwipeDeckMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -36734,20 +36734,20 @@ class SwipeIntroDigestTest {
     }
 }
 
-===== FILE [168/171]: app/src/test/java/id/hpdealfinder/ThreadsDiagnosticTest.kt =====
-package id.hpdealfinder
+===== FILE [168/171]: app/src/test/java/id/newst/ThreadsDiagnosticTest.kt =====
+package id.newst
 
-import id.hpdealfinder.data.MallHuntConstants
-import id.hpdealfinder.data.SortMode
-import id.hpdealfinder.data.ai.AiProviderId
-import id.hpdealfinder.data.ai.FreeAiConfig
-import id.hpdealfinder.data.ai.FreeAiRouter
-import id.hpdealfinder.data.ai.LocalClassificationResult
-import id.hpdealfinder.data.local.UserPrefs
-import id.hpdealfinder.data.scraper.RawThreadPost
-import id.hpdealfinder.data.scraper.ScraperConfig
-import id.hpdealfinder.data.scraper.ThreadsScraperService
-import id.hpdealfinder.ui.RadarViewModel
+import id.newst.data.MallHuntConstants
+import id.newst.data.SortMode
+import id.newst.data.ai.AiProviderId
+import id.newst.data.ai.FreeAiConfig
+import id.newst.data.ai.FreeAiRouter
+import id.newst.data.ai.LocalClassificationResult
+import id.newst.data.local.UserPrefs
+import id.newst.data.scraper.RawThreadPost
+import id.newst.data.scraper.ScraperConfig
+import id.newst.data.scraper.ThreadsScraperService
+import id.newst.ui.RadarViewModel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -36999,12 +36999,12 @@ class ThreadsDiagnosticTest {
     }
 }
 
-===== FILE [169/171]: app/src/test/java/id/hpdealfinder/UiScreenshotTest.kt =====
-package id.hpdealfinder
+===== FILE [169/171]: app/src/test/java/id/newst/UiScreenshotTest.kt =====
+package id.newst
 
-import id.hpdealfinder.music.MusicUiState
-import id.hpdealfinder.ui.music.MiniPlayer
-import id.hpdealfinder.ui.animation.liquid.LiquidSwipeTransition
+import id.newst.music.MusicUiState
+import id.newst.ui.music.MiniPlayer
+import id.newst.ui.animation.liquid.LiquidSwipeTransition
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Box
@@ -37024,26 +37024,26 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
-import id.hpdealfinder.data.EffortLevel
-import id.hpdealfinder.data.KategoriPromo
-import id.hpdealfinder.data.SourceLink
-import id.hpdealfinder.data.StockStatus
-import id.hpdealfinder.data.local.PromoItem
-import id.hpdealfinder.ui.EmptyStateView
-import id.hpdealfinder.ui.components.PromoCard
-import id.hpdealfinder.ui.theme.AppThemeMode
-import id.hpdealfinder.ui.theme.MallHuntTheme
-import id.hpdealfinder.ui.motion.staggeredEntrance
-import id.hpdealfinder.data.ai.AiProviderId
-import id.hpdealfinder.data.ai.CatalogModel
-import id.hpdealfinder.data.ai.ChatbotUiState
-import id.hpdealfinder.data.ai.FreeAiGuardState
-import id.hpdealfinder.data.ai.FreeAiPolicy
-import id.hpdealfinder.ui.components.FreeAiWaitingCard
-import id.hpdealfinder.ui.components.FreeOnlyAiPanel
-import id.hpdealfinder.ui.intro.NewstIntro
-import id.hpdealfinder.ui.swipe.DeckFilter
-import id.hpdealfinder.ui.swipe.PromoSwipeDeckScreen
+import id.newst.data.EffortLevel
+import id.newst.data.KategoriPromo
+import id.newst.data.SourceLink
+import id.newst.data.StockStatus
+import id.newst.data.local.PromoItem
+import id.newst.ui.EmptyStateView
+import id.newst.ui.components.PromoCard
+import id.newst.ui.theme.AppThemeMode
+import id.newst.ui.theme.MallHuntTheme
+import id.newst.ui.motion.staggeredEntrance
+import id.newst.data.ai.AiProviderId
+import id.newst.data.ai.CatalogModel
+import id.newst.data.ai.ChatbotUiState
+import id.newst.data.ai.FreeAiGuardState
+import id.newst.data.ai.FreeAiPolicy
+import id.newst.ui.components.FreeAiWaitingCard
+import id.newst.ui.components.FreeOnlyAiPanel
+import id.newst.ui.intro.NewstIntro
+import id.newst.ui.swipe.DeckFilter
+import id.newst.ui.swipe.PromoSwipeDeckScreen
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import org.junit.Rule
@@ -37306,13 +37306,13 @@ class UiFullAppScreenshotTest {
     }
 }
 
-===== FILE [170/171]: app/src/test/java/id/hpdealfinder/pixelworlds/GoldenDigestTest.kt =====
-package id.hpdealfinder.pixelworlds
+===== FILE [170/171]: app/src/test/java/id/newst/pixelworlds/GoldenDigestTest.kt =====
+package id.newst.pixelworlds
 
-import id.hpdealfinder.pixelworlds.content.vfx.Effects
-import id.hpdealfinder.pixelworlds.core.renderer.dither.BayerDither
-import id.hpdealfinder.pixelworlds.core.vfx.ParticlePool
-import id.hpdealfinder.pixelworlds.core.vfx.ParticleSystem
+import id.newst.pixelworlds.content.vfx.Effects
+import id.newst.pixelworlds.core.renderer.dither.BayerDither
+import id.newst.pixelworlds.core.vfx.ParticlePool
+import id.newst.pixelworlds.core.vfx.ParticleSystem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37357,36 +37357,36 @@ class GoldenDigestTest {
     }
 }
 
-===== FILE [171/171]: app/src/test/java/id/hpdealfinder/pixelworlds/PixelWorldsEngineTest.kt =====
-package id.hpdealfinder.pixelworlds
+===== FILE [171/171]: app/src/test/java/id/newst/pixelworlds/PixelWorldsEngineTest.kt =====
+package id.newst.pixelworlds
 
 import androidx.compose.ui.geometry.Offset
-import id.hpdealfinder.pixelworlds.content.vfx.Effects
-import id.hpdealfinder.pixelworlds.content.worlds.Worlds
-import id.hpdealfinder.pixelworlds.core.animation.CharacterController
-import id.hpdealfinder.pixelworlds.core.animation.FrameResolver
-import id.hpdealfinder.pixelworlds.core.interaction.Gesture
-import id.hpdealfinder.pixelworlds.core.interaction.GestureArbiter
-import id.hpdealfinder.pixelworlds.core.interaction.InteractionRouter
-import id.hpdealfinder.pixelworlds.core.model.AnimationState
-import id.hpdealfinder.pixelworlds.core.model.CharacterDefinition
-import id.hpdealfinder.pixelworlds.core.model.IdentityStatus
-import id.hpdealfinder.pixelworlds.core.performance.FeedPlaybackCoordinator
-import id.hpdealfinder.pixelworlds.core.performance.PerformanceGovernor
-import id.hpdealfinder.pixelworlds.core.performance.QualityMode
-import id.hpdealfinder.pixelworlds.core.renderer.PixelCanvasRenderer
-import id.hpdealfinder.pixelworlds.core.vfx.ParticlePool
-import id.hpdealfinder.pixelworlds.core.vfx.ParticleSystem
-import id.hpdealfinder.pixelworlds.core.vfx.SeededRandom
-import id.hpdealfinder.pixelworlds.core.vfx.kit.ArmoryPaths
-import id.hpdealfinder.pixelworlds.core.vfx.kit.CrowdModule
-import id.hpdealfinder.pixelworlds.core.vfx.timing.Beat
-import id.hpdealfinder.pixelworlds.core.vfx.timing.BeatKind
-import id.hpdealfinder.pixelworlds.core.vfx.timing.PxfxTiming
-import id.hpdealfinder.pixelworlds.core.world.WorldSceneState
-import id.hpdealfinder.pixelworlds.data.character.Characters
-import id.hpdealfinder.pixelworlds.data.export.AsepriteSheet
-import id.hpdealfinder.pixelworlds.feature.challenge.ChallengeEngine
+import id.newst.pixelworlds.content.vfx.Effects
+import id.newst.pixelworlds.content.worlds.Worlds
+import id.newst.pixelworlds.core.animation.CharacterController
+import id.newst.pixelworlds.core.animation.FrameResolver
+import id.newst.pixelworlds.core.interaction.Gesture
+import id.newst.pixelworlds.core.interaction.GestureArbiter
+import id.newst.pixelworlds.core.interaction.InteractionRouter
+import id.newst.pixelworlds.core.model.AnimationState
+import id.newst.pixelworlds.core.model.CharacterDefinition
+import id.newst.pixelworlds.core.model.IdentityStatus
+import id.newst.pixelworlds.core.performance.FeedPlaybackCoordinator
+import id.newst.pixelworlds.core.performance.PerformanceGovernor
+import id.newst.pixelworlds.core.performance.QualityMode
+import id.newst.pixelworlds.core.renderer.PixelCanvasRenderer
+import id.newst.pixelworlds.core.vfx.ParticlePool
+import id.newst.pixelworlds.core.vfx.ParticleSystem
+import id.newst.pixelworlds.core.vfx.SeededRandom
+import id.newst.pixelworlds.core.vfx.kit.ArmoryPaths
+import id.newst.pixelworlds.core.vfx.kit.CrowdModule
+import id.newst.pixelworlds.core.vfx.timing.Beat
+import id.newst.pixelworlds.core.vfx.timing.BeatKind
+import id.newst.pixelworlds.core.vfx.timing.PxfxTiming
+import id.newst.pixelworlds.core.world.WorldSceneState
+import id.newst.pixelworlds.data.character.Characters
+import id.newst.pixelworlds.data.export.AsepriteSheet
+import id.newst.pixelworlds.feature.challenge.ChallengeEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
