@@ -19,7 +19,8 @@ fun decideGestureAxis(totalX: Float, totalY: Float, touchSlop: Float): GestureAx
 
 /** true bila transisi harus diselesaikan saat jari dilepas (jarak cukup jauh atau lemparan cepat). */
 fun shouldCommitSwipe(progress: Float, velocityTowardTarget: Float, flingThreshold: Float): Boolean =
-    progress >= LiquidSwipeConstants.COMMIT_PROGRESS ||
+    // Jauh tetapi dilempar balik = batal pindah.
+    (progress >= LiquidSwipeConstants.COMMIT_PROGRESS && velocityTowardTarget > -flingThreshold) ||
         (progress >= LiquidSwipeConstants.MIN_FLING_PROGRESS && velocityTowardTarget >= flingThreshold)
 
 /** Tarikan karet saat tidak ada artikel di arah itu: makin jauh, makin berat. */

@@ -410,7 +410,8 @@ private fun EventDetailSheet(
                 waveTint = MaterialTheme.colorScheme.primary,
                 nextLabel = "Berita berikutnya",
                 previousLabel = "Berita sebelumnya",
-                modifier = Modifier.fillMaxWidth()
+                // Tinggi tetap: lembarnya tidak melompat saat berita berikutnya lebih pendek atau lebih panjang.
+                modifier = Modifier.fillMaxSize()
             ) { row ->
                 EventPage(vm, row.eventId, row, showTranslated, translating && row.eventId == eventId, settings)
             }

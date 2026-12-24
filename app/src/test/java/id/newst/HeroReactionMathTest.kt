@@ -204,6 +204,7 @@ class HeroReactionMathTest {
         assertEquals(HeroSwipeAssets.IRON_MAN_LAND.frameCount - 1, frames.last())
         assertTrue("frame tidak pernah mundur", frames.zipWithNext().all { (a, b) -> b >= a })
         assertEquals(HeroSwipeAssets.IRON_MAN_LAND.frameCount, frames.toSet().size)
+        assertTrue("tidak ada gambar yang tertahan lebih dari 50 ms", frames.drop(HeroReactionMath.INTRO_DROP_MS / 5 + 1).dropLast(1).groupBy { it }.values.all { it.size * 5 <= 55 })
         val h = 39f * 7
         assertTrue(HeroReactionMath.introPos(0f, areaW, areaH, 42f * 7, h).y + h / 2f <= -areaH / 2f)
         assertEquals(areaH / 2f - h / 2f, HeroReactionMath.introPos(1000f, areaW, areaH, 42f * 7, h).y, 0.01f)

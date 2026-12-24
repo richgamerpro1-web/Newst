@@ -59,7 +59,9 @@ internal fun PromoDetailBody(
     onDeleteSaved: () -> Unit,
     onUpdateStock: (StockStatus) -> Unit,
     onOpenSource: (String) -> Unit,
-    onOpenInAppThreads: (String) -> Unit
+    onOpenInAppThreads: (String) -> Unit,
+    /** false saat artikel ini hanya menunggu di belakang: videonya dijeda. */
+    active: Boolean = true
 ) {
     val semantic = LocalMallHuntColors.current
     val glassColors = GlasmioTheme.colors
@@ -159,7 +161,8 @@ internal fun PromoDetailBody(
                 promoId = "detail_${item.id}",
                 mediaHeight = 230.dp,
                 allowInlineVideoToggle = false,
-                zoomable = true
+                zoomable = true,
+                playing = active
             )
         }
 
