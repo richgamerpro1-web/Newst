@@ -2,10 +2,11 @@ package id.hpdealfinder.ui.swipe
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -51,6 +52,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -58,6 +60,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -75,6 +78,8 @@ import id.hpdealfinder.ui.components.desktop.rememberMoveSheets
 import id.hpdealfinder.ui.icons.MhIcons
 import id.hpdealfinder.ui.motion.pressScale
 import id.hpdealfinder.ui.motion.rememberReduceMotion
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -281,7 +286,10 @@ private fun SwipeStack(
         val heightPx = with(density) { maxHeight.toPx() }
         val offsetX = remember(index) { Animatable(0f) }
         val offsetY = remember(index) { Animatable(0f) }
-        val progress = SwipeDeckMath.progress(offsetX.value, widthPx)
+        // Dibaca saat menggambar, bukan saat menyusun: menggeser kartu tidak menyusun ulang seluruh tumpukan tiap gambar.
+        val progress = { SwipeDeckMath.progress(offsetX.value, widthPx) }
+        var grip by remember(index) { mutableFloatStateOf(1f) }
+        var homing by remember(index) { mutableStateOf<Job?>(null) }
 
         // Reaksi hero yang terikat ke kartu atas (lihat HeroReactionMath).
         val pushApproach = remember(index) { Animatable(0f) }
@@ -305,30 +313,10 @@ private fun SwipeStack(
         var boltOnRight by remember { mutableStateOf(false) }
         var boltTargetX by remember { mutableFloatStateOf(0f) }
 
-        // Kartu belakang dulu (depth 2, 1), lalu kartu atas.
-        for (depth in (SwipeDeckMath.VISIBLE_STACK - 1) downTo 1) {
-            val item = deck.getOrNull(index + depth) ?: continue
-            key(item.id) {
-                DeckCard(
-                    item = item,
-                    dim = 0.35f * depth,
-                    modifier = Modifier.graphicsLayer {
-                        val s = SwipeDeckMath.stackScale(depth, progress)
-                        // Mengecil dari tepi bawah: kartu belakang menyembul penuh di bawah kartu atas.
-                        transformOrigin = TransformOrigin(0.5f, 1f)
-                        scaleX = s
-                        scaleY = s
-                        translationY = SwipeDeckMath.stackOffsetDp(depth, progress) * density.density
-                        rotationX = SwipeDeckMath.stackTiltX(depth, progress)
-                        cameraDistance = 14f * density.density
-                    }
-                )
-            }
-        }
         val top = deck[index]
 
-        /** Kartu atas keluar (SAVE kanan / SKIP kiri), dengan reaksi hero bila aktif. */
-        fun fling(decision: SwipeDecision, vx: Float) {
+        /** Kartu atas keluar (SAVE kanan / SKIP kiri) meneruskan kecepatan jari, dengan reaksi hero bila aktif. */
+        fun fling(decision: SwipeDecision, vx: Float, vy: Float = 0f) {
             if (busy) return
             busy = true
             val fast = heroes && HeroReactionMath.isFastFling(vx, widthPx)
@@ -350,15 +338,19 @@ private fun SwipeStack(
                     pushing = true
                     val total = HeroReactionMath.PUSH_APPROACH_MS + HeroReactionMath.PUSH_EXIT_MS
                     launch { pushMs.animateTo(total.toFloat(), tween(total, easing = LinearEasing)) }
+                    // Kartu tetap meluncur pelan selama War Machine datang, tidak membeku di udara.
+                    launch { offsetX.animateDecay(vx, exponentialDecay(GLIDE_FRICTION)) }
                     pushApproach.animateTo(1f, tween(HeroReactionMath.PUSH_APPROACH_MS, easing = LinearOutSlowInEasing))
                 }
-                val target = if (decision == SwipeDecision.SAVE) widthPx * 1.6f else -widthPx * 1.6f
-                val exitMs = if (heroSkip) HeroReactionMath.PUSH_EXIT_MS else 260
-                launch { offsetY.animateTo(offsetY.value + abs(vx) * 0.05f, tween(exitMs)) }
-                offsetX.animateTo(
-                    target,
-                    if (heroSkip) tween(exitMs, easing = FastOutLinearInEasing) else tween(durationMillis = 260)
-                )
+                // Sampai tepat hilang dari layar; dengan War Machine lebih jauh karena ia ikut keluar bersama kartunya.
+                val target = widthPx * (if (heroSkip) 1.6f else 1.3f) * (if (decision == SwipeDecision.SAVE) 1f else -1f)
+                val distance = target - offsetX.value
+                val speed = if (heroSkip) offsetX.velocity else vx
+                val exitMs = if (heroSkip) HeroReactionMath.PUSH_EXIT_MS else SwipeDeckMath.exitMs(distance, speed)
+                val start = SwipeDeckMath.startSlope(distance, speed, exitMs)
+                launch { offsetY.animateDecay(vy, exponentialDecay(EXIT_FRICTION)) }
+                offsetX.animateTo(target, tween(exitMs, easing = Easing { SwipeDeckMath.carry(it, start, end = 1.7f) }))
+                offsetY.stop()
                 onDecided(top, decision)
             }
         }
@@ -369,86 +361,103 @@ private fun SwipeStack(
             fling(c.decision, 0f)
         }
 
-        // Kembali: Doctor Strange membuka portal di belakang kartu yang dikembalikan.
-        val undoT = emergeMs.value
-        if (undoT < HeroReactionMath.UNDO_TOTAL_MS) {
-            val portalAlpha = HeroReactionMath.strangeAlpha(undoT)
-            if (portalAlpha > 0f) {
-                val spec = HeroSwipeAssets.STRANGE_PORTAL
-                HeroFrame(
-                    spec = spec,
-                    frame = HeroReactionMath.portalFrame(undoT, spec.frameCount),
-                    pixel = HeroReactionMath.pixelScale(widthPx, spec.frameWidth, 0.95f),
-                    modifier = Modifier.graphicsLayer { alpha = portalAlpha }
-                )
+        /** Kartu dilepas sebelum cukup jauh: pulang ke tengah, dipegas atau ditarik Spider-Man. */
+        fun comeHome(vx: Float, vy: Float) {
+            homing = scope.launch {
+                if (heroes && abs(offsetX.value) > widthPx * HeroReactionMath.WEB_MIN_PULL) {
+                    webFromLeft = offsetX.value > 0f
+                    launch {
+                        webMs.snapTo(0f)
+                        webMs.animateTo(HeroReactionMath.WEB_TOTAL_MS.toFloat(), tween(HeroReactionMath.WEB_TOTAL_MS, easing = LinearEasing))
+                    }
+                    // Sampai jaringnya menempel kartu masih meluncur pelan, lalu ditarik kembali ke tengah.
+                    launch { offsetY.animateDecay(vy, exponentialDecay(GLIDE_FRICTION)) }
+                    launch { offsetX.animateDecay(vx, exponentialDecay(GLIDE_FRICTION)) }
+                    delay(HeroReactionMath.WEB_ATTACH_MS.toLong())
+                    val pull = tween<Float>(HeroReactionMath.WEB_PULL_MS, easing = HeroReactionMath::webPull)
+                    launch { offsetX.animateTo(0f, pull) }
+                    offsetY.animateTo(0f, pull)
+                } else {
+                    launch { offsetX.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow), initialVelocity = vx) }
+                    offsetY.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow), initialVelocity = vy)
+                }
             }
         }
 
-        key(top.id) {
-            DeckCard(
-                item = top,
-                swipeProgress = progress,
-                modifier = Modifier
-                    .graphicsLayer {
-                        val em = emergeMs.value
-                        translationX = offsetX.value
-                        translationY = offsetY.value
-                        rotationY = if (reduceMotion) 0f else SwipeDeckMath.rotationY(offsetX.value, widthPx)
-                        rotationZ = SwipeDeckMath.rotationZ(offsetX.value, widthPx)
-                        cameraDistance = 14f * density.density
-                        // Setelah "Kembali": kartu keluar dari tengah portal (1 = tampil normal).
-                        scaleX = HeroReactionMath.emergeScale(em)
-                        scaleY = HeroReactionMath.emergeScale(em)
-                        alpha = HeroReactionMath.emergeAlpha(em)
-                    }
-                    .pointerInput(top.id) {
-                        val tracker = VelocityTracker()
-                        detectDragGestures(
-                            onDragStart = { tracker.resetTracking() },
-                            onDragEnd = {
-                                val vx = tracker.calculateVelocity().x
-                                val decision = SwipeDeckMath.decide(offsetX.value, vx, widthPx)
-                                if (decision == SwipeDecision.RETURN) {
-                                    // Batal: bila kartu sudah ditarik cukup jauh, Spider-Man menariknya kembali.
-                                    if (heroes && abs(offsetX.value) > widthPx * HeroReactionMath.WEB_MIN_PULL) {
-                                        webFromLeft = offsetX.value > 0f
-                                        scope.launch {
-                                            webMs.snapTo(0f)
-                                            webMs.animateTo(
-                                                HeroReactionMath.WEB_TOTAL_MS.toFloat(),
-                                                tween(HeroReactionMath.WEB_TOTAL_MS, easing = LinearEasing)
-                                            )
-                                        }
-                                        // Kartu menunggu jaring menempel, lalu ditarik kembali ke tengah.
-                                        scope.launch {
-                                            delay(HeroReactionMath.WEB_ATTACH_MS.toLong())
-                                            val pull = tween<Float>(HeroReactionMath.WEB_PULL_MS, easing = HeroReactionMath::webPull)
-                                            launch { offsetX.animateTo(0f, pull) }
-                                            offsetY.animateTo(0f, pull)
-                                        }
-                                    } else {
-                                        scope.launch {
-                                            launch { offsetX.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)) }
-                                            offsetY.animateTo(0f, spring(dampingRatio = 0.6f))
-                                        }
+        // Kartu belakang dulu, lalu kartu atas. Satu daftar: kartu berikutnya naik tanpa dibuat ulang saat gilirannya tiba.
+        for (depth in SwipeDeckMath.VISIBLE_STACK downTo 0) {
+            val item = deck.getOrNull(index + depth) ?: continue
+            if (depth == 0) UndoPortal(elapsedMs = emergeMs, widthPx = widthPx)
+            key(item.id) {
+                val placed = if (depth == 0) {
+                    Modifier
+                        // Di luar lapisan yang bergerak: posisi jari dibaca apa adanya, jadi kecepatannya benar.
+                        .pointerInput(top.id, widthPx) {
+                            val tracker = VelocityTracker()
+                            var holding = false
+                            detectDragGestures(
+                                onDragStart = { at ->
+                                    // Kartu yang sudah dilempar tidak bisa direbut lagi; yang sedang pulang bisa.
+                                    holding = !busy
+                                    if (holding) {
+                                        homing?.cancel()
+                                        scope.launch { webMs.snapTo(HeroReactionMath.WEB_TOTAL_MS.toFloat()) }
+                                        if (abs(offsetX.value) < 1f) grip = SwipeDeckMath.gripAt(at.y / size.height)
+                                        tracker.resetTracking()
                                     }
-                                } else {
-                                    fling(decision, vx)
-                                }
-                            },
-                            onDragCancel = { scope.launch { offsetX.animateTo(0f, spring()); offsetY.animateTo(0f, spring()) } }
-                        ) { change, drag ->
-                            change.consume()
-                            tracker.addPosition(change.uptimeMillis, change.position)
-                            scope.launch {
-                                offsetX.snapTo(offsetX.value + drag.x)
-                                offsetY.snapTo(offsetY.value + drag.y * 0.4f)
+                                },
+                                onDragEnd = {
+                                    if (holding) {
+                                        val v = tracker.calculateVelocity()
+                                        val decision = SwipeDeckMath.decide(offsetX.value, v.x, widthPx)
+                                        if (decision == SwipeDecision.RETURN) comeHome(v.x, v.y * DRAG_Y) else fling(decision, v.x, v.y * DRAG_Y)
+                                    }
+                                },
+                                onDragCancel = { if (holding) comeHome(0f, 0f) }
+                            ) { change, drag ->
+                                change.consume()
+                                if (!holding) return@detectDragGestures
+                                tracker.addPointerInputChange(change)
+                                // Langsung, tanpa menunggu gambar berikutnya: kartu menempel di jari.
+                                scope.launch(start = CoroutineStart.UNDISPATCHED) { offsetX.snapTo(offsetX.value + drag.x) }
+                                scope.launch(start = CoroutineStart.UNDISPATCHED) { offsetY.snapTo(offsetY.value + drag.y * DRAG_Y) }
                             }
                         }
+                        .graphicsLayer {
+                            val em = emergeMs.value
+                            translationX = offsetX.value
+                            translationY = offsetY.value
+                            rotationY = if (reduceMotion) 0f else SwipeDeckMath.rotationY(offsetX.value, widthPx)
+                            rotationZ = SwipeDeckMath.rotationZ(offsetX.value, widthPx, grip)
+                            cameraDistance = 14f * density.density
+                            // Setelah "Kembali": kartu keluar dari tengah portal (1 = tampil normal).
+                            scaleX = HeroReactionMath.emergeScale(em)
+                            scaleY = HeroReactionMath.emergeScale(em)
+                            alpha = HeroReactionMath.emergeAlpha(em)
+                        }
+                        .testTag("deck_top_card")
+                } else {
+                    Modifier.graphicsLayer {
+                        val p = progress()
+                        val s = SwipeDeckMath.stackScale(depth, p)
+                        // Mengecil dari tepi bawah: kartu belakang menyembul penuh di bawah kartu atas.
+                        transformOrigin = TransformOrigin(0.5f, 1f)
+                        scaleX = s
+                        scaleY = s
+                        alpha = SwipeDeckMath.stackAlpha(depth, p)
+                        translationY = SwipeDeckMath.stackOffsetDp(depth, p) * density.density
+                        rotationX = SwipeDeckMath.stackTiltX(depth, p)
+                        cameraDistance = 14f * density.density
                     }
-                    .testTag("deck_top_card"),
-                onClick = { onOpen(top) }
-            )
+                }
+                DeckCard(
+                    item = item,
+                    modifier = placed,
+                    swipeProgress = if (depth == 0) progress else NoSwipe,
+                    dim = { if (depth == 0) 0f else SwipeDeckMath.stackDim(depth, progress()) },
+                    onClick = if (depth == 0) ({ onOpen(top) }) else null
+                )
+            }
         }
 
         // Reaksi hero di atas kartu; semuanya dibaca saat menggambar, jadi kartunya tidak ikut disusun ulang.
@@ -463,12 +472,36 @@ private fun SwipeStack(
     }
 }
 
+/** Kembali: Doctor Strange membuka portal di belakang kartu yang dikembalikan. Hanya bagian ini yang disusun ulang tiap gambar. */
+@Composable
+private fun UndoPortal(elapsedMs: Animatable<Float, *>, widthPx: Float) {
+    val ms = elapsedMs.value
+    if (ms >= HeroReactionMath.UNDO_TOTAL_MS || HeroReactionMath.strangeAlpha(ms) <= 0f) return
+    val spec = HeroSwipeAssets.STRANGE_PORTAL
+    HeroFrame(
+        spec = spec,
+        frame = HeroReactionMath.portalFrame(ms, spec.frameCount),
+        pixel = HeroReactionMath.pixelScale(widthPx, spec.frameWidth, 0.95f),
+        modifier = Modifier.graphicsLayer { alpha = HeroReactionMath.strangeAlpha(elapsedMs.value) }
+    )
+}
+
+private val NoSwipe: () -> Float = { 0f }
+
+/** Gerak naik-turun kartu mengikuti jari sebagian saja. */
+private const val DRAG_Y = 0.4f
+
+/** Gesekan saat kartu meluncur menunggu hero datang, dan saat keluar layar. */
+private const val GLIDE_FRICTION = 3f
+private const val EXIT_FRICTION = 0.8f
+
+/** [swipeProgress] dan [dim] dibaca saat menggambar, jadi kartunya tidak disusun ulang tiap gambar. */
 @Composable
 private fun DeckCard(
     item: PromoItem,
     modifier: Modifier = Modifier,
-    swipeProgress: Float = 0f,
-    dim: Float = 0f,
+    swipeProgress: () -> Float = NoSwipe,
+    dim: () -> Float = NoSwipe,
     onClick: (() -> Unit)? = null
 ) {
     val colors = deckGradient(item)
@@ -530,27 +563,29 @@ private fun DeckCard(
                 Text("♥ ${item.likeCount}  💬 ${item.replyCount}", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
             }
             // Kartu belakang digelapkan (opak) agar teksnya tidak bertumpuk dengan kartu atas.
-            if (dim > 0f) Box(Modifier.fillMaxSize().background(Color(0xFF0B0B16).copy(alpha = dim.coerceAtMost(0.8f))))
+            Box(Modifier.fillMaxSize().drawBehind { drawRect(Color(0xFF0B0B16), alpha = dim().coerceIn(0f, 0.8f)) })
             // Stempel SIMPAN / LEWATI yang menguat saat digeser.
-            if (swipeProgress > 0.05f) {
+            val side by remember(swipeProgress) { derivedStateOf { swipeProgress().let { if (it > 0.05f) 1 else if (it < -0.05f) -1 else 0 } } }
+            if (side > 0) {
                 Stamp("SIMPAN ♥", Color(0xFF30C26A), swipeProgress, Modifier.align(Alignment.TopStart).padding(22.dp), -14f)
-            } else if (swipeProgress < -0.05f) {
-                Stamp("LEWATI", Color(0xFFFF5A5F), -swipeProgress, Modifier.align(Alignment.TopEnd).padding(22.dp), 14f)
+            } else if (side < 0) {
+                Stamp("LEWATI", Color(0xFFFF5A5F), { -swipeProgress() }, Modifier.align(Alignment.TopEnd).padding(22.dp), 14f)
             }
         }
     }
 }
 
 @Composable
-private fun Stamp(text: String, color: Color, strength: Float, modifier: Modifier, angle: Float) {
+private fun Stamp(text: String, color: Color, strength: () -> Float, modifier: Modifier, angle: Float) {
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = Color.Transparent,
         border = BorderStroke(3.dp, color),
         modifier = modifier.graphicsLayer {
-            alpha = strength.coerceIn(0f, 1f)
+            val k = strength().coerceIn(0f, 1f)
+            alpha = k
             rotationZ = angle
-            val s = 0.8f + 0.25f * strength.coerceIn(0f, 1f)
+            val s = 0.8f + 0.25f * k
             scaleX = s; scaleY = s
         }
     ) {
@@ -593,7 +628,7 @@ private fun EmptyDeck(filter: DeckFilter, onRestart: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Lembar gambar pemilik repo bergantian merayakan dek yang selesai (emoji bila "Hapus animasi" aktif).
         if (rememberReduceMotion()) Text("🎉", fontSize = 64.sp) else StrangeAuraBadge()
-        Text("Semua kartu ${filter.label.lowercase()} sudah dilihat", color = Color.White, style = MaterialTheme.typography.titleMedium)
+        Text(if (filter == DeckFilter.ALL) "Semua kartu sudah dilihat" else "Semua kartu ${filter.label.lowercase()} sudah dilihat", color = Color.White, style = MaterialTheme.typography.titleMedium)
         Text("Tekan Sync di beranda untuk promo baru.", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(6.dp))
         Surface(shape = CircleShape, color = Color(0xFF7B61FF), onClick = onRestart, modifier = Modifier.pressScale().testTag("btn_deck_restart")) {
@@ -608,18 +643,19 @@ private fun EmojiBurst(key: Int, emoji: String) {
     if (key == 0 || rememberReduceMotion()) return
     val progress = remember(key) { Animatable(0f) }
     LaunchedEffect(key) { progress.animateTo(1f, tween(900)) }
-    if (progress.value >= 1f) return
+    val done by remember(key) { derivedStateOf { progress.value >= 1f } }
+    if (done) return
     val density = LocalDensity.current
     val radius = with(density) { 150.dp.toPx() }
     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
         val count = 12
         repeat(count) { i ->
-            val p = SwipeDeckMath.burstParticle(i, count, progress.value, radius)
             Text(
                 text = if (i % 3 == 0) "✨" else emoji,
                 fontSize = 30.sp,
                 modifier = Modifier
                     .graphicsLayer {
+                        val p = SwipeDeckMath.burstParticle(i, count, progress.value, radius)
                         translationX = p[0]; translationY = p[1]
                         scaleX = p[2]; scaleY = p[2]
                         alpha = p[3]

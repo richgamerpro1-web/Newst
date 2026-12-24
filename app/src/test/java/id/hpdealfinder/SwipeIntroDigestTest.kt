@@ -48,7 +48,45 @@ class SwipeIntroDigestTest {
         assertEquals(0.93f, SwipeDeckMath.stackScale(1, 0f), 0.001f)
         assertEquals(1f, SwipeDeckMath.stackScale(1, 1f), 0.001f)
         assertEquals(0f, SwipeDeckMath.stackOffsetDp(1, 1f), 0.001f)
-        assertEquals(0f, SwipeDeckMath.stackTiltX(2, 1f), 0.001f)
+        assertEquals(0f, SwipeDeckMath.stackTiltX(1, 1f), 0.001f)
+        assertEquals("sudah terang saat menjadi kartu atas", 0f, SwipeDeckMath.stackDim(1, 1f), 0.001f)
+    }
+
+    /** Saat gilirannya tiba, tiap kartu belakang sudah persis di tempat kartu di depannya: tidak ada loncatan. */
+    @Test
+    fun everyCardInTheStackTakesTheNextPlaceWithoutAJump() {
+        for (depth in 2..SwipeDeckMath.VISIBLE_STACK) for (side in listOf(-1f, 1f)) {
+            assertEquals(SwipeDeckMath.stackScale(depth - 1, 0f), SwipeDeckMath.stackScale(depth, side), 0.001f)
+            assertEquals(SwipeDeckMath.stackOffsetDp(depth - 1, 0f), SwipeDeckMath.stackOffsetDp(depth, side), 0.001f)
+            assertEquals(SwipeDeckMath.stackTiltX(depth - 1, 0f), SwipeDeckMath.stackTiltX(depth, side), 0.001f)
+            assertEquals(SwipeDeckMath.stackDim(depth - 1, 0f), SwipeDeckMath.stackDim(depth, side), 0.001f)
+            assertEquals(1f, SwipeDeckMath.stackAlpha(depth, side), 0.001f)
+        }
+        assertEquals("kartu paling belakang muncul dari bening", 0f, SwipeDeckMath.stackAlpha(SwipeDeckMath.VISIBLE_STACK, 0f), 0f)
+    }
+
+    /** Kartu yang dilepas berangkat dengan kecepatan jari, tidak pernah mundur, dan sampai tepat di tujuannya. */
+    @Test
+    fun aReleasedCardLeavesAtTheSpeedOfTheFinger() {
+        val distance = 1_200f
+        for (velocity in listOf(0f, 800f, 2_000f, 5_000f, 9_000f)) {
+            val ms = SwipeDeckMath.exitMs(distance, velocity)
+            val start = SwipeDeckMath.startSlope(distance, velocity, ms)
+            fun x(t: Float) = distance * SwipeDeckMath.carry(t / ms, start, 1.7f)
+            assertEquals("kecepatan awal pada $velocity px/detik", velocity, x(1f) * 1000f, 40f + velocity * 0.03f)
+            assertTrue("tidak mundur", (0 until ms).all { x(it + 1f) >= x(it.toFloat()) })
+            assertEquals(distance, x(ms.toFloat()), 0.01f)
+        }
+        assertEquals("ke kiri sama lamanya", SwipeDeckMath.exitMs(distance, 5_000f), SwipeDeckMath.exitMs(-distance, -5_000f))
+    }
+
+    @Test
+    fun aCardHeldAtTheBottomSwingsTheOtherWay() {
+        assertEquals(1f, SwipeDeckMath.gripAt(0.2f), 0f)
+        assertEquals(-0.7f, SwipeDeckMath.gripAt(1f), 0.001f)
+        assertTrue(SwipeDeckMath.rotationZ(300f, 1000f, SwipeDeckMath.gripAt(0.95f)) < 0f)
+        val steps = (0..100).map { SwipeDeckMath.gripAt(it / 100f) }
+        assertTrue("tidak ada loncatan", steps.zipWithNext().all { (a, b) -> a >= b && a - b < 0.08f })
     }
 
     @Test
