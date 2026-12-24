@@ -80,7 +80,7 @@ object HeroReactionMath {
 
     // ---- Intro Iron Man
     const val INTRO_DROP_MS = 280
-    private val INTRO_FRAME_MS = IntArray(41) { i -> if (i < 12) 70 else if (i < 17) 130 else 65 }
+    private val INTRO_FRAME_MS = IntArray(41) { i -> if (i in 12..16) 50 else 40 }
     val INTRO_TOTAL_MS: Int = INTRO_DROP_MS + INTRO_FRAME_MS.sum()
 
     /** Lembar ke-[sheet] sedang menampilkan gambar ke-[frame]. */

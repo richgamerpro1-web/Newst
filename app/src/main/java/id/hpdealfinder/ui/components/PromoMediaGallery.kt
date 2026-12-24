@@ -31,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -114,6 +115,8 @@ fun PromoMediaPreview(
     allowInlineVideoToggle: Boolean = true,
     /** Ketuk foto membuka foto layar penuh yang bisa diperbesar. */
     zoomable: Boolean = false,
+    /** false = video disiapkan tetapi dijeda, mis. artikel yang masih menunggu di belakang. */
+    playing: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     if (imageUrls.isEmpty() && videoUrl.isNullOrBlank()) return
@@ -144,6 +147,7 @@ fun PromoMediaPreview(
             ) {
                 PromoVideoPlayer(
                     videoUrl = videoUrl,
+                    playing = playing,
                     modifier = Modifier.fillMaxSize()
                 )
                 if (allowInlineVideoToggle) {
@@ -380,6 +384,7 @@ private fun ThreadsAsyncImage(
 @Composable
 fun PromoVideoPlayer(
     videoUrl: String,
+    playing: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -395,13 +400,15 @@ fun PromoVideoPlayer(
                 })
                 setMediaItem(MediaItem.fromUri(videoUrl))
                 prepare()
-                playWhenReady = true
+                playWhenReady = playing
             }
         }.getOrElse {
             playerError = true
             null
         }
     }
+
+    LaunchedEffect(exoPlayer, playing) { exoPlayer?.playWhenReady = playing }
 
     DisposableEffect(exoPlayer) {
         onDispose {

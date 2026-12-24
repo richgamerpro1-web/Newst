@@ -1,6 +1,8 @@
 package id.hpdealfinder.ui.reader
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
@@ -41,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,19 +51,25 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -76,7 +85,9 @@ import id.hpdealfinder.ui.motion.rememberTapHaptic
 import id.hpdealfinder.ui.swipe.SwipeDecision
 import id.hpdealfinder.ui.swipe.SwipeDeckMath
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /** Artikel yang dicari saat kembali ke feed: yang terakhir dibaca dulu, lalu tetangga sebelumnya bila sudah hilang. */
 internal fun returnTargets(ids: List<String>, startIndex: Int, index: Int): List<String> =
@@ -149,7 +160,8 @@ fun ArticleReader(
 
     val background = MaterialTheme.colorScheme.background
     val current = article(index) ?: initial
-    val glow = CategoryStyles.of(current).glow.copy(alpha = 0.30f).compositeOver(background)
+    // Warna suasana beralih halus saat kategori artikel berganti, dan hanya digambar ulang, tidak disusun ulang.
+    val glow = animateColorAsState(CategoryStyles.of(current).glow.copy(alpha = 0.30f).compositeOver(background), tween(260), label = "glow")
 
     BoxWithConstraints(
         contentAlignment = Alignment.TopCenter,
@@ -161,29 +173,71 @@ fun ArticleReader(
                 translationY = (1f - shown) * size.height
                 alpha = (shown * 2f).coerceAtMost(1f)
             }
-            .background(Brush.verticalGradient(listOf(glow, background, background)))
+            .drawBehind { drawRect(Brush.verticalGradient(listOf(glow.value, background, background))) }
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .testTag("article_reader")
     ) {
-        val density = LocalDensity.current
-        val widthPx = with(density) { maxWidth.toPx() }
-        var offset by remember(index) { mutableFloatStateOf(0f) }
-        var busy by remember(index) { mutableStateOf(false) }
-        var settle by remember(index) { mutableStateOf<Job?>(null) }
+        val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
+        var offset by remember { mutableFloatStateOf(0f) }
+        var grip by remember { mutableFloatStateOf(1f) }
+        var dragging by remember { mutableStateOf(false) }
+        /** Kartu sedang pulang ke tengah; sentuhan berikutnya langsung menangkapnya. */
+        var homing by remember { mutableStateOf<Job?>(null) }
+        /** Kartu yang sudah dilempar, dari yang paling lama. Artikel berikutnya tidak menunggu mereka keluar. */
+        val leaving = remember { mutableStateListOf<LeavingCard>() }
+        /** Artikel yang boleh disusun di belakang kartu atas; tetangga baru menunggu sampai layar tenang. */
+        var warm by remember { mutableStateOf(setOf(index)) }
+        var lastStep by remember { mutableIntStateOf(1) }
+        var cardHeight by remember { mutableIntStateOf(0) }
 
-        /** Lempar kartu atas ke samping, lalu kartu di bawahnya menjadi kartu atas. */
-        fun go(step: Int, velocity: Float = 0f) {
-            if (busy || closing || index + step !in ids.indices) return
-            busy = true
-            settle?.cancel()
-            haptic()
-            scope.launch {
-                if (!reduceMotion) {
-                    animate(offset, -step * widthPx * 1.35f, velocity, tween(210, easing = FastOutSlowInEasing)) { v, _ -> offset = v }
-                }
-                index += step
-            }
+        LaunchedEffect(index, entered) {
+            if (!entered) return@LaunchedEffect
+            snapshotFlow { leaving.isEmpty() && !dragging }.first { it }
+            // Satu artikel per gambar, yang searah bacaan dulu.
+            withFrameNanos { }
+            warm = warm + (index + lastStep)
+            withFrameNanos { }
+            warm = warm + (index - lastStep)
         }
+
+        fun release() {
+            homing?.cancel()
+            homing = null
+        }
+
+        /** Lempar kartu atas ke samping. Artikel berikutnya langsung menjadi kartu atas dan sudah bisa digeser. */
+        fun go(step: Int, velocity: Float = 0f) {
+            val next = index + step
+            if (closing || next !in ids.indices) return
+            release()
+            haptic()
+            // Artikel tujuan bisa jadi masih dalam perjalanan keluar: ambil kembali.
+            leaving.filter { it.id == ids[next] }.forEach { it.motion?.cancel(); leaving.remove(it) }
+            if (!reduceMotion) {
+                val card = LeavingCard(ids[index], offset, grip)
+                leaving += card
+                val distance = -step * widthPx * 1.25f - offset
+                val ms = SwipeDeckMath.exitMs(distance, velocity)
+                val start = SwipeDeckMath.startSlope(distance, velocity, ms)
+                card.motion = scope.launch {
+                    animate(offset, offset + distance, animationSpec = tween(ms, easing = Easing { SwipeDeckMath.carry(it, start, end = 1.7f) })) { v, _ -> card.x = v }
+                    leaving.remove(card)
+                }
+            }
+            warm = setOf(index, next)
+            lastStep = step
+            index = next
+            offset = 0f
+            grip = 1f
+        }
+
+        /** Tumpukan masih naik selama kartu yang dilempar belum cukup jauh. Hanya kartu sebelum [until] yang dihitung. */
+        fun rising(until: Int = leaving.size): Float {
+            var left = 0f
+            for (k in 0 until minOf(until, leaving.size)) left += 1f - SwipeDeckMath.rise(SwipeDeckMath.progress(leaving[k].x, widthPx))
+            return left
+        }
+        fun lift(): Float = SwipeDeckMath.rise(SwipeDeckMath.progress(offset, widthPx))
 
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxSize()) {
             Row(
@@ -216,16 +270,23 @@ fun ArticleReader(
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp)
                     .padding(top = 4.dp, bottom = 34.dp)
+                    .onSizeChanged { cardHeight = it.height }
                     .draggable(
                         orientation = Orientation.Horizontal,
-                        enabled = !busy && !closing && ids.size > 1,
+                        enabled = !closing && ids.size > 1,
+                        startDragImmediately = homing != null,
                         state = rememberDraggableState { delta ->
                             // Di ujung daftar kartu terasa berat, tanda tidak ada artikel lagi di arah itu.
                             val hasTarget = index + (if (offset + delta < 0f) 1 else -1) in ids.indices
                             offset += if (hasTarget) delta else delta * 0.22f
                         },
-                        onDragStarted = { settle?.cancel() },
+                        onDragStarted = { at ->
+                            release()
+                            dragging = true
+                            if (abs(offset) < 1f && cardHeight > 0) grip = SwipeDeckMath.gripAt(at.y / cardHeight)
+                        },
                         onDragStopped = { velocity ->
+                            dragging = false
                             val step = when (SwipeDeckMath.decide(offset, velocity, widthPx)) {
                                 SwipeDecision.SKIP -> 1
                                 SwipeDecision.SAVE -> -1
@@ -233,39 +294,48 @@ fun ArticleReader(
                             }
                             if (step != 0 && index + step in ids.indices) {
                                 go(step, velocity)
-                            } else {
-                                settle = scope.launch {
-                                    animate(offset, 0f, animationSpec = spring(0.7f, Spring.StiffnessMediumLow)) { v, _ -> offset = v }
+                            } else if (offset != 0f) {
+                                homing = scope.launch {
+                                    animate(offset, 0f, velocity, spring(0.75f, Spring.StiffnessMediumLow)) { v, _ -> offset = v }
+                                    homing = null
                                 }
                             }
                         }
                     )
             ) {
-                val progress = { SwipeDeckMath.progress(offset, widthPx) }
-                val toPrevious by remember(index) { derivedStateOf { offset > 0f } }
-                val behind = if (toPrevious) index - 1 else index + 1
+                val toPrevious by remember { derivedStateOf { offset > 0f } }
+                val towards by remember { derivedStateOf { if (offset > 0f) -1 else if (offset < 0f) 1 else 0 } }
 
-                // Kartu ketiga hanya bidang kosong: memberi kedalaman tanpa menyusun artikel ketiga.
-                if ((if (toPrevious) index - 2 else index + 2) in ids.indices) {
-                    ReaderCard(Modifier.stacked(2, progress)) {}
+                // Tetangga, kartu atas, lalu kartu yang sedang keluar. Satu daftar: artikel tidak disusun ulang saat berganti peran.
+                val out = leaving.map { it.id }
+                val cards = listOf(index - 1, index + 1).filter { it in ids.indices && ids[it] !in out && (it in warm || it == index + towards) } +
+                    index + out.asReversed().map { ids.indexOf(it) }
+                // Bidang kosong memberi kedalaman tanpa menyusun artikel ketiga, dan mengisi tempat tetangga yang belum siap.
+                for (depth in 2 downTo 1) {
+                    val i = if (toPrevious) index - depth else index + depth
+                    if (i in ids.indices && (depth == 2 || i !in cards || ids[i] in out)) {
+                        key(depth) { ReaderCard(Modifier.graphicsLayer { place(depth + rising() - lift()) }) {} }
+                    }
                 }
-                // Hanya dua artikel yang disusun: yang dibaca dan satu tetangga di arah geser.
-                (if (entered) listOf(behind, index) else listOf(index)).forEach { i ->
+                cards.forEach { i ->
                     val item = article(i) ?: return@forEach
                     key(item.id) {
-                        val isTop = i == index
+                        val flying = out.indexOf(item.id)
                         ReaderCard(
-                            if (isTop) {
-                                Modifier
-                                    .graphicsLayer {
-                                        translationX = offset
-                                        rotationY = SwipeDeckMath.rotationY(offset, widthPx)
-                                        rotationZ = SwipeDeckMath.rotationZ(offset, widthPx) * 0.6f
-                                        cameraDistance = 14f * density.density
-                                    }
+                            when {
+                                i == index -> Modifier
+                                    .graphicsLayer { place(rising(), offset, widthPx, grip) }
                                     .testTag("reader_card")
-                            } else {
-                                Modifier.stacked(1, progress)
+                                flying >= 0 -> Modifier
+                                    .graphicsLayer { leaving.getOrNull(flying)?.let { place(rising(until = flying), it.x, widthPx, it.grip) } }
+                                    .clearAndSetSemantics { testTag = "reader_card_leaving" }
+                                else -> Modifier
+                                    .graphicsLayer {
+                                        // Hanya tetangga di arah geser yang terlihat; yang lain sudah siap tetapi tidak digambar.
+                                        alpha = if ((i < index) == toPrevious) 1f else 0f
+                                        place(1f + rising() - lift())
+                                    }
+                                    .clearAndSetSemantics { testTag = if (i < index) "reader_card_previous" else "reader_card_next" }
                             }
                         ) {
                             PromoDetailBody(
@@ -282,6 +352,7 @@ fun ArticleReader(
                                     edited[item.id] = item.copy(statusStok = status)
                                     onUpdateStock(item, status)
                                 },
+                                active = i == index,
                                 onOpenSource = { url ->
                                     onInteract(item, FeedAction.SOURCE_CLICK)
                                     onOpenSource(url)
@@ -320,20 +391,27 @@ fun ArticleReader(
     }
 }
 
-/** Kartu di belakang: mengecil dan condong, lalu naik ke depan mengikuti geseran kartu atas. */
-@Composable
-private fun Modifier.stacked(depth: Int, progress: () -> Float): Modifier {
-    val density = LocalDensity.current.density
-    return graphicsLayer {
-        val p = progress()
-        val s = SwipeDeckMath.stackScale(depth, p)
-        transformOrigin = TransformOrigin(0.5f, 1f)
-        scaleX = s
-        scaleY = s
-        translationY = SwipeDeckMath.stackOffsetDp(depth, p) * 0.5f * density
-        rotationX = SwipeDeckMath.stackTiltX(depth, p) * 0.5f
-        cameraDistance = 14f * density
-    }
+/** Kartu yang sudah dilempar dan masih keluar layar. */
+private class LeavingCard(val id: String, x: Float, val grip: Float) {
+    var x by mutableFloatStateOf(x)
+    var motion: Job? = null
+}
+
+/**
+ * Letak satu kartu di tumpukan. [depth] 0 = kartu atas, 1 = tepat di belakangnya; pecahan berarti sedang naik.
+ * Semua kartu memakai rumus yang sama, jadi pergantian kartu tidak pernah meloncat.
+ */
+private fun GraphicsLayerScope.place(depth: Float, x: Float = 0f, widthPx: Float = 0f, grip: Float = 1f) {
+    val s = SwipeDeckMath.stackScaleAt(depth)
+    scaleX = s
+    scaleY = s
+    translationX = x
+    // Mengecil dari tepi bawah: kartu belakang menyembul di bawah kartu atas.
+    translationY = SwipeDeckMath.STACK_STEP_DP * 0.5f * depth * density + (1f - s) * size.height / 2f
+    rotationX = 3f * depth
+    rotationY = SwipeDeckMath.rotationY(x, widthPx)
+    rotationZ = SwipeDeckMath.rotationZ(x, widthPx, grip) * 0.6f
+    cameraDistance = 14f * density
 }
 
 @Composable
@@ -348,6 +426,8 @@ private fun ReaderCard(modifier: Modifier, content: @Composable () -> Unit) {
             .clip(shape)
             .background(GlasmioTheme.colors.groupedBackground)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape)
+            // Tanpa ini sentuhan di bawah artikel pendek menembus ke tombol artikel di belakangnya.
+            .pointerInput(Unit) {}
             .padding(top = 18.dp)
     ) { content() }
 }
