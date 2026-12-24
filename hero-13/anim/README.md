@@ -25,6 +25,12 @@ Hasil idle kaku yang lama sudah dihapus dari repo; skripnya (`idle.py`) tetap di
 
 ![Doctor Strange melihat masa depan, Iron Man menjentikkan jari, dan Thor berganti senjata](preview/hero_adegan.gif)
 
+**Berduka untuk Iron Man** (panggung aplikasi yang dirender di komputer, 14 gambar per detik):
+
+![Hero lain mendekat, berlutut, menangis, dan berdoa bergiliran](preview/iron_man_duka.gif)
+
+[Sprite sheet rombongannya](preview/iron_man_duka_rombongan.png): 120 gambar bening ukuran asli, 4 kolom, 500 × 112 px per gambar. Gambar 1-60 mendekat dan berlutut (10 per detik), 61-80 terisak (10 per detik), 81-120 bangkit (15 per detik).
+
 ![Jurus dua belas hero](preview/hero_jurus.gif)
 
 ![Gaya santai tiga belas hero](preview/hero_gaya.gif)
@@ -147,6 +153,7 @@ Angka di tabel = jumlah gambar berbeda.
 - **Menyambung tanpa loncatan.** Gambar pertama dan terakhir tiap aksi sama persis dengan gambar pertama pose diamnya, dan badannya kembali ke titik berangkat. `HeroActSheetsTest` memeriksanya dari piksel sheet.
 - **Bukan salinan adegan film.** Gerakan dan urutan adegannya disusun sendiri.
 - **Yang dirancang baru:** efek cahaya, batu, kartu harga, dan palu Thor. Kapak Thor dari lembar gerakan pemilik repo. Badan Doctor Strange di adegannya memakai 80 pose lembar pemilik repo dengan urutan yang sama.
+- **Berduka** (`<nama>_duka.png`, semua hero kecuali Iron Man, 237 gambar). Dirangkai `gerak/duka.py` dari gambar yang sudah ada, tanpa menggambar badan baru: dicari urutan yang beda antargambarnya paling kecil, dari pose diam sampai pose berlutut. Enam hero tidak punya gambar berlutut satu kaki (War Machine, Falcon, Doctor Strange, Vision, Captain America, Shang-Chi); badan mereka diturunkan, dan yang di bawah lantai dipotong. Air matanya partikel, bukan bagian gambarnya.
 - **Data waktunya** (`HeroActData.kt`) ditulis `gerak/paket_aksi.py`; jangan diubah dengan tangan.
 
 Membuat ulang (hanya butuh Python 3, Pillow, dan numpy):
@@ -158,6 +165,7 @@ python3 kotlin.py            # salin sheet gerak ke aplikasi dan tulis HeroMoveD
 # serangan, jurus, gaya santai, dan adegan (boleh dibagi ke beberapa proses), lalu HeroActData.kt dari ke-14 hasilnya
 python3 paket_aksi.py war falcon strange spider vision hawk scarlet cap thor hulk iron widow panther shang
 python3 paket_aksi.py kotlin
+python3 duka.py              # gerakan berduka dan MournData.kt; jalankan sesudah kotlin.py dan paket_aksi.py
 python3 pratinjau_aksi.py    # GIF adegan, jurus, dan gaya santai -> ../preview/
 ```
 

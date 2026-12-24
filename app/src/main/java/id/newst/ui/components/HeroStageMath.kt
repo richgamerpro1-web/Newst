@@ -56,6 +56,24 @@ object HeroStageMath {
     /** Kalimat hero [heroId] di tengah adegannya. */
     fun lineOf(heroId: Int): String = if (heroId == ID_IRON_MAN) SNAP_LINE else FORESEE_LINE
 
+    /** Doa hero [heroId] untuk Iron Man yang gugur; pendek, supaya terbaca selama gilirannya. */
+    fun prayerOf(heroId: Int): String = when (heroId) {
+        ID_WAR_MACHINE -> "Istirahatlah, sahabatku."
+        ID_FALCON -> "Terbanglah dengan tenang."
+        ID_DOCTOR_STRANGE -> "Semoga jalanmu terang."
+        ID_SPIDER_MAN -> "Jangan pergi\u2026 hiks."
+        ID_VISION -> "Terima kasih, Pencipta."
+        ID_HAWKEYE -> "Kami jaga keluargamu."
+        ID_SCARLET_WITCH -> "Damailah di sana."
+        ID_CAPTAIN_AMERICA -> "Jasamu takkan kami lupa."
+        ID_THOR -> "Semoga langit menyambutmu."
+        ID_HULK -> "Hulk\u2026 sedih."
+        ID_BLACK_WIDOW -> "Kamu sudah cukup berjuang."
+        ID_BLACK_PANTHER -> "Leluhur menyambutmu."
+        ID_SHANG_CHI -> "Doaku menyertaimu."
+        else -> "Selamat jalan."
+    }
+
     fun localEpochDay(nowMillis: Long, utcOffsetMillis: Int): Long = (nowMillis + utcOffsetMillis).floorDiv(86_400_000L)
 
     /** Hero hari ini: bergantian tiap hari dan melewati ke-14 hero dalam 14 hari (5 dan 14 saling prima). */

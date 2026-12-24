@@ -78,7 +78,7 @@ internal class HeroStageEngine(
 ) : HeroStageTouchHandler {
     private val heroes: List<Int> = HeroStageMath.HERO_IDS
     val particles = ParticleSystem(ParticlePool(128))
-    val world = DesktopHeroWorld(heroes, heroOfDay, seed, onAct = ::sparkle, onLand = ::dust, onThump = ::shock)
+    val world = DesktopHeroWorld(heroes, heroOfDay, seed, onAct = ::sparkle, onLand = ::dust, onThump = ::shock, onPray = { i, asked -> onPray(heroes[i], asked) })
     val poses: List<HeroPose> = heroes.map { HeroPose() }
 
     var order: List<Int> = emptyList()
@@ -107,6 +107,9 @@ internal class HeroStageEngine(
 
     /** Benturan dari aksi yang diminta pengguna; kekuatannya 0 (ringan) sampai 4. */
     var onShock: (power: Int) -> Unit = {}
+
+    /** Hero (id) mulai berdoa untuk Iron Man. */
+    var onPray: (heroId: Int, asked: Boolean) -> Unit = { _, _ -> }
     var menuOpen = false
     var onCloseMenu: () -> Unit = {}
 
@@ -120,6 +123,10 @@ internal class HeroStageEngine(
     private val lastStep = IntArray(heroes.size)
     private var ledges: List<Ledge> = emptyList()
 
+    /** Kapan air mata berikutnya jatuh (waktu dunia, ms). */
+    private val nextTear = FloatArray(heroes.size)
+    private var tears = 0
+
     // ------------------------------------------------------------------ tick
 
     fun tick(dtMs: Float) {
@@ -132,6 +139,7 @@ internal class HeroStageEngine(
             HeroSpeech((b.x + b.actX * world.unit).roundToInt(), middle.roundToInt(), world.saying)
         }
         kickUpDust()
+        weep()
         controller.scan?.let { if (SystemClock.uptimeMillis() - it.startedAtMs > HeroStageMath.SCAN_PULSE_MS) controller.scan = null }
         pose()
     }
@@ -292,6 +300,31 @@ internal class HeroStageEngine(
         }
     }
 
+    /** Hero yang berduka menitikkan air mata satu per satu; tetesnya jatuh dari matanya dan hilang di lantai. */
+    private fun weep() {
+        val u = world.unit
+        for (i in world.roster) {
+            if (!world.weeping(i) || world.nowMs < nextTear[i]) continue
+            nextTear[i] = world.nowMs + 380f + (tears++ * 137) % 420
+            val eye = MournData.all[heroes[i]] ?: continue
+            val b = world.bodies[i]
+            val p = particles.pool.acquire() ?: return
+            p.x = b.x / u + if (b.facingLeft) -eye.eyeX else eye.eyeX
+            p.y = b.y / u + eye.eyeY
+            p.vx = 0f
+            p.vy = 0.12f
+            p.ax = 0f
+            p.ay = 0.035f
+            p.size = if (tears % 3 == 0) 1 else 2
+            p.color = if (tears % 2 == 0) TEAR else TEAR_LIGHT
+            p.lifeMs = TEAR_MS
+            p.ageMs = -TEAR_MS // tetap pekat sampai menyentuh lantai
+        }
+        particles.pool.forEachActive { p ->
+            if ((p.color == TEAR || p.color == TEAR_LIGHT) && p.y >= world.floor.topAt(p.x * u) / u - p.size) particles.pool.release(p)
+        }
+    }
+
     private fun puff(i: Int, count: Int) {
         val b = world.bodies[i]
         repeat(count) { n ->
@@ -385,5 +418,8 @@ internal class HeroStageEngine(
         const val BAND_ABOVE = 196
         const val BAND_BELOW = 20
         private const val DUST = 0xFFA9AEBD.toInt()
+        const val TEAR = 0xFF2F9BFF.toInt()
+        const val TEAR_LIGHT = 0xFF7CC8FF.toInt()
+        private const val TEAR_MS = 1_500
     }
 }

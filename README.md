@@ -123,6 +123,8 @@ berjalan. Tidak ada kotak atau latar gelap di belakang mereka.
 
 ![Doctor Strange melihat masa depan, Iron Man menjentikkan jari, dan Thor berganti senjata](hero-13/anim/preview/hero_adegan.gif)
 
+![Iron Man gugur; hero lain mendekat, berlutut, menangis, dan berdoa bergiliran](hero-13/anim/preview/iron_man_duka.gif)
+
 ![Jurus dua belas hero](hero-13/anim/preview/hero_jurus.gif)
 
 ![Gaya santai tiga belas hero](hero-13/anim/preview/hero_gaya.gif)
@@ -133,6 +135,7 @@ berjalan. Tidak ada kotak atau latar gelap di belakang mereka.
 |---|---|
 | Tidak disentuh | Hero berjalan, berlari, berbalik, berhenti, dan meloncat naik-turun ke tombol. Di sela-selanya mereka bergaya santai (memutar perisai, meregang, menggaruk kepala) dan bergantian memamerkan jurusnya. Iron Man mulai berlutut, lalu bangkit dan ikut berjalan. Spider-Man berayun dengan jaringnya. Hero terbang (War Machine, Falcon, Doctor Strange, Vision) melayang, sesekali memutari layar, lalu bergantian turun, berjalan di bar, dan lepas landas lagi. |
 | Adegan panjang | Bergiliran: Doctor Strange melihat masa depan, Iron Man menjentikkan jari ("I am Iron Man."), dan Thor menyarungkan pedangnya lalu memakai palu dan kapak. Yang pertama kira-kira 9 detik setelah hero muncul, berikutnya paling cepat tiap 34 detik. Hero lain menyingkir, lalu menonton. |
+| Iron Man mengorbankan diri | Begitu ia jatuh dan armornya padam, hero lain berjalan ke hadapannya (yang terbang turun dulu), berlutut merunduk menghadapnya, dan menangis. Mereka berdoa satu per satu lewat balon ucapan, dengan kalimat masing-masing. Sesudah doa terakhir dada Iron Man menyala lagi, dan mereka bangkit bersamanya. Seluruhnya kira-kira 27 detik untuk 14 hero. Menyentuh salah satu yang berduka hanya memanggil dia; mengangkat Iron Man, menggoyang HP, atau "Kumpul!" mengakhirinya. |
 | Tap hero | Tap bergiliran: jurus, gerak cepat, lalu gaya santai. 5 tap cepat memicu pamungkas, dan hero lain bersorak. Pamungkas Doctor Strange, Iron Man, dan Thor adalah adegan panjangnya, bergantian dengan jurus atau ultimate biasanya. Pamungkas Hulk mengguncang satu layar, lalu semua hero ikut menyerang. |
 | Hantaman keras | Hero di dekatnya terpental. Kalau aksinya diminta lewat tap, HP ikut bergetar. |
 | **Tahan hero lalu seret** | Hero terangkat dan mengikuti jari. Saat dilepas, hero terlempar: jatuh kena gravitasi, memantul, lalu mendarat di navigasi bawah, tombol, atau kartu di bawahnya. Spider-Man tergantung di jari pada jaring pendek dan ikut terayun. |
@@ -167,10 +170,12 @@ Keterangan:
 - **Serangan Captain America, Iron Man, dan Thor.** Serangan, spesial, dan ultimate singkat ketiganya memakai 111 frame dari gambar gerakan pemilik repo (`assets/atlas/aksi/`): perisai terlempar lalu kembali, sinar dan misil Iron Man, kapak dan petir Thor. Efeknya menjangkau jauh, jadi di dekat tepi layar hero berbalik ke sisi yang lapang.
 - **Adegan Doctor Strange** (235 gambar, 7,9 detik). Badannya 80 pose dari lembar gerakan pemilik repo ([pratinjau](hero-13/anim/doctor-strange/out/aksi/doctor_strange_scene.gif)): bersila, mata ketiga terbuka, tangan menjadi banyak. Ditambah bayangan dirinya di masa depan lain dan kartu kemungkinan harga yang gugur satu per satu sampai tersisa satu.
 - **Adegan Iron Man** (226 gambar, 7,7 detik). Lima batu terangkat dari lantai, menyala, mengitarinya, lalu tertarik ke kepalannya. Ia berkata "I am Iron Man." dan menjentikkan jari. Armornya padam dan ia berlutut, sampai dayanya menyala lagi.
+- **Hero yang berduka** (237 gambar untuk 13 hero). Tidak ada badan baru yang digambar: semuanya disalin dari sheet gerak dan aksi hero itu sendiri. War Machine, Falcon, Doctor Strange, Vision, Captain America, dan Shang-Chi tidak punya gambar berlutut satu kaki, jadi gambar menunduknya diturunkan sampai tulang keringnya tertutup lantai.
+- **Suara doanya** isakan dan gumaman tanpa kata, dihitung di HP (`HeroVoices.kt`), dengan nada berbeda untuk tiap hero. Bukan rekaman dan bukan tiruan suara pemain film. Hanya berbunyi kalau adegannya diminta (5 tap cepat pada Iron Man), HP tidak senyap atau bergetar, dan tidak ada musik yang sedang diputar.
 - **Adegan Thor** (221 gambar, 7,4 detik). Pedangnya disarungkan ke punggung, palu datang bersama petir, lalu ia menebas dengan kapak dan mencabut pedangnya lagi. Kapaknya dari lembar gerakan pemilik repo; palunya rancangan baru.
 - **Memori.** Gambar jurus dan adegan dimuat saat dibutuhkan (paling banyak kira-kira 24 MB) dan dilepas saat layarnya tertutup atau Android meminta memori.
 - **GIF di atas** bukan rekaman HP. Yang menampilkan layar aplikasi direkam dari tampilan yang dirender di komputer (Robolectric). GIF adegan, jurus, dan gaya santai dirender dari gambar dan waktu yang sama dengan aplikasi (`gerak/pratinjau_aksi.py`).
-- **Kode:** `ui/components/desktop/` (gerak di `DesktopHeroWorld.kt`, `HeroBody.kt`, dan `WebSwing.kt`, jurus dan adegan di `HeroActs.kt` dan `HeroActSheets.kt`, goyangan dan charger di `HeroPhoneEvents.kt`, gambar di `DesktopHeroStage.kt`, toolbar di `HeroDock.kt`) dan `ui/components/HeroStageInteraction.kt`. Tesnya `DesktopHeroWorldTest`, `HeroActsWorldTest`, `HeroWorldChaosTest` (sentuhan dan kejadian HP dalam urutan acak), `HeroActSheetsTest`, `HeroMovesTest`, `HeroStageTouchTest`, `HeroSpeechBubbleTest`, `ShakeDetectorTest` (goyangan HP), dan `DesktopHeroStageUiTest`.
+- **Kode:** `ui/components/desktop/` (gerak di `DesktopHeroWorld.kt`, `HeroBody.kt`, dan `WebSwing.kt`, jurus dan adegan di `HeroActs.kt` dan `HeroActSheets.kt`, goyangan dan charger di `HeroPhoneEvents.kt`, gambar di `DesktopHeroStage.kt`, toolbar di `HeroDock.kt`) dan `ui/components/HeroStageInteraction.kt`. Tesnya `DesktopHeroWorldTest`, `HeroActsWorldTest`, `HeroVigilTest` (berduka untuk Iron Man dan suaranya), `HeroWorldChaosTest` (sentuhan dan kejadian HP dalam urutan acak), `HeroActSheetsTest`, `HeroMovesTest`, `HeroStageTouchTest`, `HeroSpeechBubbleTest`, `ShakeDetectorTest` (goyangan HP), dan `DesktopHeroStageUiTest`.
 
 ## Rust
 

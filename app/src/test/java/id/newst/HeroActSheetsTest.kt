@@ -23,6 +23,7 @@ import id.newst.ui.components.desktop.HeroActData
 import id.newst.ui.components.desktop.HeroActSheets
 import id.newst.ui.components.desktop.HeroMoveData
 import id.newst.ui.components.desktop.HeroStageEngine
+import id.newst.ui.components.desktop.MournData
 import id.newst.ui.components.desktop.Move
 import id.newst.ui.swipe.HeroSwipeAssets
 import id.newst.ui.swipe.SwipeActData
@@ -88,7 +89,7 @@ class HeroActSheetsTest {
     @Test
     fun everySheetHoldsExactlyTheFramesThatArePlayed() {
         var pictures = 0
-        for (act in all.map { it.second } + SwipeActData.all) {
+        for (act in all.map { it.second } + SwipeActData.all + MournData.all.values.map { it.act }) {
             val name = "${name(act.heroId)} ${act.kind}"
             val sheet = sheet(act)
             val c = sheet.cells
@@ -135,7 +136,7 @@ class HeroActSheetsTest {
                     cell % m.columns * m.frameWidth, cell / m.columns * m.frameHeight, m.frameWidth, m.frameHeight, dx - m.footX, dy - m.footY,
                 )
             }
-            for (act in HeroActData.of(hero).values) {
+            for (act in HeroActData.of(hero).values + MournData.actOf(hero).values) {
                 val expected = if (act.floats()) idle(Move.HOVER, -m.hoverX, m.hoverY - DesktopHeroWorld.HOVER_FOOT) else idle(Move.STAND, 0, 0)
                 val sheet = sheet(act)
                 assertEquals("${name(hero)} ${act.kind} awal", expected, sheet.pixels(act.cells.first()))

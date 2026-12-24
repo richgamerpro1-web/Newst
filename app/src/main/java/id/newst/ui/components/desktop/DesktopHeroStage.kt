@@ -115,6 +115,7 @@ fun DesktopHeroStage(
             load = { HeroActSheets.load(context.applicationContext, it) },
         ).also { engine.world.library = it }
     }
+    val voices = remember(context) { HeroVoices(context.applicationContext, scope) }
     var sprites by remember { mutableStateOf<HeroSprites>(emptyMap()) }
     var phone by remember { mutableStateOf(PhoneCondition()) }
     var dockOpen by rememberSaveable { mutableStateOf(false) }
@@ -136,6 +137,7 @@ fun DesktopHeroStage(
         engine.hasBottomBar = hasBottomBar
         engine.onPickedUp = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
         engine.onShock = { power -> view.performHapticFeedback(buzzOf(power)) }
+        engine.onPray = voices::pray
         engine.menuOpen = dockOpen
         engine.onCloseMenu = { dockOpen = false }
         engine.world.mode = mode
@@ -156,7 +158,11 @@ fun DesktopHeroStage(
             engine.world.charge()
         }
     }
-    LaunchedEffect(acts, visible, crowd) { if (!visible || crowd == 0) acts.trim(0) }
+    LaunchedEffect(acts, visible, crowd) {
+        if (visible && crowd > 0) return@LaunchedEffect
+        acts.trim(0)
+        voices.stop()
+    }
     OnMemoryNeeded { acts.trim(0) }
     if (visible) {
         DisposableEffect(controller, engine) {

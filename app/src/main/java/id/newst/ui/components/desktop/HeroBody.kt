@@ -127,14 +127,25 @@ class HeroBody(
         actAge = 0
     }
 
-    /** Satu tick aksi. true = gambarnya baru berganti, atau aksinya habis ([act] kembali null). */
-    fun stepAct(): Boolean {
+    /** Satu tick aksi. [loop] = bagian yang diulang terus. true = gambarnya baru berganti, atau aksinya habis ([act] kembali null). */
+    fun stepAct(loop: IntRange? = null): Boolean {
         val now = act ?: return true
         actAge++
         if (++actTicks < now.hold[actFrame]) return false
         actTicks = 0
-        if (actFrame + 1 < now.size) actFrame++ else act = null
+        if (loop != null && actFrame == loop.last) actFrame = loop.first
+        else if (actFrame + 1 < now.size) actFrame++
+        else act = null
         return true
+    }
+
+    /** Sisa bagian yang diulang dilewati: tick berikutnya sudah gambar sesudahnya. Posenya sama, jadi tidak ada loncatan. */
+    fun leaveLoop() {
+        val now = act ?: return
+        val loop = now.loop ?: return
+        if (actFrame !in loop) return
+        actFrame = loop.last
+        actTicks = now.hold[actFrame]
     }
 
     /** Aksi dibatalkan: diangkat, jatuh, atau pijakannya hilang. */

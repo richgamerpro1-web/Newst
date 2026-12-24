@@ -26,6 +26,9 @@ enum class ActKind(val key: String) {
     /** Adegan: Doctor Strange melihat masa depan (melayang), Iron Man menjentikkan jari. */
     SCENE("adegan"),
 
+    /** Berlutut merunduk dan terisak di hadapan Iron Man yang gugur ([MournData]). */
+    MOURN("duka"),
+
     /** Gerakan khusus Mode Swipe; tidak pernah dimainkan di panggung. */
     SWIPE("geser");
 
@@ -59,6 +62,8 @@ class HeroAct(
     val top: Int,
     val bottom: Int,
     script: String,
+    /** Gambar yang diulang selama hero bertahan di pose itu; null = aksinya selalu diputar sekali jalan. */
+    val loop: IntRange? = null,
 ) {
     val kind: ActKind
     val cells: IntArray
