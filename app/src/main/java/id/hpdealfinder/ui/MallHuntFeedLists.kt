@@ -9,6 +9,7 @@ import id.hpdealfinder.ui.discover.QuickAction
 import id.hpdealfinder.ui.discover.QuickActionRow
 import id.hpdealfinder.ui.discover.SpotlightCarousel
 import id.hpdealfinder.ui.discover.pickSpotlight
+import id.hpdealfinder.ui.components.FreeAiOfferCard
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -275,12 +276,22 @@ internal fun RadarFeedList(
     actions: FeedListActions = FeedListActions.NONE,
     /** Baris mall di puncak filter Mall; null di filter lain. */
     malls: MallShelf? = null,
-    mallRowModifier: Modifier = Modifier
+    mallRowModifier: Modifier = Modifier,
+    /** Isi kotak cari; kosong = tidak sedang mencari. */
+    searchQuery: String = "",
+    isSearchingOnline: Boolean = false,
+    /** Kenapa hasilnya bukan persis yang dicari; null = sudah persis. */
+    searchNote: String? = null,
+    onClearSearch: () -> Unit = {},
+    showFreeAiOffer: Boolean = false,
+    onAcceptFreeAi: () -> Unit = {},
+    onDismissFreeAi: () -> Unit = {}
 ) {
+    val isSearch = searchQuery.isNotBlank()
     val isReferral = activeTab == AppTab.AI && aiMode == AiMode.REFERRAL
     val semantic = LocalMallHuntColors.current
 
-    if (items.isEmpty() && (isSyncing || !isReady) && activeTab != AppTab.SAVED) {
+    if (items.isEmpty() && (isSyncing || isSearchingOnline || !isReady) && activeTab != AppTab.SAVED) {
         // Kerangka kartu berkilau selama data pertama diambil, bukan layar kosong statis.
         LazyColumn(
             contentPadding = PaddingValues(top = topContentPadding, bottom = bottomContentPadding),
@@ -293,6 +304,22 @@ internal fun RadarFeedList(
                 PromoCardSkeleton()
             }
         }
+        return
+    }
+
+    if (items.isEmpty() && isSearch) {
+        EmptyStateView(
+            title = "Belum ada hasil untuk \"${searchQuery.trim().take(40)}\"",
+            subtitle = "Sudah dicari di HP dan di Threads. Coba kata yang lebih pendek, misalnya nama mereknya saja, " +
+                "atau buka tab Semua, matikan filter, dan pilih semua wilayah.",
+            actionLabel = "Cari lagi",
+            secondaryActionLabel = "Hapus pencarian",
+            onActionClick = onSyncClick,
+            onSecondaryActionClick = onClearSearch,
+            topPadding = topContentPadding,
+            bottomPadding = bottomContentPadding,
+            modifier = Modifier.fillMaxSize().testTag("search_empty")
+        )
         return
     }
 
@@ -333,12 +360,15 @@ internal fun RadarFeedList(
 
     // ID yang sudah pernah tampil, agar animasi masuk tidak diulang saat scroll.
     val seenIds = remember { mutableSetOf<String>() }
-    val spotlight = remember(spotlightFrom, showSpotlight) {
-        if (showSpotlight) pickSpotlight(spotlightFrom.filter { it.kategori != KategoriPromo.BERITA }) else emptyList()
+    val today = MallHuntConstants.currentWibDateIso(nowMillis)
+    val spotlight = remember(spotlightFrom, showSpotlight, today) {
+        if (showSpotlight) pickSpotlight(spotlightFrom.filter { it.kategori != KategoriPromo.BERITA }, todayWibIso = today) else emptyList()
     }
 
     // Baris sebelum kartu pertama: pintasan, info referral, korsel, dan ringkasan urutan.
-    val headerRows = 1 + listOf(quickActions.isNotEmpty(), malls != null, isReferral, spotlight.size >= 3).count { it }
+    val headerRows = 1 + listOf(
+        showFreeAiOffer, quickActions.isNotEmpty(), malls != null, isReferral, spotlight.size >= 3, searchNote != null
+    ).count { it }
     ScrollToArticle(scrollTo, items, headerRows, listState, onScrolled, mayGrow = totalCount > items.size)
 
     // Hanya saat guliran dimulai dan berhenti, bukan di setiap frame.
@@ -359,6 +389,11 @@ internal fun RadarFeedList(
             .fillMaxSize()
             .testTag("feed_list")
     ) {
+        if (showFreeAiOffer) {
+            item(key = "free_ai_offer", contentType = "free_ai_offer") {
+                FreeAiOfferCard(onAcceptFreeAi, onDismissFreeAi, modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 14.dp))
+            }
+        }
         if (quickActions.isNotEmpty()) {
             item(key = "quick_actions", contentType = "quick_actions") {
                 QuickActionRow(quickActions, modifier = Modifier.padding(bottom = 18.dp))
@@ -380,6 +415,16 @@ internal fun RadarFeedList(
                 SpotlightCarousel(spotlight, onOpen = onCardClick, modifier = Modifier.padding(bottom = 14.dp))
             }
         }
+        if (searchNote != null) {
+            item(key = "search_partial", contentType = "notice") {
+                Text(
+                    text = searchNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp).testTag("search_partial_hint")
+                )
+            }
+        }
         item(key = "sort_summary_header", contentType = "header") {
             val headerIcon = when {
                 activeTab == AppTab.AI || sortMode == SortMode.RECOMMENDED -> MhIcons.AutoAwesome
@@ -391,7 +436,9 @@ internal fun RadarFeedList(
                 sortMode == SortMode.NEWEST -> MaterialTheme.colorScheme.onSurface
                 else -> semantic.likeRed
             }
-            val headerLabel = if (isReferral) {
+            val headerLabel = if (isSearch) {
+                if (isSearchingOnline) "Mencari yang terbaru di Threads..." else "Hasil pencarian •"
+            } else if (isReferral) {
                 "${sortMode.label} •"
             } else if (activeTab == AppTab.AI) {
                 "AI Muncul di Waktu Ini · ${MallHuntConstants.formatClockWib(nowMillis)} WIB ·"
@@ -419,6 +466,7 @@ internal fun RadarFeedList(
                 AnimatedCount(
                     value = totalCount,
                     suffix = when {
+                        isSearch -> " postingan"
                         isReferral -> " link referral"
                         activeTab == AppTab.AI -> " info AI"
                         category == FeedCategory.NEWS -> " berita"
@@ -485,7 +533,9 @@ internal fun RadarFeedList(
 }
 
 /** Baris bukan kartu di daftar feed; tidak ikut dihitung sebagai konten yang sudah dilihat. */
-private val HEADER_KEYS = setOf("quick_actions", "mall_row", "referral_notice", "spotlight", "sort_summary_header", "feed_tail")
+private val HEADER_KEYS = setOf(
+    "free_ai_offer", "quick_actions", "mall_row", "referral_notice", "spotlight", "search_partial", "sort_summary_header", "feed_tail"
+)
 
 /** Halaman berikutnya dibuka saat sisa kartu di bawah tinggal sebanyak ini. */
 private const val LOAD_AHEAD = 6

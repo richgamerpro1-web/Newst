@@ -9,21 +9,24 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface PromoDao {
 
-    /** Umur maksimum 7 hari, kecuali promo dari situs resmi yang tanggal berakhirnya belum lewat. */
+    /**
+     * Yang baru, ditambah promo lama yang tanggal berakhirnya tertulis dan belum lewat. "Belum disebutkan" bukan tanggal:
+     * hurufnya selalu di atas '3', sedangkan tahun "20xx" di bawahnya. Batas umurnya tidak berlaku untuk situs resmi
+     * (sourceId), karena promonya memang masih diterbitkan di sana.
+     */
     @Query(
         """
         SELECT * FROM promos
-        WHERE isInFeed = 1 AND (
-            eventTimestampMillis >= :feedCutoffMillis
-            OR (sourceId IS NOT NULL AND tanggalBerakhir GLOB '20??-??-??' AND tanggalBerakhir >= :todayIso)
-        )
+        WHERE isInFeed = 1 AND (eventTimestampMillis >= :feedCutoffMillis OR (
+              tanggalBerakhir >= :todayIso AND tanggalBerakhir < '3'
+              AND (sourceId IS NOT NULL OR eventTimestampMillis >= :validCutoffMillis)))
         ORDER BY CASE WHEN statusStok = 'HABIS' THEN 1 ELSE 0 END ASC,
                  likeCount DESC,
                  eventTimestampMillis DESC,
                  updatedAtMillis DESC
         """
     )
-    fun observeActiveFeed(feedCutoffMillis: Long, todayIso: String): Flow<List<PromoEntity>>
+    fun observeActiveFeed(feedCutoffMillis: Long, validCutoffMillis: Long, todayIso: String): Flow<List<PromoEntity>>
 
     @Query(
         """
@@ -97,14 +100,26 @@ interface PromoDao {
     @Query("DELETE FROM promos WHERE id = :id")
     suspend fun deleteById(id: String)
 
+    /** Kebalikan dari [observeActiveFeed]. */
     @Query(
         """
         UPDATE promos SET isInFeed = 0
         WHERE isInFeed = 1 AND eventTimestampMillis < :feedCutoffMillis
-          AND NOT (sourceId IS NOT NULL AND tanggalBerakhir GLOB '20??-??-??' AND tanggalBerakhir >= :todayIso)
+              AND NOT (tanggalBerakhir >= :todayIso AND tanggalBerakhir < '3'
+              AND (sourceId IS NOT NULL OR eventTimestampMillis >= :validCutoffMillis))
         """
     )
-    suspend fun expireOldFeedItems(feedCutoffMillis: Long, todayIso: String): Int
+    suspend fun expireOldFeedItems(feedCutoffMillis: Long, validCutoffMillis: Long, todayIso: String): Int
+
+    /** Obrolan umum (bukan dari akun sendiri, tidak disimpan) lebih cepat dibuang daripada promo. */
+    @Query(
+        """
+        UPDATE promos SET isInFeed = 0
+        WHERE isInFeed = 1 AND isSaved = 0 AND cachedSection = 'SOSIAL' AND eventTimestampMillis < :cutoffMillis
+              AND sourceChannel NOT IN ('PERSONAL_FEED', 'MY_PROFILE', 'FOLLOWING')
+        """
+    )
+    suspend fun expireOldChatter(cutoffMillis: Long): Int
 
     @Query("DELETE FROM promos WHERE isSaved = 1 AND expiresAtMillis IS NOT NULL AND expiresAtMillis <= :nowMillis")
     suspend fun deleteExpiredSavedItems(nowMillis: Long): Int

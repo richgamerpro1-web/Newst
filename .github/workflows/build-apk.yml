@@ -100,13 +100,28 @@ jobs:
       - name: Test push script
         run: python3 -m unittest tools/smartfeed/test_push_ping.py
 
+      # Robolectric mengunduh jar Android sendiri, di luar cache Gradle, dan Maven kadang menolaknya (HTTP 429).
+      - name: Cache Robolectric Android jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: robolectric-
+
       - name: Run unit tests
         shell: bash
         env:
           NEWST_REQUIRE_RUST: "true"
         run: |
           set -o pipefail
-          gradle --no-daemon testDebugUnitTest 2>&1 | tee build-test.log
+          for i in 1 2 3; do
+            if gradle --no-daemon testDebugUnitTest 2>&1 | tee build-test.log; then exit 0; fi
+            # Hanya unduhan yang gagal yang dicoba ulang; tes yang benar-benar gagal langsung menghentikan build.
+            grep -q 'MavenArtifactFetcher' build-test.log || exit 1
+            echo "::warning title=Robolectric::unduhan jar Android gagal (percobaan $i)"
+            [ "$i" = 3 ] || sleep 45
+          done
+          exit 1
 
       - name: Summarize unit tests
         if: always()

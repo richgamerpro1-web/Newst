@@ -2,6 +2,7 @@ package id.hpdealfinder.smartfeed
 
 import id.hpdealfinder.data.KategoriPromo
 import id.hpdealfinder.data.local.PromoItem
+import id.hpdealfinder.data.scraper.NewsFeed
 import id.hpdealfinder.discovery.TenantCategory
 import id.hpdealfinder.ui.swipe.SwipeDeckMath
 import java.util.Locale
@@ -122,6 +123,8 @@ object ContentClassifier {
                 "PROMO" -> add(FeedCategory.PROMOTIONS)
                 "GRATISAN" -> add(FeedCategory.FREEBIES)
             }
+            // Judul berita tentang promo tetap ada di tab promonya, dan juga muncul di filter Berita.
+            if (item.sourceChannel == NewsFeed.CHANNEL) add(FeedCategory.NEWS)
             if (item.mallId != null) add(FeedCategory.MALL)
             if (isFood) add(FeedCategory.FOOD)
             if (item.kategori == KategoriPromo.GIVEAWAY || GIVEAWAY.containsMatchIn(text)) add(FeedCategory.GIVEAWAYS)

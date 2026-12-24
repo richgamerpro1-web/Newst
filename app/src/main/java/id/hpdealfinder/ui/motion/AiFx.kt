@@ -49,6 +49,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -153,7 +154,7 @@ fun TypingDots(
  */
 @Composable
 fun TypewriterText(
-    text: String,
+    text: AnnotatedString,
     animate: Boolean,
     style: TextStyle,
     color: Color,
@@ -175,7 +176,7 @@ fun TypewriterText(
         // Pemesan ukuran + teks untuk pembaca layar (isi lengkap).
         Text(text = text, style = style, color = Color.Transparent)
         Text(
-            text = if (visible < text.length) text.take(visible) + "▍" else text,
+            text = if (visible < text.length) text.subSequence(0, visible) + AnnotatedString("▍") else text,
             style = style,
             color = color,
             modifier = Modifier.clearAndSetSemantics { }

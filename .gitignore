@@ -28,5 +28,6 @@ gerbang-emas/renders/preview/*.gif
 intro-portal/*.mp4
 intro-portal/*.gif
 
-# Cache Python dari tools/
+# Hasil sampingan Python
 __pycache__/
+*.pyc

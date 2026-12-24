@@ -6,7 +6,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import id.hpdealfinder.data.EffortLevel
 import id.hpdealfinder.data.KategoriPromo
+import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.PromoDateParser
+import id.hpdealfinder.data.PromoPeriod
 import id.hpdealfinder.data.PromoValidityStatus
 import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.local.PromoItem
@@ -69,14 +71,14 @@ fun dealTemperature(item: PromoItem): Int =
         item.relevanceScore / 5 +
         (if (item.effortLevel == EffortLevel.GRATIS_MURNI) 25 else 0)
 
-/** Promo yang sudah tidak bisa diambil (habis atau lewat tanggal). */
+/** Dinyatakan habis atau berakhir. Tanggal yang baru lewat sesudah promonya disimpan: lihat [PromoPeriod.hasEnded]. */
 fun isDealClosed(item: PromoItem): Boolean =
     item.statusStok == StockStatus.HABIS || item.validityStatus == PromoValidityStatus.KEDALUWARSA
 
 /** Promo terpanas untuk sorotan: yang masih bisa diambil, suhu tertinggi dulu, seri dimenangkan yang terbaru. */
-fun pickSpotlight(items: List<PromoItem>, max: Int = 5): List<PromoItem> =
+fun pickSpotlight(items: List<PromoItem>, max: Int = 5, todayWibIso: String = MallHuntConstants.currentWibDateIso()): List<PromoItem> =
     items.asSequence()
-        .filterNot(::isDealClosed)
+        .filterNot { PromoPeriod.hasEnded(it, todayWibIso) }
         .sortedWith(compareByDescending<PromoItem> { dealTemperature(it) }.thenByDescending { it.eventTimestampMillis })
         .take(max)
         .toList()

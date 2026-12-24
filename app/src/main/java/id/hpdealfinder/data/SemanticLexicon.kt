@@ -86,6 +86,9 @@ data class SourceLink(
 )
 
 object MallHuntConstants {
+    /** Sumber dari akun Threads pengguna sendiri: selalu tampil, tidak pernah dikirim ke AI cloud. */
+    val PERSONAL_CHANNELS: Set<String> = setOf("PERSONAL_FEED", "MY_PROFILE", "FOLLOWING")
+
     const val MILLIS_PER_SECOND = 1_000L
     const val MILLIS_PER_MINUTE = 60_000L
     const val MILLIS_PER_HOUR = 3_600_000L
@@ -165,37 +168,6 @@ object MallHuntConstants {
             AI_BRAND_AND_TECH_TERMS.any { lower.contains(it) }
     }
 
-    private val semanticGroups = listOf(
-        FREE_SLANG_SYNONYMS,
-        listOf(
-            "review", "gmap", "gmaps", "google maps", "ulasan", "follow", "repost", "ig story"
-        ),
-        listOf(
-            "promo", "promosi", "diskon", "discount", "potongan", "cashback",
-            "b1g1", "buy 1 get 1", "beli 1 gratis 1", "voucher", "kupon", "tebus murah", "flash sale"
-        ),
-        listOf(
-            "event", "bazaar", "bazar", "pameran", "pop-up", "pop up", "popup",
-            "grand opening", "soft opening", "opening", "festival", "meet and greet", "mall"
-        ),
-        listOf(
-            "giveaway", "undian", "raffle", "lucky draw", "lucky dip", "spin wheel", "hadiah"
-        ),
-        listOf("ai", "gemini", "chatgpt", "openai", "claude", "deepseek", "grok", "llm", "chatbot")
-    )
-
-    fun expandLocalQuery(rawQuery: String): List<String> {
-        val q = rawQuery.trim().lowercase(Locale.ROOT)
-        if (q.isEmpty()) return emptyList()
-        val expanded = linkedSetOf(q)
-        semanticGroups.forEach { group ->
-            if (group.any { term -> q.contains(term) || term.contains(q) }) {
-                expanded.addAll(group)
-            }
-        }
-        return expanded.toList()
-    }
-
     /** WIB selalu UTC+7 tanpa jam musim panas, jadi jam cukup dihitung, tidak perlu SimpleDateFormat. */
     private const val WIB_OFFSET_MILLIS = 7L * MILLIS_PER_HOUR
 
@@ -212,6 +184,10 @@ object MallHuntConstants {
 
     private val dayMonthFormat = CachedFormat("dd MMM", Locale("id", "ID"))
     private val isoDateFormat = CachedFormat("yyyy-MM-dd", Locale.US)
+    private val fullDayFormat = CachedFormat("EEEE d MMM yyyy", Locale("id", "ID"))
+
+    /** "Selasa 22 Des 2026". */
+    fun formatDayWib(timestampMillis: Long): String = fullDayFormat.get()!!.format(Date(timestampMillis))
 
     private fun dayMonthWib(timestampMillis: Long): String = dayMonthFormat.get()!!.format(Date(timestampMillis))
 
@@ -286,12 +262,6 @@ object MallHuntConstants {
         } catch (_: Exception) {
             null
         }
-    }
-
-    fun remainingFeedDays(eventTimestampMillis: Long, nowMillis: Long = System.currentTimeMillis()): Int {
-        val expiresAt = eventTimestampMillis + FEED_MAX_AGE_MILLIS
-        val diff = (expiresAt - nowMillis).coerceAtLeast(0L)
-        return ((diff + MILLIS_PER_DAY - 1) / MILLIS_PER_DAY).toInt().coerceIn(0, 7)
     }
 
     fun remainingSavedDays(expiresAtMillis: Long?, nowMillis: Long = System.currentTimeMillis()): Int {

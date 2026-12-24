@@ -1,110 +1,62 @@
 package id.hpdealfinder.ui.components.desktop
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.annotation.DrawableRes
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import id.hpdealfinder.R
 import id.hpdealfinder.ui.components.HeroStageMath
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
- * Strip sprite horizontal di res/drawable-nodpi. [dx], [dy] = letak frame di dalam sel 80x80 atlas, diukur dari piksel
- * yang sama persis di kedua file, supaya hero tidak bergeser saat berganti dari strip ke atlas (serang, spesial, ultimate).
+ * Nama dan sheet gerak satu hero. Isi sheet-nya (diam, jalan, loncat, turun, terbang) dijelaskan [HeroMoveData]; aksinya
+ * punya sheet sendiri ([HeroActData]). Semuanya digambar menghadap kanan.
+ * [headX], [headY] = pusat kepala saat berdiri, terhadap titik pijaknya (px sprite), untuk wajah di tombol toolbar.
  */
-class HeroStrip(
-    @DrawableRes val res: Int,
-    val frameWidth: Int,
-    val frameHeight: Int,
-    val frames: Int,
-    val dx: Int,
-    val dy: Int,
-)
-
-/** Cara badan bergerak saat berjalan: melangkah satu-satu, atau melayang rendah tanpa menapak. */
-enum class WalkStyle { STEP, GLIDE }
-
-/**
- * Gambar satu hero di panggung. Tidak ada gambar baru: semuanya file yang sudah ada di repo.
- * [idle] kosong = baris IDLE atlas. [walk] kosong = baris MOVEMENT atlas (hero berdiri) atau [idle] (hero terbang).
- * [headX], [headY] = pusat kepala di sel atlas, untuk wajah di tombol toolbar.
- * [facesLeft] = strip dan atlasnya digambar menghadap kiri. Sheet aksi selalu menghadap kanan.
- */
-class HeroLook(
-    val headX: Int,
-    val headY: Int,
-    val idle: HeroStrip?,
-    val walk: HeroStrip? = null,
-    val land: HeroStrip? = null,
-    val walkStyle: WalkStyle = WalkStyle.STEP,
-    val facesLeft: Boolean = false,
-)
+class HeroLook(val name: String, @DrawableRes val sheet: Int, val headX: Int, val headY: Int)
 
 object DesktopHeroLooks {
-    const val IDLE_FRAME_MS = 110
-
-    private fun idle(@DrawableRes res: Int, w: Int, h: Int, dx: Int, dy: Int) = HeroStrip(res, w, h, 16, dx, dy)
-    private fun walk(@DrawableRes res: Int, w: Int, h: Int, dx: Int, dy: Int) = HeroStrip(res, w, h, 8, dx, dy)
-
     fun of(id: Int): HeroLook = LOOKS.getValue(id)
 
-    private val LOOKS: Map<Int, HeroLook> = mapOf(
-        HeroStageMath.ID_WAR_MACHINE to HeroLook(
-            headX = 24, headY = 31, facesLeft = true,
-            idle = idle(R.drawable.hero_idle_war_machine, 57, 48, 11, 15),
-        ),
-        HeroStageMath.ID_FALCON to HeroLook(
-            headX = 39, headY = 31,
-            idle = idle(R.drawable.hero_idle_falcon, 80, 69, 0, 5),
-        ),
-        // Strip idle Doctor Strange memutar mandala di depan badannya; di panggung dipakai pose atlas yang polos.
-        HeroStageMath.ID_DOCTOR_STRANGE to HeroLook(headX = 39, headY = 28, idle = null),
-        HeroStageMath.ID_SPIDER_MAN to HeroLook(
-            headX = 38, headY = 32, facesLeft = true,
-            idle = idle(R.drawable.hero_idle_spider_man, 53, 53, 13, 13),
-        ),
-        HeroStageMath.ID_VISION to HeroLook(
-            headX = 40, headY = 25,
-            idle = idle(R.drawable.hero_idle_vision, 53, 58, 13, 10),
-        ),
-        HeroStageMath.ID_HAWKEYE to HeroLook(
-            headX = 41, headY = 38,
-            idle = idle(R.drawable.hero_idle_hawkeye, 45, 55, 17, 23),
-            walk = walk(R.drawable.hero_walk_hawkeye, 45, 55, 17, 23),
-        ),
-        HeroStageMath.ID_SCARLET_WITCH to HeroLook(
-            headX = 39, headY = 37, walkStyle = WalkStyle.GLIDE,
-            idle = idle(R.drawable.hero_idle_scarlet_witch, 59, 65, 10, 13),
-        ),
-        HeroStageMath.ID_CAPTAIN_AMERICA to HeroLook(
-            headX = 37, headY = 32,
-            idle = idle(R.drawable.hero_idle_captain_america, 45, 60, 17, 18),
-            walk = walk(R.drawable.hero_walk_captain_america, 45, 60, 17, 18),
-        ),
-        HeroStageMath.ID_THOR to HeroLook(
-            headX = 41, headY = 31, facesLeft = true,
-            idle = idle(R.drawable.hero_idle_thor, 64, 63, 8, 15),
-            walk = walk(R.drawable.hero_walk_thor, 64, 63, 8, 15),
-        ),
-        HeroStageMath.ID_HULK to HeroLook(
-            headX = 47, headY = 21,
-            idle = idle(R.drawable.hero_idle_hulk, 54, 71, 13, 7),
-            walk = walk(R.drawable.hero_walk_hulk, 54, 71, 13, 7),
-        ),
-        // Berdiri dan berjalan memakai versi berdiri; pose mendarat dipakai saat baru jatuh.
-        HeroStageMath.ID_IRON_MAN to HeroLook(
-            headX = 38, headY = 35,
-            idle = idle(R.drawable.hero_idle_iron_man_standing, 45, 60, 20, 18),
-            walk = walk(R.drawable.hero_walk_iron_man_standing, 45, 60, 20, 18),
-            land = idle(R.drawable.hero_idle_iron_man, 42, 49, 19, 31),
-        ),
-        HeroStageMath.ID_BLACK_WIDOW to HeroLook(
-            headX = 37, headY = 36, facesLeft = true,
-            idle = idle(R.drawable.hero_idle_black_widow, 43, 59, 18, 19),
-        ),
-        HeroStageMath.ID_BLACK_PANTHER to HeroLook(
-            headX = 38, headY = 38,
-            idle = idle(R.drawable.hero_idle_black_panther, 41, 54, 19, 24),
-            walk = walk(R.drawable.hero_walk_black_panther, 41, 54, 19, 24),
-        ),
-    )
+    /** Wajah hero: persegi berisi [size] x [size] px sprite di sekitar kepalanya, dipotong dari pose diamnya. */
+    suspend fun face(context: Context, id: Int, size: Int): ImageBitmap = withContext(Dispatchers.IO) {
+        val look = of(id)
+        val moves = HeroMoveData.of(id)
+        val cell = moves[Move.STAND].cells[0]
+        val options = BitmapFactory.Options().apply { inScaled = false }
+        val sheet = BitmapFactory.decodeResource(context.resources, look.sheet, options)
+        val cellX = cell % moves.columns * moves.frameWidth
+        val cellY = cell / moves.columns * moves.frameHeight
+        val left = moves.footX + look.headX - size / 2
+        val top = moves.footY + look.headY - size / 2
+        val pixels = IntArray(size * size)
+        // Bagian persegi yang keluar dari selnya tetap kosong, bukan terisi gambar di sel sebelahnya.
+        for (y in maxOf(0, -top) until minOf(size, moves.frameHeight - top)) {
+            val from = maxOf(0, -left)
+            val until = minOf(size, moves.frameWidth - left)
+            if (until > from) sheet.getPixels(pixels, y * size + from, size, cellX + left + from, cellY + top + y, until - from, 1)
+        }
+        sheet.recycle()
+        Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888).asImageBitmap()
+    }
 
-    /** Semua strip yang harus dimuat sebelum panggung mulai. */
-    val strips: List<HeroStrip> by lazy { LOOKS.values.flatMap { listOfNotNull(it.idle, it.walk, it.land) } }
+    private val LOOKS: Map<Int, HeroLook> = mapOf(
+        HeroStageMath.ID_WAR_MACHINE to HeroLook("War Machine", R.drawable.hero_move_war_machine, 0, -40),
+        HeroStageMath.ID_FALCON to HeroLook("Falcon", R.drawable.hero_move_falcon, 0, -40),
+        HeroStageMath.ID_DOCTOR_STRANGE to HeroLook("Doctor Strange", R.drawable.hero_move_doctor_strange, 1, -42),
+        HeroStageMath.ID_SPIDER_MAN to HeroLook("Spider-Man", R.drawable.hero_move_spider_man, 1, -36),
+        HeroStageMath.ID_VISION to HeroLook("Vision", R.drawable.hero_move_vision, 1, -40),
+        HeroStageMath.ID_HAWKEYE to HeroLook("Hawkeye", R.drawable.hero_move_hawkeye, 2, -34),
+        HeroStageMath.ID_SCARLET_WITCH to HeroLook("Scarlet Witch", R.drawable.hero_move_scarlet_witch, -1, -36),
+        HeroStageMath.ID_CAPTAIN_AMERICA to HeroLook("Captain America", R.drawable.hero_move_captain_america, 0, -38),
+        HeroStageMath.ID_THOR to HeroLook("Thor", R.drawable.hero_move_thor, 1, -38),
+        HeroStageMath.ID_HULK to HeroLook("Hulk", R.drawable.hero_move_hulk, 4, -46),
+        HeroStageMath.ID_IRON_MAN to HeroLook("Iron Man", R.drawable.hero_move_iron_man, 1, -36),
+        HeroStageMath.ID_BLACK_WIDOW to HeroLook("Black Widow", R.drawable.hero_move_black_widow, -1, -36),
+        HeroStageMath.ID_BLACK_PANTHER to HeroLook("Black Panther", R.drawable.hero_move_black_panther, 0, -32),
+        HeroStageMath.ID_SHANG_CHI to HeroLook("Shang-Chi", R.drawable.hero_move_shang_chi, 0, -37),
+    )
 }

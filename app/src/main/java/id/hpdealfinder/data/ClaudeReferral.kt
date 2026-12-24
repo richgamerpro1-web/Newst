@@ -5,7 +5,8 @@ import java.util.Locale
 
 /** Topik yang didahulukan saat sinkron dari tab tertentu. */
 enum class SyncFocus(val queries: List<String>) {
-    FOOD(listOf("promo makanan", "diskon makan", "promo kopi", "promo resto")),
+    /** Kata tunggal: pencarian Threads untuk "promo kopi" dan sejenisnya kebanyakan berisi postingan lama. */
+    FOOD(listOf("kuliner", "mcd", "kfc", "promo hari ini", "makan gratis", "promo kuliner")),
     CLAUDE_REFERRAL(listOf("claude referral", "claude guest pass", "claude.ai/referral", "claude code gratis"));
 
     companion object {
@@ -22,7 +23,7 @@ enum class SyncFocus(val queries: List<String>) {
  */
 object ClaudeReferral {
     private const val BASE = "https://claude.ai/referral/"
-    const val SEARCH_URL = "https://www.threads.com/search?q=claude%20referral&serp_type=default&filter=recent"
+    const val SEARCH_URL = "https://www.threads.com/search?q=claude%20referral&serp_type=default"
 
     /** Kode yang diikuti elipsis berarti terpotong oleh situs sumber: linknya tidak akan bisa dibuka. */
     private val LINK = Regex(
@@ -60,7 +61,7 @@ object ClaudeReferral {
         val links = links(rawText)
         if (links.isEmpty()) return item
         val title = item.namaEvent.trim()
-        val titleIsLink = title.startsWith("http", ignoreCase = true) || title.startsWith("claude.ai", ignoreCase = true)
+        val titleIsLink = title == PostJudge.NO_HEADLINE || title.startsWith("http", ignoreCase = true) || title.startsWith("claude.ai", ignoreCase = true)
         return item.copy(
             namaEvent = if (titleIsLink) "Referral Claude" else item.namaEvent,
             freeItem = "Kode ${codeOf(links.first())}",

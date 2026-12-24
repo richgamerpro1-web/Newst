@@ -61,6 +61,13 @@ class ClaudeReferralTest {
     }
 
     @Test
+    fun aPostThatIsOnlyALinkStillGetsAReadableTitle() {
+        fun titleOf(text: String) = router.extractOfflineInstant(post("t", text), local("AI")).namaEvent
+        assertEquals("Referral Claude", titleOf("https://claude.ai/referral/KODE333"))
+        assertEquals("Co-work", titleOf("Co-work [ https://claude.ai/referral/KODE444?s=cowork ]"))
+    }
+
+    @Test
     fun scraperKeepsSameTextWithDifferentCodes() {
         val t = "Bagi guest pass Claude Code gratis buat yang mau coba"
         val kept = scraper.deduplicatePosts(

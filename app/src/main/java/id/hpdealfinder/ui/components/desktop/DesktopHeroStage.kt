@@ -4,7 +4,7 @@ import android.content.Context
 import android.os.BatteryManager
 import android.os.PowerManager
 import android.os.SystemClock
-import android.util.Log
+import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -27,8 +27,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
@@ -41,16 +39,11 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import id.hpdealfinder.pixelengine.data.AtlasLayout
-import id.hpdealfinder.pixelengine.data.CharacterCatalog
 import id.hpdealfinder.pixelengine.engine.AnimType
-import id.hpdealfinder.pixelengine.engine.AtlasLoader
 import id.hpdealfinder.pixelengine.engine.SceneClock
 import id.hpdealfinder.pixelworlds.core.renderer.dither.BayerDither
 import id.hpdealfinder.ui.components.HeroSpot
@@ -60,27 +53,24 @@ import id.hpdealfinder.ui.components.HeroStageMath
 import id.hpdealfinder.ui.components.heroSpot
 import id.hpdealfinder.ui.motion.LocalAmbientPaused
 import id.hpdealfinder.ui.motion.rememberReduceMotion
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.TimeZone
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Gambar yang dipakai panggung, dimuat sekali di latar belakang. */
-internal class HeroSprites(val atlas: Map<String, ImageBitmap>, val strips: Map<Int, ImageBitmap>)
+/** Sheet gerak hero yang tampil, menurut id-nya. */
+internal typealias HeroSprites = Map<Int, ActSheet>
 
-private suspend fun loadHeroSprites(context: Context): HeroSprites? {
-    val bundle = AtlasLoader.loadAll(context, CharacterCatalog.atlasKeys)
-    val problems = AtlasLoader.validate(bundle.atlases, CharacterCatalog.characters)
-    if (problems.isNotEmpty()) Log.e("DesktopHeroStage", "Masalah atlas hero: ${problems.joinToString("; ")}")
-    if (!bundle.isUsable) return null
-    val strips = withContext(Dispatchers.IO) {
-        DesktopHeroLooks.strips.associate { it.res to ImageBitmap.imageResource(context.resources, it.res) }
-    }
-    return HeroSprites(bundle.atlases, strips)
+/** Hero yang sheet geraknya harus siap: yang dipilih, dan Doctor Strange yang bisa datang sebagai tamu saat refresh. */
+private fun heroesToLoad(crowd: Int): Set<Int> {
+    val ids = HeroStageMath.HERO_IDS
+    val chosen = DesktopHeroWorld.rosterOf(crowd, ids).map { ids[it] }.toSet()
+    return if (chosen.isEmpty()) chosen else chosen + HeroStageMath.ID_DOCTOR_STRANGE
 }
 
 /**
@@ -103,6 +93,7 @@ fun DesktopHeroStage(
     val context = LocalContext.current
     val density = LocalDensity.current.density
     val haptics = LocalHapticFeedback.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
     val reduceMotion = rememberReduceMotion()
     val store = remember(context) { HeroDesktopStore(context.applicationContext) }
@@ -114,13 +105,26 @@ fun DesktopHeroStage(
     val engine = remember(controller) {
         val now = System.currentTimeMillis()
         val day = HeroStageMath.localEpochDay(now, TimeZone.getDefault().getOffset(now))
-        HeroStageEngine(controller, HeroStageMath.heroOfDay(day, CharacterCatalog.characters.size), seed = now.toInt())
+        HeroStageEngine(controller, HeroStageMath.heroOfDay(day, HeroStageMath.HERO_IDS.size), seed = now.toInt())
     }
-    var sprites by remember { mutableStateOf<HeroSprites?>(null) }
+    // Gambar aksi dimuat saat dibutuhkan; yang sedang tampil tidak pernah dilepas.
+    val acts = remember(engine) {
+        HeroActSheets(
+            scope = scope,
+            inUse = { engine.world.bodies.mapNotNullTo(HashSet()) { (it.act ?: it.next)?.sheet } },
+            load = { HeroActSheets.load(context.applicationContext, it) },
+        ).also { engine.world.library = it }
+    }
+    var sprites by remember { mutableStateOf<HeroSprites>(emptyMap()) }
     var phone by remember { mutableStateOf(PhoneCondition()) }
     var dockOpen by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { sprites = loadHeroSprites(context) }
+    LaunchedEffect(crowd) {
+        val wanted = heroesToLoad(crowd)
+        val moves = sprites.filterKeys { it in wanted }.toMutableMap()
+        for (id in wanted - moves.keys) moves[id] = HeroMoveSheets.load(context, id)
+        sprites = moves
+    }
     LaunchedEffect(Unit) {
         while (isActive) {
             phone = readPhoneCondition(context)
@@ -131,6 +135,7 @@ fun DesktopHeroStage(
         engine.density = density
         engine.hasBottomBar = hasBottomBar
         engine.onPickedUp = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
+        engine.onShock = { power -> view.performHapticFeedback(buzzOf(power)) }
         engine.menuOpen = dockOpen
         engine.onCloseMenu = { dockOpen = false }
         engine.world.mode = mode
@@ -139,12 +144,20 @@ fun DesktopHeroStage(
     }
 
     SceneClock(
-        states = engine.states,
-        running = visible && sprites != null && crowd > 0,
+        running = visible && sprites.isNotEmpty() && crowd > 0,
         targetFps = if (phone.saver) HeroStageMath.FPS_SAVER else HeroStageMath.FPS_NORMAL,
         onTick = engine::tick,
     )
     if (!reduceMotion) FeedReactions(controller, engine, density)
+    if (visible && crowd > 0 && !reduceMotion) {
+        if (!phone.saver) OnShake(engine.world::shake)
+        OnCharging {
+            phone = readPhoneCondition(context)
+            engine.world.charge()
+        }
+    }
+    LaunchedEffect(acts, visible, crowd) { if (!visible || crowd == 0) acts.trim(0) }
+    OnMemoryNeeded { acts.trim(0) }
     if (visible) {
         DisposableEffect(controller, engine) {
             controller.touch = engine
@@ -163,7 +176,7 @@ fun DesktopHeroStage(
             .testTag("desktop_hero_stage")
     ) {
         val images = sprites
-        if (images != null && crowd > 0) {
+        if (images.isNotEmpty() && crowd > 0) {
             // Jalur bawah: hanya bagian layar ini yang digambar ulang selama hero berjalan di bar.
             Canvas(
                 Modifier
@@ -178,7 +191,7 @@ fun DesktopHeroStage(
             ) {
                 @Suppress("UNUSED_EXPRESSION")
                 engine.laneTick
-                translate(top = -engine.band.top.toFloat()) { drawHeroes(engine, images, sky = false) }
+                translate(top = -engine.band.top.toFloat()) { drawHeroes(engine, images, acts, sky = false) }
             }
             Canvas(
                 Modifier
@@ -189,15 +202,14 @@ fun DesktopHeroStage(
             ) {
                 @Suppress("UNUSED_EXPRESSION")
                 engine.skyTick
-                drawHeroes(engine, images, sky = true)
+                drawHeroes(engine, images, acts, sky = true)
                 drawWidowScan(engine, controller)
             }
-            HeroSpeechBubble(engine.speech, HeroStageMath.FORESEE_LINE)
+            HeroSpeechBubble(engine.speech)
         }
         HeroDock(
             state = HeroDockState(
-                heroId = engine.states[engine.heroOfDay].def.id,
-                heroName = engine.states[engine.heroOfDay].def.name,
+                heroId = HeroStageMath.HERO_IDS[engine.heroOfDay],
                 note = when {
                     phone.saver -> "Hemat baterai: hero lebih santai"
                     phone.night -> "Malam: hero lebih santai"
@@ -219,7 +231,6 @@ fun DesktopHeroStage(
                     onOpenPixelWorlds()
                 },
             ),
-            sprites = sprites,
             open = dockOpen,
             onToggle = { dockOpen = !dockOpen },
             modifier = Modifier.align(Alignment.BottomStart).padding(dockPadding),
@@ -227,6 +238,14 @@ fun DesktopHeroStage(
             menuModifier = Modifier.heroSpot(controller, HeroSpot.MENU),
         )
     }
+}
+
+/** Getaran HP untuk hantaman sekuat [power]: ketukan halus sampai hentakan. */
+private fun buzzOf(power: Int): Int = when {
+    power <= 0 -> HapticFeedbackConstants.CLOCK_TICK
+    power == 1 -> HapticFeedbackConstants.KEYBOARD_TAP
+    power == 2 -> HapticFeedbackConstants.VIRTUAL_KEY
+    else -> HapticFeedbackConstants.LONG_PRESS
 }
 
 /** Kejadian di feed membuat hero bereaksi: berlari ke ikon tab, menyorot item baru, ikut melesat saat feed dilempar. */
@@ -269,11 +288,13 @@ private fun FeedReactions(controller: HeroStageController, engine: HeroStageEngi
 
 // ---------------------------------------------------------------------- gambar
 
-private fun DrawScope.drawHeroes(engine: HeroStageEngine, sprites: HeroSprites, sky: Boolean) {
+private fun DrawScope.drawHeroes(engine: HeroStageEngine, sprites: HeroSprites, acts: HeroActSheets, sky: Boolean) {
     val u = engine.world.unit.toInt()
     for (i in engine.order) {
         val pose = engine.poses[i]
-        if (pose.inSky == sky) drawHero(pose, engine.states[i].def.idle.atlasKey, engine.world.bodies[i].flyer, sprites, u)
+        if (pose.inSky != sky) continue
+        if (pose.web) drawWeb(pose, u)
+        drawHero(pose, sprites, acts, u)
     }
     engine.particles.pool.forEachActive { p ->
         val life = 1f - p.ageMs.toFloat() / p.lifeMs.coerceAtLeast(1)
@@ -291,28 +312,62 @@ private fun DrawScope.drawHeroes(engine: HeroStageEngine, sprites: HeroSprites, 
     }
 }
 
-/** Satu frame, diperbesar dengan kelipatan bulat tanpa penghalusan, sehingga pikselnya persis seperti file aslinya. */
-private fun DrawScope.drawHero(pose: HeroPose, atlasKey: String, flyer: Boolean, sprites: HeroSprites, u: Int) {
-    val strip = pose.strip
-    val image = (if (strip != null) sprites.strips[strip.res] else sprites.atlas[pose.sheet?.atlasKey ?: atlasKey]) ?: return
-    val w = pose.width
-    val h = pose.height
-    val center = Offset(
-        pose.x + AtlasLayout.CELL / 2f * u,
-        pose.y + (if (flyer) AtlasLayout.CELL / 2f else HeroStageEngine.FOOT_Y - 24f) * u
-    )
+private fun DrawScope.drawHero(pose: HeroPose, sprites: HeroSprites, acts: HeroActSheets, u: Int) {
+    val act = pose.act
+    val sheet = (if (act != null) acts[act] else pose.moves?.let { sprites[it.heroId] }) ?: return
     withTransform({
-        if (pose.turn != 0) rotate(90f * pose.turn, center)
-        if (pose.flip) scale(-1f, 1f, center)
+        if (pose.turn != 0) rotate(90f * pose.turn, Offset(pose.x.toFloat(), (pose.y - HeroStageEngine.BODY_MIDDLE * u).toFloat()))
     }) {
-        drawImage(
-            image = image,
-            srcOffset = IntOffset(pose.col * w, pose.row * h),
-            srcSize = IntSize(w, h),
-            dstOffset = IntOffset(pose.x + pose.dx * u, pose.y + pose.dy * u),
-            dstSize = IntSize(w * u, h * u),
-            filterQuality = FilterQuality.None,
+        drawCel(sheet, pose.cell, pose.x, pose.y, u, pose.flip)
+    }
+}
+
+private val WebWhite = Color(0xFFF9F9F9)
+private val WebShade = Color(0x7A1B2236)
+
+/** Jaring satu piksel, di petak piksel yang sama dengan badannya; bayangannya membuatnya terbaca di latar terang. */
+private fun DrawScope.drawWeb(pose: HeroPose, u: Int) {
+    fun line(shift: Int, color: Color) = pixelRuns(pose.tipX, pose.tipY, pose.handX, pose.handY) { x, y, w, h ->
+        drawRect(
+            color = color,
+            topLeft = Offset((pose.x + (x + shift) * u).toFloat(), (pose.y + y * u).toFloat()),
+            size = Size((w * u).toFloat(), (h * u).toFloat()),
         )
+    }
+    line(1, WebShade)
+    line(0, WebWhite)
+    if (!pose.webStuck) return
+    // Bercak kecil tempat jaringnya menempel.
+    for ((x, y) in WEB_SPLAT) {
+        drawRect(
+            color = WebWhite,
+            topLeft = Offset((pose.x + (pose.tipX + x) * u).toFloat(), (pose.y + (pose.tipY + y) * u).toFloat()),
+            size = Size(u.toFloat(), u.toFloat()),
+        )
+    }
+}
+
+private val WEB_SPLAT = listOf(-3 to 0, -2 to 0, 2 to 0, 3 to 0, 0 to -3, 0 to -2, -2 to -2, 2 to -2, -1 to -1, 1 to -1, -1 to 1, 1 to 1, -2 to 2, 2 to 2)
+
+/** Garis Bresenham sebagai deretan kotak lurus: piksel yang bersambung pada satu kolom atau baris digambar sekaligus. */
+internal inline fun pixelRuns(x0: Int, y0: Int, x1: Int, y1: Int, draw: (x: Int, y: Int, w: Int, h: Int) -> Unit) {
+    val steep = abs(y1 - y0) >= abs(x1 - x0)
+    val n = max(abs(x1 - x0), abs(y1 - y0))
+    if (n == 0) {
+        draw(x0, y0, 1, 1)
+        return
+    }
+    val along = if (steep) (y1 - y0) / n else (x1 - x0) / n // -1 atau 1
+    var start = 0
+    var across = 0
+    for (k in 0..n + 1) {
+        val side = if (k > n) Int.MIN_VALUE else ((if (steep) x1 - x0 else y1 - y0) * k.toFloat() / n).roundToInt()
+        if (k == 0) across = side
+        if (side == across) continue
+        val from = min(start * along, (k - 1) * along)
+        if (steep) draw(x0 + across, y0 + from, 1, k - start) else draw(x0 + from, y0 + across, k - start, 1)
+        start = k
+        across = side
     }
 }
 
@@ -323,7 +378,7 @@ private fun DrawScope.drawWidowScan(engine: HeroStageEngine, controller: HeroSta
     val b = engine.world.unit
     val finger = engine.finger
     val held = engine.world.held
-    if (finger != null && held >= 0 && engine.states[held].def.id == HeroStageMath.ID_BLACK_WIDOW) {
+    if (finger != null && held >= 0 && HeroStageMath.HERO_IDS[held] == HeroStageMath.ID_BLACK_WIDOW) {
         for (d in 3..6) {
             drawRect(BiteCyan, Offset(finger.x + d * b, finger.y), Size(b, b))
             drawRect(BiteCyan, Offset(finger.x - (d + 1) * b, finger.y), Size(b, b))

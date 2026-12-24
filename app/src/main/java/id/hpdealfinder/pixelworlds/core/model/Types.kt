@@ -1,17 +1,20 @@
 package id.hpdealfinder.pixelworlds.core.model
 
 enum class IdentityStatus { CONFIRMED, PROVISIONAL, UNKNOWN }
-enum class AnchorType { GROUND, FLYING, VIRTUAL_GROUND }
-enum class AssetAvailability { AVAILABLE, PROCEDURAL_PLACEHOLDER, UNAVAILABLE_ASSET }
+enum class AnchorType { GROUND, FLYING }
 enum class PlayMode { LOOP, ONCE, PING_PONG, REVERSE }
 
-enum class AnimationState {
-    IDLE, MOVEMENT, ATTACK, SPECIAL, ULTIMATE,
-    ENTER, EXIT, HIT_REACTION, RECOVERY, PAUSED, POSTER_FRAME
+/** [rank]: aksi yang sedang berjalan hanya disela oleh yang lebih tinggi. */
+enum class AnimationState(val rank: Int) {
+    IDLE(0), MOVEMENT(1), ATTACK(2), SPECIAL(3), ULTIMATE(4),
+
+    /** Langkah pertama dari diam, dan berhenti dari langkah kaki yang satu atau yang lain. */
+    START(1), STOP(1), STOP_FAR(1);
+
+    val isAction: Boolean get() = rank > 1
 }
 
 data class Pivot(val x: Int, val y: Int)
-data class BoundingBox(val x: Int, val y: Int, val w: Int, val h: Int)
 
 /**
  * Ported from Pixel VFX Codex (MIT): one definition, several cameras.

@@ -118,6 +118,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.hpdealfinder.data.EffortLevel
 import id.hpdealfinder.data.KategoriPromo
 import id.hpdealfinder.data.MallHuntConstants
+import id.hpdealfinder.data.PromoPeriod
 import id.hpdealfinder.data.SortMode
 import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.ai.AiProviderId
@@ -623,7 +624,14 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                     actions = feedActions,
                                     malls = mallShelf.takeIf { feed.feedKey == FeedCategory.MALL.name && feed.searchQuery.isBlank() },
                                     // Hero yang terbang lewat tidak boleh merebut ketukan ke kartu mall.
-                                    mallRowModifier = Modifier.heroSpot(heroStage, HeroSpot.MALL_ROW)
+                                    mallRowModifier = Modifier.heroSpot(heroStage, HeroSpot.MALL_ROW),
+                                    searchQuery = feed.searchQuery,
+                                    isSearchingOnline = feed.isSearchingOnline,
+                                    searchNote = feed.searchNote,
+                                    onClearSearch = { viewModel.updateSearchQuery("") },
+                                    showFreeAiOffer = feed.offersFreeAiInFeed,
+                                    onAcceptFreeAi = { viewModel.setGatewayAccepted(true) },
+                                    onDismissFreeAi = viewModel::dismissGatewayOffer
                                 )
                             }
                         } else {
@@ -775,7 +783,8 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                         query = state.searchQuery,
                                         onQueryChange = viewModel::updateSearchQuery,
                                         placeholder = "Cari promo, mall, @akun",
-                                        modifier = Modifier.weight(1f)
+                                        modifier = Modifier.weight(1f),
+                                        onSearch = viewModel::submitSearch
                                     )
                                 }
                                 if (state.activeTab != AppTab.SAVED) {
@@ -802,7 +811,8 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                 onPreloadClick = { viewModel.preloadLocalModel() }
                             )
 
-                            CloudDegradedBanner(status = cloudStatus)
+                            // Tawaran AI gratis di atas feed sudah menjelaskan keadaannya, dan sekaligus jalan keluarnya.
+                            if (!state.offersFreeAiInFeed) CloudDegradedBanner(status = cloudStatus)
 
                             if (syncState is OperationUiState.Loading) {
                                 SyncProgressBanner(
@@ -850,32 +860,28 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                     onOpenThreadsExternal = {
                                         val q = state.searchQuery.ifBlank {
                                             stripSearchTerm ?: when (state.activeTab) {
-                                                AppTab.ALL -> "indonesia viral promo ai"
-                                                AppTab.MALL -> "event mall indonesia"
-                                                AppTab.PROMO -> "promo diskon voucher mall"
-                                                AppTab.MAKAN -> "promo makanan diskon"
-                                                AppTab.GRATISAN -> "gratis freebie hibah giveaway"
-                                                AppTab.AI -> if (state.aiMode == AiMode.REFERRAL) "claude referral" else "ai gemini chatgpt claude"
-                                                AppTab.SAVED -> "promo mall"
+                                                AppTab.ALL, AppTab.PROMO, AppTab.SAVED -> "promo hari ini"
+                                                AppTab.MALL -> "grand opening"
+                                                AppTab.MAKAN -> "kuliner"
+                                                AppTab.GRATISAN -> "giveaway"
+                                                AppTab.AI -> if (state.aiMode == AiMode.REFERRAL) "claude referral" else "chatgpt"
                                             }
                                         }
-                                        openExternalUrl("https://www.threads.com/search?q=${Uri.encode(q)}&serp_type=tags")
+                                        openExternalUrl("https://www.threads.com/search?q=${Uri.encode(q)}&serp_type=default")
                                     },
                                     onOpenThreadsInApp = {
                                         val q = state.searchQuery.ifBlank {
                                             stripSearchTerm ?: when (state.activeTab) {
-                                                AppTab.ALL -> "indonesia"
-                                                AppTab.MALL -> "mall"
-                                                AppTab.PROMO -> "promo"
-                                                AppTab.MAKAN -> "promo makanan"
-                                                AppTab.GRATISAN -> "gratis"
-                                                AppTab.AI -> if (state.aiMode == AiMode.REFERRAL) "claude referral" else "ai"
-                                                AppTab.SAVED -> "promo"
+                                                AppTab.ALL, AppTab.PROMO, AppTab.SAVED -> "promo hari ini"
+                                                AppTab.MALL -> "grand opening"
+                                                AppTab.MAKAN -> "kuliner"
+                                                AppTab.GRATISAN -> "giveaway"
+                                                AppTab.AI -> if (state.aiMode == AiMode.REFERRAL) "claude referral" else "chatgpt"
                                             }
                                         }
                                         viewModel.openThreadsInApp(
-                                            url = "https://www.threads.com/search?q=${Uri.encode(q)}&serp_type=tags",
-                                            title = "Trend Threads (#$q)"
+                                            url = "https://www.threads.com/search?q=${Uri.encode(q)}&serp_type=default",
+                                            title = "Threads: $q"
                                         )
                                     },
                                     onOpenGoogleSearch = {
@@ -1136,7 +1142,8 @@ fun MallHuntApp(viewModel: RadarViewModel) {
             onConfirmFirebaseNoBilling = viewModel::setFirebaseNoBillingConfirmed,
             onReenableProvider = viewModel::reenableAiProvider,
             onCheckFreeAiNow = viewModel::checkFreeAiCatalogNow,
-            onOpenSmartFeed = { showSmartFeed = true }
+            onOpenSmartFeed = { showSmartFeed = true },
+            onGatewayChange = viewModel::setGatewayAccepted
         )
     }
 
@@ -1213,10 +1220,14 @@ fun MallHuntApp(viewModel: RadarViewModel) {
     }
 
     if (showSwipeDeck) {
+        val today = MallHuntConstants.currentWibDateIso(state.nowMillis)
         PromoSwipeDeckScreen(
             // Kartu geser hanya untuk promo dan konten; berita dibaca di feed.
-            items = (if (state.activeTab == AppTab.SAVED) state.filteredSaved else state.filteredFeed)
-                .filter { it.kategori != KategoriPromo.BERITA },
+            // Yang sudah lewat tidak ditawarkan; di tab Tersimpan tetap ada, karena pengguna sendiri yang menyimpannya.
+            items = remember(state.activeTab, state.filteredSaved, state.filteredFeed, today) {
+                val source = if (state.activeTab == AppTab.SAVED) state.filteredSaved else state.filteredFeed.filterNot { PromoPeriod.hasEnded(it, today) }
+                source.filter { it.kategori != KategoriPromo.BERITA }
+            },
             onClose = { showSwipeDeck = false },
             // Geser kanan hanya MENYIMPAN (tidak membatalkan simpanan yang sudah ada).
             onSave = { item -> if (!item.isSaved) viewModel.toggleSave(item) },
@@ -1247,7 +1258,10 @@ fun MallHuntApp(viewModel: RadarViewModel) {
             onSendMessage = viewModel::sendChatMessage,
             onResetChat = viewModel::resetChatbot,
             onCancelWait = viewModel::cancelChatWait,
-            cloudStatus = cloudStatus
+            cloudStatus = cloudStatus,
+            showFreeAiOffer = state.offersFreeAi,
+            onAcceptFreeAi = { viewModel.setGatewayAccepted(true) },
+            onDismissFreeAi = viewModel::dismissGatewayOffer
         )
     }
 

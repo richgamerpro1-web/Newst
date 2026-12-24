@@ -35,6 +35,14 @@ class DiscoverTest {
         assertTrue(pickSpotlight(emptyList()).isEmpty())
     }
 
+    @Test fun spotlightNeverShowsAPromoWhoseLastDayHasPassed() {
+        val list = listOf(
+            promo("kemarin", 9_999).copy(tanggalBerakhir = "2026-12-22"), promo("hariIni", 10).copy(tanggalBerakhir = "2026-12-23"),
+            promo("tanpaTanggal", 5).copy(tanggalBerakhir = "Belum disebutkan")
+        )
+        assertEquals(listOf("hariIni", "tanpaTanggal"), pickSpotlight(list, todayWibIso = "2026-12-23").map { it.id })
+    }
+
     @Test fun deadlineNeverInventsADate() {
         assertNull(deadlineLabel(null as Int?))
         assertNull(deadlineLabel(400))

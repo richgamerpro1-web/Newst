@@ -174,8 +174,18 @@ class FeedFlowTest {
         val gps = compose.activity.getSystemService(LocationManager::class.java)
         assertTrue("GPS tidak dipakai", shadowOf(gps).requestLocationUpdateListeners.isEmpty())
 
-        // Sembunyikan dari menu kartu, lalu urungkan.
+        // Menyebut kota di kotak cari berarti ingin kota itu, tanpa mengubah wilayah yang tersimpan.
         closeSheet()
+        viewModel.updateSearchQuery("sepatu jakarta")
+        until("hasil dari kota yang dicari") { state.filteredFeed.isNotEmpty() && state.filteredFeed.all { "jakarta-pusat" in it.regionIds } }
+        viewModel.updateSearchQuery("sepatu")
+        until("tanpa nama kota, wilayah tersimpan berlaku lagi") { state.filteredFeed.isNotEmpty() && state.filteredFeed.all { "kuta" in it.regionIds } }
+        assertEquals("kuta", state.region.regionId)
+        viewModel.updateSearchQuery("")
+        until("daftar lengkap kembali") { state.filteredFeed.size == 26 }
+        step(800)
+
+        // Sembunyikan dari menu kartu, lalu urungkan.
         val hidden = topCard().first
         press("btn_card_menu_$hidden")
         press("menu_hide")

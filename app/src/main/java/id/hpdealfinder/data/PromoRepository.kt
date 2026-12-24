@@ -1,31 +1,35 @@
 package id.hpdealfinder.data
 
 import id.hpdealfinder.data.ai.AiProviderId
+import id.hpdealfinder.data.ai.ClassifiedPost
+import id.hpdealfinder.data.ai.FreeAiConfig
 import id.hpdealfinder.data.ai.FreeAiRouter
-import id.hpdealfinder.data.ai.LocalClassificationResult
 import id.hpdealfinder.data.ai.LocalModelOption
 import id.hpdealfinder.data.ai.LocalModelStatus
 import id.hpdealfinder.data.ai.LocalTransformersEngine
+import id.hpdealfinder.data.ai.MAX_BATCH
 import id.hpdealfinder.data.local.PromoDao
 import id.hpdealfinder.data.local.PromoItem
 import id.hpdealfinder.data.local.ThreadsAccountProfile
 import id.hpdealfinder.data.local.UserPrefs
 import id.hpdealfinder.data.local.UserPrefsRepository
 import id.hpdealfinder.data.local.toDomain
+import id.hpdealfinder.data.scraper.PromoCatalog
 import id.hpdealfinder.data.scraper.RawThreadPost
-import id.hpdealfinder.discovery.AnnotatedPromo
+import id.hpdealfinder.data.scraper.SocialPostClock
+import id.hpdealfinder.data.scraper.SyncDepth
 import id.hpdealfinder.data.scraper.ThreadsScraperService
 import id.hpdealfinder.data.scraper.ThreadsSessionGuard
+import id.hpdealfinder.data.search.PromoSearch
+import id.hpdealfinder.data.search.SearchQuery
+import id.hpdealfinder.discovery.AnnotatedPromo
 import id.hpdealfinder.smartfeed.SmartFeedRepository
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 data class SyncOutcome(
     val fetchedPosts: Int,
@@ -34,6 +38,18 @@ data class SyncOutcome(
     /** Item yang benar-benar baru masuk database pada sinkronisasi ini (untuk notifikasi). */
     val newItems: List<PromoItem> = emptyList()
 )
+
+/** Model lokal lambat (satu per satu), jadi hanya untuk yang teratas. */
+private const val MAX_LOCAL_MODEL_POSTS = 16
+
+/** Jeda antar pemakaian AI cloud saat sinkronisasi ringan yang berjalan terus selama aplikasi terbuka. */
+private const val LIGHT_AI_INTERVAL_MS = 3L * 60 * 1000
+
+/** Obrolan umum cepat basi dan paling banyak jumlahnya, jadi tidak disimpan berhari-hari. */
+private const val CHATTER_MAX_AGE_MS = 24L * 60 * 60 * 1000
+
+/** Hanya postingan publik yang boleh dibaca AI cloud. */
+private val AI_READABLE_CHANNELS = setOf("PUBLIC", "CURATED", "AI_FEED")
 
 class PromoRepository(
     private val dao: PromoDao,
@@ -57,7 +73,11 @@ class PromoRepository(
 
     fun observeActiveFeed(): Flow<List<PromoItem>> {
         val now = System.currentTimeMillis()
-        return dao.observeActiveFeed(now - MallHuntConstants.FEED_MAX_AGE_MILLIS, MallHuntConstants.currentWibDateIso(now)).map { list -> list.map { it.toDomain() } }
+        return dao.observeActiveFeed(
+            feedCutoffMillis = now - MallHuntConstants.FEED_MAX_AGE_MILLIS,
+            validCutoffMillis = now - FeedPicker.VALID_MAX_AGE_MILLIS,
+            todayIso = MallHuntConstants.currentWibDateIso(now)
+        ).map { list -> list.map { it.toDomain() } }
     }
 
     fun observeSavedPromos(): Flow<List<PromoItem>> {
@@ -67,8 +87,12 @@ class PromoRepository(
 
     suspend fun purgeExpiredRecords(): Int {
         val now = System.currentTimeMillis()
-        val feedCutoff = now - MallHuntConstants.FEED_MAX_AGE_MILLIS
-        dao.expireOldFeedItems(feedCutoff, MallHuntConstants.currentWibDateIso(now))
+        dao.expireOldFeedItems(
+            feedCutoffMillis = now - MallHuntConstants.FEED_MAX_AGE_MILLIS,
+            validCutoffMillis = now - FeedPicker.VALID_MAX_AGE_MILLIS,
+            todayIso = MallHuntConstants.currentWibDateIso(now)
+        )
+        dao.expireOldChatter(now - CHATTER_MAX_AGE_MS)
         val purgedSaved = dao.deleteExpiredSavedItems(now)
         dao.deleteOrphanItems()
         return purgedSaved
@@ -84,187 +108,120 @@ class PromoRepository(
         return localTransformers.preloadModel(LocalModelOption.fromId(targetId))
     }
 
+    /**
+     * Ambil postingan baru, golongkan di HP, tampilkan, lalu rapikan yang paling layak dengan AI cloud gratis.
+     * [searchKeyword]: isi kotak cari; hasilnya dicari langsung di internet, bukan hanya di data yang sudah ada.
+     */
     suspend fun syncFromThreads(
         searchKeyword: String?,
         focus: SyncFocus? = null,
+        depth: SyncDepth = SyncDepth.FULL,
+        useCloudAi: Boolean = true,
         onProgress: (String) -> Unit
     ): Result<SyncOutcome> {
         val snap = prefs.getSnapshot()
-        val modelOption = LocalModelOption.fromId(snap.localModelId)
-        val aiConfig = snap.toFreeAiConfig()
+        val scraperConfig = snap.toScraperConfig()
+        val query = searchKeyword?.let(PromoSearch::parse)?.takeUnless { it.isEmpty }
 
-        onProgress("Mengambil semua postingan Threads terbaru...")
-        val scrapeRes = withContext(Dispatchers.IO) {
-            scraper.fetchPublicPosts(snap.toScraperConfig(), searchKeyword, focus)
-        }
-
-        val scraped = scrapeRes.getOrElse { err ->
-            return Result.failure(err)
-        }
+        onProgress(if (query != null) "Mencari \"${query.raw}\" di Threads, katalog promo, dan berita..." else "Mengambil yang terbaru...")
+        // Bisa diputus: pencarian baru tidak menunggu sinkronisasi sebelumnya selesai.
+        val scraped = runInterruptible(Dispatchers.IO) {
+            scraper.fetchPublicPosts(scraperConfig, scraper.planSync(scraperConfig, query, focus, depth), query)
+        }.getOrElse { err -> return Result.failure(err) }
 
         val now = System.currentTimeMillis()
-        val cutoff = now - MallHuntConstants.FEED_MAX_AGE_MILLIS
-        val expandedKeywords = searchKeyword?.let { MallHuntConstants.expandLocalQuery(it) }.orEmpty()
+        val candidates = withContext(Dispatchers.Default) { selectCandidates(scraped.posts, query, now) }
+        prefs.recordSync(MallHuntConstants.currentWibDateIso(now), now)
+        if (candidates.isEmpty()) {
+            return Result.success(SyncOutcome(scraped.posts.size, detectedPromos = 0, diagnostic = scraped.diagnosticMessage))
+        }
 
-        val scraperConfig = snap.toScraperConfig()
-        val monitoredAuthorSet = (
-            scraperConfig.monitoredHandles.map { h ->
-                val norm = h.trim().lowercase(Locale.ROOT)
-                if (norm.startsWith("@")) norm else "@$norm"
-            } + listOf(
-                "@katalogpromosi", "@kotakasablanka", "@pondokindahmall.id", "@tunjungan_plaza",
-                "@gandariacity", "@mallofindonesia", "@eventjakarta", "@uniqloindonesia",
-                "@jktfoodbang", "@kopikenangan.id", "@fore.coffee", "@chatimeindo",
-                "@sociolla", "@guardian_id", "@watsonsindo", "@minisoindo", "@alfamart"
-            )
-            ).toSet()
-
-        val dealFilterTerms = MallHuntConstants.FREE_SLANG_SYNONYMS + listOf(
-            "promo", "promosi", "diskon", "disc", "discount", "potongan", "cashback",
-            "voucher", "kupon", "hemat", "sale", "flash sale", "event", "bazaar", "bazar",
-            "grand opening", "soft opening", "opening", "pop up", "pop-up", "popup",
-            "mall", "plaza", "pameran", "hadiah", "undian", "merch", "totebag", "tumbler",
-            "bonus", "ekstra", "extra", "redeem", "klaim", "claim", "buy 1", "beli 1",
-            "outlet", "booth", "stand", "store", "rp 0", "rp0", "0 rupiah"
+        val refined = refineWithLocalModel(candidates, LocalModelOption.fromId(snap.localModelId))
+        val items = refined.map { it.item }
+        val knownIds = withContext(Dispatchers.IO) {
+            items.map { it.id }.chunked(400).flatMap { dao.getExistingIds(it) }.toHashSet()
+        }
+        upsertWithMerge(
+            incoming = items,
+            sourceTexts = refined.associate { it.item.id to it.post.text },
+            undatedIds = refined.filter { it.post.takenAtMillis <= 0L }.mapTo(HashSet()) { it.item.id }
         )
 
-        // Keep ALL unique fresh social media posts (Threads, X, IG, TikTok, AI & Promo — NO hidden drops!)
-        val rankedPosts = scraped.posts
-            .filter { post ->
-                post.text.isNotBlank() && run {
-                    val ts = if (post.takenAtMillis > 0L) {
-                        post.takenAtMillis
-                    } else {
-                        MallHuntConstants.parseIsoDateToWibStartMillis(post.publishedAtIso) ?: now
-                    }
-                    ts >= cutoff
-                }
-            }
-            .filter { post ->
-                if (expandedKeywords.isEmpty()) true
-                else {
-                    val lower = "${post.author} ${post.text}".lowercase(Locale.ROOT)
-                    expandedKeywords.any { lower.contains(it) } ||
-                        post.sourceChannel in setOf("PERSONAL_FEED", "MY_PROFILE", "FOLLOWING") ||
-                        monitoredAuthorSet.contains(post.author.lowercase(Locale.ROOT))
-                }
-            }
-            .sortedWith(
-                compareByDescending<RawThreadPost> { post ->
-                    if (expandedKeywords.isEmpty()) false
-                    else {
-                        val lower = "${post.author} ${post.text}".lowercase(Locale.ROOT)
-                        expandedKeywords.any { lower.contains(it) }
-                    }
-                }.thenByDescending {
-                    it.takenAtMillis.takeIf { ts -> ts > 0L } ?: now
-                }.thenByDescending { post ->
-                    post.likeCount + post.replyCount * 3
-                }
-            )
-
-        if (rankedPosts.isEmpty()) {
-            prefs.recordSync(MallHuntConstants.currentWibDateIso(now), now)
-            return Result.success(
-                SyncOutcome(
-                    fetchedPosts = scraped.posts.size,
-                    detectedPromos = 0,
-                    diagnostic = scraped.diagnosticMessage
-                )
-            )
-        }
-
-        val promoCandidates = withContext(Dispatchers.Default) {
-            rankedPosts.map { post ->
-                val localClass = classifyInstantSemantic(post)
-                val instant = freeAiRouter.extractOfflineInstant(post, localClass)
-                Triple(post, localClass, instant)
-            }
-                .distinctBy { (_, _, item) -> item.id }
-                .distinctBy { (_, _, item) -> item.dedupSignature.ifBlank { item.id } }
-        }
-
-        // Refine top items if local Transformers.js browser engine is already warmed up
-        val useWebViewModel = localTransformers.modelStatus.value is LocalModelStatus.Ready
-        val refinedCandidates = if (useWebViewModel) {
-            promoCandidates.mapIndexed { idx, (rawPost, localClass, instant) ->
-                if (idx < 16) {
-                    val modelClass = localTransformers.classifyPost(rawPost.text, modelOption).getOrNull()
-                    if (modelClass != null) {
-                        Triple(rawPost, modelClass, freeAiRouter.extractOfflineInstant(rawPost, modelClass))
-                    } else {
-                        Triple(rawPost, localClass, instant)
-                    }
-                } else {
-                    Triple(rawPost, localClass, instant)
-                }
-            }
-        } else {
-            promoCandidates
-        }
-
-        val instantItems = refinedCandidates.map { it.third }
-        val previouslyKnownIds = withContext(Dispatchers.IO) {
-            instantItems.map { it.id }.chunked(400).flatMap { dao.getExistingIds(it) }.toHashSet()
-        }
-        val sourceTexts = refinedCandidates.associate { (rawPost, _, item) -> item.id to rawPost.text }
-        if (instantItems.isNotEmpty()) {
-            upsertWithMerge(instantItems, sourceTexts)
-        }
-        val candidateNewIds = instantItems.map { it.id }.filterNot { previouslyKnownIds.contains(it) }
-
-        // Stage 2: Smart Incremental Sync — ONLY run remote Multi-AI on posts that have NOT been AI-enriched yet
-        if (aiConfig.preferredProvider != AiProviderId.AI_OFFLINE && refinedCandidates.isNotEmpty()) {
-            val alreadyEnrichedIds = withContext(Dispatchers.IO) {
-                dao.getRemoteAiEnrichedIds().toHashSet()
-            }
-            val needEnrichment = refinedCandidates
-                // Referral sudah lengkap dari linknya sendiri; jatah AI gratis dipakai untuk promo lain.
-                .filter { (_, _, item) -> !alreadyEnrichedIds.contains(item.id) && !ClaudeReferral.isReferral(item) }
-                .take(12)
-
-            if (needEnrichment.isNotEmpty()) {
-                onProgress("Menganalisis ${needEnrichment.size} promo baru (${instantItems.size} tampil)...")
-                val semaphore = Semaphore(4)
-                needEnrichment.chunked(6).forEach { chunk ->
-                    val enrichedChunk = coroutineScope {
-                        chunk.map { (rawPost, localClass, _) ->
-                            async(Dispatchers.IO) {
-                                semaphore.acquire()
-                                try {
-                                    freeAiRouter.extractStructuredPromo(
-                                        rawPost = rawPost,
-                                        localClassification = localClass,
-                                        config = aiConfig,
-                                        allowRemoteAi = true
-                                    ).item
-                                } finally {
-                                    semaphore.release()
-                                }
-                            }
-                        }.map { it.await() }
-                    }
-                    upsertWithMerge(enrichedChunk.distinctBy { it.id }, sourceTexts)
-                }
-            }
-        }
-
-        prefs.recordSync(MallHuntConstants.currentWibDateIso(now), now)
+        if (useCloudAi) enrichWithCloudAi(refined, snap.toFreeAiConfig(), depth, isSearch = query != null, onProgress = onProgress)
         purgeExpiredRecords()
 
         // Item yang digabung ke postingan lama (repost) memakai ID lama, jadi tidak ikut dihitung baru.
         val newItems = withContext(Dispatchers.IO) {
-            candidateNewIds.chunked(400).flatMap { dao.getByIds(it) }.map { it.toDomain() }
+            items.map { it.id }.filterNot { it in knownIds }.chunked(400).flatMap { dao.getByIds(it) }.map { it.toDomain() }
         }
-
         return Result.success(
             SyncOutcome(
                 fetchedPosts = scraped.posts.size,
-                detectedPromos = instantItems.size,
+                detectedPromos = if (query != null) PromoSearch.find(items, query, now).tiers.size else items.count { it.kategori != KategoriPromo.SOSIAL },
                 diagnostic = scraped.diagnosticMessage,
                 newItems = newItems
             )
         )
+    }
+
+    private fun selectCandidates(posts: List<RawThreadPost>, query: SearchQuery?, nowMillis: Long): List<FeedCandidate> {
+        val cutoff = nowMillis - FeedPicker.VALID_MAX_AGE_MILLIS
+        val classified = posts
+            .filter { it.text.isNotBlank() && (it.takenAtMillis <= 0L || it.takenAtMillis >= cutoff) }
+            .map { post ->
+                val local = InstantClassifier.classify(post)
+                FeedCandidate(post, local, freeAiRouter.extractOfflineInstant(post, local))
+            }
+        return FeedPicker.pick(classified, query, nowMillis)
+    }
+
+    /** Model Transformers.js di HP, hanya bila pengguna sudah memuatnya. */
+    private suspend fun refineWithLocalModel(candidates: List<FeedCandidate>, option: LocalModelOption): List<FeedCandidate> {
+        if (localTransformers.modelStatus.value !is LocalModelStatus.Ready) return candidates
+        return candidates.mapIndexed { index, candidate ->
+            // Obrolan yang sudah disaring tidak dinilai ulang: model lokal hanya mengenali topik, bukan niat penulisnya.
+            if (index >= MAX_LOCAL_MODEL_POSTS || !candidate.local.isPromo || candidate.post.sourceChannel == PromoCatalog.CHANNEL) return@mapIndexed candidate
+            val local = localTransformers.classifyPost(candidate.post.text, option).getOrNull() ?: return@mapIndexed candidate
+            FeedCandidate(candidate.post, local, freeAiRouter.extractOfflineInstant(candidate.post, local))
+        }
+    }
+
+    /** Kapan terakhir sinkronisasi ringan memakai AI cloud, supaya jatah gratisnya cukup sepanjang hari. */
+    private var lastLightAiMillis = 0L
+
+    /**
+     * AI cloud membaca beberapa postingan sekaligus: yang dicari dan yang terbaru dulu, lalu yang diragukan, lalu
+     * berita AI. Berhenti begitu tidak ada penyedia gratis yang siap; sisanya menyusul di sinkronisasi berikutnya.
+     */
+    private suspend fun enrichWithCloudAi(
+        candidates: List<FeedCandidate>,
+        config: FreeAiConfig,
+        depth: SyncDepth,
+        isSearch: Boolean,
+        onProgress: (String) -> Unit
+    ) {
+        if (config.preferredProvider == AiProviderId.AI_OFFLINE) return
+        val now = System.currentTimeMillis()
+        val batches = when {
+            isSearch -> 2
+            depth == SyncDepth.FULL -> 3
+            now - lastLightAiMillis >= LIGHT_AI_INTERVAL_MS -> 1
+            else -> return
+        }
+        val alreadyRead = withContext(Dispatchers.IO) { dao.getRemoteAiEnrichedIds().toHashSet() }
+        val waiting = candidates.filter { it.item.id !in alreadyRead && it.post.sourceChannel in AI_READABLE_CHANNELS && !ClaudeReferral.isReferral(it.item) }
+        val (offers, others) = waiting.partition { it.local.isPromo && it.item.kategori != KategoriPromo.AI }
+        val (doubtful, aiNews) = others.partition { it.item.kategori != KategoriPromo.AI }
+        val ordered = (offers + doubtful + aiNews).take(batches * MAX_BATCH)
+        if (ordered.isEmpty()) return
+        if (!isSearch && depth == SyncDepth.LIGHT) lastLightAiMillis = now
+
+        for (batch in ordered.chunked(MAX_BATCH)) {
+            onProgress("AI sedang membaca ${batch.size} postingan terbaru...")
+            val outcomes = freeAiRouter.extractBatch(batch.map { ClassifiedPost(it.post, it.local) }, config)
+            if (outcomes.isEmpty()) return
+            upsertWithMerge(outcomes.map { it.item }, batch.associate { it.item.id to it.post.text })
+        }
     }
 
     suspend fun analyzeManualOrUrlInput(
@@ -305,9 +262,9 @@ class PromoRepository(
         onProgress("Menganalisis dengan ${snap.preferredAiProvider.label}...")
         val localClass = if (localTransformers.modelStatus.value is LocalModelStatus.Ready) {
             localTransformers.classifyPost(targetPost.text, modelOption).getOrNull()
-                ?: classifyInstantSemantic(targetPost, forcePromo = true)
+                ?: InstantClassifier.classify(targetPost, forcePromo = true)
         } else {
-            classifyInstantSemantic(targetPost, forcePromo = true)
+            InstantClassifier.classify(targetPost, forcePromo = true)
         }
 
         val outcome = freeAiRouter.extractStructuredPromo(
@@ -329,147 +286,90 @@ class PromoRepository(
         return Result.success(stored.firstOrNull() ?: finalItem)
     }
 
-    private fun classifyInstantSemantic(
-        post: RawThreadPost,
-        forcePromo: Boolean = false
-    ): LocalClassificationResult {
-        val lower = post.text.lowercase(Locale.ROOT)
-        val isAi = post.sourceChannel == "AI_FEED" || MallHuntConstants.isAiTopicText(post.text)
+    /**
+     * [sourceTexts]: teks postingan aslinya per id, dipakai memeriksa promo dan wilayahnya.
+     * [undatedIds]: item yang waktu unggahnya tidak diketahui (bridge), jadi waktu pertama terlihat yang dipakai.
+     */
+    private suspend fun upsertWithMerge(
+        incoming: List<PromoItem>,
+        sourceTexts: Map<String, String> = emptyMap(),
+        undatedIds: Set<String> = emptySet()
+    ): List<PromoItem> {
+        val textsByFinalId = HashMap<String, String>()
+        val merged = incoming.map { item ->
+            val existing = dao.getById(item.id)?.toDomain()
+                ?: item.dedupSignature.takeIf { it.isNotBlank() }?.let { dao.getByDedupSignature(it)?.toDomain() }
+            val final = if (existing == null) item else merge(existing, item, isUndated = item.id in undatedIds)
+            sourceTexts[item.id]?.let { textsByFinalId[final.id] = it }
+            final
+        }.distinctBy { it.id }
+        return smartFeed.store.save(merged, textsByFinalId)
+    }
 
-        val isGiveaway = listOf("giveaway", "undian", "lucky draw", "lucky dip", "spin wheel", "raffle", "menangkan")
-            .any { lower.contains(it) }
-        val isMallEvent = listOf("grand opening", "soft opening", "bazaar", "bazar", "pop up", "pop-up", "pameran", "exhibition", "festival")
-            .any { lower.contains(it) }
-        val isFreebie = MallHuntConstants.FREE_SLANG_SYNONYMS.any { lower.contains(it) }
-        val isPromo = listOf("promo", "diskon", "discount", "voucher", "kupon", "cashback", "b1g1", "beli 1 gratis 1", "tebus murah", "flash sale")
-            .any { lower.contains(it) }
-
-        val caps = buildList {
-            if (isAi) add("AI_TERDETEKSI")
-            if (isMallEvent) add("EVENT_MALL_GRATIS")
-            if (isFreebie) add("BARANG_GRATIS")
-            if (isGiveaway) add("GIVEAWAY_HADIAH")
-            if (isPromo) add("DISKON_TERSEMBUNYI")
-            if (lower.contains("voucher") || lower.contains("cashback")) add("VOUCHER_CASHBACK")
-            if (lower.contains("sampel") || lower.contains("tester")) add("SAMPEL_PRODUK")
-        }.distinct().ifEmpty { listOf("MEDIA_SOSIAL") }
-
-        val category = when {
-            isAi -> "AI"
-            isGiveaway -> "GIVEAWAY"
-            isMallEvent -> "EVENT"
-            isFreebie && !lower.contains("min spend") && !lower.contains("minimal belanja") && !lower.contains("diskon") -> "FREEBIES"
-            isPromo -> "PROMO"
-            forcePromo -> "FREEBIES"
-            else -> "SOSIAL"
-        }
-
-        val effort = when {
-            isAi || category == "SOSIAL" -> "GRATIS_MURNI"
-            listOf("rp 0", "rp0", "no min spend", "tanpa minimal", "hibah", "dihibahkan", "ambil aja", "kelebihan tiket").any { lower.contains(it) } -> "GRATIS_MURNI"
-            listOf("google maps", "gmap", "gmaps", "review", "ulasan", "follow", "repost", "story").any { lower.contains(it) } -> "MODAL_REVIEW"
-            isPromo -> "SYARAT_BELANJA"
-            else -> "MODAL_REVIEW"
-        }
-
-        val hits = (if (isAi) 2 else 0) + (if (isFreebie) 2 else 0) + (if (isPromo) 2 else 0) + (if (isMallEvent) 2 else 0) + (if (isGiveaway) 2 else 0)
-        val score = (45 + hits * 10 + (if (post.likeCount > 20) 10 else 0)).coerceIn(40, 96)
-
-        val validity = when {
-            MallHuntConstants.looksSoldOutOrEnded(post.text) -> "KEDALUWARSA"
-            listOf("tersedia", "masih ada", "ready", "berlaku", "hari ini", "minggu ini").any { lower.contains(it) } || isAi || category == "SOSIAL" -> "AKTIF"
-            else -> "PERLU_VERIFIKASI"
-        }
-
-        return LocalClassificationResult(
-            modelId = "semantic-instant-v1",
-            isPromo = forcePromo || isFreebie || isPromo || isMallEvent || isGiveaway,
-            relevanceScore = score,
-            bestCapability = caps.first(),
-            category = category,
-            effortLevel = effort,
-            detectedCapabilities = caps,
-            validityIntent = validity
+    private fun merge(existing: PromoItem, item: PromoItem, isUndated: Boolean): PromoItem {
+        // Bacaan AI cloud lebih rapi daripada aturan di HP, jadi tidak ditimpa bacaan offline yang datang belakangan.
+        val keepText = item.aiSourceLabel.contains("AI Offline", ignoreCase = true) &&
+            !existing.aiSourceLabel.contains("AI Offline", ignoreCase = true)
+        val text = if (keepText) existing else item
+        val stock = if (existing.statusStok == StockStatus.HABIS) StockStatus.HABIS else item.statusStok
+        // Jangan hapus tanggal berakhir yang sudah diketahui hanya karena sumber baru tidak menyebutnya.
+        val keepDates = keepText || (item.tanggalBerakhir == PromoDateParser.NOT_MENTIONED && existing.tanggalBerakhir != PromoDateParser.NOT_MENTIONED)
+        val dates = if (keepDates) existing else item
+        val sources = (existing.sourceLinks + item.sourceLinks).distinctBy { it.url.substringBefore('?') }
+        return item.copy(
+            id = existing.id,
+            namaEvent = text.namaEvent,
+            freeItem = text.freeItem,
+            ringkasan = text.ringkasan,
+            syaratKlaim = text.syaratKlaim,
+            namaMall = text.namaMall,
+            kotaLokasi = text.kotaLokasi,
+            kategori = text.kategori,
+            effortLevel = text.effortLevel,
+            cachedSection = text.cachedSection,
+            detectedCapabilities = text.detectedCapabilities,
+            dedupSignature = text.dedupSignature,
+            aiSourceLabel = text.aiSourceLabel,
+            statusStok = stock,
+            tanggalMulai = dates.tanggalMulai,
+            tanggalBerakhir = dates.tanggalBerakhir,
+            periodeTeks = dates.periodeTeks,
+            validityStatus = when {
+                stock == StockStatus.HABIS || PromoDateParser.isPast(dates.tanggalBerakhir) -> PromoValidityStatus.KEDALUWARSA
+                else -> text.validityStatus
+            },
+            sourceLinks = sources,
+            tags = (existing.tags + item.tags).distinct(),
+            likeCount = maxOf(existing.likeCount, item.likeCount),
+            replyCount = maxOf(existing.replyCount, item.replyCount),
+            repostCount = maxOf(existing.repostCount, item.repostCount),
+            imageUrls = (item.imageUrls + existing.imageUrls).distinct(),
+            videoUrl = item.videoUrl ?: existing.videoUrl,
+            authorAvatarUrl = item.authorAvatarUrl ?: existing.authorAvatarUrl,
+            isAuthorVerified = existing.isAuthorVerified || item.isAuthorVerified,
+            authorReplyNote = item.authorReplyNote ?: existing.authorReplyNote,
+            sourceChannel = if (item.sourceChannel in MallHuntConstants.PERSONAL_CHANNELS) item.sourceChannel else existing.sourceChannel,
+            eventTimestampMillis = postedAt(existing, item, isUndated, sources),
+            isSaved = existing.isSaved || item.isSaved,
+            savedAtMillis = existing.savedAtMillis ?: item.savedAtMillis,
+            expiresAtMillis = existing.expiresAtMillis ?: item.expiresAtMillis,
+            regionIds = item.regionIds.ifEmpty { existing.regionIds },
+            mallId = item.mallId ?: existing.mallId,
+            sourceId = item.sourceId ?: existing.sourceId,
+            verification = existing.verification,
+            lastCheckedAtMillis = existing.lastCheckedAtMillis
         )
     }
 
-    private suspend fun upsertWithMerge(incoming: List<PromoItem>, sourceTexts: Map<String, String> = emptyMap()): List<PromoItem> {
-        val textsByFinalId = HashMap<String, String>()
-        val merged = incoming.map { item ->
-            val existingById = dao.getById(item.id)?.toDomain()
-            val existingBySig = if (existingById == null && item.dedupSignature.isNotBlank()) {
-                dao.getByDedupSignature(item.dedupSignature)?.toDomain()
-            } else {
-                null
-            }
-            val existing = existingById ?: existingBySig
-            if (existing != null) {
-                val mergedSources = (existing.sourceLinks + item.sourceLinks).distinctBy { it.url.substringBefore('?') }
-                val mergedTags = (existing.tags + item.tags).distinct()
-                val mergedImages = (item.imageUrls + existing.imageUrls).distinct()
-                val preservedStatus = if (existing.statusStok == StockStatus.HABIS) {
-                    StockStatus.HABIS
-                } else {
-                    item.statusStok
-                }
-                val preferIncomingAi = !item.aiSourceLabel.contains("AI Offline", ignoreCase = true) ||
-                    existing.aiSourceLabel.contains("AI Offline", ignoreCase = true)
-                val finalAiLabel = if (preferIncomingAi) item.aiSourceLabel else existing.aiSourceLabel
-                val finalEvent = if (preferIncomingAi) item.namaEvent else existing.namaEvent
-                val finalFreeItem = if (preferIncomingAi) item.freeItem else existing.freeItem
-                val finalRingkasan = if (preferIncomingAi) item.ringkasan else existing.ringkasan
-                val finalSyarat = if (preferIncomingAi) item.syaratKlaim else existing.syaratKlaim
-                // Jangan hapus tanggal berakhir yang sudah diketahui hanya karena sumber baru tidak menyebutnya.
-                val keepExistingDates = item.tanggalBerakhir == PromoDateParser.NOT_MENTIONED &&
-                    existing.tanggalBerakhir != PromoDateParser.NOT_MENTIONED
-                val finalTanggalBerakhir = if (keepExistingDates) existing.tanggalBerakhir else item.tanggalBerakhir
-                val finalPeriode = if (keepExistingDates) existing.periodeTeks else item.periodeTeks
-                val finalValidity = when {
-                    preservedStatus == StockStatus.HABIS -> PromoValidityStatus.KEDALUWARSA
-                    PromoDateParser.isPast(finalTanggalBerakhir) -> PromoValidityStatus.KEDALUWARSA
-                    else -> item.validityStatus
-                }
-
-                item.copy(
-                    id = existing.id,
-                    namaEvent = finalEvent,
-                    freeItem = finalFreeItem,
-                    ringkasan = finalRingkasan,
-                    syaratKlaim = finalSyarat,
-                    aiSourceLabel = finalAiLabel,
-                    statusStok = preservedStatus,
-                    tanggalBerakhir = finalTanggalBerakhir,
-                    periodeTeks = finalPeriode,
-                    validityStatus = finalValidity,
-                    sourceLinks = mergedSources,
-                    tags = mergedTags,
-                    likeCount = maxOf(existing.likeCount, item.likeCount),
-                    replyCount = maxOf(existing.replyCount, item.replyCount),
-                    repostCount = maxOf(existing.repostCount, item.repostCount),
-                    imageUrls = mergedImages,
-                    videoUrl = item.videoUrl ?: existing.videoUrl,
-                    authorAvatarUrl = item.authorAvatarUrl ?: existing.authorAvatarUrl,
-                    isAuthorVerified = existing.isAuthorVerified || item.isAuthorVerified,
-                    authorReplyNote = item.authorReplyNote ?: existing.authorReplyNote,
-                    sourceChannel = if (item.sourceChannel in setOf("PERSONAL_FEED", "MY_PROFILE", "FOLLOWING")) {
-                        item.sourceChannel
-                    } else {
-                        existing.sourceChannel
-                    },
-                    isSaved = existing.isSaved || item.isSaved,
-                    savedAtMillis = existing.savedAtMillis ?: item.savedAtMillis,
-                    expiresAtMillis = existing.expiresAtMillis ?: item.expiresAtMillis,
-                    regionIds = item.regionIds.ifEmpty { existing.regionIds },
-                    mallId = item.mallId ?: existing.mallId,
-                    sourceId = item.sourceId ?: existing.sourceId,
-                    verification = existing.verification,
-                    lastCheckedAtMillis = existing.lastCheckedAtMillis
-                )
-            } else {
-                item
-            }.also { final -> sourceTexts[item.id]?.let { textsByFinalId[final.id] = it } }
-        }.distinctBy { it.id }
-        return smartFeed.store.save(merged, textsByFinalId)
+    /**
+     * Waktu unggah kartu gabungan: postingan TERBARU di antara sumbernya, dibaca dari kode postingannya. Tanpa waktu yang
+     * pasti, pakai yang paling awal terlihat, supaya kartu lama tidak naik ke atas tiap kali disinkronkan ulang.
+     */
+    private fun postedAt(existing: PromoItem, item: PromoItem, isUndated: Boolean, sources: List<SourceLink>): Long {
+        val now = System.currentTimeMillis()
+        val known = sources.map { SocialPostClock.millisFromUrl(it.url, now) }.filter { it != SocialPostClock.UNKNOWN } +
+            listOfNotNull(item.eventTimestampMillis.takeUnless { isUndated })
+        return known.maxOrNull() ?: minOf(existing.eventTimestampMillis, item.eventTimestampMillis)
     }
 
     /** Baca ulang postingan aslinya lalu verifikasi lagi. Dipakai tombol "Cek ulang" di detail promo. */
@@ -517,8 +417,7 @@ class PromoRepository(
 
     suspend fun deleteSaved(id: String) {
         val existing = dao.getById(id) ?: return
-        val cutoff = System.currentTimeMillis() - MallHuntConstants.FEED_MAX_AGE_MILLIS
-        if (existing.isInFeed && existing.eventTimestampMillis >= cutoff) {
+        if (existing.isInFeed && FeedPicker.isCurrent(existing.toDomain(), System.currentTimeMillis())) {
             dao.updateSavedState(
                 id = id,
                 isSaved = false,

@@ -24,7 +24,9 @@ data class FeedRequest(
     val history: Map<String, ItemHistory> = emptyMap(),
     val revealed: RevealedPage? = null,
     /** Pengguna sudah menggulir pada sesi dengan id ini, jadi isinya tidak boleh bergeser lagi. */
-    val touchedSessionId: Int = 0
+    val touchedSessionId: Int = 0,
+    /** Saat mencari: tingkat kecocokan per id, 0 = persis yang diminta. Kosong = tidak sedang mencari. */
+    val searchTiers: Map<String, Int> = emptyMap()
 )
 
 data class FeedPage(
@@ -60,6 +62,7 @@ class FeedAssembler(val catalog: SmartCatalog) {
         var history: Map<String, ItemHistory> = emptyMap()
         var items: List<PromoItem>? = null
         var profile: InterestProfile? = null
+        var searchTiers: Map<String, Int> = emptyMap()
         var ranked: List<String> = emptyList()
         var reasons: Map<String, List<String>> = emptyMap()
     }
@@ -114,10 +117,11 @@ class FeedAssembler(val catalog: SmartCatalog) {
             slot.history = request.history
             slot.items = null
         }
-        if (slot.items != items || slot.profile !== request.profile) {
+        if (slot.items != items || slot.profile !== request.profile || slot.searchTiers != request.searchTiers) {
             rank(slot, request, items, nowMillis, sorted)
             slot.items = items
             slot.profile = request.profile
+            slot.searchTiers = request.searchTiers
         }
 
         val revealed = request.revealed?.takeIf { it.sessionId == slot.id }?.count ?: pageSize
@@ -146,7 +150,9 @@ class FeedAssembler(val catalog: SmartCatalog) {
         val (soldOut, open) = items.partition { PromoVerifier.currentStatus(it, nowMillis) == VerificationStatus.UNAVAILABLE }
         val context = FeedContext(request.regionId, request.district, request.prefs, request.profile, slot.history)
         val ranked = engine.rank(open, features::of, request.category, context, nowMillis)
-        slot.ranked = ranked.map { it.item.id } + soldOut.sortedByDescending { it.eventTimestampMillis }.map { it.id }
+        // Yang persis dicari selalu di atas yang cuma mirip; di dalam tiap tingkat urutannya tetap peringkat Relevan.
+        slot.ranked = ranked.map { it.item.id }.sortedBy { request.searchTiers[it] ?: 0 } +
+            soldOut.sortedByDescending { it.eventTimestampMillis }.map { it.id }
         slot.reasons = ranked.filter { it.reasons.isNotEmpty() }.associate { it.item.id to it.reasons }
     }
 

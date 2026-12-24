@@ -10,13 +10,17 @@ Aplikasi Android (Kotlin + Jetpack Compose) untuk memantau promo mall, gratis/gi
 - **Status promo**: sumber resmi, belum terverifikasi, kedaluwarsa, atau habis, lengkap dengan tautan asli dan waktu terakhir diperiksa.
 - **Radar multi-kategori**: Semua, Mall, Promo, Gratisan, AI, dan Tersimpan.
 - **Sumber Threads**: postingan publik, akun yang dipantau, serta feed pribadi/Following/My Profile setelah login lewat browser dalam aplikasi. Token **Threads Graph API resmi** (opsional, di Pengaturan → 4b) dipakai lebih dulu karena paling stabil; scraping web punya percobaan ulang dan batas waktu total 45 detik.
-- **Ringkasan AI — AI cloud GRATIS saja**: ekstraksi lokal + AI tanpa akun/API key (Pollinations AI-1..8). Tidak ada pembayaran otomatis, upgrade otomatis, request berbayar, atau fallback berbayar: penyedia yang terdeteksi berubah jadi berbayar (HTTP 402, butuh akun/tier, error billing, katalog berubah) dinonaktifkan otomatis, model yang hilang dari katalog gratis juga dinonaktifkan, request tanpa akun dijatah 1 per 45 detik (batas gratis Pollinations; "Free limit reached" = menunggu, bukan tagihan), dan bila tidak ada AI gratis yang siap, AI menunggu (postingan memakai AI Offline lalu diperkaya ulang nanti). Cek langsung 20 Des 2026: hanya satu model gratis tanpa akun yang tersisa dan sedang error di server, jadi saat ini ekstraksi praktis memakai AI Offline. **AI-9 Gemini lewat Firebase terkunci** sampai pengguna memastikan proyek Firebase di paket Spark (tanpa billing), dengan batas 100 panggilan/hari. Detail & status audit: [`docs/AUDIT_BIAYA.md`](docs/AUDIT_BIAYA.md).
+- **Sumber lain, tanpa kunci**: berita promo, acara, dan AI dari RSS Google Berita, serta promo dan acara harian dari RSS katalogpromosi.com. Keduanya punya tanggal terbit asli dan selalu ditautkan ke sumbernya.
+- **Hasil yang segar**: tanggal unggah dibaca dari kode postingan, yang lebih dari 7 hari dibuang kecuali masa berlakunya tertulis dan belum lewat (paling lama 45 hari). Topik dan akun bergiliran di tiap sinkronisasi (`data/scraper/SourcePlan.kt`).
+- **Yang tampil memang penawaran**: pertanyaan, keluhan, lowongan, cari tenant, dan jualan pribadi disaring di HP (`data/PostJudge.kt`, `data/AiNewsJudge.kt`). Postingan dari Threads yang diragukan hanya muncul bila hasil pencariannya sedikit.
+- **Pencarian**: "promo kopi bandung", "bazaar jakarta", "sepatu atau tas", atau "berita chatgpt" dipahami sebagai barang, tempat, acara, atau topik, lalu dicari di internet dan di HP sekaligus. Bila yang persis tidak ada, yang tampil yang paling mendekati, dengan keterangan (`data/search/PromoSearch.kt`).
+- **Ringkasan AI — AI cloud GRATIS saja**: ekstraksi lokal + AI tanpa akun/API key: gerbang **Kilo** (AI-10, mati sampai kamu menekan "Nyalakan", hanya model yang semua harganya nol) dan Pollinations (AI-1..8). Beberapa postingan dibaca sekaligus, lalu jawabannya dicocokkan ke teks asli: harga, tanggal, dan tempat yang tidak tertulis dibuang. Tidak ada pembayaran otomatis, upgrade otomatis, request berbayar, atau fallback berbayar: penyedia yang terdeteksi berubah jadi berbayar (HTTP 402, butuh akun/tier, error billing, katalog berubah) dinonaktifkan otomatis, model yang hilang dari katalog gratis juga dinonaktifkan, request tanpa akun dijatah 1 per 45 detik (batas gratis Pollinations; "Free limit reached" = menunggu, bukan tagihan), dan bila tidak ada AI gratis yang siap, AI menunggu (postingan memakai AI Offline lalu diperkaya ulang nanti). Cek langsung 20–23 Des 2026: satu-satunya model gratis Pollinations sedang error di server, jadi tanpa Kilo ekstraksi praktis memakai AI Offline. **AI-9 Gemini lewat Firebase terkunci** sampai pengguna memastikan proyek Firebase di paket Spark (tanpa billing), dengan batas 100 panggilan/hari. Detail & status audit: [`docs/AUDIT_BIAYA.md`](docs/AUDIT_BIAYA.md).
 - **Auto Free Cloud Recovery**: status kuota tiap penyedia disimpan di HP, jeda coba-ulang naik eksponensial, dan setiap request lewat Free Tier Validator (harga tidak diketahui = ditolak). Penyedia aktif kembali otomatis setelah jawaban gratis pertama yang berhasil.
 - **Offline Degraded Mode**: bila semua AI cloud gratis habis, aplikasi tetap berguna — spanduk jujur, berita tersimpan, terjemahan ML Kit, AI Offline, jawaban tersimpan (cache) atau ringkasan dari data di HP berlabel "bukan AI generatif", dan pertanyaan masuk antrean aman yang dijawab otomatis saat AI gratis pulih.
-- **Chatbot ringkas APK**: memakai AI cloud gratis yang sama; jeda singkat tampil hitung mundur *Menunggu AI gratis*. Tombol **📰 Ringkasan 30 Hari** (gaya skill last30days) meringkas 30 hari terakhir, tetap jalan saat offline.
+- **Chatbot ringkas APK**: memakai AI cloud gratis yang sama. Yang ditanyakan dan belum ada di HP dicari dulu di internet, dan bila data di HP sudah lewat 10 menit, chat menunggu yang baru sebentar (paling lama 12 detik). Pertanyaan lanjutan ("nomor 2 sampai kapan?") dipahami, dan tautan, angka, serta kota dalam jawaban AI diperiksa lagi di HP. Postingan pribadi, judul berita, dan isi artikel katalog tidak pernah dikirim ke AI; pertanyaan tentang itu dijawab langsung dari HP, dan ringkasan ditutup berita AI terbaru yang ditulis HP sendiri. Jeda singkat tampil hitung mundur *Menunggu AI gratis*. Tombol **📰 Ringkasan 30 Hari** (gaya skill last30days) meringkas 30 hari terakhir, tetap jalan saat offline.
 - **Mode Swipe 3D** (menu ⋯): kartu promo bertumpuk yang miring 3D mengikuti jari; geser kanan simpan, kiri lewati, tombol kembali; filter Makanan & Minuman / Gratisan / Event; promo makanan yang disimpan memicu semburan emoji ☕🍔🍕. Hero pixel ikut bereaksi (lihat [Reaksi hero pixel](#reaksi-hero-pixel-di-mode-swipe)).
 - **Intro pembuka**: logo berputar 3D, titik-titik mengorbit, nama aplikasi jatuh per huruf, lalu lingkaran menyingkap aplikasi (±1,9 detik, ketuk untuk lewati, otomatis singkat bila animasi dimatikan).
-- **Tanggal promo**: tanggal berakhir dibaca dari teks ("s/d 31 Des", "20-27 Des", "hingga 25/12"). Promo yang lewat tanggal ditandai kedaluwarsa; filter "Sembunyikan Habis/Berakhir" ikut menyembunyikannya.
+- **Tanggal promo**: tanggal berakhir dibaca dari teks ("s/d 31 Des", "dari tgl 20-27 Des", "hingga 25/12", "terakhir besok" dihitung dari hari postingannya). Promo yang lewat tanggal ditandai kedaluwarsa; filter "Sembunyikan Habis/Berakhir" ikut menyembunyikannya.
 - **Notifikasi**: promo baru setelah sinkronisasi latar belakang (mengikuti wilayah tersimpan, tanpa GPS), serta pengingat H-1 dan hari terakhir untuk promo tersimpan. Jenis promo, jam tenang, dan batas per hari bisa diatur di Pengaturan → 4c. Push lewat Firebase opsional.
 - **Bagikan promo**: tombol bagikan di detail promo mengirim ringkasan rapi ke WhatsApp, Telegram, dll.
 - **Kartu promo**: indikator suhu promo, status stok/validitas, media, tautan sumber, dan penyimpanan sementara.
@@ -25,6 +29,7 @@ Aplikasi Android (Kotlin + Jetpack Compose) untuk memantau promo mall, gratis/gi
 - **Ikon APK**: ilustrasi hadiah Natal pixel (adaptive icon; sumber gambar di `docs/app-icon-source.png`).
 - **Tampilan**: tema terang/gelap/otomatis, efek Liquid Glass, dan Pixel Worlds sebagai bonus interaktif.
 - **Gerak (UI tidak statis)**: cincin aurora berputar di avatar chatbot saat AI berpikir, titik "mengetik" bergelombang, jawaban muncul seperti mesin ketik, hitung mundur melingkar saat menunggu AI gratis, perisai "gratis saja" yang bergoyang saat penyedia dinonaktifkan, gelembung chat memantul dari ekornya, dan kartu miring 3D mengikuti jari (`ui/motion/AiFx.kt`, matematika geraknya diuji di `AiFxMathTest`). Kartu muncul berurutan dengan pegas, memantul saat ditekan, bergeser halus saat urutan/filter berubah, skeleton berkilau saat memuat, angka jumlah postingan bergulir, dan transisi tab Tersimpan. Semua efek ada di `ui/motion/MotionKit.kt` dan otomatis mati bila "Hapus animasi" aktif di Android. Detail sentuhan: getar halus saat simpan/bagikan/ubah status, ikon bookmark memantul saat disimpan, angka berlebar tetap (tidak bergeser saat berubah), dan label TalkBack pada kartu.
+- **Mode Ringan Otomatis**: saat aplikasi terukur tersendat di HP (≥20% frame lebih lambat dari 32 ms pada dua pengukuran berturut-turut), blur kaca dan hiasan feed dimatikan sendiri. Hasil ukur hanya disimpan di HP. Bisa dimatikan di Pengaturan (`ui/motion/SmoothnessMonitor.kt`).
 - **Musik** (tombol *Musik* di beranda, atau menu ⋯): Beranda, Cari, Radio, Discover, dan Koleksi (Favorit, Baru diputar, Playlist, Lagu di HP), halaman Artis & Album, serta Antrean. Pemutaran lewat `PlaybackService` Media3: tetap jalan di latar belakang, kontrolnya ada di notifikasi & layar kunci.
   - **Radio**: ratusan stasiun Indonesia (dangdut & koplo, pop, kenangan, jazz, Islami, rohani, berita, dll.) dan pencarian stasiun sedunia dari **Radio Browser**. Judul lagu yang sedang disiarkan tampil bila stasiunnya mengirimkannya. Hanya siaran `https` yang bisa diputar.
   - **Lagu penuh gratis**: lagu utuh yang diunggah sendiri oleh musisinya di **Audius**. Nama musisi dan tautan ke lagunya selalu tampil; isinya tidak disimpan ke HP (syarat API Audius).
@@ -38,6 +43,7 @@ Aplikasi Android (Kotlin + Jetpack Compose) untuk memantau promo mall, gratis/gi
   - **Hitung diskon**: diskon bertingkat (50% + 20% = 60%, bukan 70%), batas potongan, voucher, pajak & servis resto, dan patungan. Kalau promonya punya batas potongan, aplikasi memberi tahu belanja paling pas. Hasilnya bisa dibagikan.
   - **Roda makan**: putar atau sentil rodanya untuk memilih menu sendiri atau promo makan yang masih berlaku, lalu buka promonya atau cari tempat terdekat di aplikasi peta.
   - **Gosok kejutan**: satu promo acak yang belum habis, ditutup lapisan perak. Bukan undian dan tidak ada hadiah tambahan.
+  - **Gambar pixel**: editor pixel art [Pixcil](https://github.com/sile/pixcil) (MIT/Apache-2.0) yang jalan tanpa internet: pensil, penghapus, ember warna, pipet, seleksi, undo, layer, dan animasi. Gambar tersimpan otomatis sebagai draf di HP; tombol simpan menaruh PNG di galeri (Pictures/MallHunt), dan PNG bisa dibuka lagi untuk diedit.
 - **Penyimpanan lokal**: Room + DataStore. Tidak ada backend milik aplikasi ini. Database tidak lagi dihapus saat update skema: setiap perubahan `PromoEntity` wajib disertai migrasi (lihat `AppDatabase.kt`), dan skema diekspor ke `app/schemas/`.
 
 ## Radar Global (berita AI, Linux, GitHub, keamanan & teknologi)
@@ -75,7 +81,7 @@ seperti sebelumnya.
 | Lewati | Simpan | Kembali |
 |---|---|---|
 | ![War Machine mendorong kartu](avengers-13/anim/preview/swipe_skip_war_machine.gif) | ![Captain America melempar perisai](avengers-13/anim/preview/swipe_save_cap_shield.gif) | ![Doctor Strange membuka portal](avengers-13/anim/preview/swipe_undo_strange_portal.gif) |
-| War Machine masuk dari kanan, menempel di kartu, lalu mendorongnya keluar | Captain America melempar perisai (8 frame putar) lalu menangkapnya kembali | Doctor Strange membuka portal (40 frame), kartu keluar dari portal |
+| War Machine masuk dari kanan, menempel di kartu, lalu mendorongnya keluar | Captain America melompat masuk, melempar perisai, lalu menangkapnya kembali | Doctor Strange membuka portal (40 frame), kartu keluar dari portal |
 
 | Swipe dibatalkan | Lempar cepat | Tiap 10 simpanan | Saat dibuka |
 |---|---|---|---|
@@ -85,40 +91,52 @@ seperti sebelumnya.
 | Semua kartu sudah dilihat |
 |---|
 | ![Doctor Strange beraura api emas](avengers-13/anim/preview/swipe_empty_strange_aura.gif) |
-| Doctor Strange beraura api emas, 48 frame dari sheet pengguna, diputar maju-mundur. Kalau "Hapus animasi" aktif, tampil emoji 🎉. |
+| Empat lembar gambar pemilik repo bergantian, masing-masing diputar maju lalu mundur: mandala (100 gambar), Iron Man dengan lima batu (72), gerbang besar (100), dan api emas (48). Kalau "Hapus animasi" aktif, tampil emoji 🎉. |
 
 Keterangan:
-- GIF di atas adalah **simulasi**, bukan rekaman HP. GIF dirender di Python dengan strip PNG dan timeline yang sama
-  dengan aplikasi ([`avengers-13/anim/make_swipe_previews.py`](avengers-13/anim/make_swipe_previews.py)).
+- GIF di atas adalah **simulasi**, bukan rekaman HP, dan dibuat sebelum gerakan 30 gambar per detik dipasang. Di aplikasi gerakannya lebih halus,
+  dan halaman terakhirnya memutar empat lembar, bukan satu. Pembuatnya [`avengers-13/anim/make_swipe_previews.py`](avengers-13/anim/make_swipe_previews.py).
 - Kode reaksi ada di `ui/swipe/HeroReactions.kt` dan `ui/swipe/HeroReactionMath.kt` (diuji di `HeroReactionMathTest`).
-- Animasi idle 14 hero, sheet jalan, dan asal setiap frame dijelaskan di
+- Asal setiap lembar gambar dijelaskan di
   [`avengers-13/anim/README.md`](avengers-13/anim/README.md).
 
 ## Hero berjalan di atas ikon aplikasi
 
 Ke-13 hero berjalan di layar aplikasi seperti *desktop pet*: berpindah tempat sungguhan di atas navigasi bawah,
-tombol `+`, tombol chat, dan pemutar musik. Hero terbang berkeliling di atasnya. Tidak ada kotak atau latar gelap di
-belakang mereka.
+tombol `+`, tombol chat, dan pemutar musik. Hero terbang berkeliling di atasnya, dan bergantian turun lalu ikut
+berjalan. Tidak ada kotak atau latar gelap di belakang mereka.
 
 ![Hero berjalan di atas navigasi bawah, pindah tab, lalu Kumpul!](avengers-13/anim/preview/hero_desktop_jalan.gif)
 
-![Hulk diangkat, dibawa, lalu dijatuhkan ke tombol +](avengers-13/anim/preview/hero_desktop_angkat.gif)
+![Hulk diangkat, dibawa, lalu dijatuhkan ke tombol chat](avengers-13/anim/preview/hero_desktop_angkat.gif)
+
+![Doctor Strange melihat masa depan, Iron Man menjentikkan jari, dan Thor berganti senjata](avengers-13/anim/preview/hero_adegan.gif)
+
+![Jurus dua belas hero](avengers-13/anim/preview/hero_jurus.gif)
+
+![Gaya santai tiga belas hero](avengers-13/anim/preview/hero_gaya.gif)
 
 ![Serangan, spesial, dan ultimate Captain America, Iron Man, dan Thor di mode terang dan gelap](avengers-13/anim/preview/hero_aksi_baru.gif)
 
 | Kejadian | Reaksi |
 |---|---|
-| Tidak disentuh | Hero berdiri berjalan, berlari, berbalik, berhenti, dan meloncat naik-turun ke tombol. Hero terbang melayang dan sesekali memutari layar. |
-| Tap hero | Tap pertama menyerang, tap berikutnya jurus spesial, dan 5 tap cepat memicu ultimate. 5 tap ke Hulk membuat semua hero ikut menyerang. 5 tap ke Doctor Strange memutar adegan bersilanya, bergantian dengan ultimate biasanya. |
-| **Tahan hero lalu seret** | Hero terangkat dan mengikuti jari. Saat dilepas, hero terlempar: jatuh kena gravitasi, memantul, lalu mendarat di navigasi bawah, tombol, atau kartu di bawahnya. |
+| Tidak disentuh | Hero berjalan, berlari, berbalik, berhenti, dan meloncat naik-turun ke tombol. Di sela-selanya mereka bergaya santai (memutar perisai, meregang, menggaruk kepala) dan bergantian memamerkan jurusnya. Iron Man mulai berlutut, lalu bangkit dan ikut berjalan. Spider-Man berayun dengan jaringnya. Hero terbang (War Machine, Falcon, Doctor Strange, Vision) melayang, sesekali memutari layar, lalu bergantian turun, berjalan di bar, dan lepas landas lagi. |
+| Adegan panjang | Bergiliran: Doctor Strange melihat masa depan, Iron Man menjentikkan jari ("I am Iron Man."), dan Thor menyarungkan pedangnya lalu memakai palu dan kapak. Yang pertama kira-kira 9 detik setelah hero muncul, berikutnya paling cepat tiap 34 detik. Hero lain menyingkir, lalu menonton. |
+| Tap hero | Tap bergiliran: jurus, gerak cepat, lalu gaya santai. 5 tap cepat memicu pamungkas, dan hero lain bersorak. Pamungkas Doctor Strange, Iron Man, dan Thor adalah adegan panjangnya, bergantian dengan jurus atau ultimate biasanya. Pamungkas Hulk mengguncang satu layar, lalu semua hero ikut menyerang. |
+| Hantaman keras | Hero di dekatnya terpental. Kalau aksinya diminta lewat tap, HP ikut bergetar. |
+| **Tahan hero lalu seret** | Hero terangkat dan mengikuti jari. Saat dilepas, hero terlempar: jatuh kena gravitasi, memantul, lalu mendarat di navigasi bawah, tombol, atau kartu di bawahnya. Spider-Man tergantung di jari pada jaring pendek dan ikut terayun. |
+| **Jatuhkan hero di atas hero lain** | Keduanya berhadapan, lalu beraksi berdua. |
+| **Goyang HP** | Hero yang berpijak terlempar lalu mendarat lagi, dan yang terbang terombang-ambing. |
+| Charger dicolok | Thor memanggil petir, dan Iron Man memeriksa dayanya. |
+| Musik diputar, atau layar 12 detik tidak disentuh | Hero lebih sering bergaya santai. |
 | **Bawa Black Widow ke kartu promo** | Bidikan pixel muncul di jari. Kalau dilepas di atas kartu, kartunya dipindai lalu detail promonya terbuka. |
 | Pindah tab | Penjaga tab berlari ke ikon tabnya: Semua → Iron Man, Mall → Black Panther, Promo → Black Widow, Makan → Thor, Gratisan → Hulk, AI → Vision, Tersimpan → Captain America |
 | Promo disimpan | Captain America berlari ke ikon Simpan |
 | Item baru masuk setelah sinkronisasi | Vision menyorot; kalau ada 5 item atau lebih, Spider-Man ikut |
-| **Feed di-refresh** (tarik ke bawah atau tombol sinkron) | Doctor Strange memainkan adegan bersilanya, lalu berkata "Aku sudah melihat 19 juta kemungkinan". Kalau ia sedang tidak dipilih di toolbar, ia datang sebentar lalu pergi lagi. Thor menyambar. |
+| **Feed di-refresh** (tarik ke bawah atau tombol sinkron) | Doctor Strange melihat masa depan, lalu berkata "Aku sudah melihat 19 juta kemungkinan". Kalau ia sedang tidak dipilih di toolbar, ia datang sebentar lalu pergi lagi. Thor menyambar. |
 | Feed digulir cepat | Hero terbang ikut melesat |
 | Sesekali | Duet dua hero, dan ultimate dari **hero hari ini**. Ke-13 hero mendapat giliran dalam 13 hari. |
-| Malam (22.00–05.00), mode hemat daya, atau baterai ≤15% | Hero lebih santai, tanpa duet dan ultimate otomatis. Saat hemat baterai, animasinya 15 fps. |
+| Malam (22.00–05.00), mode hemat daya, atau baterai ≤15% | Hero lebih santai, tanpa duet, ultimate, dan adegan otomatis. Tap dan refresh tetap bekerja. Saat hemat baterai, animasinya 15 fps dan goyangan HP tidak dibaca. |
 
 **Toolbar hero** ada di kiri bawah, bergambar wajah hero hari ini:
 - **Gerak:** Otomatis, Jalan terus, atau Santai.
@@ -132,12 +150,16 @@ Keterangan:
 - **Feed tetap berfungsi.** Scroll dan tap kartu tetap jalan di sela-sela hero. Yang diambil hero hanya tap yang tepat mengenai badannya, dan geseran saat ia sedang dipegang.
 - **Saat feed tertutup** layar lain (baca artikel, musik, radar), hero berhenti digambar supaya tidak membebani HP.
 - **"Hapus animasi" aktif:** gerak awalnya Santai, dan reaksi otomatis mati.
-- **File gambar hero tidak diubah.** Semua piksel berasal dari `assets/atlas/` dan sheet di [`avengers-13/anim/`](avengers-13/anim/README.md), diperbesar dengan kelipatan bulat tanpa penghalusan.
-- **Frame serangan utuh.** Di atlas, badan hero pada 83 frame serangan dan spesial terpotong atau melar. Aplikasi menampilkan versi utuhnya dari `assets/atlas/utuh/`, yang disusun ulang dari sprite asli hero yang sama ([sebelum dan sesudah](avengers-13/anim/preview/frame_utuh.png)).
-- **Serangan baru Captain America, Iron Man, dan Thor.** Serangan, spesial, dan ultimate ketiganya memakai 111 frame dari gambar gerakan pemilik repo (`assets/atlas/aksi/`): perisai terlempar lalu kembali, sinar dan misil Iron Man, kapak dan petir Thor. Efeknya menjangkau jauh, jadi di dekat tepi layar hero berbalik ke sisi yang lapang.
-- **Adegan Doctor Strange.** Ia bersila, mata ketiganya terbuka, tangannya menjadi banyak, dan sihir waktunya berputar: 80 frame dari lembar gerakan pemilik repo ([pratinjau](avengers-13/anim/doctor-strange/out/aksi/doctor_strange_scene.gif)), 6,2 detik. Pada gerak Otomatis adegannya juga tampil sendiri kira-kira tiap 45 detik.
-- **GIF di atas** direkam dari tampilan aplikasi yang dirender di komputer (Robolectric), bukan dari HP.
-- **Kode:** `ui/components/desktop/` (gerak di `DesktopHeroWorld.kt`, gambar di `DesktopHeroStage.kt`, toolbar di `HeroDock.kt`) dan `ui/components/HeroStageInteraction.kt`. Tesnya `DesktopHeroWorldTest`, `HeroStageTouchTest`, `HeroSpeechBubbleTest`, dan `DesktopHeroStageUiTest`.
+- **Gerak 30 gambar per detik.** Jalan, berhenti, meloncat, turun, lepas landas, jurus, gaya santai, dan adegan digambar per frame dari sprite tiap hero ([cara kerjanya](avengers-13/anim/README.md#gerak-di-panggung-aplikasi-gerak)). Serangan, jurus, gaya, dan adegan berisi 4.165 gambar berbeda dalam 55 aksi. Badan hanya berpindah bersama gambarnya, jadi telapak kaki tidak meluncur di lantai.
+- **Jaring Spider-Man** hanya tampak selama ditembakkan dan selama ia berayun atau tergantung di jari. Ayunannya bandul sungguhan: tali tidak mulur, lalu ia lepas dan jatuh mengikuti gravitasi.
+- **File gambar hero tidak diubah.** Kepala, badan, dan senjata hero memakai piksel sprite aslinya. Lengan dan kaki yang menekuk, efek cahaya, serta palu Thor digambar per piksel di [`avengers-13/anim/gerak/`](avengers-13/anim/README.md#gerak-di-panggung-aplikasi-gerak). Semuanya diperbesar dengan kelipatan bulat tanpa penghalusan.
+- **Serangan Captain America, Iron Man, dan Thor.** Serangan, spesial, dan ultimate singkat ketiganya memakai 111 frame dari gambar gerakan pemilik repo (`assets/atlas/aksi/`): perisai terlempar lalu kembali, sinar dan misil Iron Man, kapak dan petir Thor. Efeknya menjangkau jauh, jadi di dekat tepi layar hero berbalik ke sisi yang lapang.
+- **Adegan Doctor Strange** (235 gambar, 7,9 detik). Badannya 80 pose dari lembar gerakan pemilik repo ([pratinjau](avengers-13/anim/doctor-strange/out/aksi/doctor_strange_scene.gif)): bersila, mata ketiga terbuka, tangan menjadi banyak. Ditambah bayangan dirinya di masa depan lain dan kartu kemungkinan harga yang gugur satu per satu sampai tersisa satu.
+- **Adegan Iron Man** (226 gambar, 7,7 detik). Lima batu terangkat dari lantai, menyala, mengitarinya, lalu tertarik ke kepalannya. Ia berkata "I am Iron Man." dan menjentikkan jari. Armornya padam dan ia berlutut, sampai dayanya menyala lagi.
+- **Adegan Thor** (221 gambar, 7,4 detik). Pedangnya disarungkan ke punggung, palu datang bersama petir, lalu ia menebas dengan kapak dan mencabut pedangnya lagi. Kapaknya dari lembar gerakan pemilik repo; palunya rancangan baru.
+- **Memori.** Gambar jurus dan adegan dimuat saat dibutuhkan (paling banyak kira-kira 24 MB) dan dilepas saat layarnya tertutup atau Android meminta memori.
+- **GIF di atas** bukan rekaman HP. Yang menampilkan layar aplikasi direkam dari tampilan yang dirender di komputer (Robolectric). GIF adegan, jurus, dan gaya santai dirender dari gambar dan waktu yang sama dengan aplikasi (`gerak/pratinjau_aksi.py`).
+- **Kode:** `ui/components/desktop/` (gerak di `DesktopHeroWorld.kt`, `HeroBody.kt`, dan `WebSwing.kt`, jurus dan adegan di `HeroActs.kt` dan `HeroActSheets.kt`, goyangan dan charger di `HeroPhoneEvents.kt`, gambar di `DesktopHeroStage.kt`, toolbar di `HeroDock.kt`) dan `ui/components/HeroStageInteraction.kt`. Tesnya `DesktopHeroWorldTest`, `HeroActsWorldTest`, `HeroWorldChaosTest` (sentuhan dan kejadian HP dalam urutan acak), `HeroActSheetsTest`, `HeroMovesTest`, `HeroStageTouchTest`, `HeroSpeechBubbleTest`, `ShakeDetectorTest` (goyangan HP), dan `DesktopHeroStageUiTest`.
 
 ## Rust
 
@@ -197,7 +219,9 @@ RUN_LIVE_SCRAPER_TESTS=true ./gradlew testDebugUnitTest --tests "id.hpdealfinder
 - Cookie sesi Threads disimpan di perangkat agar fitur feed pribadi bisa dipakai. Jangan bagikan backup perangkat yang berisi sesi login.
 - AI tanpa akun dapat terkena rate limit; penyedia diistirahatkan sebentar dan aplikasi memakai AI Offline sambil menunggu — tidak pernah beralih ke layanan berbayar.
 - Klaim "bebas biaya" belum dibuat: paket billing proyek Firebase tidak bisa diperiksa dari repo/aplikasi. Lihat daftar yang perlu dipastikan di [`docs/AUDIT_BIAYA.md`](docs/AUDIT_BIAYA.md).
-- Feed aktif disimpan 7 hari dan item Tersimpan otomatis dihapus setelah 14 hari.
+- Feed aktif disimpan 7 hari, atau sampai masa berlakunya habis bila tertulis (paling lama 45 hari). Item Tersimpan otomatis dihapus setelah 14 hari.
+- Isi dan ketersediaan sumber di luar Threads (Google Berita, katalogpromosi.com) diatur pemiliknya. Selalu cek syarat dan masa berlaku di tautan aslinya.
+- Pertanyaan ke AI Kilo boleh disimpan dan dipakai melatih AI oleh penyedianya. Jangan tulis data pribadi di chat.
 - APK cepat dan debug cocok untuk pemakaian pribadi; belum ditandatangani untuk rilis Play Store.
 - Lagu dari Deezer/iTunes hanya pratinjau ±30 detik; ketersediaan, isi, dan masa berlakunya diatur penyedia. Radio, lagu Audius, dan lirik LRCLIB juga layanan pihak luar yang bisa berubah atau berhenti kapan saja. Proyek ini tidak berafiliasi dengan mereka atau dengan stasiun radionya.
 - Radio dan lagu penuh online memakai kuota data selama diputar: siaran 128 kbps menghabiskan sekitar 60 MB per jam.

@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.hpdealfinder.pixelworlds.core.performance.PerformanceGovernor
 import id.hpdealfinder.pixelworlds.core.performance.QualityMode
+import id.hpdealfinder.pixelworlds.data.character.Characters
 import id.hpdealfinder.pixelworlds.data.settings.AppSettings
 import id.hpdealfinder.pixelworlds.data.settings.SettingsStore
 import kotlinx.coroutines.launch
@@ -123,7 +124,7 @@ fun SettingsScreen(
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("MASTERY & PROGRES", color = Color(0xFF8FF5C5), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Text("Worlds dikunjungi: ${settings.visitedWorlds.size} / 13", color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+                Text("Worlds dikunjungi: ${settings.visitedWorlds.size} / ${Characters.all.size}", color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
                 Text("Objek rahasia/interaksi ditemukan: ${settings.foundInteractions.size}", color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
                 Text("Animasi disaksikan: ${settings.seenAnimations.size}", color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
             }

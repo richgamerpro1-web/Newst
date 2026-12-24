@@ -1,8 +1,6 @@
 package id.hpdealfinder.pixelworlds.feature.characterworld
 
-import android.graphics.Bitmap
 import android.graphics.Paint
-import android.graphics.Rect
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -25,13 +23,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -49,14 +48,13 @@ import id.hpdealfinder.pixelworlds.core.interaction.GestureArbiter
 import id.hpdealfinder.pixelworlds.core.interaction.InteractionRouter
 import id.hpdealfinder.pixelworlds.core.model.AnimationState
 import id.hpdealfinder.pixelworlds.core.model.CameraMode
+import id.hpdealfinder.pixelworlds.core.model.CharacterDefinition
 import id.hpdealfinder.pixelworlds.core.performance.LifecycleAwareClock
 import id.hpdealfinder.pixelworlds.core.performance.PerformanceGovernor
-import id.hpdealfinder.pixelworlds.core.renderer.LocalSpriteLoader
 import id.hpdealfinder.pixelworlds.core.renderer.PixelCanvasRenderer
-import id.hpdealfinder.pixelworlds.core.renderer.PixelCanvasRenderer.drawSpriteFrame
+import id.hpdealfinder.pixelworlds.core.renderer.PixelCanvasRenderer.drawHero
 import id.hpdealfinder.pixelworlds.core.renderer.PixelStage
-import id.hpdealfinder.pixelworlds.core.renderer.SpriteSheetLoader
-import id.hpdealfinder.pixelworlds.core.world.WorldRenderer.drawArmoryActionBeam
+import id.hpdealfinder.pixelworlds.core.renderer.rememberHeroSheets
 import id.hpdealfinder.pixelworlds.core.world.WorldRenderer.drawBackground
 import id.hpdealfinder.pixelworlds.core.world.WorldRenderer.drawFlash
 import id.hpdealfinder.pixelworlds.core.world.WorldRenderer.drawObjects
@@ -66,10 +64,9 @@ import id.hpdealfinder.pixelworlds.data.character.Characters
 import id.hpdealfinder.pixelworlds.data.settings.AppSettings
 import id.hpdealfinder.pixelworlds.data.settings.SettingsStore
 import id.hpdealfinder.pixelworlds.feature.photomode.PhotoModeController
-import id.hpdealfinder.pixelworlds.placeholder.PlaceholderSpriteFactory
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @Composable
@@ -86,10 +83,9 @@ fun CharacterWorldScreen(
     val haptics = LocalHapticFeedback.current
     val settings by settingsStore.settings.collectAsState(initial = AppSettings())
     val quality by governor.profile.collectAsState()
-    val fallbackLoader = remember(context) { SpriteSheetLoader(context) }
-    val spriteLoader = LocalSpriteLoader.current ?: fallbackLoader
 
     val character = remember(characterId) { Characters.byId(characterId) }
+    val sheets = rememberHeroSheets(character)
     val world = remember(characterId) { Worlds.forCharacter(characterId) }
     val controller = remember(characterId) { CharacterController(character) }
     val scene = remember(characterId) { WorldSceneState(world, controller) { governor.profile.value } }
@@ -116,14 +112,20 @@ fun CharacterWorldScreen(
         scene.screenShakeEnabled = settings.screenShake
     }
 
-    val snapshot by controller.snapshot.collectAsState()
-    LaunchedEffect(snapshot.state) {
-        settingsStore.markAnimationSeen("${character.id}.${snapshot.state.name.lowercase()}")
+    // Gambarnya berganti 30 kali per detik; yang dibaca di sini hanya keadaannya, supaya layarnya tidak ikut disusun ulang.
+    val state by remember(controller) { controller.snapshot.map { it.state }.distinctUntilChanged() }
+        .collectAsState(AnimationState.IDLE)
+    LaunchedEffect(state) {
+        if (state in CharacterDefinition.CoreStates) {
+            settingsStore.markAnimationSeen("${character.id}.${state.name.lowercase()}")
+        }
     }
-    LaunchedEffect(snapshot.state, snapshot.frameIndex) {
-        val hitFrames = snapshot.animation?.hitFrames ?: return@LaunchedEffect
-        if (settings.haptics && snapshot.frameIndex in hitFrames) {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+    val hapticsOn by rememberUpdatedState(settings.haptics)
+    LaunchedEffect(controller) {
+        controller.snapshot.collect { shot ->
+            if (hapticsOn && shot.frameIndex in shot.animation.hitFrames) {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            }
         }
     }
 
@@ -145,22 +147,6 @@ fun CharacterWorldScreen(
                 if (now - lastDrawMs >= minStepMs) {
                     lastDrawMs = now
                     drawTick = now
-                }
-            }
-        }
-    }
-
-    val currentAnim = snapshot.animation
-    val activeAnim = currentAnim ?: character.animations.getValue(AnimationState.IDLE)
-    val spriteSheet by produceState<Bitmap?>(
-        initialValue = spriteLoader.get(activeAnim.spriteSheetKey),
-        key1 = characterId,
-        key2 = activeAnim.spriteSheetKey
-    ) {
-        if (value == null) {
-            value = withContext(Dispatchers.IO) {
-                spriteLoader.loadOrPlaceholder(activeAnim.spriteSheetKey) {
-                    PlaceholderSpriteFactory.generate(activeAnim, character.paletteHash)
                 }
             }
         }
@@ -189,8 +175,6 @@ fun CharacterWorldScreen(
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull() ?: break
                             lastPos = change.position
-                            val logical = PixelCanvasRenderer.toLogical(lastPos, viewport)
-                            scene.setAim(logical.x, logical.y)
                             change.consume()
                         } while (event.changes.any { it.pressed })
 
@@ -200,6 +184,7 @@ fun CharacterWorldScreen(
                             PixelCanvasRenderer.toLogical(p, viewport)
                         }
                         val nowMs = elapsedHolder[0]
+                        val touchedX = PixelCanvasRenderer.toLogical(lastPos, viewport).x.roundToInt()
                         routed.hitObject?.let { hit ->
                             scene.triggerObject(hit.id, nowMs)
                             scope.launch {
@@ -210,33 +195,30 @@ fun CharacterWorldScreen(
                             }
                             statusText = hit.label
                             val next = if (hit.attackable) AnimationState.ATTACK else AnimationState.SPECIAL
-                            scene.requestState(next, nowMs)
+                            scene.requestState(next, nowMs, touchedX)
                             return@awaitEachGesture
                         }
                         when (routed.gesture) {
                             is Gesture.Tap -> {
                                 statusText = "Serangan"
-                                scene.requestState(AnimationState.ATTACK, nowMs)
+                                scene.requestState(AnimationState.ATTACK, nowMs, touchedX)
                             }
                             is Gesture.DoubleTap -> {
                                 statusText = "Spesial"
-                                scene.requestState(AnimationState.SPECIAL, nowMs)
+                                scene.requestState(AnimationState.SPECIAL, nowMs, touchedX)
                             }
                             is Gesture.LongPress -> {
                                 statusText = "Ultimate"
-                                scene.requestState(AnimationState.ULTIMATE, nowMs)
+                                scene.requestState(AnimationState.ULTIMATE, nowMs, touchedX)
                             }
                             is Gesture.Drag -> {
-                                val logical = PixelCanvasRenderer.toLogical(routed.gesture.at, viewport)
-                                scene.moveCharacter(logical.x.roundToInt())
-                                scene.requestState(AnimationState.MOVEMENT, nowMs)
-                                statusText = "Pindah x=${scene.characterX}"
+                                scene.moveCharacter(touchedX)
+                                statusText = "Pindah ke x=$touchedX"
                             }
                             is Gesture.SwipeHorizontal -> {
-                                val deltaX = if (routed.gesture.at.x > routed.gesture.from.x) 36 else -36
+                                val deltaX = if (routed.gesture.at.x > routed.gesture.from.x) 72 else -72
                                 scene.moveCharacter(scene.characterX + deltaX)
-                                scene.requestState(AnimationState.MOVEMENT, nowMs)
-                                statusText = "Dash"
+                                statusText = "Jalan"
                             }
                             is Gesture.SwipeVertical -> {
                                 statusText = "Spesial Udara"
@@ -249,23 +231,15 @@ fun CharacterWorldScreen(
             val currentMs = drawTick
             drawBackground(world, scene, scale, currentMs, quality.backgroundDetail)
             drawObjects(world, scene, scale, currentMs)
-            val bmp = spriteSheet
-            if (currentAnim != null && bmp != null) {
-                val destX = scene.characterX - currentAnim.pivot.x + scene.cameraShakeX
-                val destY = scene.characterY - currentAnim.pivot.y + scene.cameraShakeY
-                drawSpriteFrame(
-                    sheet = bmp,
-                    frameIndex = snapshot.frameIndex,
-                    columns = currentAnim.columns,
-                    rowOffset = currentAnim.rowOffset,
-                    frameW = currentAnim.frameWidth,
-                    frameH = currentAnim.frameHeight,
-                    destXLogical = destX,
-                    destYLogical = destY,
-                    scale = scale
-                )
-            }
-            drawArmoryActionBeam(world, scene, scale, snapshot.frameIndex)
+            drawContext.canvas.drawHero(
+                character = character,
+                frame = controller.snapshot.value.frame,
+                sheets = sheets,
+                footX = scene.characterX + scene.cameraShakeX,
+                footY = WorldSceneState.FOOT_Y + scene.cameraShakeY,
+                scale = scale,
+                facingLeft = scene.facingLeft
+            )
             drawParticles(scene, scale, useDither = scene.cameraMode.dither || !settings.reducedMotion)
             drawFlash(scene)
         }
@@ -320,7 +294,7 @@ fun CharacterWorldScreen(
                 Text(
                     text = buildString {
                         if (statusText.isNotEmpty()) append("$statusText · ")
-                        append("${snapshot.state.name} #${snapshot.frameIndex}")
+                        append(state.name)
                         if (settings.debugOverlay) {
                             append(" · ${scene.cameraMode.name} · ${quality.mode.name} · found ${scene.discoveredHidden.size}")
                         }
@@ -342,14 +316,12 @@ fun CharacterWorldScreen(
                     onTogglePause = { photoPaused = !photoPaused },
                     onStepFrame = {
                         photoPaused = true
-                        elapsedHolder[0] += 80L
-                        scene.tick(elapsedHolder[0], 80)
+                        elapsedHolder[0] += 34L // satu gambar
+                        scene.tick(elapsedHolder[0], 34)
                         drawTick = elapsedHolder[0]
                     },
                     onToggleHideHud = { hudHidden = !hudHidden },
                     onCapture = {
-                        val anim = currentAnim ?: character.animations.getValue(AnimationState.IDLE)
-                        val capturedSheet = spriteSheet
                         val result = photoController.captureLogicalBuffer(
                             context = context,
                             characterId = character.id
@@ -363,20 +335,15 @@ fun CharacterWorldScreen(
                             canvas.drawRect(0f, 0f, 320f, 180f, paint)
                             paint.color = world.paletteSecondary or 0xFF000000.toInt()
                             canvas.drawRect(0f, 148f, 320f, 180f, paint)
-                            if (capturedSheet != null) {
-                                val col = snapshot.frameIndex % anim.columns.coerceAtLeast(1)
-                                val row = anim.rowOffset + (snapshot.frameIndex / anim.columns.coerceAtLeast(1))
-                                val src = Rect(
-                                    col * anim.frameWidth,
-                                    row * anim.frameHeight,
-                                    (col + 1) * anim.frameWidth,
-                                    (row + 1) * anim.frameHeight
-                                )
-                                val dx = scene.characterX - anim.pivot.x
-                                val dy = scene.characterY - anim.pivot.y
-                                val dst = Rect(dx, dy, dx + anim.frameWidth, dy + anim.frameHeight)
-                                canvas.drawBitmap(capturedSheet, src, dst, paint)
-                            }
+                            Canvas(canvas).drawHero(
+                                character = character,
+                                frame = controller.snapshot.value.frame,
+                                sheets = sheets,
+                                footX = scene.characterX,
+                                footY = WorldSceneState.FOOT_Y,
+                                scale = 1f,
+                                facingLeft = scene.facingLeft
+                            )
                         }
                         Toast.makeText(
                             context,
@@ -395,7 +362,7 @@ fun CharacterWorldScreen(
                 )
             } else {
                 CharacterWorldActionStrip(
-                    currentState = snapshot.state,
+                    currentState = state,
                     accentColour = world.paletteAccent,
                     onAction = { nextState ->
                         statusText = nextState.name

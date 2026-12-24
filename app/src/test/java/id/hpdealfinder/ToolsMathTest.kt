@@ -179,6 +179,12 @@ class ToolsMathTest {
     }
 
     @Test
+    fun `roda dan kartu gosok tidak menawarkan promo yang tanggalnya sudah lewat`() {
+        val items = listOf(promo("lewat").copy(tanggalBerakhir = "2026-12-22"), promo("terakhir").copy(tanggalBerakhir = "2026-12-23"))
+        assertEquals(listOf("terakhir"), surprisePool(items, todayWibIso = "2026-12-23").map { it.id })
+    }
+
+    @Test
     fun `judul panjang dipotong di batas kata`() {
         assertEquals("Kopi Susu", wheelLabel("Kopi Susu"))
         assertEquals("Beli 1 Gratis 1…", wheelLabel("Beli 1 Gratis 1 Kopi Susu Gula Aren"))

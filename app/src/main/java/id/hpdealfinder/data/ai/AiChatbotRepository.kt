@@ -13,6 +13,7 @@ import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
 import id.hpdealfinder.data.MallHuntConstants
+import id.hpdealfinder.data.PlainText
 import id.hpdealfinder.data.local.PromoItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -35,9 +36,17 @@ private const val PRIMARY_TIMEOUT_MS = 25_000L
 private const val FALLBACK_TIMEOUT_MS = 35_000L
 private const val POLLINATIONS_CHAT_URL = "https://text.pollinations.ai/"
 
-/** Konteks lebih ringkas untuk AI tanpa akun (batas panjang request lebih ketat). */
-private const val KEYLESS_CONTEXT_ITEMS = 28
-private const val FIREBASE_CONTEXT_ITEMS = 45
+/** Banyaknya postingan yang dibaca AI per jawaban. Pollinations membatasi panjang request, jadi lebih sedikit. */
+private const val KEYLESS_CONTEXT_ITEMS = 12
+private const val GATEWAY_CONTEXT_ITEMS = 18
+private const val FIREBASE_CONTEXT_ITEMS = 24
+private const val KEYLESS_EXCERPT_CHARS = 280
+private const val EXCERPT_CHARS = 420
+
+/** Cukup untuk memahami "yang tadi"; percakapan yang lebih lama hanya mengaburkan pertanyaannya. */
+private const val HISTORY_MESSAGES = 6
+private const val HISTORY_CHARS = 900
+private const val ANSWER_TOKENS = 1_000
 
 data class ApkChatMessage(
     val id: String,
@@ -50,7 +59,9 @@ data class ApkChatMessage(
 
 sealed interface ChatbotUiState {
     data object Idle : ChatbotUiState
-    data object Loading : ChatbotUiState
+
+    /** [step]: yang sedang dikerjakan, mis. mencari dulu di internet. Kosong = menunggu jawaban AI. */
+    data class Loading(val step: String = "") : ChatbotUiState
     data object Streaming : ChatbotUiState
     data class Error(val message: String, val lastUserPrompt: String? = null) : ChatbotUiState
 
@@ -73,7 +84,8 @@ class NoFreeAiAvailableException(
 ) : Exception(reason)
 
 /**
- * Chatbot yang meringkas/menjawab HANYA tentang data di APK, memakai AI cloud GRATIS saja:
+ * Chatbot yang meringkas/menjawab HANYA tentang data di APK ([ChatContext]), memakai AI cloud GRATIS saja:
+ * - Gerbang Kilo ([FreeGateway]) bila pengguna sudah menyetujuinya.
  * - Gemini via Firebase hanya jika pengguna sudah memastikan proyeknya di paket Spark (tanpa billing),
  *   dengan jatah harian aman; setiap panggilan model memesan jatah lebih dulu.
  * - Selain itu model Pollinations tanpa akun/API key (klien dijaga [FreeOnlyInterceptor]).
@@ -83,7 +95,8 @@ class NoFreeAiAvailableException(
 class AiChatbotRepository(
     private val guardStore: FreeAiGuardStore = InMemoryFreeAiGuardStore(),
     private val clock: () -> Long = { System.currentTimeMillis() },
-    private val client: OkHttpClient = FreeAiHttp.keylessClient(readTimeoutSeconds = 40, callTimeoutSeconds = 45)
+    private val client: OkHttpClient = FreeAiHttp.keylessClient(readTimeoutSeconds = 40, callTimeoutSeconds = 45),
+    private val gateway: FreeGateway = FreeGateway(guardStore, clock)
 ) {
 
     /** Firebase tidak terkonfigurasi di build ini: jangan dicoba lagi selama sesi. */
@@ -124,6 +137,8 @@ class AiChatbotRepository(
         preferredProvider: AiProviderId = AiProviderId.AUTO,
         onChunk: (accumulatedText: String, modelName: String) -> Unit
     ): Pair<String, String> {
+        val finished = history.filter { !it.isStreaming && it.text.isNotBlank() }
+        OfflineDigest.answerAboutWithheld(userPrompt, finished, allFeedItems, savedItems, clock())?.let { return it to OfflineDigest.PHONE_BADGE }
         if (preferredProvider == AiProviderId.AI_OFFLINE) {
             throw NoFreeAiAvailableException(
                 retryAtMillis = null,
@@ -138,13 +153,16 @@ class AiChatbotRepository(
             )
         }
 
-        val history12 = history.filter { !it.isStreaming && it.text.isNotBlank() }.takeLast(12)
-        // Ringkasan 30 hari (gaya skill last30days): konteks dibatasi 30 hari + statistik lokal sebagai dasar.
-        val last30 = OfflineDigest.isLast30DaysRequest(userPrompt)
-        val contextFeed = if (last30) OfflineDigest.withinWindow(allFeedItems, clock()) else allFeedItems
-        val groundedPrompt = if (last30) {
-            userPrompt + "\n\nSTATISTIK LOKAL 30 HARI (hitungan pasti dari APK, pakai sebagai dasar):\n" +
-                OfflineDigest.last30Days(allFeedItems, savedItems, clock())
+        // Jawaban offline bisa memuat postingan akun pribadi pengguna, jadi isinya tidak ikut dikirim sebagai riwayat.
+        val shareable = finished.takeLast(HISTORY_MESSAGES)
+            .map { it.copy(text = if (OfflineDigest.isFromPhone(it.modelUsed)) "(dijawab dari data di HP, tanpa AI)" else AiHeadlines.removeFrom(it.text)) }
+        // Ringkasan 30 hari (gaya skill last30days): bahannya dibatasi 30 hari, hitungan pastinya dari HP.
+        val isLast30 = OfflineDigest.isLast30DaysRequest(userPrompt)
+        val askedAt = clock()
+        val contextFeed = if (isLast30) OfflineDigest.withinWindow(allFeedItems, askedAt) else allFeedItems
+        val groundedPrompt = if (isLast30) {
+            userPrompt + "\n\nHITUNGAN PASTI DARI APLIKASI (pakai angka ini):\n" +
+                OfflineDigest.last30Days(allFeedItems.filter(ChatContext::isShareable), savedItems.filter(ChatContext::isShareable), askedAt, countsOnly = true)
         } else {
             userPrompt
         }
@@ -161,21 +179,33 @@ class AiChatbotRepository(
             }
             if (now < FreeAiRecovery.readyAtMillis(guard, provider, now, KeylessRateGate.nextAllowedAtMillis())) continue
 
-            val attempt = if (provider == AiProviderId.AI_9) {
-                val systemPrompt = buildApkScopedSystemInstruction(contextFeed, savedItems, FIREBASE_CONTEXT_ITEMS)
-                chatWithFirebase(systemPrompt, history12, groundedPrompt, onChunk)
-            } else {
-                val systemPrompt = buildApkScopedSystemInstruction(contextFeed, savedItems, KEYLESS_CONTEXT_ITEMS)
-                chatWithKeyless(provider, systemPrompt, history12, groundedPrompt)
+            val material = ChatContext.select(
+                userPrompt, finished, contextFeed, savedItems, now,
+                maxItems = when (provider.costRoute) {
+                    CostRoute.FIREBASE_SPARK_ONLY -> FIREBASE_CONTEXT_ITEMS
+                    CostRoute.KEYLESS_GATEWAY -> GATEWAY_CONTEXT_ITEMS
+                    else -> KEYLESS_CONTEXT_ITEMS
+                }
+            )
+            val excerptChars = if (provider.costRoute == CostRoute.KEYLESS_NO_ACCOUNT) KEYLESS_EXCERPT_CHARS else EXCERPT_CHARS
+            val systemPrompt = ChatContext.systemPrompt(material, contextFeed.size, now, excerptChars)
+            val recent = ChatContext.historyFor(shareable, material).map { it.copy(text = PlainText.excerpt(it.text, HISTORY_CHARS)) }
+            val attempt = when (provider.costRoute) {
+                CostRoute.FIREBASE_SPARK_ONLY -> chatWithFirebase(systemPrompt, recent, groundedPrompt, onChunk)
+                CostRoute.KEYLESS_GATEWAY -> chatWithGateway(systemPrompt, recent, groundedPrompt)
+                else -> chatWithKeyless(provider, systemPrompt, recent, groundedPrompt)
             }
             when (attempt) {
                 // Jawaban keyless datang utuh (tanpa streaming); UI menampilkannya dengan efek mesin ketik.
                 is ChatAttempt.Success -> {
                     val doneAt = clock()
+                    val answer = ChatContext.finish(attempt.text, material, doneAt, shown = "$systemPrompt\n$groundedPrompt")
+                    val isReusable = ChatContext.isSelfContained(userPrompt, finished)
                     guardStore.updateGuard {
-                        AiAnswerCache.put(FreeAiRecovery.recordSuccess(it, provider, doneAt), userPrompt, attempt.text, attempt.modelLabel, doneAt)
+                        val healthy = FreeAiRecovery.recordSuccess(it, provider, doneAt)
+                        if (isReusable) AiAnswerCache.put(healthy, userPrompt, answer, attempt.modelLabel, doneAt) else healthy
                     }
-                    return attempt.text to attempt.modelLabel
+                    return AiHeadlines.appendTo(answer, material, MallHuntConstants.currentWibDateIso(doneAt)) to attempt.modelLabel
                 }
                 is ChatAttempt.Failed -> {
                     applyVerdict(provider, attempt.verdict)
@@ -208,6 +238,26 @@ class AiChatbotRepository(
         }
     }
 
+    private fun messagesFor(systemPrompt: String, history: List<ApkChatMessage>, userPrompt: String): JSONArray = JSONArray().apply {
+        put(JSONObject().put("role", "system").put("content", systemPrompt))
+        history.forEach { put(JSONObject().put("role", if (it.isUser) "user" else "assistant").put("content", it.text)) }
+        put(JSONObject().put("role", "user").put("content", userPrompt.take(2_500)))
+    }
+
+    // ---------------------------------------------------------------- gerbang Kilo (hanya bila disetujui)
+
+    private suspend fun chatWithGateway(systemPrompt: String, history: List<ApkChatMessage>, userPrompt: String): ChatAttempt =
+        when (val reply = gateway.complete(messagesFor(systemPrompt, history, userPrompt), ANSWER_TOKENS, temperature = 0.3)) {
+            is FreeGateway.Reply.Text ->
+                if (FreeAiPolicy.looksLikePaymentNotice(reply.text)) {
+                    ChatAttempt.Failed(CostVerdict(CostSignal.PAYMENT_REQUIRED, "Jawaban berisi permintaan pembayaran"))
+                } else {
+                    ChatAttempt.Success(reply.text, "${AiProviderId.AI_10.label} · ${reply.model.shortName}")
+                }
+            is FreeGateway.Reply.Failed -> ChatAttempt.Failed(reply.verdict)
+            FreeGateway.Reply.Skipped -> ChatAttempt.Skipped
+        }
+
     // ---------------------------------------------------------------- AI tanpa akun (Pollinations)
 
     private suspend fun chatWithKeyless(
@@ -222,18 +272,11 @@ class AiChatbotRepository(
         if (!KeylessRateGate.tryAcquire(clock())) return@withContext ChatAttempt.Skipped
         val model = guard.requestModelFor(provider)
         try {
-            val messages = JSONArray().apply {
-                put(JSONObject().put("role", "system").put("content", systemPrompt))
-                history.forEach { msg ->
-                    put(JSONObject().put("role", if (msg.isUser) "user" else "assistant").put("content", msg.text.take(1_500)))
-                }
-                put(JSONObject().put("role", "user").put("content", userPrompt.take(2_000)))
-            }
             val payload = JSONObject().apply {
                 put("model", model)
                 put("temperature", 0.3)
                 put("private", true)
-                put("messages", messages)
+                put("messages", messagesFor(systemPrompt, history, userPrompt))
             }
             val req = Request.Builder()
                 .url(POLLINATIONS_CHAT_URL)
@@ -354,63 +397,5 @@ class AiChatbotRepository(
             null
         }
         return FreeAiPolicy.stripProviderNotices(fromJson ?: trimmed)
-    }
-
-    private fun buildApkScopedSystemInstruction(
-        feedItems: List<PromoItem>,
-        savedItems: List<PromoItem>,
-        maxItems: Int
-    ): String {
-        val now = System.currentTimeMillis()
-        val nowWib = MallHuntConstants.formatClockWib(now)
-
-        val aiItems = feedItems.filter { it.cachedSection == "AI" }
-        val mallItems = feedItems.filter { it.cachedSection == "MALL" }
-        val promoItems = feedItems.filter { it.cachedSection == "PROMO" }
-        val gratisItems = feedItems.filter { it.cachedSection == "GRATISAN" }
-        val sosialItems = feedItems.filter { it.cachedSection == "SOSIAL" }
-
-        val contextSlice = (
-            aiItems.take(10) +
-                promoItems.take(10) +
-                mallItems.take(10) +
-                gratisItems.take(10) +
-                sosialItems.take(10) +
-                savedItems.take(6)
-            ).distinctBy { it.id }.take(maxItems)
-
-        val serializedItems = if (contextSlice.isEmpty()) {
-            "(Belum ada data hasil di APK. Sarankan pengguna menekan Sync untuk mengambil postingan media sosial & AI terbaru.)"
-        } else {
-            buildString {
-                contextSlice.forEachIndexed { idx, item ->
-                    val waktu = MallHuntConstants.formatExactAppearanceWib(item.eventTimestampMillis, now)
-                    val srcUrl = item.sourceLinks.firstOrNull()?.url.orEmpty()
-                    appendLine(
-                        "${idx + 1}. [${item.cachedSection} | ${item.kategori.label}] ${item.authorHandle} · $waktu"
-                    )
-                    appendLine("   Judul: ${item.namaEvent}")
-                    appendLine("   Inti/Benefit: ${item.freeItem}")
-                    appendLine("   Ringkasan: ${item.ringkasan.take(220)}")
-                    appendLine("   Lokasi/Platform: ${item.namaMall} (${item.kotaLokasi}) · Like ${item.likeCount}, Balasan ${item.replyCount}, Stok: ${item.statusStok.label}")
-                    if (srcUrl.isNotBlank()) {
-                        appendLine("   Tautan: $srcUrl")
-                    }
-                }
-            }
-        }
-
-        return """
-            Kamu adalah Asisten Chatbot resmi di dalam APK MallHunt AI.
-            ATURAN WAJIB:
-            1. Tugas utamamu adalah MERINGKAS dan MENJAWAB PERTANYAAN HANYA tentang data hasil yang sedang ada di APK ini saja.
-            2. Gunakan Bahasa Indonesia yang ringkas, jelas, terstruktur (poin/bullet rapi), dan sebutkan @author, waktu muncul WIB, lokasi/platform, serta manfaat/topik inti saat meringkas.
-            3. JANGAN mengarang promo, event, berita AI, atau tautan di luar DATA HASIL APK di bawah ini. Jika tidak ada dalam data APK, katakan jujur bahwa item tersebut belum ada di hasil APK saat ini dan sarankan menekan tombol Sync atau cari kata kunci di kolom pencarian APK.
-            4. Waktu saat ini: $nowWib WIB.
-            5. Statistik APK saat ini: Total Feed=${feedItems.size} item (AI Terkini=${aiItems.size}, Mall=${mallItems.size}, Promo=${promoItems.size}, Gratisan=${gratisItems.size}, Media Sosial Umum=${sosialItems.size}, Tersimpan=${savedItems.size}).
-
-            DATA HASIL APK SAAT INI:
-            $serializedItems
-        """.trimIndent()
     }
 }

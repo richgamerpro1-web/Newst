@@ -9,6 +9,7 @@ import id.hpdealfinder.data.ai.LocalClassificationResult
 import id.hpdealfinder.data.local.UserPrefs
 import id.hpdealfinder.data.scraper.RawThreadPost
 import id.hpdealfinder.data.scraper.ScraperConfig
+import id.hpdealfinder.data.scraper.SyncDepth
 import id.hpdealfinder.data.scraper.ThreadsScraperService
 import id.hpdealfinder.ui.RadarViewModel
 import kotlinx.coroutines.runBlocking
@@ -22,8 +23,9 @@ class ThreadsDiagnosticTest {
     @Test
     fun burst20DistinctAccountsIn30SecondsAllAppear_whileIdenticalRepostCollapses_andCategorySortingWorks() = runBlocking {
         val scraper = ThreadsScraperService(context = null)
-        val router = FreeAiRouter()
         val now = 1_760_000_000_000L
+        // Jam yang sama dengan postingannya: "hari ini" di tiap postingan berarti masih berlaku.
+        val router = FreeAiRouter(clock = { now })
 
         // Verify 30-second WIB label
         val thirtySecText = MallHuntConstants.formatRelativeTimeWib(now - 30_000L, now)
@@ -195,7 +197,8 @@ class ThreadsDiagnosticTest {
 
         // 2. Check live unlimited & deduplicated Threads scrape
         val scraper = ThreadsScraperService(context = null)
-        val result = scraper.fetchPublicPosts(ScraperConfig(), searchKeyword = null)
+        val config = ScraperConfig()
+        val result = scraper.fetchPublicPosts(config, scraper.planSync(config, query = null, focus = null, depth = SyncDepth.FULL))
         assertTrue("Sync scrape must succeed: ${result.exceptionOrNull()?.message}", result.isSuccess)
 
         val scrapeResult = result.getOrThrow()

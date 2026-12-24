@@ -5,8 +5,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import id.hpdealfinder.data.MallHuntConstants
+import id.hpdealfinder.data.PromoPeriod
 import id.hpdealfinder.data.local.PromoItem
-import id.hpdealfinder.ui.discover.isDealClosed
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -188,8 +189,8 @@ internal class ScratchGrid(private val cols: Int = 24, private val rows: Int = 2
 }
 
 /** Promo yang pantas jadi kejutan: masih bisa diambil, dan memang promo (bukan berita AI atau obrolan sosial). */
-internal fun surprisePool(items: List<PromoItem>): List<PromoItem> =
-    items.filter { it.cachedSection != "AI" && it.cachedSection != "SOSIAL" && !isDealClosed(it) }
+internal fun surprisePool(items: List<PromoItem>, todayWibIso: String = MallHuntConstants.currentWibDateIso()): List<PromoItem> =
+    items.filter { it.cachedSection != "AI" && it.cachedSection != "SOSIAL" && !PromoPeriod.hasEnded(it, todayWibIso) }
 
 /** Kejutan berikutnya tanpa mengulang sebelum semuanya kebagian. */
 internal fun nextSurprise(pool: List<PromoItem>, seen: Set<String>, random: kotlin.random.Random): PromoItem? {

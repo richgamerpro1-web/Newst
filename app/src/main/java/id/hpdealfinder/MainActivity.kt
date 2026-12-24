@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -29,11 +30,13 @@ import id.hpdealfinder.ui.MallHuntApp
 import id.hpdealfinder.ui.RadarViewModel
 import id.hpdealfinder.ui.glasmio.GlassAppearance
 import id.hpdealfinder.ui.intro.NewstIntro
+import id.hpdealfinder.ui.motion.SmoothnessMonitor
 import id.hpdealfinder.ui.theme.MallHuntTheme
 
 class MainActivity : ComponentActivity() {
 
     private val viewModel: RadarViewModel by viewModels()
+    private val smoothness by lazy { SmoothnessMonitor(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,7 +60,7 @@ class MainActivity : ComponentActivity() {
                                 reduceTransparency = s.prefs.reduceTransparency,
                                 glassDiffusion = s.prefs.glassDiffusion
                             ),
-                            Unit
+                            s.prefs.autoLiteMode
                         )
                     }
                     .distinctUntilChanged()
@@ -65,12 +68,17 @@ class MainActivity : ComponentActivity() {
                 initialValue = Triple(
                     viewModel.screenState.value.prefs.themeMode,
                     GlassAppearance(),
-                    Unit
+                    viewModel.screenState.value.prefs.autoLiteMode
                 )
             )
+            val autoLite = themeConfig.third
+            LifecycleStartEffect(autoLite) {
+                if (autoLite) smoothness.start() else smoothness.reset()
+                onStopOrDispose { smoothness.stop() }
+            }
             MallHuntTheme(
                 themeMode = themeConfig.first,
-                glassAppearance = themeConfig.second
+                glassAppearance = themeConfig.second.copy(liteMode = autoLite && smoothness.struggling)
             ) {
                 // Intro pembuka sekali per peluncuran; aplikasi sudah dimuat di bawahnya.
                 var introDone by rememberSaveable { mutableStateOf(false) }

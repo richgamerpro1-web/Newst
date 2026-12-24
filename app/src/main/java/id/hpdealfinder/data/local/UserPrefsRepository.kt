@@ -36,8 +36,13 @@ private const val LEGACY_HANDLES_V2 =
 private const val LEGACY_HANDLES_V3 =
     "katalogpromosi, uniqloindonesia, jktfoodbang, kotakasablanka, gandariacity, mallofindonesia, tunjungan_plaza, pondokindahmall.id, eventjakarta, chatimeindo, fore.coffee, kopikenangan.id, sociolla, guardian_id, watsonsindo, minisoindo, alfamart"
 
-const val DEFAULT_THREADS_HANDLES_CSV =
+private const val LEGACY_HANDLES_V4 =
     "katalogpromosi, uniqloindonesia, jktfoodbang, kotakasablanka, gandariacity, mallofindonesia, tunjungan_plaza, pondokindahmall.id, eventjakarta, chatimeindo, fore.coffee, kopikenangan.id, sociolla, guardian_id, watsonsindo, minisoindo, alfamart, folkative, openai, google"
+private val LEGACY_HANDLES = setOf(LEGACY_HANDLES_V1, LEGACY_HANDLES_V2, LEGACY_HANDLES_V3, LEGACY_HANDLES_V4)
+
+/** Hanya akun yang masih rutin memposting promo atau pengumuman (dicek 22 Desember 2026). */
+const val DEFAULT_THREADS_HANDLES_CSV =
+    "katalogpromosi, uniqloindonesia, alfamart, indomaret, mcdonaldsid, kfcindonesia, kotakasablanka, gandariacity, mallofindonesia, tunjungan_plaza, pondokindahmall.id, centralparkmall, aeonmallbsdcity, chatimeindo, fore.coffee, kopikenangan.id, jcoindonesia, cgv.id, sociolla, minisoindo, hypermart_id, gojekindonesia, grabid, openai, google"
 
 @Serializable
 data class ThreadsAccountProfile(
@@ -69,6 +74,7 @@ data class UserPrefs(
     val activeAccountId: String? = null,
     val liquidGlassEnabled: Boolean = true,
     val reduceTransparency: Boolean = false,
+    val autoLiteMode: Boolean = true,
     val glassDiffusion: Float = 0.5f,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     /** Token Threads Graph API resmi (opsional, izin threads_keyword_search). */
@@ -154,6 +160,7 @@ class UserPrefsRepository(private val context: Context) : FreeAiGuardStore {
         val ACTIVE_ACCOUNT_ID = stringPreferencesKey("active_threads_account_id")
         val LIQUID_GLASS_ENABLED = booleanPreferencesKey("liquid_glass_enabled")
         val REDUCE_TRANSPARENCY = booleanPreferencesKey("reduce_transparency")
+        val AUTO_LITE_MODE = booleanPreferencesKey("auto_lite_mode")
         val GLASS_DIFFUSION = floatPreferencesKey("glass_diffusion")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val THREADS_API_TOKEN = stringPreferencesKey("threads_api_token")
@@ -188,8 +195,7 @@ class UserPrefsRepository(private val context: Context) : FreeAiGuardStore {
     val prefsFlow: Flow<UserPrefs> = context.mallHuntPrefs.data.map { prefs ->
         val rawHandles = prefs[Keys.MONITORED_HANDLES]?.trim().orEmpty()
         val effectiveHandles = when {
-            rawHandles.isEmpty() || rawHandles == LEGACY_HANDLES_V1 || rawHandles == LEGACY_HANDLES_V2 || rawHandles == LEGACY_HANDLES_V3 ->
-                DEFAULT_THREADS_HANDLES_CSV
+            rawHandles.isEmpty() || rawHandles in LEGACY_HANDLES -> DEFAULT_THREADS_HANDLES_CSV
             else -> rawHandles
         }
         val accounts = runCatching {
@@ -220,6 +226,7 @@ class UserPrefsRepository(private val context: Context) : FreeAiGuardStore {
             activeAccountId = prefs[Keys.ACTIVE_ACCOUNT_ID],
             liquidGlassEnabled = prefs[Keys.LIQUID_GLASS_ENABLED] ?: true,
             reduceTransparency = prefs[Keys.REDUCE_TRANSPARENCY] ?: false,
+            autoLiteMode = prefs[Keys.AUTO_LITE_MODE] ?: true,
             glassDiffusion = (prefs[Keys.GLASS_DIFFUSION] ?: 0.5f).coerceIn(0f, 1f),
             themeMode = AppThemeMode.fromName(prefs[Keys.THEME_MODE]),
             threadsApiToken = prefs[Keys.THREADS_API_TOKEN].orEmpty(),
@@ -382,6 +389,7 @@ class UserPrefsRepository(private val context: Context) : FreeAiGuardStore {
             it[Keys.SORT_CHOSEN] = true
             it[Keys.LIQUID_GLASS_ENABLED] = updated.liquidGlassEnabled
             it[Keys.REDUCE_TRANSPARENCY] = updated.reduceTransparency
+            it[Keys.AUTO_LITE_MODE] = updated.autoLiteMode
             it[Keys.GLASS_DIFFUSION] = updated.glassDiffusion.coerceIn(0f, 1f)
             it[Keys.THEME_MODE] = updated.themeMode.name
             it[Keys.THREADS_API_TOKEN] = updated.threadsApiToken.trim()

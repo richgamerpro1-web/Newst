@@ -26,12 +26,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,7 +45,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import id.hpdealfinder.pixelengine.data.AtlasLayout
 import id.hpdealfinder.ui.glasmio.GlasmioTheme
 import id.hpdealfinder.ui.icons.MhIcons
 import id.hpdealfinder.ui.theme.LocalMallHuntColors
@@ -50,7 +53,6 @@ import kotlin.math.roundToInt
 /** Yang ditampilkan dan bisa dilakukan toolbar hero. */
 internal class HeroDockState(
     val heroId: Int,
-    val heroName: String,
     /** Keterangan tambahan: malam atau hemat baterai. */
     val note: String?,
     val mode: DesktopMode,
@@ -68,7 +70,6 @@ internal class HeroDockState(
 @Composable
 internal fun HeroDock(
     state: HeroDockState,
-    sprites: HeroSprites?,
     open: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
@@ -77,6 +78,10 @@ internal fun HeroDock(
 ) {
     val colors = GlasmioTheme.colors
     val hairline = BorderStroke(0.6.dp, LocalMallHuntColors.current.hairline)
+    val context = LocalContext.current
+    val face by produceState<ImageBitmap?>(null, state.heroId) {
+        value = DesktopHeroLooks.face(context, state.heroId, DOCK_SIZE.value.toInt())
+    }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AnimatedVisibility(
             visible = open,
@@ -94,7 +99,7 @@ internal fun HeroDock(
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                         Text(
-                            text = "Hero hari ini: ${state.heroName}",
+                            text = "Hero hari ini: ${DesktopHeroLooks.of(state.heroId).name}",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -133,10 +138,11 @@ internal fun HeroDock(
                 .testTag("hero_dock_toggle"),
         ) {
             Box(contentAlignment = Alignment.Center) {
-                if (open || sprites == null) {
+                val image = face
+                if (open || image == null) {
                     Icon(if (open) MhIcons.Close else MhIcons.Person, contentDescription = null, modifier = Modifier.size(20.dp))
                 } else {
-                    HeroFace(state.heroId, sprites, Modifier.size(DOCK_SIZE).clip(CircleShape))
+                    HeroFace(image, Modifier.size(DOCK_SIZE).clip(CircleShape))
                 }
             }
         }
@@ -168,25 +174,15 @@ private fun DockRow(icon: ImageVector, label: String, value: String?, tag: Strin
     }
 }
 
-/** Kepala hero dari sprite aslinya, diperbesar dengan kelipatan bulat supaya pikselnya tetap tajam. */
+/** Kepala hero, diperbesar dengan kelipatan bulat supaya pikselnya tetap tajam: 1 px sprite = 1 dp, sama dengan di panggung. */
 @Composable
-private fun HeroFace(heroId: Int, sprites: HeroSprites, modifier: Modifier = Modifier) {
+private fun HeroFace(image: ImageBitmap, modifier: Modifier = Modifier) {
     Canvas(modifier) {
-        val look = DesktopHeroLooks.of(heroId)
-        val strip = look.idle
-        val image = (if (strip != null) sprites.strips[strip.res] else sprites.atlas["char_%02d".format(heroId)]) ?: return@Canvas
-        val w = strip?.frameWidth ?: AtlasLayout.CELL
-        val h = strip?.frameHeight ?: AtlasLayout.CELL
         val k = density.roundToInt().coerceAtLeast(1)
         drawImage(
             image = image,
-            srcOffset = IntOffset.Zero,
-            srcSize = IntSize(w, h),
-            dstOffset = IntOffset(
-                (size.width / 2f).roundToInt() - (look.headX - (strip?.dx ?: 0)) * k,
-                (size.height / 2f).roundToInt() - (look.headY - (strip?.dy ?: 0)) * k
-            ),
-            dstSize = IntSize(w * k, h * k),
+            dstOffset = IntOffset(((size.width - image.width * k) / 2f).roundToInt(), ((size.height - image.height * k) / 2f).roundToInt()),
+            dstSize = IntSize(image.width * k, image.height * k),
             filterQuality = FilterQuality.None,
         )
     }

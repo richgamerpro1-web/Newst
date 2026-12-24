@@ -1,11 +1,6 @@
-"""Build the Mode Swipe hero reaction strips into app/src/main/res/drawable-nodpi (horizontal strips,
-nearest-neighbour, transparent, each strip < 4096 px wide). Run after idle.py.
+"""Build the Mode Swipe strips made from the owner's own sheets into app/src/main/res/drawable-nodpi (horizontal
+strips, nearest-neighbour, transparent, each strip < 4096 px wide).
 
-hero_idle_<name>     : idle loop of every hero (16 frames) from <name>/out/idle (13 heroes + iron-man-standing)
-hero_walk_<name>     : walk cycle (8 frames) of the six heroes that have one, from <name>/out; frame 0 = idle frame 0
-hero_cap_throw       : Captain America after the throw (1 frame 45x60): shield removed, screen-left arm/torso half
-                       mirrored to the right (same construction as iron-man-standing)
-hero_shield_spin     : the shield cut out of Captain America, 8-frame spin (as drawn -> squashed -> edge -> flipped)
 hero_strange_portal  : Doctor Strange opening a portal, 40 frames (75x60), from the user's sheet
                        sources/strange_portal_sheet.webp (1125x900 = 10x10 cells upscaled 1.5x): downscaled by 1.5,
                        one 48-colour palette for all frames, hard alpha, bleed from the row above removed
@@ -15,7 +10,15 @@ hero_strange_aura    : Doctor Strange with rising golden flames, 48 frames (75x6
 hero_ironman_land    : Iron Man lands, stands, then turns to dust, 41 frames (42x39), from the user's sheet
                        sources/ironman_land_dust_sheet.webp (12 cells of 125 px per row, native pixel 3 px):
                        sampled per cell at the detected 3 px grid phase, hard alpha, one 48-colour palette
+
+With --lama it also writes the first, stiffer strips to avengers-13/anim/lama/ (the app no longer uses them; every hero
+there now moves with the pictures of gerak/). Needs idle.py to have been run:
+hero_idle_<name>     : idle loop of every hero (16 frames) from <name>/out/idle (13 heroes + iron-man-standing)
+hero_cap_throw       : Captain America after the throw (1 frame 45x60): shield removed, screen-left arm/torso half
+                       mirrored to the right (same construction as iron-man-standing)
+hero_shield_spin     : the shield cut out of Captain America, 8-frame spin (as drawn -> squashed -> edge -> flipped)
 """
+import sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -25,19 +28,21 @@ from spriteforge import detect_grid
 ANIM = Path(__file__).parent
 RES = ANIM.parent.parent / "app/src/main/res/drawable-nodpi"
 RES.mkdir(parents=True, exist_ok=True)
+OLD = "--lama" in sys.argv
+OLD_DIR = ANIM / "lama"
 
 IDLE_HEROES = ["iron-man", "iron-man-standing", "war-machine", "falcon", "doctor-strange", "spider-man", "vision",
                "hawkeye", "scarlet-witch", "captain-america", "thor", "hulk", "black-widow", "black-panther"]
 
-WALK_HEROES = ["captain-america", "black-panther", "hawkeye", "hulk", "thor", "iron-man-standing"]
 
 
-def save_strip(frames, name):
+def save_strip(frames, name, folder=RES):
     h, w = frames[0].shape[:2]
     assert all(f.shape == frames[0].shape for f in frames), name
     assert w * len(frames) <= 4096, (name, w * len(frames))
     strip = np.concatenate(frames, axis=1).astype(np.uint8)
-    Image.fromarray(strip).save(RES / f"{name}.png", optimize=True)
+    folder.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(strip).save(folder / f"{name}.png", optimize=True)
     print(f"{name}: {len(frames)} x {w}x{h}")
     return w, h, len(frames)
 
@@ -63,14 +68,9 @@ def quantize_frames(frames, colors=48):
 
 
 # ---- idle loops of every hero
-for n in IDLE_HEROES:
+for n in IDLE_HEROES if OLD else []:
     t = n.replace("-", "_")
-    save_strip(sheet_frames(ANIM / f"{n}/out/idle/{t}_idle_sheet_1x.png", 16), f"hero_idle_{t}")
-
-# ---- walk cycles (heroes strolling on the bottom bar, ui/components/desktop)
-for n in WALK_HEROES:
-    t = n.replace("-", "_")
-    save_strip(sheet_frames(ANIM / f"{n}/out/{t}_walk_sheet_1x.png", 8), f"hero_walk_{t}")
+    save_strip(sheet_frames(ANIM / f"{n}/out/idle/{t}_idle_sheet_1x.png", 16), f"hero_idle_{t}", OLD_DIR)
 
 # ---- Captain America: shield cut-out + empty-handed body
 cap = np.array(Image.open(ANIM / "captain-america/base_1x.png").convert("RGBA"))
@@ -97,7 +97,8 @@ def squash_x(a, k):
 flip = shield[:, ::-1].copy()
 spin = [shield, squash_x(shield, 0.7), squash_x(shield, 0.4), squash_x(shield, 0.18),
         squash_x(flip, 0.4), squash_x(flip, 0.7), flip, squash_x(flip, 0.85)]
-save_strip(spin, "hero_shield_spin")
+if OLD:
+    save_strip(spin, "hero_shield_spin", OLD_DIR)
 
 body = cap.copy()
 for y in range(22, 41):                       # mirror the screen-left half onto the right (axis x' = 39 - x)
@@ -107,7 +108,8 @@ for y in range(22, 41):                       # mirror the screen-left half onto
         if left[x, 3] and 0 <= 39 - x < body.shape[1]:
             body[y, 39 - x] = left[x]
 body[41:44, 31:] = 0                          # shield tip below the mirrored rows
-save_strip([body], "hero_cap_throw")
+if OLD:
+    save_strip([body], "hero_cap_throw", OLD_DIR)
 
 # ---- Doctor Strange portal (user sheet, 10x10 cells upscaled 1.5x)
 src = Image.open(ANIM / "sources/strange_portal_sheet.webp").convert("RGBA")

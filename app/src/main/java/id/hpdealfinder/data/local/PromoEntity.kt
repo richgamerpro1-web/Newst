@@ -6,6 +6,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import id.hpdealfinder.data.EffortLevel
 import id.hpdealfinder.data.KategoriPromo
+import id.hpdealfinder.data.PromoDays
 import id.hpdealfinder.data.PromoValidityStatus
 import id.hpdealfinder.data.SourceLink
 import id.hpdealfinder.data.StockStatus
@@ -116,7 +117,10 @@ data class PromoItem(
     val sourceId: String? = null,
     val verification: VerificationStatus = VerificationStatus.UNVERIFIED,
     val lastCheckedAtMillis: Long = 0L
-)
+) {
+    /** Kapan promonya berlaku menurut tulisannya. Dibaca sekali: daftar dihitung ulang tiap huruf yang diketik dan tiap 15 detik. */
+    internal val schedule: PromoDays.Schedule by lazy { PromoDays.scheduleOf(this) }
+}
 
 private val jsonCodec = Json { ignoreUnknownKeys = true }
 

@@ -59,7 +59,7 @@ Lisensinya GPL-3.0, jadi **tidak ada kodenya yang disalin**: [PixelPlayer](https
 (7.150 ★), [APlayer](https://github.com/rRemix/APlayer) (1.895 ★), [Revo](https://github.com/meltmeltix/Revo) (29 ★).
 
 Sumber data musik yang dipilih, gratis dan tanpa key: [Radio Browser](https://www.radio-browser.info),
-[Audius](https://docs.audius.co), dan [LRCLIB](https://lrclib.net). Syaratnya ada di `THIRD_PARTY_NOTICES.md` bagian 13.
+[Audius](https://docs.audius.co), dan [LRCLIB](https://lrclib.net). Syaratnya ada di `THIRD_PARTY_NOTICES.md` bagian 11.
 
 ## Catatan lisensi
 

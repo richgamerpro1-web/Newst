@@ -5,6 +5,7 @@ import id.hpdealfinder.data.PromoDateParser
 import id.hpdealfinder.data.PromoValidityStatus
 import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.local.PromoItem
+import id.hpdealfinder.data.scraper.NewsFeed
 
 enum class VerificationStatus(val label: String) {
     /** Diumumkan sumber resmi yang tautannya bisa dibuka, dan belum lewat tanggalnya. */
@@ -29,9 +30,9 @@ data class Verification(val status: VerificationStatus, val reason: String, val 
  */
 object PromoVerifier {
 
-    /** Berita dan obrolan bukan penawaran, jadi tidak punya status verifikasi promo. */
+    /** Berita (termasuk judul berita tentang promo) dan obrolan bukan penawaran, jadi tidak punya status verifikasi promo. */
     fun isDeal(item: PromoItem): Boolean =
-        item.kategori !in setOf(KategoriPromo.BERITA, KategoriPromo.AI, KategoriPromo.SOSIAL) &&
+        item.sourceChannel != NewsFeed.CHANNEL && item.kategori !in setOf(KategoriPromo.BERITA, KategoriPromo.AI, KategoriPromo.SOSIAL) &&
             item.cachedSection !in setOf("AI", "SOSIAL", "BERITA")
 
     fun verify(item: PromoItem, source: SourceMatch?, nowMillis: Long): Verification {

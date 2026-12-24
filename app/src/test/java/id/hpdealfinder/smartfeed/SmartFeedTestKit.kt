@@ -38,14 +38,15 @@ fun promo(
     end: String = PromoDateParser.NOT_MENTIONED,
     stock: StockStatus = StockStatus.TERSEDIA,
     tags: List<String> = emptyList(),
-    signature: String = ""
+    signature: String = "",
+    channel: String = "PUBLIC"
 ) = PromoItem(
     id = id, namaEvent = title, freeItem = free, ringkasan = text, syaratKlaim = emptyList(), namaMall = mall, kotaLokasi = city,
     kategori = kategori, effortLevel = EffortLevel.GRATIS_MURNI, tanggalMulai = PromoDateParser.NOT_MENTIONED, tanggalBerakhir = end,
     periodeTeks = end, kuotaInfo = "", statusStok = stock, sourceLinks = listOf(SourceLink("Sumber", url)), tags = tags, likeCount = likes,
     authorHandle = handle, isAuthorVerified = verified, dedupSignature = signature, cachedSection = section,
     eventTimestampMillis = NOW - ageHours * HOUR, isInFeed = true, isSaved = false, savedAtMillis = null, expiresAtMillis = null,
-    updatedAtMillis = NOW - ageHours * HOUR, regionIds = regions, mallId = mallId, sourceId = sourceId
+    updatedAtMillis = NOW - ageHours * HOUR, regionIds = regions, mallId = mallId, sourceId = sourceId, sourceChannel = channel
 )
 
 fun news(id: String, title: String = "Berita $id", ageHours: Long = 1, regions: List<String> = listOf("nasional")) =

@@ -94,7 +94,7 @@ fun ThirdPartyNoticesScreen(onBack: () -> Unit) {
                 item {
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        text = "Semua sprite karakter dimuat lokal dari assets/atlas/char_01..char_13.png dan dirender tanpa smoothing (nearest-neighbor).",
+                        text = "Semua gambar karakter ada di dalam APK dan ditampilkan tanpa penghalusan (nearest-neighbor).",
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         color = Color(0xFFB8C0D0)

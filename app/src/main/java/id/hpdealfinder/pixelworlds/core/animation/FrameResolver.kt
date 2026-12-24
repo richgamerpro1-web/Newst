@@ -32,10 +32,10 @@ object FrameResolver {
 
     fun firedEvents(def: AnimationDefinition, previousFrame: Int, currentFrame: Int): List<Int> {
         if (previousFrame == currentFrame) return emptyList()
-        val fired = mutableListOf<Int>()
-        for (e in def.events) {
-            if (previousFrame < e.frameIndex && e.frameIndex <= currentFrame) fired += e.frameIndex
+        // Animasi yang berulang bisa saja baru kembali ke gambar-gambar awalnya.
+        val wrapped = currentFrame < previousFrame
+        return def.events.map { it.frameIndex }.filter { at ->
+            if (wrapped) at > previousFrame || at <= currentFrame else at in previousFrame + 1..currentFrame
         }
-        return fired
     }
 }

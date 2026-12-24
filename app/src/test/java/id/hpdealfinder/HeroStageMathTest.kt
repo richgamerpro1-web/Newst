@@ -1,12 +1,13 @@
 package id.hpdealfinder
 
-import id.hpdealfinder.pixelengine.data.CharacterCatalog
-import id.hpdealfinder.pixelengine.engine.AnimType
 import id.hpdealfinder.ui.AppTab
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import id.hpdealfinder.ui.components.FeedCardRegistry
 import id.hpdealfinder.ui.components.HeroStageMath
+import id.hpdealfinder.ui.components.HeroStageMath.TapMove
+import id.hpdealfinder.ui.components.desktop.DesktopHeroLooks
+import id.hpdealfinder.ui.components.desktop.HeroActData
 import id.hpdealfinder.ui.swipe.HeroSwipeAssets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,19 +16,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HeroStageMathTest {
-    private val heroes = CharacterCatalog.characters
+    private val heroes = HeroStageMath.HERO_IDS
 
     @Test
-    fun tapComboAttackSpecialThenUltimate() {
-        assertEquals(AnimType.ATTACK, HeroStageMath.tapAction(1))
-        assertEquals(AnimType.SPECIAL, HeroStageMath.tapAction(2))
-        assertEquals(AnimType.ATTACK, HeroStageMath.tapAction(3))
-        assertEquals(AnimType.SPECIAL, HeroStageMath.tapAction(4))
-        assertEquals(AnimType.ULTIMATE, HeroStageMath.tapAction(HeroStageMath.ULTIMATE_TAPS))
+    fun tapsTakeTurnsAndTheFifthQuickTapIsTheFinale() {
+        val turns = (0..5).map { HeroStageMath.tapMove(tapsInCombo = 1, turn = it) }
+        assertEquals(listOf(TapMove.SKILL, TapMove.QUICK, TapMove.STYLE, TapMove.SKILL, TapMove.QUICK, TapMove.STYLE), turns)
+        for (taps in 1 until HeroStageMath.ULTIMATE_TAPS) assertEquals(TapMove.SKILL, HeroStageMath.tapMove(taps, turn = 0))
+        for (turn in 0..5) assertEquals(TapMove.FINALE, HeroStageMath.tapMove(HeroStageMath.ULTIMATE_TAPS, turn))
     }
 
     @Test
-    fun heroOfTheDayVisitsEveryHeroIn13Days() {
+    fun anyTwoHeroesBroughtTogetherHaveADuet() {
+        val thorAndCap = HeroStageMath.duetOf(HeroStageMath.ID_THOR, HeroStageMath.ID_CAPTAIN_AMERICA)
+        assertEquals("pasangan aslinya, siapa pun yang diangkat", HeroStageMath.DUETS.first(), thorAndCap)
+        val strangers = HeroStageMath.duetOf(HeroStageMath.ID_IRON_MAN, HeroStageMath.ID_HULK)
+        assertEquals(HeroStageMath.ID_IRON_MAN to HeroStageMath.ID_HULK, strangers.lead.heroId to strangers.partner.heroId)
+        assertTrue("jurus mereka tidak saling menembus", strangers.apart)
+    }
+
+    @Test
+    fun heroOfTheDayVisitsEveryHeroInTurn() {
         val n = heroes.size
         val seen = (0L until n.toLong()).map { HeroStageMath.heroOfDay(20_000L + it, n) }
         assertEquals(n, seen.toSet().size)
@@ -42,7 +51,7 @@ class HeroStageMathTest {
 
     @Test
     fun everyTabHasAGuardianHero() {
-        val ids = heroes.map { it.id }.toSet()
+        val ids = heroes.toSet()
         for (tab in AppTab.entries) {
             assertTrue("tab ${tab.name}", HeroStageMath.tabHeroId(tab.name) in ids)
         }
@@ -58,8 +67,8 @@ class HeroStageMathTest {
     }
 
     @Test
-    fun heroIdsMatchTheCatalog() {
-        val byName = heroes.associate { it.name to it.id }
+    fun heroIdsMatchTheirNames() {
+        val byName = heroes.associateBy { DesktopHeroLooks.of(it).name }
         assertEquals(byName["Captain America"], HeroStageMath.ID_CAPTAIN_AMERICA)
         assertEquals(byName["Vision"], HeroStageMath.ID_VISION)
         assertEquals(byName["Thor"], HeroStageMath.ID_THOR)
@@ -77,12 +86,16 @@ class HeroStageMathTest {
 
     @Test
     fun duetsPairTwoDifferentRealHeroesAndTakeTurns() {
-        val ids = heroes.map { it.id }.toSet()
+        val ids = heroes.toSet()
         assertTrue(HeroStageMath.DUETS.size >= 5)
         for (d in HeroStageMath.DUETS) {
-            assertTrue(d.label, d.leadId in ids && d.partnerId in ids)
-            assertTrue(d.label, d.leadId != d.partnerId)
-            assertTrue(d.label, d.delayMs in 1..1000)
+            assertTrue(d.label, d.lead.heroId in ids && d.partner.heroId in ids)
+            assertTrue(d.label, d.lead.heroId != d.partner.heroId)
+            assertTrue("${d.label}: yang pertama mulai lebih dulu", d.delay >= 0)
+            for (part in listOf(d.lead, d.partner)) if (part.kind != null) {
+                val act = HeroActData.of(part.heroId).getValue(part.kind!!)
+                assertTrue("${d.label}: tick ${part.beat} di dalam aksinya", part.beat in 1 until act.ticks)
+            }
         }
         assertEquals(HeroStageMath.DUETS[0], HeroStageMath.duetAt(0))
         assertEquals(HeroStageMath.DUETS[0], HeroStageMath.duetAt(HeroStageMath.DUETS.size))

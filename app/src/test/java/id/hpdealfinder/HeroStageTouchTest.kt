@@ -20,10 +20,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
-import id.hpdealfinder.pixelengine.engine.AnimType
 import id.hpdealfinder.ui.components.HeroSpot
 import id.hpdealfinder.ui.components.HeroStageController
 import id.hpdealfinder.ui.components.HeroStageMath
+import id.hpdealfinder.ui.components.desktop.ActKind
 import id.hpdealfinder.ui.components.desktop.BodyPhase
 import id.hpdealfinder.ui.components.desktop.DesktopHeroStage
 import id.hpdealfinder.ui.components.desktop.HeroStageEngine
@@ -31,7 +31,7 @@ import id.hpdealfinder.ui.components.heroSpot
 import id.hpdealfinder.ui.components.heroStageTouch
 import id.hpdealfinder.ui.theme.MallHuntTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -108,6 +108,9 @@ class HeroStageTouchTest {
         b.waitMs = 60_000f
     }
 
+    /** Aksi panjang yang sedang dimainkan Captain America atau tinggal menunggu gambarnya. */
+    private fun planned(): ActKind? = engine.world.bodies[cap].let { it.act ?: it.next }?.kind
+
     private fun chest() = Offset(engine.world.bodies[cap].x, engine.world.bodies[cap].y - 24f * engine.world.unit)
 
     /** Kartu mall kecil dan rapat, jadi ketukannya tidak boleh jatuh ke hero yang kebetulan lewat. */
@@ -131,8 +134,15 @@ class HeroStageTouchTest {
         aloneAt(400f)
         compose.onRoot().performTouchInput { click(chest()) }
         step(50)
-        assertEquals(AnimType.ATTACK, engine.states[cap].current.type)
+        assertEquals("jurusnya disiapkan", ActKind.SKILL, planned())
         assertEquals("kartu di belakang hero tidak terbuka", 0, cardClicks)
+        // Gambarnya dimuat dari file, lalu jurusnya benar-benar dimainkan.
+        repeat(100) {
+            if (engine.world.bodies[cap].act != null) return@repeat
+            step(25)
+            Thread.sleep(10)
+        }
+        assertEquals("jurusnya dimainkan", ActKind.SKILL, engine.world.bodies[cap].act?.kind)
         compose.onRoot().performTouchInput { click(Offset(400f, 500f)) }
         step(50)
         assertEquals("kartu tanpa hero tetap terbuka", 1, cardClicks)
@@ -188,7 +198,8 @@ class HeroStageTouchTest {
         compose.onRoot().performTouchInput { up() }
         step(50)
         assertEquals("kartu yang disentuh tetap terbuka", 1, cardClicks)
-        assertEquals(AnimType.IDLE, engine.states[cap].current.type)
+        assertNull(engine.world.bodies[cap].act)
+        assertNull(planned())
     }
 
     @Test
@@ -220,7 +231,7 @@ class HeroStageTouchTest {
         compose.onRoot().performTouchInput { click(controller.spots.getValue(HeroSpot.BAR).center) }
         step(50)
         assertEquals(1, barClicks)
-        assertFalse(engine.states[cap].current.type == AnimType.ATTACK)
+        assertNull(planned())
     }
 
     @Test

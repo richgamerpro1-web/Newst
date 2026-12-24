@@ -4,6 +4,8 @@ import id.hpdealfinder.data.KategoriPromo
 import id.hpdealfinder.data.PromoDateParser
 import id.hpdealfinder.data.SourceLink
 import id.hpdealfinder.data.StockStatus
+import id.hpdealfinder.data.scraper.NewsFeed
+import id.hpdealfinder.data.scraper.PromoCatalog
 import id.hpdealfinder.discovery.OfficialFeedMapper
 import id.hpdealfinder.discovery.PromoVerifier
 import id.hpdealfinder.discovery.VerificationStatus
@@ -56,6 +58,20 @@ class PromoPipelineTest {
         assertEquals(VerificationStatus.UNVERIFIED, annotate(lookalike).verification.status)
         val real = promo("3", url = "https://www.grand-indonesia.com/promo")
         assertEquals(VerificationStatus.VERIFIED, annotate(real).verification.status)
+    }
+
+    @Test
+    fun katalogDanBeritaTidakPernahDianggapSumberResmi() {
+        // Nama medianya kebetulan sama dengan nama akun resmi.
+        val catalog = annotate(promo("k", handle = "@grandindo", url = "https://katalogpromosi.com/promo-a/", channel = PromoCatalog.CHANNEL))
+        assertEquals(VerificationStatus.UNVERIFIED, catalog.verification.status)
+        assertEquals("situs:katalogpromosi.com", catalog.verification.sourceId)
+
+        val headline = promo("b", title = "Diskon tiket di Grand Indonesia", handle = "grandindo", url = "https://news.google.com/a", channel = NewsFeed.CHANNEL)
+        assertTrue("judul berita bukan penawaran", !PromoVerifier.isDeal(headline))
+        assertEquals(VerificationStatus.UNVERIFIED, annotate(headline).verification.status)
+        val categories = ContentClassifier.classify(headline).categories
+        assertTrue("$categories", categories.containsAll(setOf(FeedCategory.NEWS, FeedCategory.PROMOTIONS)))
     }
 
     @Test

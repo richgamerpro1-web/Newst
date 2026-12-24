@@ -5,6 +5,7 @@ import id.hpdealfinder.ui.music.MiniPlayer
 import id.hpdealfinder.ui.animation.liquid.LiquidSwipeTransition
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import android.os.Looper
 import androidx.compose.foundation.background
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import id.hpdealfinder.data.EffortLevel
 import id.hpdealfinder.data.KategoriPromo
+import id.hpdealfinder.data.Places
 import id.hpdealfinder.data.SourceLink
 import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.local.PromoItem
@@ -33,10 +35,14 @@ import id.hpdealfinder.ui.theme.AppThemeMode
 import id.hpdealfinder.ui.theme.MallHuntTheme
 import id.hpdealfinder.ui.motion.staggeredEntrance
 import id.hpdealfinder.data.ai.AiProviderId
+import id.hpdealfinder.data.ai.ApkChatMessage
 import id.hpdealfinder.data.ai.CatalogModel
 import id.hpdealfinder.data.ai.ChatbotUiState
 import id.hpdealfinder.data.ai.FreeAiGuardState
 import id.hpdealfinder.data.ai.FreeAiPolicy
+import id.hpdealfinder.data.ai.OfflineDigest
+import id.hpdealfinder.data.scraper.NewsFeed
+import id.hpdealfinder.ui.components.ChatMessageBubble
 import id.hpdealfinder.ui.components.FreeAiWaitingCard
 import id.hpdealfinder.ui.components.FreeOnlyAiPanel
 import id.hpdealfinder.ui.intro.NewstIntro
@@ -285,6 +291,32 @@ class UiScreenshotTest {
         }
     }
 
+    /** Jawaban pembuka chat tanpa AI cloud: yang untuk hari ini dulu, lalu berita AI yang ditulis HP. */
+    @Composable
+    private fun ChatOpening() {
+        val noon = now + 12 * 3_600_000L
+        fun posted(id: String, title: String, text: String, hoursAgo: Long) = sample(id, title, "Mall Uji", KategoriPromo.PROMO, EffortLevel.GRATIS_MURNI, StockStatus.TERSEDIA, (hoursAgo - 12) * 60, false, 40)
+            .copy(freeItem = text, ringkasan = text, cachedSection = "PROMO", authorHandle = "@$id", sourceLinks = listOf(SourceLink("Threads", "https://www.threads.com/@$id/post/A1")))
+        fun news(id: String, title: String, hoursAgo: Long) = posted(id, title, title, hoursAgo).copy(
+            kategori = KategoriPromo.AI, cachedSection = "AI", sourceChannel = NewsFeed.CHANNEL, namaMall = NewsFeed.LABEL, kotaLokasi = Places.NATIONWIDE,
+            authorHandle = "Media $id", sourceLinks = listOf(SourceLink("Google Berita", "https://news.google.com/rss/articles/$id"))
+        )
+        val feed = listOf(
+            posted("kedaiuji", "Kopi susu cuma 10 ribu", "Khusus setiap hari Minggu selama Desember 2026", 9),
+            posted("tokotas", "Diskon tas sampai 40%", "Diskon 40% untuk semua tas ransel", 1),
+            news("Satu", "Claude versi baru resmi hadir, ini yang berubah", 2),
+            news("Dua", "Gemini dipakai di layar mobil listrik", 3)
+        )
+        val question = "Ringkas yang terbaru hari ini"
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ChatMessageBubble(ApkChatMessage("u", true, question, noon), animateEntrance = false, typewriter = false)
+            ChatMessageBubble(ApkChatMessage("a", false, OfflineDigest.answer(question, feed, emptyList(), noon), noon, OfflineDigest.BADGE), animateEntrance = false, typewriter = false)
+        }
+    }
+
+    @Test fun chatOpeningLight() = shoot("chat-opening-light", dark = false) { ChatOpening() }
+    @Test fun chatOpeningDark() = shoot("chat-opening-dark", dark = true) { ChatOpening() }
+
     @Test fun swipeDeck() = shoot("swipe-deck-3d", dark = true) {
         Box(Modifier.height(820.dp)) {
             PromoSwipeDeckScreen(items = items, onClose = {}, onSave = {}, onOpen = {}, initialFilter = DeckFilter.ALL)
@@ -315,7 +347,7 @@ class UiScreenshotTest {
 
     /** Beranda utuh: header kaca, pintasan, korsel, kartu, dan navigasi seperti di HP. */
     @Composable
-    private fun Home(tab: AppTab, aiMode: AiMode = AiMode.NEWS) {
+    private fun Home(tab: AppTab, aiMode: AiMode = AiMode.NEWS, offersFreeAi: Boolean = false) {
         val feed = if (aiMode == AiMode.REFERRAL) {
             listOf("Bagi guest pass Claude Code, sisa 2 slot" to "CONTOH-kode01", "Yang mau coba Claude Pro gratis 7 hari" to "CONTOH-kode02").mapIndexed { i, (t, c) ->
                 ClaudeReferral.tag(
@@ -350,7 +382,7 @@ class UiScreenshotTest {
                         activeTab = tab, aiMode = aiMode, sortMode = SortMode.NEWEST, items = feed, nowMillis = now, isSyncing = false,
                         topContentPadding = if (tab == AppTab.AI) 160.dp else 128.dp, bottomContentPadding = 90.dp, onSyncClick = {}, onThreadsLoginClick = {},
                         onCardClick = {}, onToggleSave = {}, onUpdateStock = { _, _ -> }, onOpenSource = {},
-                        quickActions = if (tab == AppTab.ALL) quick else emptyList(), showSpotlight = tab != AppTab.AI
+                        quickActions = if (tab == AppTab.ALL) quick else emptyList(), showSpotlight = tab != AppTab.AI, showFreeAiOffer = offersFreeAi
                     )
                 },
                 overlayContent = {
@@ -406,6 +438,7 @@ class UiScreenshotTest {
     @Test fun homeReferralLight() = shoot("home-referral", dark = false) { Home(AppTab.AI, AiMode.REFERRAL) }
     @Test fun homeReferralDark() = shoot("home-referral-dark", dark = true) { Home(AppTab.AI, AiMode.REFERRAL) }
     @Test fun homeLight() = shoot("home-light", dark = false) { Home(AppTab.ALL) }
+    @Test fun homeFreeAiOffer() = shoot("home-free-ai-offer", dark = false) { Home(AppTab.ALL, offersFreeAi = true) }
     @Test @Config(qualifiers = "w320dp-h640dp-xhdpi") fun homeNarrow() = shoot("home-narrow", dark = false) { Home(AppTab.ALL) }
     @Test fun homeDark() = shoot("home-dark", dark = true) { Home(AppTab.ALL) }
     @Test fun homeGratisDark() = shoot("home-gratis-dark", dark = true) { Home(AppTab.GRATISAN) }
@@ -504,6 +537,22 @@ class UiScreenshotTest {
 
     @Test fun feedLight() = shoot("feed-light", dark = false) { Feed() }
     @Test fun feedDark() = shoot("feed-dark", dark = true) { Feed() }
+
+    /** Hasil pencarian yang bukan persis yang diminta: catatannya harus terbaca di atas kartu. */
+    @Composable
+    private fun SearchResults() {
+        Box(Modifier.fillMaxWidth().height(620.dp)) {
+            RadarFeedList(
+                activeTab = AppTab.ALL, sortMode = SortMode.NEWEST, items = items, nowMillis = now, isSyncing = false,
+                topContentPadding = 16.dp, bottomContentPadding = 16.dp, onSyncClick = {}, onThreadsLoginClick = {},
+                onCardClick = {}, onToggleSave = {}, onUpdateStock = { _, _ -> }, onOpenSource = {}, searchQuery = "event besok",
+                searchNote = "Belum ada yang tanggalnya pas untuk besok. Yang di hari lain ada di bawah."
+            )
+        }
+    }
+
+    @Test fun searchNoteLight() = shoot("search-note-light", dark = false) { SearchResults() }
+    @Test fun searchNoteDark() = shoot("search-note-dark", dark = true) { SearchResults() }
 
     @Test fun emptyLight() = shoot("empty-light", dark = false) {
         Column(Modifier.height(560.dp)) {

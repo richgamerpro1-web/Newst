@@ -7,6 +7,7 @@ import id.hpdealfinder.data.ai.AiProviderId
 import id.hpdealfinder.data.ai.FreeAiGuardState
 import id.hpdealfinder.data.ai.FreeAiRouter
 import id.hpdealfinder.data.ai.LocalClassificationResult
+import id.hpdealfinder.data.ai.PromoReader
 import id.hpdealfinder.data.scraper.RawThreadPost
 import id.hpdealfinder.data.scraper.ThreadsScraperService
 import id.hpdealfinder.notify.NotificationPolicy
@@ -51,7 +52,7 @@ class AiAndScraperParsingTest {
 
     @Test
     fun parserAcceptsDirectJson() {
-        val json = router.parseJsonFromModelBody("""{"nama_event":"Kopi Gratis","free_item":"1 cup"}""")
+        val json = PromoReader.parse("""{"nama_event":"Kopi Gratis","free_item":"1 cup"}""", 1)[1]
         assertNotNull(json)
         assertEquals("Kopi Gratis", json!!.optString("nama_event"))
     }
@@ -59,17 +60,17 @@ class AiAndScraperParsingTest {
     @Test
     fun parserUnwrapsOpenAiChoicesWithMarkdown() {
         val body = """{"choices":[{"message":{"content":"```json\n{\"nama_event\":\"Bazaar\",\"kategori\":\"Event\"}\n```"}}]}"""
-        val json = router.parseJsonFromModelBody(body)
+        val json = PromoReader.parse(body, 1)[1]
         assertNotNull(json)
         assertEquals("Bazaar", json!!.optString("nama_event"))
     }
 
     @Test
     fun parserRejectsErrorObjectsAndEmptyBodies() {
-        assertNull(router.parseJsonFromModelBody("""{"error":"Rate limit exceeded"}"""))
-        assertNull(router.parseJsonFromModelBody(""))
-        assertNull(router.parseJsonFromModelBody("maaf server sibuk"))
-        assertNull(router.parseJsonFromModelBody("""{"choices":[{"message":{"content":"tidak ada promo"}}]}"""))
+        assertTrue(PromoReader.parse("""{"error":"Rate limit exceeded"}""", 1).isEmpty())
+        assertTrue(PromoReader.parse("", 1).isEmpty())
+        assertTrue(PromoReader.parse("maaf server sibuk", 1).isEmpty())
+        assertTrue(PromoReader.parse("""{"choices":[{"message":{"content":"tidak ada promo"}}]}""", 1).isEmpty())
     }
 
     @Test
@@ -173,8 +174,12 @@ class AiAndScraperParsingTest {
         fun cityOf(text: String) = router.extractOfflineInstant(post(text), promoLocal).kotaLokasi
         assertEquals("Indonesia", cityOf("Gratis kopi, promo kembali hadir untuk pembalian barang"))
         assertEquals("Jakarta Pusat", cityOf("Gratis kopi di Jalan Medan Merdeka Barat"))
+        assertEquals("Jakarta Pusat", cityOf("Gratis kopi di Medan Merdeka Selatan"))
+        assertEquals("Medan", cityOf("Gratis kopi di Medan"))
         assertEquals("Bali", cityOf("Gratis kopi khusus Bali"))
-        assertEquals("Jakarta", cityOf("Gratis kopi #promojakarta"))
+        val hashtag = "Gratis kopi #promojakarta"
+        val tagged = testCatalog.annotator.annotate(router.extractOfflineInstant(post(hashtag), promoLocal), System.currentTimeMillis(), hashtag).item
+        assertEquals("kota di tagar dikenali saat wilayahnya ditandai", listOf("jakarta"), tagged.regionIds)
         assertEquals("Lotus bukan nama mall", "Cek Sumber", router.extractOfflineInstant(post("Gratis biskuit lotus"), promoLocal).namaMall)
     }
 }

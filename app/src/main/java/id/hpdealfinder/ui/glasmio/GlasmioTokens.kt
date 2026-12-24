@@ -28,16 +28,21 @@ data class GlassAppearance(
     val liquidGlassEnabled: Boolean = true,
     val reduceTransparency: Boolean = false,
     val adaptiveColorScheme: Boolean = true,
-    val glassDiffusion: Float = DefaultGlassDiffusion
+    val glassDiffusion: Float = DefaultGlassDiffusion,
+    /** HP terukur tersendat: kaca solid tanpa blur dan hiasan feed diam. */
+    val liteMode: Boolean = false
 ) {
+    val isSolid: Boolean
+        get() = reduceTransparency || liteMode
+
     val usesRefraction: Boolean
-        get() = liquidGlassEnabled && !reduceTransparency && supportsLiquidGlassShaders()
+        get() = liquidGlassEnabled && !isSolid && supportsLiquidGlassShaders()
 
     val usesBackdropBlur: Boolean
-        get() = !reduceTransparency && supportsGlassBlur()
+        get() = !isSolid && supportsGlassBlur()
 
     val usesBackdrop: Boolean
-        get() = !reduceTransparency
+        get() = !isSolid
 
     val resolvedGlassDiffusion: Float
         get() = normalizeGlassDiffusion(glassDiffusion)

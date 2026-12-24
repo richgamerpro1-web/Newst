@@ -16,8 +16,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -25,23 +23,23 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import id.hpdealfinder.music.audio.MusicAudio
 import id.hpdealfinder.music.audio.SpectrumAnalyzer
+import id.hpdealfinder.ui.components.desktop.HeroMoveData
+import id.hpdealfinder.ui.components.desktop.drawCel
+import id.hpdealfinder.ui.components.desktop.rememberMoveSheets
 import id.hpdealfinder.ui.motion.LocalAmbientPaused
 import id.hpdealfinder.ui.motion.rememberReduceMotion
-import id.hpdealfinder.ui.swipe.HeroSwipeAssets
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -207,47 +205,42 @@ private fun DrawScope.drawLed(bands: FloatArray, peaks: FloatArray, low: Color, 
     }
 }
 
-/** Hero dari Mode Swipe menari mengikuti ketukan: yang genap melompat di satu ketukan, yang ganjil di ketukan berikutnya. */
+/** Hero menari mengikuti ketukan lagu ([HeroDance]), menghadap ke tengah. */
 @Composable
 private fun DancingHeroes(stage: MusicStageState, accent: Color, modifier: Modifier) {
-    val cast = remember {
-        with(HeroSwipeAssets) { listOf(IDLE_SPIDER_MAN, IDLE_CAPTAIN_AMERICA, IDLE_IRON_MAN_STANDING, IDLE_HULK, IDLE_THOR, IDLE_BLACK_PANTHER, IDLE_BLACK_WIDOW, IDLE_SCARLET_WITCH) }
-    }
-    val images = cast.map { ImageBitmap.imageResource(it.drawableRes) }
+    val cast = remember { HeroDance.CAST.map { HeroMoveData.of(it) } }
+    val sheets = rememberMoveSheets(HeroDance.CAST)
+    val dance = remember { HeroDance() }
     Box(
         modifier.fillMaxSize().graphicsLayer().drawBehind {
-            val now = stage.frame()
-            val tallest = cast.maxOf { it.frameHeight }
+            val ms = stage.frame() / 1_000_000L
+            dance.update(ms, stage.spectrum.beats)
             // Kelipatan bulat supaya pikselnya tetap tajam.
-            val pixel = (size.height * 0.92f / (tallest + 8)).toInt().coerceAtLeast(1)
+            val pixel = (size.height * 0.94f / (cast.maxOf { it.frameHeight } + HOP_PX)).toInt().coerceAtLeast(1)
             var shown = 0
             var width = 0
             while (shown < cast.size && width + cast[shown].frameWidth * pixel <= size.width) { width += cast[shown].frameWidth * pixel; shown++ }
             val gap = if (shown > 1) ((size.width - width) / (shown - 1)).coerceAtMost(26.dp.toPx()) else 0f
             var x = (size.width - width - gap * (shown - 1)) / 2
-            val ms = now / 1_000_000L
-            val bass = stage.spectrum.bass
+            val floor = (size.height - 2.dp.toPx()).roundToInt()
             for (i in 0 until shown) {
-                val spec = cast[i]
-                val turn = (stage.spectrum.beats + i) % 2 == 0
-                val hop = stage.spectrum.pulse * (if (turn) 8f else 2.5f) * pixel
-                val sway = sin(ms / 330f + i * 0.9f) * bass * 3f * pixel
-                val frame = ((ms / (if (bass > 0.02f) 90 else 150) + i * 5) % spec.frameCount).toInt()
-                val w = spec.frameWidth * pixel
-                val h = spec.frameHeight * pixel
-                val shadow = w * (0.62f - 0.25f * stage.spectrum.pulse * (if (turn) 1f else 0.3f))
+                val moves = cast[i]
+                val w = moves.frameWidth * pixel
+                val lift = dance.lift(i, ms)
+                // Bayangannya mengecil selama ia di udara.
+                val shadow = w * (0.62f - 0.25f * lift)
                 drawOval(accent.copy(alpha = 0.35f), Offset(x + (w - shadow) / 2, size.height - 4.dp.toPx()), Size(shadow, 4.dp.toPx()))
-                drawImage(
-                    images[i],
-                    srcOffset = IntOffset(frame * spec.frameWidth, 0), srcSize = IntSize(spec.frameWidth, spec.frameHeight),
-                    dstOffset = IntOffset((x + sway).toInt(), (size.height - 2.dp.toPx() - h - hop).toInt()), dstSize = IntSize(w, h),
-                    filterQuality = FilterQuality.None
-                )
+                sheets[moves.heroId]?.let {
+                    drawCel(it, dance.cell(i, moves, ms), (x + w / 2f).roundToInt(), floor - (lift * HOP_PX * pixel).roundToInt(), pixel, flip = i * 2 >= shown)
+                }
                 x += w + gap
             }
         }
     )
 }
+
+/** Tinggi loncatan tarian (px sprite). */
+private const val HOP_PX = 11
 
 /** Cincin batang di sekeliling piringan: bass di atas, nada tinggi di bawah, kiri-kanan simetris. */
 internal fun DrawScope.drawSpectrumRing(stage: MusicStageState, inner: Float, length: Float, accent: Color, second: Color) {

@@ -38,8 +38,8 @@ import id.hpdealfinder.ui.glasmio.GlasmioTheme
  * tetap menunjuk ke hero walau ia ada di tepi. Lapisan ini tidak menangkap sentuhan, jadi feed di bawahnya tetap jalan.
  */
 @Composable
-internal fun HeroSpeechBubble(speech: HeroSpeech?, text: String, modifier: Modifier = Modifier) {
-    // Letak terakhir disimpan supaya balonnya tidak meloncat saat memudar.
+internal fun HeroSpeechBubble(speech: HeroSpeech?, modifier: Modifier = Modifier) {
+    // Letak dan kalimat terakhir disimpan supaya balonnya tidak berubah saat memudar.
     val last = remember { arrayOfNulls<HeroSpeech>(1) }
     if (speech != null) last[0] = speech
     val at = last[0] ?: return
@@ -60,7 +60,7 @@ internal fun HeroSpeechBubble(speech: HeroSpeech?, text: String, modifier: Modif
                         .testTag("hero_speech")
                 ) {
                     Text(
-                        text = text,
+                        text = at.text,
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         color = ink,
                         textAlign = TextAlign.Center,
@@ -103,7 +103,7 @@ private const val TAIL_ROWS = 4
 private val TAIL_W = 14.dp
 private val TAIL_H = 8.dp
 
-/** Jarak dari pusat badan hero terbang ke atas lingkarannya. */
+/** Jarak dari pusat badan hero ke atas kepalanya, atau ke atas lingkaran sihirnya. */
 private val HERO_TOP = 27.dp
 
 /** Persegi dengan dua anak tangga di tiap sudut. */

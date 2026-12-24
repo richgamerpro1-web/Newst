@@ -1,17 +1,22 @@
 package id.hpdealfinder.pixelworlds.core.renderer
 
-import android.graphics.Bitmap
-import android.graphics.Paint
-import android.graphics.Rect
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import id.hpdealfinder.pixelworlds.core.model.CharacterDefinition
+import id.hpdealfinder.pixelworlds.core.model.SpriteFrame
+import id.hpdealfinder.pixelworlds.core.model.SpriteSource
+import id.hpdealfinder.ui.components.desktop.ActSheet
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -24,11 +29,8 @@ object PixelCanvasRenderer {
 
     private val sharedPaint = Paint().apply {
         isAntiAlias = false
-        isFilterBitmap = false // nearest-neighbour, never bilinear
-        isDither = false
+        filterQuality = FilterQuality.None // nearest-neighbour, never bilinear
     }
-    private val srcRect = Rect()
-    private val dstRect = Rect()
 
     fun viewportFor(canvasWidth: Float, canvasHeight: Float): Viewport {
         if (canvasWidth <= 0f || canvasHeight <= 0f) return Viewport(1f, 0f, 0f)
@@ -46,32 +48,38 @@ object PixelCanvasRenderer {
         y = (screenPos.y - viewport.originY) / viewport.scale
     )
 
-    fun DrawScope.drawSpriteFrame(
-        sheet: Bitmap,
-        frameIndex: Int,
-        columns: Int,
-        rowOffset: Int = 0,
-        frameW: Int,
-        frameH: Int,
-        destXLogical: Int,
-        destYLogical: Int,
-        scale: Float
+    /**
+     * Gambar [frame] dengan titik pijak di ([footX], [footY]) px logis, diperbesar tanpa penghalusan.
+     * Selama sheet aksinya belum siap, yang tampak pose diamnya: gambar yang juga mengawali aksi itu.
+     */
+    fun Canvas.drawHero(
+        character: CharacterDefinition,
+        frame: SpriteFrame,
+        sheets: Map<SpriteSource, ActSheet>,
+        footX: Int,
+        footY: Int,
+        scale: Float,
+        facingLeft: Boolean = false
     ) {
-        val safeCols = columns.coerceAtLeast(1)
-        val col = frameIndex % safeCols
-        val row = rowOffset + (frameIndex / safeCols)
-        srcRect.set(
-            col * frameW,
-            row * frameH,
-            col * frameW + frameW,
-            row * frameH + frameH
+        val shown = if (frame.sheet in sheets) frame else character.poster
+        val sheet = sheets[shown.sheet] ?: return
+        val cells = sheet.cells
+        val k = shown.cell
+        save()
+        translate((footX * scale).roundToInt().toFloat(), (footY * scale).roundToInt().toFloat())
+        if (facingLeft) scale(-1f, 1f)
+        drawImageRect(
+            image = sheet.image,
+            srcOffset = IntOffset(cells.x(k), cells.y(k)),
+            srcSize = IntSize(cells.width(k), cells.height(k)),
+            dstOffset = IntOffset(
+                ((cells.left(k) + shown.dx) * scale).roundToInt(),
+                ((cells.top(k) + shown.dy) * scale).roundToInt()
+            ),
+            dstSize = IntSize((cells.width(k) * scale).roundToInt(), (cells.height(k) * scale).roundToInt()),
+            paint = sharedPaint
         )
-        val dstW = (frameW * scale).roundToInt()
-        val dstH = (frameH * scale).roundToInt()
-        val dstX = (destXLogical * scale).roundToInt()
-        val dstY = (destYLogical * scale).roundToInt()
-        dstRect.set(dstX, dstY, dstX + dstW, dstY + dstH)
-        drawContext.canvas.nativeCanvas.drawBitmap(sheet, srcRect, dstRect, sharedPaint)
+        restore()
     }
 
     fun DrawScope.integerScale(): Float = viewportFor(size.width, size.height).scale

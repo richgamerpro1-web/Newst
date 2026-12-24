@@ -40,6 +40,7 @@ import id.hpdealfinder.data.PromoDateParser
 import id.hpdealfinder.data.PromoValidityStatus
 import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.local.PromoItem
+import id.hpdealfinder.data.scraper.articleLabel
 import id.hpdealfinder.data.scraper.ThreadsSessionGuard
 import id.hpdealfinder.discovery.PromoAnnotator
 import id.hpdealfinder.discovery.PromoVerifier
@@ -49,6 +50,7 @@ import id.hpdealfinder.ui.glasmio.GlasmioTheme
 import id.hpdealfinder.ui.theme.LocalMallHuntColors
 import id.hpdealfinder.ui.discover.CategoryStyles
 import id.hpdealfinder.data.ClaudeReferral
+import id.hpdealfinder.data.FeedPicker
 import id.hpdealfinder.ui.discover.DealTicket
 import id.hpdealfinder.ui.discover.ReferralActions
 import id.hpdealfinder.ui.discover.deadlineLabel
@@ -71,6 +73,7 @@ internal fun PromoDetailBody(
     val isNews = item.kategori == KategoriPromo.BERITA
     val semantic = LocalMallHuntColors.current
     val glassColors = GlasmioTheme.colors
+    val isArticle = articleLabel(item.sourceChannel) != null
     val context = LocalContext.current
     val tapHaptic = rememberTapHaptic()
     Column(
@@ -126,7 +129,7 @@ internal fun PromoDetailBody(
             if (isDeal) VerificationBadge(PromoVerifier.currentStatus(item, System.currentTimeMillis()))
             if (!item.isFromFeed) {
                 DealTemperatureBadge(item = item)
-                LikesBadge(likeCount = item.likeCount)
+                if (!isArticle) LikesBadge(likeCount = item.likeCount)
             }
             if (!isNews && (!isDeal || item.validityStatus == PromoValidityStatus.AKTIF)) ValidityBadge(item.validityStatus)
             if (!item.isFromFeed && !ClaudeReferral.isReferral(item)) EffortBadge(item.effortLevel)
@@ -175,7 +178,7 @@ internal fun PromoDetailBody(
             )
         }
 
-        if (item.ringkasan.isNotBlank()) {
+        if (item.ringkasan.isNotBlank() && !item.ringkasan.equals(item.namaEvent, ignoreCase = true)) {
             Text(
                 text = item.ringkasan,
                 style = MaterialTheme.typography.bodyLarge,
@@ -268,7 +271,7 @@ internal fun PromoDetailBody(
             }
             DetailLine("Waktu Muncul", MallHuntConstants.formatExactAppearanceWib(item.eventTimestampMillis))
             GlasmioSectionDivider()
-            if (!item.isFromFeed) {
+            if (!item.isFromFeed && !isArticle) {
                 DetailLine("Interaksi Threads", "${item.likeCount} like · ${item.replyCount} balasan · ${item.repostCount} repost")
                 GlasmioSectionDivider()
             }
@@ -298,8 +301,7 @@ internal fun PromoDetailBody(
                 DetailLine("Masa Simpan", "Auto-hapus dalam $remDays hari (maks. 14 hari sejak disimpan)")
             } else if (!item.isFromFeed) {
                 GlasmioSectionDivider()
-                val feedRem = MallHuntConstants.remainingFeedDays(item.eventTimestampMillis)
-                DetailLine("Kesegaran Feed", "Tampil di feed maksimal $feedRem hari lagi (batas 7 hari)")
+                DetailLine("Kesegaran Feed", "Tampil di feed maksimal ${FeedPicker.remainingDays(item)} hari lagi")
             }
         }
 
@@ -389,7 +391,7 @@ internal fun PromoDetailBody(
         }
         if (postLinks.isNotEmpty()) {
             Text(
-                text = "Buka Postingan Threads Asli (${postLinks.size})",
+                text = if (isArticle) "Baca artikel aslinya" else "Buka Postingan Threads Asli (${postLinks.size})",
                 style = MaterialTheme.typography.titleSmall,
                 color = glassColors.content
             )
@@ -399,7 +401,8 @@ internal fun PromoDetailBody(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        OutlinedButton(
+                        // Browser di dalam aplikasi hanya untuk Threads; artikel dibuka di browser HP.
+                        if (!isArticle) OutlinedButton(
                             onClick = { onOpenInAppThreads(src.url) },
                             shape = CircleShape,
                             modifier = Modifier
@@ -423,7 +426,7 @@ internal fun PromoDetailBody(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.size(6.dp))
-                            Text(text = "App Threads", maxLines = 1)
+                            Text(text = if (isArticle) src.title.ifBlank { "Buka di browser" } else "App Threads", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -501,7 +504,7 @@ private fun capabilityLabel(code: String): String = when (code) {
     "GIVEAWAY_HADIAH" -> "Giveaway & Hadiah"
     "VOUCHER_CASHBACK" -> "Voucher & Cashback"
     "DISKON_TERSEMBUNYI" -> "Diskon & Promo Tersembunyi"
-    "EVENT_MALL_GRATIS" -> "Event Gratis di Mall"
+    "EVENT_MALL_GRATIS" -> "Event di Mall"
     "SAMPEL_PRODUK" -> "Sampel Produk"
     else -> code.replace('_', ' ')
 }

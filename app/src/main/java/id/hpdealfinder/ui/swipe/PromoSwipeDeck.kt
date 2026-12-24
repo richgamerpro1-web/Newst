@@ -3,14 +3,12 @@ package id.hpdealfinder.ui.swipe
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -40,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -70,6 +69,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import id.hpdealfinder.data.local.PromoItem
+import id.hpdealfinder.ui.components.desktop.ActSheet
+import id.hpdealfinder.ui.components.desktop.HeroAct
+import id.hpdealfinder.ui.components.desktop.rememberMoveSheets
 import id.hpdealfinder.ui.icons.MhIcons
 import id.hpdealfinder.ui.motion.pressScale
 import id.hpdealfinder.ui.motion.rememberReduceMotion
@@ -120,6 +122,17 @@ fun PromoSwipeDeckScreen(
     var undoTick by remember { mutableIntStateOf(0) }
     var emergeIndex by remember { mutableIntStateOf(-1) }
     var assembleTick by remember { mutableIntStateOf(0) }
+    val acts = rememberSwipeActs(heroes)
+    // Sheet semua hero hanya dipegang di sekitar simpanan kesepuluh.
+    var assembling by remember { mutableStateOf(false) }
+    LaunchedEffect(assembleTick) {
+        if (assembleTick > 0) {
+            assembling = true
+            delay(HeroReactionMath.ASSEMBLE_TOTAL_MS.toLong())
+            assembling = false
+        }
+    }
+    val crowd = rememberMoveSheets(HeroReactionMath.ASSEMBLE, wanted = heroes && (assembling || HeroReactionMath.nearAssemble(savedCount)))
 
     Box(
         modifier = Modifier
@@ -192,6 +205,7 @@ fun PromoSwipeDeckScreen(
                         },
                         onOpen = onOpen,
                         heroes = heroes,
+                        acts = acts,
                         command = deckCommand,
                         onCommandHandled = { deckCommand = null },
                         emergeIndex = emergeIndex,
@@ -199,8 +213,10 @@ fun PromoSwipeDeckScreen(
                     )
                 }
                 EmojiBurst(key = burstKey, emoji = burstEmoji)
-                CapShieldReaction(trigger = saveTick, enabled = heroes)
-                AssembleReaction(trigger = assembleTick, enabled = heroes)
+                if (heroes) {
+                    CapShieldReaction(trigger = saveTick, acts = acts)
+                    AssembleReaction(trigger = assembleTick, sheets = crowd)
+                }
                 IronManIntro(enabled = heroes)
             }
 
@@ -251,6 +267,7 @@ private fun SwipeStack(
     onDecided: (PromoItem, SwipeDecision) -> Unit,
     onOpen: (PromoItem) -> Unit,
     heroes: Boolean = false,
+    acts: Map<HeroAct, ActSheet> = emptyMap(),
     command: DeckCommand? = null,
     onCommandHandled: () -> Unit = {},
     emergeIndex: Int = -1,
@@ -268,6 +285,7 @@ private fun SwipeStack(
 
         // Reaksi hero yang terikat ke kartu atas (lihat HeroReactionMath).
         val pushApproach = remember(index) { Animatable(0f) }
+        val pushMs = remember(index) { Animatable(0f) }
         var pushing by remember(index) { mutableStateOf(false) }
         var busy by remember(index) { mutableStateOf(false) }
         val emergeMs = remember(index, emergeTick) {
@@ -284,7 +302,7 @@ private fun SwipeStack(
         val webMs = remember(index) { Animatable(HeroReactionMath.WEB_TOTAL_MS.toFloat()) }
         var webFromLeft by remember(index) { mutableStateOf(true) }
         val boltMs = remember { Animatable(HeroReactionMath.BOLT_TOTAL_MS.toFloat()) }
-        var boltFromRight by remember { mutableStateOf(false) }
+        var boltOnRight by remember { mutableStateOf(false) }
         var boltTargetX by remember { mutableFloatStateOf(0f) }
 
         // Kartu belakang dulu (depth 2, 1), lalu kartu atas.
@@ -316,7 +334,8 @@ private fun SwipeStack(
             val fast = heroes && HeroReactionMath.isFastFling(vx, widthPx)
             val heroSkip = heroes && decision == SwipeDecision.SKIP && !fast
             if (fast) {
-                boltFromRight = decision == SwipeDecision.SKIP
+                // Di sisi yang dituju kartu: saat menyimpan, kiri bawah milik Captain America.
+                boltOnRight = decision == SwipeDecision.SAVE
                 boltTargetX = offsetX.value
                 scope.launch {
                     boltMs.snapTo(0f)
@@ -329,6 +348,8 @@ private fun SwipeStack(
             scope.launch {
                 if (heroSkip) {
                     pushing = true
+                    val total = HeroReactionMath.PUSH_APPROACH_MS + HeroReactionMath.PUSH_EXIT_MS
+                    launch { pushMs.animateTo(total.toFloat(), tween(total, easing = LinearEasing)) }
                     pushApproach.animateTo(1f, tween(HeroReactionMath.PUSH_APPROACH_MS, easing = LinearOutSlowInEasing))
                 }
                 val target = if (decision == SwipeDecision.SAVE) widthPx * 1.6f else -widthPx * 1.6f
@@ -401,7 +422,7 @@ private fun SwipeStack(
                                         // Kartu menunggu jaring menempel, lalu ditarik kembali ke tengah.
                                         scope.launch {
                                             delay(HeroReactionMath.WEB_ATTACH_MS.toLong())
-                                            val pull = tween<Float>(HeroReactionMath.WEB_PULL_MS, easing = FastOutSlowInEasing)
+                                            val pull = tween<Float>(HeroReactionMath.WEB_PULL_MS, easing = HeroReactionMath::webPull)
                                             launch { offsetX.animateTo(0f, pull) }
                                             offsetY.animateTo(0f, pull)
                                         }
@@ -430,81 +451,15 @@ private fun SwipeStack(
             )
         }
 
-        // Lewati: War Machine menempel di tepi kanan kartu lalu mendorongnya keluar ke kiri.
+        // Reaksi hero di atas kartu; semuanya dibaca saat menggambar, jadi kartunya tidak ikut disusun ulang.
+        val card = { Offset(offsetX.value, offsetY.value) }
         if (pushing) {
-            val spec = HeroSwipeAssets.IDLE_WAR_MACHINE
-            val k = HeroReactionMath.pixelScale(widthPx, spec.frameWidth, 0.34f)
-            val wmW = (spec.frameWidth * k).toFloat()
-            val clockMs = rememberLoopClockMs()
-            HeroFrame(
-                spec = spec,
-                frame = HeroReactionMath.loopFrame(clockMs, HeroReactionMath.PUSH_FRAME_MS, spec.frameCount),
-                pixel = k,
-                modifier = Modifier.graphicsLayer {
-                    translationX = HeroReactionMath.pushX(pushApproach.value, offsetX.value + widthPx / 2f, widthPx, wmW)
-                    translationY = offsetY.value - wmW * 0.08f
-                }
-            )
+            WarMachinePush(approach = { pushApproach.value }, elapsedMs = { pushMs.value }, card = card, acts = acts)
         }
-
-        // Batal: Spider-Man masuk dari sisi berlawanan, jaringnya menarik kartu kembali ke tengah.
-        val webT = webMs.value
-        if (webT < HeroReactionMath.WEB_TOTAL_MS) {
-            val spec = HeroSwipeAssets.IDLE_SPIDER_MAN
-            val k = HeroReactionMath.pixelScale(widthPx, spec.frameWidth, 0.30f)
-            val sw = (spec.frameWidth * k).toFloat()
-            val sh = (spec.frameHeight * k).toFloat()
-            val fromLeft = webFromLeft
-            val pos = HeroReactionMath.spideyPos(webT, widthPx, heightPx, sw, fromLeft)
-            val clockMs = rememberLoopClockMs()
-            if (HeroReactionMath.webVisible(webT)) {
-                val hand = HeroReactionMath.webHand(pos, sw, sh, fromLeft)
-                val target = HeroReactionMath.webTarget(offsetX.value, offsetY.value, widthPx, heightPx, fromLeft)
-                Canvas(Modifier.matchParentSize()) {
-                    val c = Offset(size.width / 2f, size.height / 2f)
-                    drawPixelWeb(c + Offset(hand.x, hand.y), c + Offset(target.x, target.y), k.toFloat())
-                }
-            }
-            HeroFrame(
-                spec = spec,
-                frame = HeroReactionMath.loopFrame(clockMs, 110, spec.frameCount),
-                pixel = k,
-                modifier = Modifier.graphicsLayer {
-                    translationX = pos.x
-                    translationY = pos.y
-                    scaleX = if (fromLeft) 1f else -1f
-                }
-            )
-        }
-
-        // Lempar cepat: Thor muncul di sudut atas dan menyambar kartu dengan petir.
-        val boltT = boltMs.value
-        if (boltT < HeroReactionMath.BOLT_TOTAL_MS) {
-            val spec = HeroSwipeAssets.IDLE_THOR
-            val k = HeroReactionMath.pixelScale(widthPx, spec.frameWidth, 0.30f)
-            val tw = (spec.frameWidth * k).toFloat()
-            val th = (spec.frameHeight * k).toFloat()
-            val tx = if (boltFromRight) widthPx / 2f - tw * 0.45f else -widthPx / 2f + tw * 0.45f
-            val ty = -heightPx / 2f + th * 0.45f
-            val clockMs = rememberLoopClockMs()
-            if (HeroReactionMath.boltVisible(boltT)) {
-                val seed = (boltT / 45f).toInt()
-                val targetX = boltTargetX
-                Canvas(Modifier.matchParentSize()) {
-                    val cx = size.width / 2f
-                    val cy = size.height / 2f
-                    val pts = HeroReactionMath.boltPoints(seed, cx + tx, cy + ty + th * 0.1f, cx + targetX, cy, 7, k * 6f)
-                    drawPixelBolt(pts, k.toFloat())
-                }
-            }
-            val thorAlpha = HeroReactionMath.thorAlpha(boltT)
-            HeroFrame(
-                spec = spec,
-                frame = HeroReactionMath.loopFrame(clockMs, 110, spec.frameCount),
-                pixel = k,
-                modifier = Modifier.graphicsLayer { translationX = tx; translationY = ty; alpha = thorAlpha }
-            )
-        }
+        val pulling by remember(webMs) { derivedStateOf { webMs.value < HeroReactionMath.WEB_TOTAL_MS } }
+        if (pulling) SpiderManPull(elapsedMs = { webMs.value }, card = card, fromLeft = webFromLeft, acts = acts)
+        val striking by remember(boltMs) { derivedStateOf { boltMs.value < HeroReactionMath.BOLT_TOTAL_MS } }
+        if (striking) ThorStrike(elapsedMs = { boltMs.value }, onRight = boltOnRight, targetX = boltTargetX, acts = acts)
     }
 }
 
@@ -636,7 +591,7 @@ private fun DeckButton(
 @Composable
 private fun EmptyDeck(filter: DeckFilter, onRestart: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Doctor Strange beraura api emas merayakan dek yang selesai (emoji bila "Hapus animasi" aktif).
+        // Lembar gambar pemilik repo bergantian merayakan dek yang selesai (emoji bila "Hapus animasi" aktif).
         if (rememberReduceMotion()) Text("🎉", fontSize = 64.sp) else StrangeAuraBadge()
         Text("Semua kartu ${filter.label.lowercase()} sudah dilihat", color = Color.White, style = MaterialTheme.typography.titleMedium)
         Text("Tekan Sync di beranda untuk promo baru.", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)

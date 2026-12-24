@@ -105,6 +105,18 @@ class SwipeIntroDigestTest {
         assertTrue(digest.contains("Gratis Es Kopi Susu"))
         assertFalse(digest.contains("Promo lama"))           // di luar 30 hari
         assertTrue(digest.contains("AI Offline"))
+        val chat = item("4", "Curhat hari ini", KategoriPromo.SOSIAL, ageDays = 1, likes = 50_000).copy(cachedSection = "SOSIAL")
+        val withChat = OfflineDigest.last30Days(items + chat, emptyList(), now)
+        assertTrue("tetap dihitung", withChat.contains("Total 3 postingan"))
+        assertFalse("tetapi bukan sorotan, seviral apa pun", withChat.contains("Curhat hari ini"))
+        // Satu akun cukup sekali; katalog memuat promo banyak toko, jadi semuanya boleh.
+        val oneAccount = (1..3).map { item("akun$it", "Dari akun yang sama $it", KategoriPromo.PROMO, ageDays = 1, likes = 400).copy(authorHandle = "@satu", sourceChannel = "PUBLIC") }
+        val catalog = (1..2).map { item("kat$it", "Dari katalog $it", KategoriPromo.PROMO, ageDays = 1, likes = 0).copy(authorHandle = "@katalog", sourceChannel = "CATALOG") }
+        val spread = OfflineDigest.last30Days(oneAccount + catalog, emptyList(), now)
+        assertEquals(1, Regex("Dari akun yang sama").findAll(spread).count())
+        assertEquals(2, Regex("Dari katalog").findAll(spread).count())
+        val counts = OfflineDigest.last30Days(items, emptyList(), now, countsOnly = true)
+        assertTrue(counts.contains("Total 2 postingan") && !counts.contains("Gratis Es Kopi Susu"))
         val search = OfflineDigest.answer("ada kopi gratis?", items, emptyList(), now)
         assertTrue(search.lines().first().contains("cocok"))
         assertTrue(search.contains("Gratis Es Kopi Susu"))

@@ -1,6 +1,8 @@
 package id.hpdealfinder.discovery
 
 import id.hpdealfinder.data.local.PromoItem
+import id.hpdealfinder.data.scraper.NewsFeed
+import id.hpdealfinder.data.scraper.PromoCatalog
 import kotlinx.serialization.Serializable
 import java.net.URI
 import java.util.Locale
@@ -69,6 +71,11 @@ class SourceRegistry(val file: SourceFile) {
     fun match(item: PromoItem): SourceMatch? {
         feed(item.sourceId)?.let { feed ->
             return SourceMatch(feed.id, feed.name, feed.reliability == "OFFICIAL", feed.mallId, feed.regionIds)
+        }
+        // Nama media bisa kebetulan sama dengan nama akun resmi, jadi artikel tidak dicocokkan lewat namanya.
+        when (item.sourceChannel) {
+            PromoCatalog.CHANNEL -> return SourceMatch("situs:${PromoCatalog.HOST}", PromoCatalog.LABEL, official = false, isCurator = true)
+            NewsFeed.CHANNEL -> return null
         }
         account(item.authorHandle)?.let { account ->
             val official = account.kind != "CURATOR" && when (account.evidence) {

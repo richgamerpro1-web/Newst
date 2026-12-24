@@ -1,6 +1,7 @@
 package id.hpdealfinder.ui
 
 import androidx.compose.animation.core.animate
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -57,12 +58,18 @@ internal class CollapsingHeader {
         if (list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < hidden) list.requestScrollToItem(0, hidden)
     }
 
-    /** Isi yang terlalu pendek untuk digulir sejauh itu menyisakan celah; header turun untuk menutupnya. */
+    /**
+     * Header yang bertambah tinggi saat berpindah daftar (mis. ada banner) menyisakan celah di bawah filter: isinya naik
+     * dulu, dan header baru turun bila isinya terlalu pendek untuk digulir sejauh itu.
+     */
     suspend fun closeGap(list: LazyListState) {
-        if (list.firstVisibleItemIndex > 0) return
-        val scrolled = list.firstVisibleItemScrollOffset.toFloat()
-        if (-offsetPx > scrolled) animate(offsetPx, -scrolled) { value, _ -> offsetPx = value.coerceIn(-limitPx, 0f) }
+        if (gapAbove(list) > 0f) list.scrollBy(gapAbove(list))
+        val gap = gapAbove(list)
+        if (gap > 0f) animate(offsetPx, offsetPx + gap) { value, _ -> offsetPx = value.coerceIn(-limitPx, 0f) }
     }
+
+    private fun gapAbove(list: LazyListState): Float =
+        if (list.firstVisibleItemIndex > 0) 0f else -offsetPx - list.firstVisibleItemScrollOffset
 }
 
 /** Posisi gulir tiap daftar (per filter, per mode AI, dan Tersimpan), bertahan saat layar diputar. */

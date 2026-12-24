@@ -8,6 +8,7 @@ import id.hpdealfinder.pixelworlds.core.animation.FrameResolver
 import id.hpdealfinder.pixelworlds.core.interaction.Gesture
 import id.hpdealfinder.pixelworlds.core.interaction.GestureArbiter
 import id.hpdealfinder.pixelworlds.core.interaction.InteractionRouter
+import id.hpdealfinder.pixelworlds.core.model.AnchorType
 import id.hpdealfinder.pixelworlds.core.model.AnimationState
 import id.hpdealfinder.pixelworlds.core.model.CharacterDefinition
 import id.hpdealfinder.pixelworlds.core.model.IdentityStatus
@@ -27,6 +28,7 @@ import id.hpdealfinder.pixelworlds.core.world.WorldSceneState
 import id.hpdealfinder.pixelworlds.data.character.Characters
 import id.hpdealfinder.pixelworlds.data.export.AsepriteSheet
 import id.hpdealfinder.pixelworlds.feature.challenge.ChallengeEngine
+import id.hpdealfinder.ui.components.HeroStageMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -36,22 +38,81 @@ import org.junit.Test
 class PixelWorldsEngineTest {
 
     @Test
-    fun allThirteenCharactersDeclareCoreStatesAndRowOffsets() {
-        assertEquals(13, Characters.all.size)
-        Characters.all.forEach { character ->
-            assertEquals(IdentityStatus.CONFIRMED, character.identityStatus)
-            assertTrue(character.animations.keys.containsAll(CharacterDefinition.CoreStates))
-            assertEquals(0, character.animations.getValue(AnimationState.IDLE).rowOffset)
-            assertEquals(1, character.animations.getValue(AnimationState.MOVEMENT).rowOffset)
-            assertEquals(2, character.animations.getValue(AnimationState.ATTACK).rowOffset)
-            assertEquals(3, character.animations.getValue(AnimationState.SPECIAL).rowOffset)
-            assertEquals(4, character.animations.getValue(AnimationState.ULTIMATE).rowOffset)
+    fun everyHeroHasItsOwnPicturesForEveryState() {
+        assertEquals(HeroStageMath.HERO_IDS.map { "character_%02d".format(it) }, Characters.all.map { it.id })
+        for (hero in Characters.all) {
+            val name = hero.provisionalName
+            assertEquals(IdentityStatus.CONFIRMED, hero.identityStatus)
+            assertTrue(name, hero.animations.keys.containsAll(CharacterDefinition.CoreStates))
+            val idle = hero.animations.getValue(AnimationState.IDLE).frames.first()
+            for ((state, anim) in hero.animations) {
+                for (f in anim.frames) {
+                    val act = f.sheet.act
+                    val cells = if (act != null) act.cells.toSet() else (0 until f.sheet.moves.cells).toSet()
+                    assertTrue("$name $state sel ${f.cell}", f.cell in cells)
+                }
+                assertTrue("$name $state", anim.frameDurationsMs.all { it > 0 } && anim.events.all { it.frameIndex in anim.frames.indices })
+                if (!state.isAction) continue
+                // Aksi berawal dan berakhir di pose diam: di gambar pertamanya sendiri, atau di gambar pertama turun dari udara.
+                val vfx = anim.events.single { it.kind == "HIT" }.payload.getValue("vfx")
+                assertNotNull("$name $state $vfx", Effects.byId(vfx))
+                assertEquals("$name $state tidak menggeser titik pijaknya", 0, anim.enter + anim.travel.sum())
+            }
+            assertTrue(name, idle.sheet.act == null)
+        }
+    }
+
+    /** Jalannya sungguhan: hero sampai di tempat yang disentuh, dan badannya hanya maju bersama langkahnya. */
+    @Test
+    fun heroesReallyWalkOrFlyToTheTouchedSpot() {
+        for (hero in Characters.all) for (goal in listOf(60, 262)) {
+            val name = "${hero.provisionalName} ke $goal"
+            val scene = WorldSceneState(Worlds.forCharacter(hero.id), CharacterController(hero)) { PerformanceGovernor().profile.value }
+            var now = 1_000L
+            scene.tick(now, 16)
+            scene.moveCharacter(goal)
+            val cells = mutableSetOf<Int>()
+            var arrived = 0L
+            var last = scene.characterX
+            while (now < 14_000L && arrived == 0L) {
+                now += 16L
+                scene.tick(now, 16)
+                val shot = scene.controller.snapshot.value
+                val step = kotlin.math.abs(scene.characterX - last)
+                last = scene.characterX
+                if (shot.state != AnimationState.IDLE) cells += shot.frame.cell
+                if (hero.anchorType == AnchorType.GROUND && shot.state == AnimationState.IDLE) assertEquals("$name: diam tapi bergeser", 0, step)
+                assertTrue("$name: meloncat $step px", step <= 14)
+                if (shot.state == AnimationState.IDLE && kotlin.math.abs(scene.characterX - goal) <= 26) arrived = now
+            }
+            assertTrue("$name berhenti di ${scene.characterX}", arrived > 0L)
+            assertEquals("$name menghadap", goal < 160, scene.facingLeft)
+            assertTrue("$name memakai ${cells.size} gambar", cells.size >= 12)
+        }
+    }
+
+    /** Disuruh beraksi saat sedang berjalan: ia berhenti dulu dengan benar, lalu beraksi di tempatnya berdiri. */
+    @Test
+    fun anActionWhileWalkingWaitsForTheFeet() {
+        for (hero in Characters.all) {
+            val name = hero.provisionalName
+            val scene = WorldSceneState(Worlds.forCharacter(hero.id), CharacterController(hero)) { PerformanceGovernor().profile.value }
+            var now = 1_000L
+            scene.tick(now, 16)
+            scene.moveCharacter(290)
+            while (now < 2_100L) { now += 16L; scene.tick(now, 16) }
+            assertEquals(name, AnimationState.MOVEMENT, scene.controller.snapshot.value.state)
+            scene.requestState(AnimationState.SPECIAL, now)
+            val asked = now
+            while (scene.controller.snapshot.value.state != AnimationState.SPECIAL && now < asked + 3_000L) { now += 16L; scene.tick(now, 16) }
+            assertTrue("$name menjawab dalam ${now - asked} ms", now - asked < 1_600L)
+            assertEquals("$name mulai dari gambar pertama", 0, scene.controller.snapshot.value.frameIndex)
         }
     }
 
     @Test
     fun allWorldsSatisfyParallaxAndInteractionInvariants() {
-        assertEquals(13, Worlds.all.size)
+        assertEquals(Characters.all.size, Worlds.all.size)
         Worlds.all.forEach { world ->
             assertTrue(world.parallaxLayers.size >= 3)
             assertTrue(world.interactiveObjects.any { it.attackable })

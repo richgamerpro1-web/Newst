@@ -2,6 +2,7 @@ package id.hpdealfinder
 
 import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.local.PromoItem
+import id.hpdealfinder.data.scraper.NewsFeed
 import id.hpdealfinder.discovery.VerificationStatus
 import id.hpdealfinder.notify.NotificationPolicy
 import id.hpdealfinder.notify.NotificationPrefs
@@ -75,6 +76,9 @@ class NotificationPolicyTest {
         assertEquals("kategori yang dibisukan ikut diam", listOf("undian", "kilat").toSet(), select(items, muted = setOf(FeedCategory.FOOD)).toSet())
         assertEquals(emptyList<String>(), select(listOf(news("n"))))
         assertEquals(listOf("n"), select(listOf(news("n")), all.copy(news = true)))
+        val headline = promo("judul", text = "Diskon tiket konser", channel = NewsFeed.CHANNEL)
+        assertEquals("judul berita bukan promo", emptyList<String>(), select(listOf(headline)))
+        assertEquals(listOf("judul"), select(listOf(headline), all.copy(news = true)))
     }
 
     @Test

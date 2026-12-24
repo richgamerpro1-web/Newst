@@ -3,6 +3,7 @@ package id.hpdealfinder.notify
 import id.hpdealfinder.data.KategoriPromo
 import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.local.PromoItem
+import id.hpdealfinder.data.scraper.NewsFeed
 import id.hpdealfinder.discovery.PromoVerifier
 import id.hpdealfinder.discovery.VerificationStatus
 import id.hpdealfinder.smartfeed.ContentLabels
@@ -115,6 +116,8 @@ object NotificationPolicy {
     ): Boolean {
         if (labels.categories.isEmpty() || labels.categories.any { it in muted }) return false
         if (labels.categories.none(prefs::allows)) return false
+        // Judul berita tentang promo bukan promonya sendiri, jadi hanya ikut izin notifikasi berita.
+        if (item.sourceChannel == NewsFeed.CHANNEL) return prefs.news
         if (labels.primary == FeedCategory.NEWS) return true
         val status = PromoVerifier.currentStatus(item, nowMillis)
         return if (prefs.verifiedOnly) status == VerificationStatus.VERIFIED else status.isActive

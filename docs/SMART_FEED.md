@@ -6,9 +6,10 @@ mengurutkannya menurut wilayah dan minat. Semuanya dihitung di HP. Newst tidak p
 ## Alur
 
 ```
-RSS resmi mall & media ─┐
-Threads (seperti dulu) ─┼─> kategori, wilayah, status verifikasi ─> tanpa duplikat ─> peringkat ─> halaman 20 kartu
-Tambah manual ──────────┘                                                   └─> notifikasi (wilayah tersimpan, tanpa GPS)
+RSS resmi mall & media ───────┐
+Threads (seperti dulu) ───────┤
+Google Berita, katalogpromosi ┼─> kategori, wilayah, status verifikasi ─> tanpa duplikat ─> peringkat ─> halaman 20 kartu
+Tambah manual ────────────────┘                                                   └─> notifikasi (wilayah tersimpan, tanpa GPS)
 ```
 
 | Bagian | Folder | Isi |
@@ -28,6 +29,8 @@ popularitas 0,10; kategori 0,08; masa berlaku 0,08; keterlibatan 0,04.
 - Minat baru dipakai setelah **8 interaksi positif**. Sebelum itu aplikasi menulis "Belum cukup data".
 - Yang sudah dilihat, dibuka, atau disimpan turun. Yang disembunyikan hilang. Promo kedaluwarsa tidak pernah masuk.
 - Sumber atau kategori yang sama tidak ditumpuk berurutan.
+- Saat mencari, yang persis cocok selalu di atas yang cuma mirip. Menyebut kota ("kopi bandung") mencari di kota itu, tanpa mengubah
+  wilayah yang tersimpan.
 - Alasan peringkat bisa dibaca di menu `...` setiap kartu.
 
 ## Lokasi
@@ -53,6 +56,8 @@ popularitas 0,10; kategori 0,08; masa berlaku 0,08; keterlibatan 0,04.
 | `UNAVAILABLE` | Habis | Stok atau kuotanya dinyatakan habis |
 
 Jawaban AI tidak pernah menjadi bukti. Besaran, tanggal, dan syarat yang tidak ditulis sumber tampil sebagai "tidak disebutkan".
+Promo dari katalogpromosi.com selalu "Belum terverifikasi", karena situs itu mengumpulkan promo pihak lain. Judul berita tentang promo
+masuk filter Berita dan tab promonya, tanpa status promo, dan tidak pernah dikabarkan sebagai promo.
 "Sumber resmi" berarti promonya benar diumumkan di sana, bukan jaminan stok masih ada.
 
 ## Menambah mall, sumber, atau wilayah tanpa rilis aplikasi
@@ -121,8 +126,8 @@ Pengiriman push dari ujung ke ujung **belum pernah diuji**, karena butuh kunci F
 ## Batasan
 
 - Dari 41 mall, hanya 3 yang menerbitkan RSS promo: Mall of Indonesia, PIK Avenue, dan Discovery Mall Bali (yang terakhir sedang kosong).
-  Mall lain bergantung pada postingan publik, sehingga promonya sering berstatus "Belum terverifikasi".
+  Mall lain bergantung pada postingan publik dan katalogpromosi.com, sehingga promonya sering berstatus "Belum terverifikasi".
 - Direktori tenant baru ada untuk Mall of Indonesia, PIK Avenue, Mal Bali Galeria, dan Discovery Mall Bali.
 - Alamat sebagian mall baru berasal dari OpenStreetMap. Halamannya menuliskan hal itu.
-- Berita daerah hanya dari RSS ANTARA.
+- Berita daerah dari RSS ANTARA; Google Berita hanya untuk berita promo, acara, dan AI.
 - "Tandai tidak akurat" hanya tersimpan di HP itu, karena tidak ada server penerima laporan.

@@ -96,6 +96,10 @@ android {
 val rustHostLibDir: String = rootProject.file("rust/newst-jni/target/release").absolutePath
 val requireRustInTests: String = System.getenv("NEWST_REQUIRE_RUST") ?: "false"
 tasks.withType<Test>().configureEach {
+  // Satu proses per kelas uji: Java hanya mau memuat libnewst sekali per proses, sedangkan Robolectric memuatnya di
+  // class loader-nya sendiri. Bila berbagi proses, RustParityTest gagal atau tidak tergantung urutan kelasnya.
+  setForkEvery(1)
+  maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
   systemProperty("java.library.path", rustHostLibDir)
   systemProperty("newst.requireRust", requireRustInTests)
   systemProperty("roborazzi.test.record", "true")

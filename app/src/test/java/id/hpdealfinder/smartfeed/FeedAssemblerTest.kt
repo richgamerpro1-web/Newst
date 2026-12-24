@@ -22,9 +22,10 @@ class FeedAssemblerTest {
         revealed: RevealedPage? = null,
         touched: Int = 0,
         history: Map<String, ItemHistory> = emptyMap(),
-        profile: InterestProfile = InterestProfile.EMPTY
+        profile: InterestProfile = InterestProfile.EMPTY,
+        tiers: Map<String, Int> = emptyMap()
     ) = assembler.arrange(
-        FeedRequest(category.name, category, sort, identity, history = history, revealed = revealed, touchedSessionId = touched, profile = profile),
+        FeedRequest(category.name, category, sort, identity, history = history, revealed = revealed, touchedSessionId = touched, profile = profile, searchTiers = tiers),
         items, now
     ) { list -> list.sortedByDescending { it.eventTimestampMillis } }
 
@@ -175,6 +176,15 @@ class FeedAssemblerTest {
         val newest = page(many(10), sort = SortMode.NEWEST)
         assertEquals(newest.items.sortedByDescending { it.eventTimestampMillis }, newest.items)
         assertTrue("alasan hanya untuk peringkat Untukmu", newest.reasons.isEmpty())
+    }
+
+    @Test
+    fun yangPersisDicariDiAtasYangCumaMirip() {
+        val items = many(10)
+        val ranked = page(items).items.map { it.id }
+        val tiers = ranked.mapIndexed { i, id -> id to if (i >= 7) 0 else 1 }.toMap()
+        val found = page(items, identity = "cari", tiers = tiers).items.map { it.id }
+        assertEquals("urutan Relevan tetap dipakai di tiap tingkat", ranked.drop(7) + ranked.take(7), found)
     }
 
     @Test
