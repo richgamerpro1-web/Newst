@@ -127,6 +127,7 @@ import id.hpdealfinder.R
 import id.hpdealfinder.location.LocationDetection
 import id.hpdealfinder.pixelworlds.PixelWorldsHost
 import id.hpdealfinder.smartfeed.FeedAction
+import id.hpdealfinder.discovery.MallBrowser
 import id.hpdealfinder.smartfeed.FeedCategory
 import id.hpdealfinder.ui.components.AddManualSheet
 import id.hpdealfinder.ui.components.AiChatbotSheet
@@ -158,6 +159,8 @@ import id.hpdealfinder.ui.glasmio.GlasmioTheme
 import id.hpdealfinder.ui.glasmio.glasmioGlassSurface
 import id.hpdealfinder.ui.location.LocationActions
 import id.hpdealfinder.ui.location.LocationSheet
+import id.hpdealfinder.ui.mall.MallSheet
+import id.hpdealfinder.ui.mall.MallShelf
 import id.hpdealfinder.ui.theme.LocalMallHuntColors
 import id.hpdealfinder.ui.discover.CategoryStyles
 import id.hpdealfinder.ui.discover.PixelFx
@@ -248,6 +251,10 @@ fun MallHuntApp(viewModel: RadarViewModel) {
 
     var showLocation by rememberSaveable { mutableStateOf(false) }
     var showSmartFeed by rememberSaveable { mutableStateOf(false) }
+    var showMalls by rememberSaveable { mutableStateOf(false) }
+    var openMallId by rememberSaveable { mutableStateOf<String?>(null) }
+    /** Artikel dibuka dari halaman mall: halaman itu muncul lagi saat artikelnya ditutup. */
+    var returnToMalls by remember { mutableStateOf(false) }
     val detection by viewModel.smart.detection.collectAsStateWithLifecycle()
     val feedTail by viewModel.feedTail.collectAsStateWithLifecycle()
     var showPixelWorlds by rememberSaveable { mutableStateOf(false) }
@@ -292,6 +299,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
         selectedPromo == null &&
         !showLocation &&
         !showSmartFeed &&
+        !showMalls &&
         !showAddSheet &&
         !showSettingsSheet &&
         !showCodeExportDialog &&
@@ -300,6 +308,25 @@ fun MallHuntApp(viewModel: RadarViewModel) {
     ) {
         BackHandler {
             openTab(AppTab.ALL)
+        }
+    }
+
+    val catalog by viewModel.smart.catalog.collectAsStateWithLifecycle()
+    // Jumlah info dihitung dari yang memang tampil di filter Mall, bukan dari seluruh database.
+    val mallShelf = remember(catalog, state.region, state.prefs.smartFeed, state.filteredFeed, state.category) {
+        catalog?.takeIf { state.category == FeedCategory.MALL }?.let {
+            val counts = state.filteredFeed.mapNotNull { item -> item.mallId }.groupingBy { id -> id }.eachCount()
+            MallShelf(
+                malls = MallBrowser.inReach(it, state.region.regionId, state.region.district, state.prefs.smartFeed, counts),
+                onOpen = { id ->
+                    openMallId = id
+                    showMalls = true
+                },
+                onOpenAll = {
+                    openMallId = null
+                    showMalls = true
+                }
+            )
         }
     }
 
@@ -593,7 +620,8 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                     tail = feedTail.takeIf { it.key == feed.feedKey } ?: FeedTail(feed.feedKey),
                                     sessionId = feed.sessionId,
                                     isReady = feed.isFeedReady,
-                                    actions = feedActions
+                                    actions = feedActions,
+                                    malls = mallShelf.takeIf { feed.feedKey == FeedCategory.MALL.name && feed.searchQuery.isBlank() }
                                 )
                             }
                         } else {
@@ -1060,6 +1088,10 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                 onClosed = {
                     viewModel.closeDetail()
                     calendarNeighbors = null
+                    if (returnToMalls) {
+                        returnToMalls = false
+                        showMalls = true
+                    }
                 },
                 onToggleSave = viewModel::toggleSave,
                 onDeleteSaved = viewModel::deleteSaved,
@@ -1128,8 +1160,29 @@ fun MallHuntApp(viewModel: RadarViewModel) {
         )
     }
 
+    if (showMalls) {
+        val offers by viewModel.mallOffers.collectAsStateWithLifecycle()
+        catalog?.let {
+            MallSheet(
+                catalog = it,
+                offers = offers,
+                mallId = openMallId,
+                homeRegionId = state.region.regionId,
+                nowMillis = state.nowMillis,
+                onSelect = { id -> openMallId = id },
+                onOpenOffer = { item, others ->
+                    calendarNeighbors = others
+                    showMalls = false
+                    returnToMalls = true
+                    viewModel.openDetail(item)
+                },
+                onOpenLink = openExternalUrl,
+                onDismiss = { showMalls = false }
+            )
+        }
+    }
+
     if (showLocation) {
-        val catalog by viewModel.smart.catalog.collectAsStateWithLifecycle()
         val smart = viewModel.smart
         catalog?.let {
             LocationSheet(

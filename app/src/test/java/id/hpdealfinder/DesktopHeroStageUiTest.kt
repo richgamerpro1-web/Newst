@@ -38,7 +38,10 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
 class DesktopHeroStageUiTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val offline = OfflineRule()
+
+    @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
 
     private fun promo(i: Int) = PromoItem(

@@ -103,6 +103,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.hpdealfinder.data.EffortLevel
 import id.hpdealfinder.data.KategoriPromo
@@ -135,6 +136,8 @@ import id.hpdealfinder.ui.glasmio.GlasmioSegmentedControl
 import id.hpdealfinder.ui.glasmio.GlasmioTheme
 import id.hpdealfinder.ui.glasmio.glasmioGlassSurface
 import id.hpdealfinder.ui.location.icon
+import id.hpdealfinder.ui.mall.MallRow
+import id.hpdealfinder.ui.mall.MallShelf
 import id.hpdealfinder.ui.theme.LocalMallHuntColors
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -269,7 +272,9 @@ internal fun RadarFeedList(
     sessionId: Int = 0,
     /** false hanya sebelum data pertama selesai dibaca dari database. */
     isReady: Boolean = true,
-    actions: FeedListActions = FeedListActions.NONE
+    actions: FeedListActions = FeedListActions.NONE,
+    /** Baris mall di puncak filter Mall; null di filter lain. */
+    malls: MallShelf? = null
 ) {
     val isReferral = activeTab == AppTab.AI && aiMode == AiMode.REFERRAL
     val semantic = LocalMallHuntColors.current
@@ -292,6 +297,18 @@ internal fun RadarFeedList(
 
     if (items.isEmpty()) {
         val copy = emptyCopy(activeTab, category, isReferral, region)
+        val density = LocalDensity.current
+        var mallRowHeight by remember { mutableStateOf(0.dp) }
+        // Mall tetap bisa dibuka walau belum ada promonya.
+        if (malls != null) {
+            MallRow(
+                malls,
+                modifier = Modifier
+                    .padding(top = topContentPadding + 12.dp)
+                    .zIndex(1f)
+                    .onSizeChanged { mallRowHeight = with(density) { it.height.toDp() } }
+            )
+        }
         EmptyStateView(
             title = copy.title,
             subtitle = copy.subtitle,
@@ -305,7 +322,7 @@ internal fun RadarFeedList(
                     else -> onThreadsLoginClick()
                 }
             },
-            topPadding = topContentPadding,
+            topPadding = topContentPadding + if (malls != null) mallRowHeight + 12.dp else 0.dp,
             bottomPadding = bottomContentPadding,
             modifier = Modifier.fillMaxSize(),
             fxId = if (activeTab == AppTab.AI) PixelFxId.HOLOGRAM else PixelFxId.GEM
@@ -320,7 +337,7 @@ internal fun RadarFeedList(
     }
 
     // Baris sebelum kartu pertama: pintasan, info referral, korsel, dan ringkasan urutan.
-    val headerRows = 1 + listOf(quickActions.isNotEmpty(), isReferral, spotlight.size >= 3).count { it }
+    val headerRows = 1 + listOf(quickActions.isNotEmpty(), malls != null, isReferral, spotlight.size >= 3).count { it }
     ScrollToArticle(scrollTo, items, headerRows, listState, onScrolled, mayGrow = totalCount > items.size)
 
     // Hanya saat guliran dimulai dan berhenti, bukan di setiap frame.
@@ -344,6 +361,11 @@ internal fun RadarFeedList(
         if (quickActions.isNotEmpty()) {
             item(key = "quick_actions", contentType = "quick_actions") {
                 QuickActionRow(quickActions, modifier = Modifier.padding(bottom = 18.dp))
+            }
+        }
+        if (malls != null) {
+            item(key = "mall_row", contentType = "mall_row") {
+                MallRow(malls, modifier = Modifier.padding(bottom = 16.dp))
             }
         }
         if (isReferral) {
@@ -462,7 +484,7 @@ internal fun RadarFeedList(
 }
 
 /** Baris bukan kartu di daftar feed; tidak ikut dihitung sebagai konten yang sudah dilihat. */
-private val HEADER_KEYS = setOf("quick_actions", "referral_notice", "spotlight", "sort_summary_header", "feed_tail")
+private val HEADER_KEYS = setOf("quick_actions", "mall_row", "referral_notice", "spotlight", "sort_summary_header", "feed_tail")
 
 /** Halaman berikutnya dibuka saat sisa kartu di bawah tinggal sebanyak ini. */
 private const val LOAD_AHEAD = 6

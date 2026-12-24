@@ -46,7 +46,10 @@ import org.robolectric.shadows.ShadowDialog
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi", instrumentedPackages = ["id.hpdealfinder.feedflow"])
 class FeedFlowTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val offline = OfflineRule()
+
+    @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
 
     private val viewModel get() = ViewModelProvider(compose.activity)[RadarViewModel::class.java]
@@ -122,6 +125,10 @@ class FeedFlowTest {
         repeat(20) { if (!exists("feed_tail_idle") && !exists("feed_tail_loading") && !exists("feed_tail_end") && !exists("feed_tail_error")) swipe(-1_100f) }
         assertTrue("ada baris penutup", listOf("idle", "loading", "end", "error").any { exists("feed_tail_$it") })
 
+        // Mundur ke tengah daftar: di ujung bawah, posisinya ikut berubah bila baris penutupnya berubah tinggi.
+        swipe(900f)
+        swipe(-400f)
+
         // Header menyingkir, tetapi filternya tetap menempel di atas.
         val chip = bounds("chip_category_FOR_YOU")
         assertTrue("filter terlihat di $chip", chip.top >= 0f && chip.bottom < 240f && chip.height > 60f)
@@ -170,6 +177,21 @@ class FeedFlowTest {
         compose.onNodeWithText("Urungkan").performSemanticsAction(SemanticsActions.OnClick)
         until("kartu kembali") { state.filteredFeed.any { it.id == hidden } }
 
+        // Filter Mall: baris mall mengikuti wilayah, dan halamannya bisa dibuka lalu ditutup.
+        viewModelCategory(FeedCategory.MALL)
+        until("baris mall") { exists("mall_beachwalk") }
+        assertTrue("mall Jakarta tidak ikut", !exists("mall_grand-indonesia"))
+        tap("mall_beachwalk")
+        until("halaman mall") { exists("mall_page") }
+        press("btn_mall_list")
+        until("daftar mall") { exists("mall_list") }
+        press("mall_item_discovery-mall-bali")
+        until("halaman mall lain") { exists("mall_page") }
+        pressBackInSheet()
+        until("kembali ke daftar, bukan menutup sheet") { exists("mall_list") }
+        pressBackInSheet()
+        until("sheet mall tertutup") { !exists("mall_list") }
+
         // Wilayah yang dipilih tetap dipakai setelah aplikasi ditutup dan dibuka lagi.
         compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
@@ -177,8 +199,13 @@ class FeedFlowTest {
         assertEquals("kuta", state.region.regionId)
     }
 
-    private fun closeSheet() {
+    private fun pressBackInSheet() {
         (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
+        step(400)
+    }
+
+    private fun closeSheet() {
+        pressBackInSheet()
         until("sheet tertutup") { !exists("location_sheet") }
     }
 

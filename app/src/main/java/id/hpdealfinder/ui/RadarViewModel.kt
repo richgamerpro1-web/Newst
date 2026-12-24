@@ -13,6 +13,7 @@ import id.hpdealfinder.data.PromoRepository
 import id.hpdealfinder.data.PromoValidityStatus
 import id.hpdealfinder.data.SortMode
 import id.hpdealfinder.data.StockStatus
+import id.hpdealfinder.discovery.MallBrowser
 import android.util.Log
 import id.hpdealfinder.data.ai.AiChatbotRepository
 import id.hpdealfinder.data.ai.AiProviderId
@@ -285,6 +286,12 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     private val newsFlow = smartFeed.observeNews(System.currentTimeMillis() - SmartFeedRepository.NEWS_WINDOW_MILLIS)
 
     /** Promo dan berita dalam satu daftar tanpa kembaran. Hanya dihitung ulang bila isi database berubah. */
+    /** Promo dan kabar yang masih berlaku per mall. Hanya aktif selama halaman mall terbuka. */
+    val mallOffers: StateFlow<Map<String, List<PromoItem>>> = combine(feedFlow, newsFlow, smartFeed.observeHistory()) { feed, news, history ->
+        MallBrowser.offersByMall(feed + news, history.filterValues { it.hidden }.keys, System.currentTimeMillis())
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     private val contentFlow = combine(smart.assembler, feedFlow, newsFlow, savedFlow) { assembler, feed, news, saved ->
         ContentParams(assembler.merge(feed, news, saved.mapTo(HashSet()) { it.id }), saved)
     }

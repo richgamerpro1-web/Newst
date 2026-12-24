@@ -70,6 +70,7 @@ import id.hpdealfinder.ui.reader.ArticleReader
 import id.hpdealfinder.ui.calendar.PromoCalendarScreen
 import id.hpdealfinder.data.PromoDateParser
 import id.hpdealfinder.data.local.PromotionVerificationEntity
+import id.hpdealfinder.discovery.MallBrowser
 import id.hpdealfinder.discovery.VerificationStatus
 import id.hpdealfinder.location.ActiveRegion
 import id.hpdealfinder.location.LocationDetection
@@ -92,6 +93,9 @@ import id.hpdealfinder.ui.components.SmartFeedActions
 import id.hpdealfinder.ui.components.SmartFeedSheetBody
 import id.hpdealfinder.ui.location.LocationActions
 import id.hpdealfinder.ui.location.LocationSheetBody
+import id.hpdealfinder.ui.mall.MallSheetBody
+import id.hpdealfinder.ui.mall.MallShelf
+import id.hpdealfinder.ui.tab
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -431,6 +435,15 @@ class UiScreenshotTest {
             profile = InterestProfile.from(emptyList(), testCatalog.ranking, now), actions = SmartFeedActions()
         )
     }
+    private fun mallPage(name: String, dark: Boolean, mallId: String?, offers: Map<String, List<PromoItem>> = emptyMap()) =
+        shoot(name, dark) { MallSheetBody(testCatalog, offers, mallId, "", now, {}, { _, _ -> }, {}) }
+
+    @Test fun mallList() = mallPage("mall-list", dark = false, mallId = null)
+    @Test fun mallTenants() = mallPage("mall-tenants", dark = true, mallId = "mal-bali-galeria")
+    @Test fun mallOffers() = mallPage("mall-offers", dark = false, mallId = "beachwalk", offers = mapOf("beachwalk" to listOf(official, items[0])))
+    @Test fun smartMallRow() = shoot("smart-mall-row", dark = false) { SmartFeed(FeedCategory.MALL) }
+    @Test fun smartMallEmpty() = shoot("smart-mall-empty", dark = false) { SmartFeed(FeedCategory.MALL, isEmpty = true) }
+
     @Test @Config(qualifiers = "w400dp-h1500dp-xhdpi") fun detailOfficial() = shoot("detail-official", dark = false) {
         PromoDetailBody(official, {}, {}, {}, {}, {}, trustSection = {
             PromoTrustSection(official, listOf(checked("VERIFIED", 1), checked("UNVERIFIED", 26)), RecheckState(official.id, message = "Sudah diperiksa: Sumber resmi."), {}, now)
@@ -453,33 +466,36 @@ class UiScreenshotTest {
     }
 
     @Composable
-    private fun SmartFeed() {
+    private fun SmartFeed(category: FeedCategory = FeedCategory.VOUCHERS, isEmpty: Boolean = false) {
         val news = official.copy(id = "berita", namaEvent = "Judul berita contoh dari kanal daerah", ringkasan = "Ringkasan pendek dari RSS media.",
             kategori = KategoriPromo.BERITA, namaMall = "", kotaLokasi = "Badung", authorHandle = "Media Contoh", mallId = null)
-        val feed = listOf(official, news) + items
+        val feed = if (isEmpty) emptyList() else listOf(official, news) + items
+        val malls = if (category != FeedCategory.MALL) null else MallShelf(
+            MallBrowser.inReach(testCatalog, "kuta", null, SmartFeedPrefs(), if (isEmpty) emptyMap() else mapOf("beachwalk" to 1)), {}, {}
+        )
         val region = ActiveRegion.of(lastKnown, testCatalog.regions, false)
         Box(Modifier.fillMaxWidth().height(860.dp)) {
             GlasmioBackdropHost(
                 modifier = Modifier.fillMaxSize(),
                 sampledContent = {
-                    AuroraBackdrop(Modifier.fillMaxWidth().height(360.dp), tint = CategoryStyles.of(FeedCategory.VOUCHERS).glow)
+                    AuroraBackdrop(Modifier.fillMaxWidth().height(360.dp), tint = CategoryStyles.of(category).glow)
                     RadarFeedList(
-                        activeTab = AppTab.PROMO, sortMode = SortMode.RECOMMENDED, items = feed, nowMillis = now, isSyncing = false,
+                        activeTab = category.tab, sortMode = SortMode.RECOMMENDED, items = feed, nowMillis = now, isSyncing = false,
                         topContentPadding = 172.dp, bottomContentPadding = 90.dp, onSyncClick = {}, onThreadsLoginClick = {},
-                        onCardClick = {}, onToggleSave = {}, onUpdateStock = { _, _ -> }, onOpenSource = {}, category = FeedCategory.VOUCHERS,
-                        region = region, reasons = feed.associate { it.id to listOf("Sumber resmi", "Di Kuta & Legian") }, tail = FeedTail("VOUCHERS"),
-                        actions = FeedListActions(feedback = CardFeedback({}, {}, { _, _ -> }))
+                        onCardClick = {}, onToggleSave = {}, onUpdateStock = { _, _ -> }, onOpenSource = {}, category = category,
+                        region = region, reasons = feed.associate { it.id to listOf("Sumber resmi", "Di Kuta & Legian") }, tail = FeedTail(category.name),
+                        actions = FeedListActions(feedback = CardFeedback({}, {}, { _, _ -> })), malls = malls
                     )
                 },
                 overlayContent = {
-                    FreshContentPill(3, {}, Modifier.align(Alignment.TopCenter).padding(top = 186.dp))
+                    if (malls == null) FreshContentPill(3, {}, Modifier.align(Alignment.TopCenter).padding(top = 186.dp))
                     Column(Modifier.fillMaxWidth().glasmioGlassSurface(RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp))) {
                         ThreadsHeaderBar(
-                            state = RadarScreenState(activeTab = AppTab.PROMO, category = FeedCategory.VOUCHERS, region = region, nowMillis = now), isSyncing = false,
+                            state = RadarScreenState(activeTab = category.tab, category = category, region = region, nowMillis = now), isSyncing = false,
                             onOpenLocation = {}, onAiProviderSelected = {}, onOpenThreadsLogin = {}, onAddSecondAccount = {},
                             onSwitchAccount = {}, onRemoveAccount = {}, onOpenSettings = {}, onOpenCodeExport = {}, onSyncClick = {}
                         )
-                        FeedCategoryStrip(FeedCategory.VOUCHERS, {})
+                        FeedCategoryStrip(category, {})
                     }
                 }
             )
@@ -509,7 +525,10 @@ class UiScreenshotTest {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w400dp-h860dp-xxhdpi")
 class UiFullAppScreenshotTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val offline = OfflineRule()
+
+    @get:Rule(order = 1)
     val app = createAndroidComposeRule<MainActivity>()
 
     @Test fun fullApp() {

@@ -1,6 +1,7 @@
 package id.hpdealfinder.smartfeed
 
 import id.hpdealfinder.data.local.PromoItem
+import id.hpdealfinder.discovery.Mall
 import id.hpdealfinder.discovery.MallDirectory
 import id.hpdealfinder.location.RegionCatalog
 
@@ -22,6 +23,8 @@ class LocationScope(
         item.regionIds.isEmpty() -> prefs.showUnknownLocation
         else -> item.regionIds.any { reaches(it, item.mallId) }
     }
+
+    fun includes(mall: Mall): Boolean = !isActive || reaches(mall.regionId, mall.id)
 
     /** Benar-benar di sekitar wilayah terpilih, bukan promo nasional dan bukan yang lokasinya tidak disebut. */
     fun isLocal(item: PromoItem): Boolean =
