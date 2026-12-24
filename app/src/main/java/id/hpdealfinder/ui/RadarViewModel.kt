@@ -47,6 +47,7 @@ import id.hpdealfinder.smartfeed.FeedRequest
 import id.hpdealfinder.smartfeed.SmartFeedController
 import id.hpdealfinder.smartfeed.SmartFeedRepository
 import id.hpdealfinder.intel.startIntelOnAppOpen
+import id.hpdealfinder.ui.components.RecheckState
 import id.hpdealfinder.worker.ExpiryReminderWorker
 import id.hpdealfinder.worker.PromoSyncWorker
 import kotlinx.coroutines.CancellationException
@@ -148,9 +149,9 @@ data class RadarScreenState(
     val isThreadsLoggedIn: Boolean = false,
     val nowMillis: Long = System.currentTimeMillis(),
     /** Filter aktif di atas feed. Tidak berlaku di tab AI dan Tersimpan. */
-    val category: FeedCategory = FeedCategory.FOR_YOU,
+    val category: FeedCategory = activeTab.category ?: FeedCategory.FOR_YOU,
     /** Kunci posisi gulir daftar yang sedang tampil. */
-    val feedKey: String = FeedCategory.FOR_YOU.name,
+    val feedKey: String = category.name,
     /** Berganti setiap kali daftar disusun ulang dari atas. */
     val sessionId: Int = 0,
     /** Potongan awal [filteredFeed] yang sudah dibuka oleh pagination. */
@@ -246,12 +247,15 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     private val lastTailFetchMillis = HashMap<String, Long>()
     private var lastSyncError: String? = null
 
+    private val _recheck = MutableStateFlow(RecheckState())
+    val recheck: StateFlow<RecheckState> = _recheck.asStateFlow()
+
     private val feedFlow = repository.observeActiveFeed()
     private val savedFlow = repository.observeSavedPromos()
 
     /** Semua promo tanpa filter tab, untuk kalender. Hanya aktif selama kalender terbuka. */
     val calendarPromos: StateFlow<List<PromoItem>> = combine(feedFlow, savedFlow) { feed, saved ->
-        (feed + saved).distinctBy { it.id }
+        (feed + saved.filter { it.kategori != KategoriPromo.BERITA }).distinctBy { it.id }
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     private val prefsFlow = repository.userPrefsFlow
@@ -586,7 +590,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.setCategorySortMode(selection.sortSection, mode)
             val sectionLabel = when (selection.sortSection) {
-                "FOR_YOU" -> "Untukmu, Berita & Belanja"
+                "FOR_YOU" -> "For You, Berita & Belanja"
                 "MALL" -> "Mall"
                 "PROMO" -> "Promo, Makan, Voucher & Flash Sale"
                 "GRATISAN" -> "Gratisan & Giveaway"
@@ -679,6 +683,25 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
 
     fun closeDetail() {
         _selectedPromo.value = null
+        if (!_recheck.value.isRunning) _recheck.value = RecheckState()
+    }
+
+    /** Tombol "Cek ulang" di detail: baca lagi sumber aslinya, lalu nilai lagi statusnya. */
+    fun recheckPromo(item: PromoItem) {
+        if (_recheck.value.isRunning) return
+        _recheck.value = RecheckState(item.id, isRunning = true)
+        viewModelScope.launch {
+            _recheck.value = try {
+                repository.recheck(item).fold(
+                    onSuccess = { RecheckState(item.id, message = "Sudah diperiksa: ${it.verification.status.label}.", updated = it.item) },
+                    onFailure = { RecheckState(item.id, message = it.localizedMessage ?: "Sumbernya belum bisa diperiksa.") }
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                RecheckState(item.id, message = "Sumbernya belum bisa diperiksa. Status terakhir tidak diubah.")
+            }
+        }
     }
 
     fun openAddSheet(prefillText: String = "") {
@@ -1367,7 +1390,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
                         .thenByDescending { it.eventTimestampMillis }
                 )
 
-                // Peringkat "Untukmu" dihitung RecommendationEngine; di luar feed (tanpa konteks pengguna) padanannya campuran.
+                // Peringkat "Relevan" dihitung RecommendationEngine; di luar feed (tanpa konteks pengguna) padanannya campuran.
                 SortMode.RECOMMENDED, SortMode.POPULAR_AND_NEWEST -> items.sortedWith(
                     compareBy<PromoItem> { item ->
                         if (item.statusStok == StockStatus.HABIS || item.validityStatus == PromoValidityStatus.KEDALUWARSA) 1 else 0

@@ -32,11 +32,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import id.hpdealfinder.data.KategoriPromo
 import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.PromoDateParser
+import id.hpdealfinder.data.PromoValidityStatus
 import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.local.PromoItem
+import id.hpdealfinder.data.scraper.ThreadsSessionGuard
+import id.hpdealfinder.discovery.PromoAnnotator
+import id.hpdealfinder.discovery.PromoVerifier
 import id.hpdealfinder.ui.glasmio.GlasmioGroupedSection
 import id.hpdealfinder.ui.glasmio.GlasmioSectionDivider
 import id.hpdealfinder.ui.glasmio.GlasmioTheme
@@ -56,8 +62,13 @@ internal fun PromoDetailBody(
     onDeleteSaved: () -> Unit,
     onUpdateStock: (StockStatus) -> Unit,
     onOpenSource: (String) -> Unit,
-    onOpenInAppThreads: (String) -> Unit
+    onOpenInAppThreads: (String) -> Unit,
+    onShared: () -> Unit = {},
+    /** Status verifikasi dan riwayatnya, lihat [PromoTrustSection]. Hanya dipasang untuk penawaran. */
+    trustSection: @Composable () -> Unit = {}
 ) {
+    val isDeal = PromoVerifier.isDeal(item)
+    val isNews = item.kategori == KategoriPromo.BERITA
     val semantic = LocalMallHuntColors.current
     val glassColors = GlasmioTheme.colors
     val context = LocalContext.current
@@ -112,10 +123,13 @@ internal fun PromoDetailBody(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            DealTemperatureBadge(item = item)
-            LikesBadge(likeCount = item.likeCount)
-            ValidityBadge(item.validityStatus)
-            if (!ClaudeReferral.isReferral(item)) EffortBadge(item.effortLevel)
+            if (isDeal) VerificationBadge(PromoVerifier.currentStatus(item, System.currentTimeMillis()))
+            if (!item.isFromFeed) {
+                DealTemperatureBadge(item = item)
+                LikesBadge(likeCount = item.likeCount)
+            }
+            if (!isNews && (!isDeal || item.validityStatus == PromoValidityStatus.AKTIF)) ValidityBadge(item.validityStatus)
+            if (!item.isFromFeed && !ClaudeReferral.isReferral(item)) EffortBadge(item.effortLevel)
             PillBadge(
                 text = item.kategori.label,
                 bgColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -128,7 +142,7 @@ internal fun PromoDetailBody(
                     textColor = semantic.reviewText
                 )
             }
-            StockBadge(item.statusStok)
+            if (item.statusStok == StockStatus.TERSEDIA || !isDeal && !isNews) StockBadge(item.statusStok)
         }
 
         Text(
@@ -137,12 +151,14 @@ internal fun PromoDetailBody(
             color = glassColors.content
         )
 
-        DealTicket(
-            benefit = item.freeItem,
-            style = remember(item) { CategoryStyles.of(item) },
-            deadline = remember(item.tanggalBerakhir) { deadlineLabel(item) },
-            maxLines = 4
-        )
+        if (item.freeItem.isNotBlank()) {
+            DealTicket(
+                benefit = item.freeItem,
+                style = remember(item) { CategoryStyles.of(item) },
+                deadline = remember(item.tanggalBerakhir) { deadlineLabel(item) },
+                maxLines = 4
+            )
+        }
 
         val referralLinks = remember(item) { ClaudeReferral.linksOf(item) }
         referralLinks.forEach { ReferralActions(url = it, onOpen = onOpenSource) }
@@ -189,12 +205,21 @@ internal fun PromoDetailBody(
             }
         }
 
+        if (isDeal) trustSection()
+
         // Full claim checklist inside Glasmio grouped section
-        GlasmioGroupedSection(title = "Syarat & Cara Klaim") {
+        if (!isNews) GlasmioGroupedSection(title = "Syarat & Cara Klaim") {
             Column(
                 modifier = Modifier.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (item.syaratKlaim.isEmpty()) {
+                    Text(
+                        text = "Syaratnya tidak disebutkan sumber.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = glassColors.secondaryContent
+                    )
+                }
                 item.syaratKlaim.forEachIndexed { idx, step ->
                     Row(
                         verticalAlignment = Alignment.Top,
@@ -234,43 +259,51 @@ internal fun PromoDetailBody(
             }
         }
 
-        // Metadata in iOS / Glasmio grouped table
-        GlasmioGroupedSection(title = "Detail Info Promo") {
-            DetailLine("Lokasi / Platform", "${item.namaMall} (${item.kotaLokasi})")
-            GlasmioSectionDivider()
-            DetailLine("Waktu Muncul", MallHuntConstants.formatExactAppearanceWib(item.eventTimestampMillis))
-            GlasmioSectionDivider()
-            DetailLine("Interaksi Threads", "${item.likeCount} like · ${item.replyCount} balasan · ${item.repostCount} repost")
-            GlasmioSectionDivider()
-            DetailLine("Periode Promo", "${item.periodeTeks} (Mulai: ${item.tanggalMulai} · Batas: ${item.tanggalBerakhir})")
-            GlasmioSectionDivider()
-            val daysLeft = PromoDateParser.daysUntil(item.tanggalBerakhir)
-            if (daysLeft != null) {
-                DetailLine(
-                    "Sisa Waktu Promo",
-                    when {
-                        daysLeft < 0 -> "Sudah berakhir"
-                        daysLeft == 0 -> "Berakhir hari ini"
-                        daysLeft == 1 -> "Berakhir besok"
-                        else -> "Berakhir dalam $daysLeft hari"
-                    }
-                )
+        // Metadata in iOS / Glasmio grouped table. Baris yang tidak berlaku untuk sumbernya dilewati, bukan diisi nol.
+        val place = if (isDeal || isNews) placeOf(item) else "${item.namaMall} (${item.kotaLokasi})"
+        GlasmioGroupedSection(title = if (isNews) "Detail Berita" else "Detail Info Promo") {
+            if (place != null || isDeal) {
+                DetailLine("Lokasi / Platform", place ?: "Tidak disebutkan sumber")
                 GlasmioSectionDivider()
             }
-            DetailLine("Batas Kuota", item.kuotaInfo)
+            DetailLine("Waktu Muncul", MallHuntConstants.formatExactAppearanceWib(item.eventTimestampMillis))
             GlasmioSectionDivider()
-            DetailLine("Status AI", "${item.aiSourceLabel} (Skor relevansi ${item.relevanceScore}%)")
-            GlasmioSectionDivider()
+            if (!item.isFromFeed) {
+                DetailLine("Interaksi Threads", "${item.likeCount} like · ${item.replyCount} balasan · ${item.repostCount} repost")
+                GlasmioSectionDivider()
+            }
+            if (!isNews) {
+                DetailLine("Periode Promo", "${item.periodeTeks} (Mulai: ${item.tanggalMulai} · Batas: ${item.tanggalBerakhir})")
+                GlasmioSectionDivider()
+                val daysLeft = PromoDateParser.daysUntil(item.tanggalBerakhir)
+                if (daysLeft != null) {
+                    DetailLine(
+                        "Sisa Waktu Promo",
+                        when {
+                            daysLeft < 0 -> "Sudah berakhir"
+                            daysLeft == 0 -> "Berakhir hari ini"
+                            daysLeft == 1 -> "Berakhir besok"
+                            else -> "Berakhir dalam $daysLeft hari"
+                        }
+                    )
+                    GlasmioSectionDivider()
+                }
+                DetailLine("Batas Kuota", item.kuotaInfo.ifBlank { "Tidak disebutkan" })
+                GlasmioSectionDivider()
+            }
+            DetailLine("Status AI", if (item.isFromFeed) item.aiSourceLabel else "${item.aiSourceLabel} (Skor relevansi ${item.relevanceScore}%)")
             if (item.isSaved) {
+                GlasmioSectionDivider()
                 val remDays = MallHuntConstants.remainingSavedDays(item.expiresAtMillis)
                 DetailLine("Masa Simpan", "Auto-hapus dalam $remDays hari (maks. 14 hari sejak disimpan)")
-            } else {
+            } else if (!item.isFromFeed) {
+                GlasmioSectionDivider()
                 val feedRem = MallHuntConstants.remainingFeedDays(item.eventTimestampMillis)
                 DetailLine("Kesegaran Feed", "Tampil di feed maksimal $feedRem hari lagi (batas 7 hari)")
             }
         }
 
-        if (item.namaMall != "Cek Sumber" && item.namaMall != "Lokasi tidak disebutkan") {
+        if (!isNews && !PromoAnnotator.isUnknownPlace(item.namaMall)) {
             OutlinedButton(
                 onClick = {
                     val mapsUrl = "https://www.google.com/maps/search/?api=1&query=${Uri.encode("${item.namaMall} ${item.kotaLokasi}")}"
@@ -288,44 +321,72 @@ internal fun PromoDetailBody(
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.size(6.dp))
-                Text("Rute Google Maps (${item.namaMall})")
+                Text("Rute Google Maps (${item.namaMall})", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
 
         // Stock quick update
-        Text(
-            text = "Update Status Stok di Lokasi",
-            style = MaterialTheme.typography.titleSmall,
-            color = glassColors.content
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            OutlinedButton(
-                onClick = { onUpdateStock(StockStatus.TERSEDIA) },
-                shape = CircleShape,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(44.dp)
-                    .testTag("detail_stock_ada")
+        if (!isNews) {
+            Text(
+                text = "Update Status Stok di Lokasi",
+                style = MaterialTheme.typography.titleSmall,
+                color = glassColors.content
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Tersedia")
-            }
-            OutlinedButton(
-                onClick = { onUpdateStock(StockStatus.HABIS) },
-                shape = CircleShape,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(44.dp)
-                    .testTag("detail_stock_habis")
-            ) {
-                Text("Stok Habis")
+                OutlinedButton(
+                    onClick = { onUpdateStock(StockStatus.TERSEDIA) },
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .testTag("detail_stock_ada")
+                ) {
+                    Text("Tersedia")
+                }
+                OutlinedButton(
+                    onClick = { onUpdateStock(StockStatus.HABIS) },
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .testTag("detail_stock_habis")
+                ) {
+                    Text("Stok Habis")
+                }
             }
         }
 
         // Link referral bukan postingan Threads: dibuka lewat tombolnya sendiri di atas.
-        val postLinks = item.sourceLinks.filter { it.url !in referralLinks }
+        val (postLinks, siteLinks) = item.sourceLinks.filter { it.url !in referralLinks }
+            .partition { ThreadsSessionGuard.isThreadsUrl(it.url) || !it.url.startsWith("https://") }
+        if (siteLinks.isNotEmpty()) {
+            Text(
+                text = "Sumber Asli",
+                style = MaterialTheme.typography.titleSmall,
+                color = glassColors.content
+            )
+            siteLinks.forEachIndexed { idx, src ->
+                OutlinedButton(
+                    onClick = { onOpenSource(src.url) },
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .testTag("detail_site_$idx")
+                ) {
+                    Icon(
+                        imageVector = MhIcons.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text(text = "Buka ${src.title}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
         if (postLinks.isNotEmpty()) {
             Text(
                 text = "Buka Postingan Threads Asli (${postLinks.size})",
@@ -401,6 +462,7 @@ internal fun PromoDetailBody(
                 onClick = {
                     tapHaptic()
                     sharePromo(context, item)
+                    onShared()
                 },
                 shape = CircleShape,
                 modifier = Modifier

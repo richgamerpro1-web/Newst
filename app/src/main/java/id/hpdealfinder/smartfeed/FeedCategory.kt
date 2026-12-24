@@ -8,7 +8,7 @@ import java.util.Locale
 
 /** Filter di atas feed. Satu item bisa masuk beberapa kategori, mis. voucher kopi = Voucher dan Makanan. */
 enum class FeedCategory(val label: String) {
-    FOR_YOU("Untukmu"),
+    FOR_YOU("For You"),
     NEWS("Berita"),
     SHOPPING("Belanja"),
     PROMOTIONS("Promo"),
@@ -20,7 +20,7 @@ enum class FeedCategory(val label: String) {
     FLASH_SALES("Flash Sale");
 
     companion object {
-        /** Kategori isi yang bisa disukai atau dibisukan (Untukmu adalah gabungan semuanya). */
+        /** Kategori isi yang bisa disukai atau dibisukan (For You adalah gabungan semuanya). */
         val CONTENT: List<FeedCategory> = entries - FOR_YOU
 
         fun fromName(name: String?): FeedCategory? = entries.firstOrNull { it.name == name }

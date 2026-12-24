@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,6 +54,9 @@ import id.hpdealfinder.data.ai.FreeAiGuardState
 import id.hpdealfinder.data.ai.LocalModelOption
 import id.hpdealfinder.data.ai.LocalModelStatus
 import id.hpdealfinder.data.local.UserPrefs
+import id.hpdealfinder.location.SavedLocation
+import id.hpdealfinder.notify.NotificationPrefs
+import id.hpdealfinder.smartfeed.SmartFeedPrefs
 import id.hpdealfinder.ui.glasmio.GlasmioDiffusionSlider
 import id.hpdealfinder.ui.glasmio.GlasmioGroupedSection
 import id.hpdealfinder.ui.glasmio.GlasmioSectionDivider
@@ -74,7 +78,9 @@ fun AiSettingsSheet(
     onSaveSettings: (UserPrefs) -> Unit,
     onConfirmFirebaseNoBilling: (Boolean) -> Unit = {},
     onReenableProvider: (AiProviderId) -> Unit = {},
-    onCheckFreeAiNow: () -> Unit = {}
+    onCheckFreeAiNow: () -> Unit = {},
+    /** Buka kendali rekomendasi dan jenis notifikasi. */
+    onOpenSmartFeed: () -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val semantic = LocalMallHuntColors.current
@@ -82,7 +88,13 @@ fun AiSettingsSheet(
 
     // Status pengunci AI gratis berubah di latar (sinkronisasi, cek katalog). Jangan sampai perubahan itu
     // mereset isian pengaturan yang sedang diedit: kunci remember memakai prefs TANPA status pengunci.
-    val editablePrefs = currentPrefs.copy(freeAiGuard = FreeAiGuardState())
+    // Begitu juga pilihan di sheet rekomendasi dan wilayah, yang langsung tersimpan sendiri.
+    val editablePrefs = currentPrefs.copy(
+        freeAiGuard = FreeAiGuardState(),
+        smartFeed = SmartFeedPrefs(),
+        notifications = NotificationPrefs(),
+        location = SavedLocation()
+    )
 
     var localModelId by remember(editablePrefs) { mutableStateOf(currentPrefs.localModelId) }
     var preferredProvider by remember(editablePrefs) { mutableStateOf(currentPrefs.preferredAiProvider) }
@@ -90,6 +102,7 @@ fun AiSettingsSheet(
     var liveRefreshSeconds by remember(editablePrefs) { mutableIntStateOf(currentPrefs.liveRefreshSeconds) }
     var periodicSyncEnabled by remember(editablePrefs) { mutableStateOf(currentPrefs.periodicSyncEnabled) }
     var periodicIntervalHours by remember(editablePrefs) { mutableIntStateOf(currentPrefs.periodicIntervalHours) }
+    var forYouSortMode by remember(editablePrefs) { mutableStateOf(currentPrefs.forYouSortMode) }
     var mallSortMode by remember(editablePrefs) { mutableStateOf(currentPrefs.mallSortMode) }
     var promoSortMode by remember(editablePrefs) { mutableStateOf(currentPrefs.promoSortMode) }
     var gratisanSortMode by remember(editablePrefs) { mutableStateOf(currentPrefs.gratisanSortMode) }
@@ -228,6 +241,13 @@ fun AiSettingsSheet(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     CategorySortRow(
+                        categoryTitle = "For You, Berita & Belanja",
+                        selected = forYouSortMode,
+                        tagPrefix = "for_you",
+                        onSelect = { forYouSortMode = it }
+                    )
+                    GlasmioSectionDivider()
+                    CategorySortRow(
                         categoryTitle = "Kategori Mall",
                         selected = mallSortMode,
                         tagPrefix = "mall",
@@ -255,6 +275,13 @@ fun AiSettingsSheet(
                         onSelect = { aiSortMode = it }
                     )
                 }
+                GlasmioSectionDivider()
+                SettingsLinkRow(
+                    title = "Atur rekomendasi",
+                    subtitle = "Kategori dan topik yang disukai, yang dibisukan, dan riwayat minat",
+                    tag = "btn_open_smart_feed",
+                    onClick = onOpenSmartFeed
+                )
             }
 
             // 2. AI cloud GRATIS saja (pengunci biaya)
@@ -391,7 +418,7 @@ fun AiSettingsSheet(
                 title = "4c. Notifikasi"
             )
             GlasmioGroupedSection(
-                footer = "Notifikasi promo baru dikirim setelah sinkronisasi latar belakang dan mengikuti filter kota. " +
+                footer = "Notifikasi promo baru dikirim setelah sinkronisasi latar belakang dan mengikuti wilayah yang tersimpan, tanpa GPS. " +
                     "Pengingat dikirim H-1 dan hari terakhir untuk promo tersimpan yang tanggal berakhirnya diketahui."
             ) {
                 GlasmioSwitchRow(
@@ -400,6 +427,13 @@ fun AiSettingsSheet(
                     checked = notifyNewPromos,
                     onCheckedChange = { notifyNewPromos = it },
                     switchTag = "switch_notify_new"
+                )
+                GlasmioSectionDivider()
+                SettingsLinkRow(
+                    title = "Jenis promo, jam tenang, dan batas per hari",
+                    subtitle = "Pilih yang ingin dikabarkan",
+                    tag = "btn_open_notify_prefs",
+                    onClick = onOpenSmartFeed
                 )
                 GlasmioSectionDivider()
                 GlasmioSwitchRow(
@@ -554,6 +588,7 @@ fun AiSettingsSheet(
                             liveRefreshSeconds = liveRefreshSeconds,
                             periodicSyncEnabled = periodicSyncEnabled,
                             periodicIntervalHours = periodicIntervalHours,
+                            forYouSortMode = forYouSortMode,
                             mallSortMode = mallSortMode,
                             promoSortMode = promoSortMode,
                             gratisanSortMode = gratisanSortMode,
@@ -608,6 +643,25 @@ private fun CategorySortRow(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsLinkRow(title: String, subtitle: String, tag: String, onClick: () -> Unit) {
+    val colors = GlasmioTheme.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .testTag(tag)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.titleSmall, color = colors.content)
+            Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = colors.secondaryContent)
+        }
+        Icon(MhIcons.ExpandMore, contentDescription = null, tint = colors.secondaryContent, modifier = Modifier.size(20.dp).rotate(-90f))
     }
 }
 

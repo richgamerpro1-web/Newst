@@ -44,6 +44,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -96,6 +97,7 @@ import id.hpdealfinder.data.ai.AiProviderId
 import id.hpdealfinder.data.ai.LocalModelStatus
 import id.hpdealfinder.data.local.PromoItem
 import id.hpdealfinder.R
+import id.hpdealfinder.location.RegionOrigin
 import id.hpdealfinder.pixelworlds.PixelWorldsHost
 import id.hpdealfinder.ui.components.AddManualSheet
 import id.hpdealfinder.ui.components.AiChatbotSheet
@@ -111,6 +113,8 @@ import id.hpdealfinder.ui.glasmio.GlasmioSearchBar
 import id.hpdealfinder.ui.glasmio.GlasmioSegmentedControl
 import id.hpdealfinder.ui.glasmio.GlasmioTheme
 import id.hpdealfinder.ui.glasmio.glasmioGlassSurface
+import id.hpdealfinder.ui.location.icon
+import id.hpdealfinder.ui.location.shortLabel
 import id.hpdealfinder.ui.theme.LocalMallHuntColors
 import id.hpdealfinder.ui.discover.CategoryStyles
 import id.hpdealfinder.ui.motion.MotionTokens
@@ -126,7 +130,7 @@ import androidx.compose.ui.graphics.Brush
 internal fun ThreadsHeaderBar(
     state: RadarScreenState,
     isSyncing: Boolean,
-    onCitySelected: (String) -> Unit,
+    onOpenLocation: () -> Unit,
     onAiProviderSelected: (AiProviderId) -> Unit,
     onOpenThreadsLogin: () -> Unit,
     onAddSecondAccount: () -> Unit,
@@ -138,16 +142,20 @@ internal fun ThreadsHeaderBar(
     onOpenGlobalRadar: () -> Unit = {},
     onOpenPixelWorlds: () -> Unit = {},
     onOpenMusic: () -> Unit = {},
-    onOpenSwipeDeck: () -> Unit = {}
+    onOpenSwipeDeck: () -> Unit = {},
+    /** Lokasi otomatis sedang dibaca. */
+    isLocating: Boolean = false
 ) {
-    var cityMenuExpanded by remember { mutableStateOf(false) }
     var aiMenuExpanded by remember { mutableStateOf(false) }
     var accountMenuExpanded by remember { mutableStateOf(false) }
     var moreMenuExpanded by remember { mutableStateOf(false) }
     val semantic = LocalMallHuntColors.current
     val glassColors = GlasmioTheme.colors
 
-    val sectionTitle = when (state.activeTab) {
+    val hasOwnTab = state.activeTab.category == null || state.activeTab.category == state.category
+    val sectionTitle = when (state.activeTab.takeIf { hasOwnTab }) {
+        // Filter yang tidak punya tab sendiri di bawah: Berita, Belanja, Giveaway, Voucher, Flash Sale.
+        null -> state.category.label
         AppTab.ALL -> "Media Sosial"
         AppTab.MALL -> "Event Mall"
         AppTab.PROMO -> "Promo"
@@ -200,7 +208,7 @@ internal fun ThreadsHeaderBar(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                val tabStyle = CategoryStyles.of(state.activeTab)
+                val tabStyle = if (hasOwnTab) CategoryStyles.of(state.activeTab) else CategoryStyles.of(state.category)
                 val emblemStart by animateColorAsState(tabStyle.start, tween(MotionTokens.DURATION_LONG), label = "emblemA")
                 val emblemEnd by animateColorAsState(tabStyle.end, tween(MotionTokens.DURATION_LONG), label = "emblemB")
                 Box(
@@ -216,7 +224,7 @@ internal fun ThreadsHeaderBar(
                         tint = Color.White,
                         modifier = Modifier
                             .size(23.dp)
-                            .popOnChange(state.activeTab)
+                            .popOnChange(state.feedKey)
                     )
                 }
                 Column {
@@ -319,7 +327,7 @@ internal fun ThreadsHeaderBar(
             }
         }
 
-        // Row 2: Multi-Account Threads-ku Switcher + City Picker + Copy Code + Live count badge
+        // Row 2: Wilayah + pilihan AI + Multi-Account Threads-ku Switcher + Live count badge
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -327,6 +335,38 @@ internal fun ThreadsHeaderBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Surface(
+                onClick = onOpenLocation,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier
+                    .height(32.dp)
+                    .testTag("btn_city_picker")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (isLocating) {
+                        CircularProgressIndicator(strokeWidth = 2.dp, color = glassColors.content, modifier = Modifier.size(14.dp))
+                    } else {
+                        Icon(
+                            imageVector = state.region.origin.icon,
+                            contentDescription = "Wilayah. ${state.region.describe(state.nowMillis)}",
+                            modifier = Modifier.size(14.dp),
+                            tint = if (state.region.origin == RegionOrigin.CURRENT) glassColors.switchOnGreen else glassColors.content
+                        )
+                    }
+                    Text(
+                        text = state.region.shortLabel(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = glassColors.content,
+                        maxLines = 1
+                    )
+                }
+            }
+
             Box {
                 GlasmioPillSurface(
                     onClick = { aiMenuExpanded = true },
@@ -505,51 +545,6 @@ internal fun ThreadsHeaderBar(
                             onOpenThreadsLogin()
                         }
                     )
-                }
-            }
-
-            Box {
-                Surface(
-                    onClick = { cityMenuExpanded = true },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier
-                        .height(32.dp)
-                        .testTag("btn_city_picker")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = MhIcons.LocationOn,
-                            contentDescription = "Pilih Kota",
-                            modifier = Modifier.size(14.dp),
-                            tint = glassColors.content
-                        )
-                        Text(
-                            text = state.prefs.selectedCity,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = glassColors.content,
-                            maxLines = 1
-                        )
-                    }
-                }
-
-                DropdownMenu(
-                    expanded = cityMenuExpanded,
-                    onDismissRequest = { cityMenuExpanded = false }
-                ) {
-                    MallHuntConstants.CITY_FILTERS.forEach { city ->
-                        DropdownMenuItem(
-                            text = { Text(city) },
-                            onClick = {
-                                onCitySelected(city)
-                                cityMenuExpanded = false
-                            }
-                        )
-                    }
                 }
             }
 

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import id.hpdealfinder.data.EffortLevel
 import id.hpdealfinder.data.KategoriPromo
@@ -91,8 +92,11 @@ class DesktopHeroStageUiTest {
 
     @Test
     fun feedTabsAndButtonsStillWorkUnderTheHeroes() {
-        // Kartu terbuka, lalu ditutup lagi.
-        tap("promo_card_p0")
+        // Kartu terbuka, lalu ditutup lagi. Ditekan di baris judulnya: lebih ke bawah sudah jalur hero, dan sentuhan pada
+        // badan hero memang milik hero.
+        val card = compose.onNodeWithTag("promo_card_p0", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        compose.onRoot().performTouchInput { click(Offset(card.center.x, card.top + 88.dp.toPx())) }
+        step(700)
         waitFor("reader_card")
         tap("btn_reader_close")
         repeat(60) { if (exists("article_reader")) step(50) }

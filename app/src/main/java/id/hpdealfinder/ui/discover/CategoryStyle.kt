@@ -10,8 +10,10 @@ import id.hpdealfinder.data.PromoDateParser
 import id.hpdealfinder.data.PromoValidityStatus
 import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.local.PromoItem
+import id.hpdealfinder.smartfeed.FeedCategory
 import id.hpdealfinder.ui.AppTab
 import id.hpdealfinder.ui.icons.MhIcons
+import id.hpdealfinder.ui.tab
 
 /**
  * Identitas warna tiap kategori. Satu sumber untuk header, tiket, spotlight, dan navigasi.
@@ -48,7 +50,10 @@ object CategoryStyles {
         AppTab.SAVED -> Saved
     }
 
+    fun of(category: FeedCategory): CategoryStyle = if (category == FeedCategory.NEWS) Sosial else of(category.tab)
+
     fun of(item: PromoItem): CategoryStyle = when {
+        item.kategori == KategoriPromo.BERITA -> Sosial
         item.kategori == KategoriPromo.AI || item.cachedSection == "AI" -> Ai
         item.kategori == KategoriPromo.SOSIAL || item.cachedSection == "SOSIAL" -> Sosial
         item.effortLevel == EffortLevel.GRATIS_MURNI -> Gratis

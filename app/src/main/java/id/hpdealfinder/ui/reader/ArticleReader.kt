@@ -66,6 +66,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.local.PromoItem
+import id.hpdealfinder.smartfeed.FeedAction
 import id.hpdealfinder.ui.components.PromoDetailBody
 import id.hpdealfinder.ui.discover.CategoryStyles
 import id.hpdealfinder.ui.glasmio.GlasmioTheme
@@ -100,7 +101,12 @@ fun ArticleReader(
     onDeleteSaved: (PromoItem) -> Unit,
     onUpdateStock: (PromoItem, StockStatus) -> Unit,
     onOpenSource: (String) -> Unit,
-    onOpenInAppThreads: (PromoItem, String) -> Unit
+    onOpenInAppThreads: (PromoItem, String) -> Unit,
+    /** Sumber dibuka atau artikel dibagikan, untuk minat pengguna. */
+    onInteract: (PromoItem, FeedAction) -> Unit = { _, _ -> },
+    /** Hasil pemeriksaan ulang terakhir; dipakai bila promonya sudah keluar dari feed. */
+    rechecked: PromoItem? = null,
+    trustSection: @Composable (PromoItem) -> Unit = {}
 ) {
     val ids = rememberSaveable { ArrayList(items.map { it.id }.takeIf { initial.id in it } ?: listOf(initial.id)) }
     val startIndex = remember { ids.indexOf(initial.id) }
@@ -111,6 +117,7 @@ fun ArticleReader(
     val edited = remember { mutableStateMapOf<String, PromoItem>() }
     val live = remember(items) { items.associateBy { it.id } }
     fun article(i: Int): PromoItem? = ids.getOrNull(i)?.let { live[it] ?: edited[it] ?: opened[it] }
+    LaunchedEffect(rechecked) { if (rechecked != null) edited[rechecked.id] = rechecked }
 
     val reduceMotion = rememberReduceMotion()
     val scope = rememberCoroutineScope()
@@ -275,8 +282,16 @@ fun ArticleReader(
                                     edited[item.id] = item.copy(statusStok = status)
                                     onUpdateStock(item, status)
                                 },
-                                onOpenSource = onOpenSource,
-                                onOpenInAppThreads = { url -> onOpenInAppThreads(item, url) }
+                                onOpenSource = { url ->
+                                    onInteract(item, FeedAction.SOURCE_CLICK)
+                                    onOpenSource(url)
+                                },
+                                onOpenInAppThreads = { url ->
+                                    onInteract(item, FeedAction.SOURCE_CLICK)
+                                    onOpenInAppThreads(item, url)
+                                },
+                                onShared = { onInteract(item, FeedAction.SHARE) },
+                                trustSection = { trustSection(item) }
                             )
                         }
                     }

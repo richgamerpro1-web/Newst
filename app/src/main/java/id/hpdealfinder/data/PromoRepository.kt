@@ -13,7 +13,7 @@ import id.hpdealfinder.data.local.UserPrefs
 import id.hpdealfinder.data.local.UserPrefsRepository
 import id.hpdealfinder.data.local.toDomain
 import id.hpdealfinder.data.scraper.RawThreadPost
-import id.hpdealfinder.discovery.Verification
+import id.hpdealfinder.discovery.AnnotatedPromo
 import id.hpdealfinder.data.scraper.ThreadsScraperService
 import id.hpdealfinder.data.scraper.ThreadsSessionGuard
 import id.hpdealfinder.smartfeed.SmartFeedRepository
@@ -473,13 +473,13 @@ class PromoRepository(
     }
 
     /** Baca ulang postingan aslinya lalu verifikasi lagi. Dipakai tombol "Cek ulang" di detail promo. */
-    suspend fun recheck(item: PromoItem): Result<Verification> {
+    suspend fun recheck(item: PromoItem): Result<AnnotatedPromo> {
         if (item.sourceId != null) {
             if (!smartFeed.refreshSource(item.sourceId)) {
                 return Result.failure(IllegalStateException("Situs resminya belum bisa dihubungi. Status terakhir tidak diubah."))
             }
             val current = dao.getById(item.id)?.toDomain() ?: item
-            return Result.success(smartFeed.store.recheck(current, null).verification)
+            return Result.success(smartFeed.store.recheck(current, null))
         }
         val postUrl = item.sourceLinks.map { it.url }.firstOrNull { ThreadsSessionGuard.isThreadsUrl(it) }
             ?: return Result.failure(IllegalStateException("Promo ini tidak punya postingan asli yang bisa diperiksa ulang."))
@@ -494,7 +494,7 @@ class PromoRepository(
             replyCount = maxOf(current.replyCount, post.replyCount),
             updatedAtMillis = System.currentTimeMillis()
         )
-        return Result.success(smartFeed.store.recheck(refreshed, post.text).verification)
+        return Result.success(smartFeed.store.recheck(refreshed, post.text))
     }
 
     suspend fun updateStockStatus(id: String, status: StockStatus) {

@@ -79,7 +79,7 @@ data class UserPrefs(
     val notifyExpiringSaved: Boolean = true,
     /** Pengunci "AI cloud gratis saja": penyedia yang dinonaktifkan otomatis, konfirmasi Spark, jatah harian. */
     val freeAiGuard: FreeAiGuardState = FreeAiGuardState(),
-    /** Urutan untuk Untukmu, Berita, dan Belanja. */
+    /** Urutan untuk For You, Berita, dan Belanja. */
     val forYouSortMode: SortMode = SortMode.RECOMMENDED,
     val smartFeed: SmartFeedPrefs = SmartFeedPrefs(),
     val notifications: NotificationPrefs = NotificationPrefs(),
@@ -166,13 +166,13 @@ class UserPrefsRepository(private val context: Context) : FreeAiGuardStore {
         val NOTIFICATIONS = stringPreferencesKey("notification_prefs_v1")
         val LOCATION = stringPreferencesKey("saved_location_v1")
 
-        /** Ada setelah pengguna memilih urutan sendiri sejak urutan "Untukmu" tersedia. */
+        /** Ada setelah pengguna memilih urutan sendiri sejak urutan "Relevan" tersedia. */
         val SORT_CHOSEN = booleanPreferencesKey("sort_chosen_v2")
     }
 
     /**
-     * Sebelum ada "Untukmu", "Terbaru" adalah nilai bawaan yang juga ikut tersimpan saat menekan Simpan. Jadi nilai itu
-     * belum tentu pilihan pengguna dan dibaca sebagai Untukmu. Pilihan lain (mis. Like & Komen) tetap dihormati.
+     * Sebelum ada "Relevan", "Terbaru" adalah nilai bawaan yang juga ikut tersimpan saat menekan Simpan. Jadi nilai itu
+     * belum tentu pilihan pengguna dan dibaca sebagai Relevan. Pilihan lain (mis. Like & Komen) tetap dihormati.
      */
     private fun Preferences.sortMode(key: Preferences.Key<String>): SortMode {
         val stored = SortMode.fromName(this[key])

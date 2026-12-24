@@ -89,14 +89,14 @@ class FeedAssembler(val catalog: SmartCatalog) {
         }
     }
 
-    /** Isi satu kategori. Kategori yang dibisukan hanya hilang dari Untukmu; filternya sendiri tetap bisa dibuka. */
+    /** Isi satu kategori. Kategori yang dibisukan hanya hilang dari For You; filternya sendiri tetap bisa dibuka. */
     fun inCategory(items: List<PromoItem>, category: FeedCategory, muted: Set<FeedCategory> = emptySet()): List<PromoItem> = when {
         category != FeedCategory.FOR_YOU -> items.filter { category in features.of(it).labels.categories }
         muted.isEmpty() -> items
         else -> items.filter { item -> features.of(item).labels.categories.none { it in muted } }
     }
 
-    /** [sorted] dipakai untuk urutan selain "Untukmu" (terbaru, paling ramai, dan seterusnya). */
+    /** [sorted] dipakai untuk urutan selain "Relevan" (terbaru, paling ramai, dan seterusnya). */
     @Synchronized
     fun arrange(
         request: FeedRequest,

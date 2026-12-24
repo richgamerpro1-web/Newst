@@ -68,6 +68,30 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import id.hpdealfinder.ui.reader.ArticleReader
 import id.hpdealfinder.ui.calendar.PromoCalendarScreen
+import id.hpdealfinder.data.PromoDateParser
+import id.hpdealfinder.data.local.PromotionVerificationEntity
+import id.hpdealfinder.discovery.VerificationStatus
+import id.hpdealfinder.location.ActiveRegion
+import id.hpdealfinder.location.LocationDetection
+import id.hpdealfinder.location.LocationMode
+import id.hpdealfinder.location.SavedLocation
+import id.hpdealfinder.notify.NotificationPrefs
+import id.hpdealfinder.smartfeed.DealTopic
+import id.hpdealfinder.smartfeed.FeedCategory
+import id.hpdealfinder.smartfeed.InterestProfile
+import id.hpdealfinder.smartfeed.SmartFeedPrefs
+import id.hpdealfinder.smartfeed.testCatalog
+import id.hpdealfinder.ui.FeedCategoryStrip
+import id.hpdealfinder.ui.FeedListActions
+import id.hpdealfinder.ui.FeedTail
+import id.hpdealfinder.ui.FreshContentPill
+import id.hpdealfinder.ui.components.CardFeedback
+import id.hpdealfinder.ui.components.PromoTrustSection
+import id.hpdealfinder.ui.components.RecheckState
+import id.hpdealfinder.ui.components.SmartFeedActions
+import id.hpdealfinder.ui.components.SmartFeedSheetBody
+import id.hpdealfinder.ui.location.LocationActions
+import id.hpdealfinder.ui.location.LocationSheetBody
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -329,7 +353,7 @@ class UiScreenshotTest {
                     Column(Modifier.fillMaxWidth().glasmioGlassSurface(RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp))) {
                         ThreadsHeaderBar(
                             state = RadarScreenState(activeTab = tab, aiMode = aiMode, totalFeedCount = 4, nowMillis = now), isSyncing = false,
-                            onCitySelected = {}, onAiProviderSelected = {}, onOpenThreadsLogin = {}, onAddSecondAccount = {},
+                            onOpenLocation = {}, onAiProviderSelected = {}, onOpenThreadsLogin = {}, onAddSecondAccount = {},
                             onSwitchAccount = {}, onRemoveAccount = {}, onOpenSettings = {}, onOpenCodeExport = {}, onSyncClick = {}
                         )
                         if (tab == AppTab.AI) AiModeSwitch(aiMode, 4, 2, onSelect = {}, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
@@ -387,6 +411,79 @@ class UiScreenshotTest {
 
     @Test fun detailLight() = shoot("detail-light", dark = false) {
         PromoDetailBody(items[0], onToggleSave = {}, onDeleteSaved = {}, onUpdateStock = {}, onOpenSource = {}, onOpenInAppThreads = {})
+    }
+
+    /** Header penuh dengan baris filter, wilayah terakhir diketahui, dan daftar dari sumber resmi. */
+    @Test fun smartFeedLight() = shoot("smart-feed-light", dark = false) { SmartFeed() }
+    @Test fun smartFeedDark() = shoot("smart-feed-dark", dark = true) { SmartFeed() }
+
+    @Test @Config(qualifiers = "w400dp-h2300dp-xhdpi") fun locationSheet() = shoot("location-sheet", dark = false) {
+        LocationSheetBody(
+            regions = testCatalog.regions, saved = lastKnown, active = ActiveRegion.of(lastKnown, testCatalog.regions, false),
+            prefs = SmartFeedPrefs(preferredRegionIds = setOf("jakarta-selatan")), detection = LocationDetection.Idle,
+            hasPermission = { true }, actions = LocationActions(), nowMillis = now
+        )
+    }
+    @Test @Config(qualifiers = "w400dp-h2700dp-xhdpi") fun smartFeedSheet() = shoot("smart-feed-sheet", dark = true) {
+        SmartFeedSheetBody(
+            prefs = SmartFeedPrefs(preferredCategories = setOf(FeedCategory.FOOD), preferredTopics = setOf(DealTopic.BEAUTY), mutedCategories = setOf(FeedCategory.NEWS)),
+            notifications = NotificationPrefs(), notificationsOn = true, region = ActiveRegion.of(lastKnown, testCatalog.regions, false),
+            profile = InterestProfile.from(emptyList(), testCatalog.ranking, now), actions = SmartFeedActions()
+        )
+    }
+    @Test @Config(qualifiers = "w400dp-h1500dp-xhdpi") fun detailOfficial() = shoot("detail-official", dark = false) {
+        PromoDetailBody(official, {}, {}, {}, {}, {}, trustSection = {
+            PromoTrustSection(official, listOf(checked("VERIFIED", 1), checked("UNVERIFIED", 26)), RecheckState(official.id, message = "Sudah diperiksa: Sumber resmi."), {}, now)
+        })
+    }
+
+    private val lastKnown = SavedLocation(mode = LocationMode.LAST_KNOWN, detectedRegionId = "kuta", detectedDistrict = "Kuta", detectedAtMillis = now - 5 * 3_600_000L)
+    private fun checked(status: String, hoursAgo: Int) =
+        PromotionVerificationEntity(0, official.id, status, "Diumumkan di situs resmi", "contoh", "https://example.com", now - hoursAgo * 3_600_000L)
+
+    /** Contoh dari RSS resmi: tanpa besaran diskon, tanpa tanggal, tanpa jumlah suka. */
+    private val official: PromoItem by lazy {
+        items[0].copy(
+            id = "resmi", namaEvent = "Voucher tenant minggu ini", freeItem = "", ringkasan = "", syaratKlaim = emptyList(), namaMall = "Beachwalk Shopping Center",
+            kotaLokasi = "Kuta & Legian", tanggalMulai = PromoDateParser.NOT_MENTIONED, tanggalBerakhir = PromoDateParser.NOT_MENTIONED,
+            periodeTeks = PromoDateParser.NOT_MENTIONED, kuotaInfo = "", likeCount = 0, replyCount = 0, repostCount = 0, authorHandle = "Beachwalk Bali",
+            sourceId = "contoh", verification = VerificationStatus.VERIFIED, lastCheckedAtMillis = now - 3_600_000L, regionIds = listOf("kuta"), mallId = "beachwalk",
+            aiSourceLabel = "Langsung dari situs resmi, tanpa AI", sourceLinks = listOf(SourceLink("beachwalkbali.com", "https://beachwalkbali.com/"))
+        )
+    }
+
+    @Composable
+    private fun SmartFeed() {
+        val news = official.copy(id = "berita", namaEvent = "Judul berita contoh dari kanal daerah", ringkasan = "Ringkasan pendek dari RSS media.",
+            kategori = KategoriPromo.BERITA, namaMall = "", kotaLokasi = "Badung", authorHandle = "Media Contoh", mallId = null)
+        val feed = listOf(official, news) + items
+        val region = ActiveRegion.of(lastKnown, testCatalog.regions, false)
+        Box(Modifier.fillMaxWidth().height(860.dp)) {
+            GlasmioBackdropHost(
+                modifier = Modifier.fillMaxSize(),
+                sampledContent = {
+                    AuroraBackdrop(Modifier.fillMaxWidth().height(360.dp), tint = CategoryStyles.of(FeedCategory.VOUCHERS).glow)
+                    RadarFeedList(
+                        activeTab = AppTab.PROMO, sortMode = SortMode.RECOMMENDED, items = feed, nowMillis = now, isSyncing = false,
+                        topContentPadding = 172.dp, bottomContentPadding = 90.dp, onSyncClick = {}, onThreadsLoginClick = {},
+                        onCardClick = {}, onToggleSave = {}, onUpdateStock = { _, _ -> }, onOpenSource = {}, category = FeedCategory.VOUCHERS,
+                        region = region, reasons = feed.associate { it.id to listOf("Sumber resmi", "Di Kuta & Legian") }, tail = FeedTail("VOUCHERS"),
+                        actions = FeedListActions(feedback = CardFeedback({}, {}, { _, _ -> }))
+                    )
+                },
+                overlayContent = {
+                    FreshContentPill(3, {}, Modifier.align(Alignment.TopCenter).padding(top = 186.dp))
+                    Column(Modifier.fillMaxWidth().glasmioGlassSurface(RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp))) {
+                        ThreadsHeaderBar(
+                            state = RadarScreenState(activeTab = AppTab.PROMO, category = FeedCategory.VOUCHERS, region = region, nowMillis = now), isSyncing = false,
+                            onOpenLocation = {}, onAiProviderSelected = {}, onOpenThreadsLogin = {}, onAddSecondAccount = {},
+                            onSwitchAccount = {}, onRemoveAccount = {}, onOpenSettings = {}, onOpenCodeExport = {}, onSyncClick = {}
+                        )
+                        FeedCategoryStrip(FeedCategory.VOUCHERS, {})
+                    }
+                }
+            )
+        }
     }
 
     @Test fun feedLight() = shoot("feed-light", dark = false) { Feed() }
