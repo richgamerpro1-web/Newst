@@ -67,6 +67,15 @@ N_=9; TG=[104,112,119,125,130,134,138,141]           # saat tiap kartu gugur; ka
 TA,TB_,TC,TD,TE,TF_=30,66,124,156,206,236            # batas babak
 def indeks(t):
     f=alur([(0,0,None),(TA,15,lin),(TB_,33,lin),(TC,57,lin),(TD,72,lin),(TD+16,79,lin),(TE,79,lin),(TF_-1,0,ease)]); return max(0,min(79,rnd(f(t))))
+LEBUR=9
+def melayang(S):
+    """gambar pertama pose melayang di aplikasi (layang.py), diletakkan di kanvas besar"""
+    import layang; from kotlin import LAYANG
+    q=type(S)('strange'); layang.strange_layang(q); f=q.seq['layang']['frames'][0]; hx,hy=LAYANG['doctor_strange']; o=big(BW,BH); paste(o,f,BX-hx,BY+hy-32); return o
+def lebur(a,b,u):
+    """perpindahan warna dari a ke b (alfa ikut dihitung), tanpa menggeser satu piksel pun"""
+    if u<=0: return a.copy()
+    A_,B_=a.astype(float),b.astype(float); al=A_[...,3:]*(1-u)+B_[...,3:]*u; c=np.where(al>0,(A_[...,:3]*A_[...,3:]*(1-u)+B_[...,:3]*B_[...,3:]*u)/np.maximum(al,1e-6),0); return np.dstack([np.round(c),np.round(al)]).astype(np.uint8)
 def adegan(S):
     B,C,Tt=pisah(muat()); K=kutub(C,Tt); T=TF_; fr=[]
     putaran=alur([(0,0,None),(TA,34,berat),(TB_,150,lin),(TC,470,lin),(TD,650,lin),(TE,760,cepat),(T-1,0,ease)])
@@ -139,6 +148,8 @@ def adegan(S):
         for s in (sp,sp2):
             for z,c in s.at(t).items(): ov.setdefault(z,c)
         light(o,ov); fr.append(o)
+    H0=melayang(S)
+    for t in range(LEBUR): u=ease(t/LEBUR); fr[t]=lebur(H0,fr[t],u); fr[T-1-t]=lebur(H0,fr[T-1-t],u)
     S.add('adegan',fr,saat=dict(mata=40,ramalan=72,pilih=TC,satu=TD+16,balik=TE)); return S
 if __name__=='__main__':
     S=Aksi('strange'); adegan(S); a=S.seq['adegan']['frames']

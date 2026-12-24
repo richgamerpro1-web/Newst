@@ -36,16 +36,6 @@ class CharacterAnimState(val def: CharacterDef) {
     fun play(type: AnimType, force: Boolean = false) {
         val next = def.animations[type] ?: return
         if (!force && next.type == current.type) return
-        start(next)
-    }
-
-    /** Memainkan adegan panjang hero ini dari awal; false bila hero ini tidak punya. */
-    fun playScene(): Boolean {
-        start(def.scene ?: return false)
-        return true
-    }
-
-    private fun start(next: SpriteAnimation) {
         current = next
         frameIndex = 0
         accMs = 0f

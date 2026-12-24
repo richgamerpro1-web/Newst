@@ -119,7 +119,7 @@ def gaya(S):
     K=[(0,st,None),(1,pose(st,m=1),lin),(9,pose(lem,b=1.8,bh=2.0,aN=(-22,104),aF=(30,86)),ease),(13,pose(lem,b=2.6,bh=2.8,aN=(-18,92),aF=(34,90),hx=.4),ease),(16,pose(lem,b=.6,bh=.4,aN=(-34,126),aF=(36,92),hx=-.8,hv=-.6),cepat),
        (29,pose(lem,b=1.0,bh=1.0,aF=(40,98),hx=.4),ease),(32,pose(lem,b=2.4,bh=2.4,aF=(34,84),hx=.6,hv=.6),cepat),(35,pose(lem,b=2.0,bh=2.0,aF=(34,86)),ease),(46,pose(lem,b=.6,bh=.2,aF=(46,112),hx=-.8,hv=-.6),cepat),
        (57,pose(lem,b=1.0,bh=1.0,aN=(-28,116),hx=.4),ease),(60,pose(lem,b=2.4,bh=2.4,aN=(-18,96),hx=.6,hv=.6),cepat),(64,pose(lem,b=1.4,bh=1.2,aN=(-14,104),aF=(20,60)),ease),(74,pose(g,b=1.2,bh=1.2,aN=(98,99)),ease),(76,pose(st,m=1),ease),(77,st,lin)]
-    sp=fx.Sparks(6,16,50,40,2.0,-90,160,[MP,MM,MJ],(8,16),.04,65,.94,1)
+    sp=fx.Sparks(6,16,50,40,2.0,-90,160,[MP,MM,MJ],(6,11),.04,65,.94,1)
     fas=alur([(0,0,None),(77,2,lin)])
     def pos(t):
         P=track(K,t); n,f_=tgn(P); a=(n[0],n[1]-4.4); c=(f_[0],f_[1]-4.4)

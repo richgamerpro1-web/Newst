@@ -99,8 +99,9 @@ def light(o,px,ox=0,oy=0):
 # ------------------------------------------------------------------ kanvas besar utk aksi
 BX,BY=70,74                   # titik (0,0) rig di kanvas besar
 BW,BH=260,166                 # lantai (y rig 73) ada di BY+73
+LETAK={}                      # id gambar -> perpindahan badannya; dipakai pembungkus aksi supaya sentuhan mengenai badan yang terlihat
 def stage(body,under=None,over=None,dx=0,dy=0):
-    o=big(BW,BH)
+    o=big(BW,BH); LETAK[id(o)]=(rnd(dx),rnd(dy))
     if under: light(o,under,BX,BY)
     if body is not None: paste(o,body if isinstance(body,np.ndarray) else body.rgba(),BX+rnd(dx),BY+rnd(dy))
     if over: light(o,over,BX,BY)

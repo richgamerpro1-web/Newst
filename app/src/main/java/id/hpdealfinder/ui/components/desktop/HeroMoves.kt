@@ -90,9 +90,9 @@ class HeroMoves(
         val part = line.split('|')
         val extra = part.getOrNull(4)?.split(';').orEmpty().associate { it.substringBefore('=') to it.substringAfter('=') }
         val clip = MoveClip(
-            cells = runs(part[1]),
-            shift = repeats(part[2]),
-            hold = repeats(part[3]),
+            cells = MoveScript.runs(part[1]),
+            shift = MoveScript.repeats(part[2]),
+            hold = MoveScript.repeats(part[3]),
             enter = extra["masuk"]?.toInt() ?: 0,
             cue = extra["saat"]?.toInt() ?: -1,
             hands = extra["tangan"]?.split(' ', ',')?.map { it.toInt() }?.toIntArray() ?: IntArray(0),
@@ -107,16 +107,19 @@ class HeroMoves(
 
     private companion object {
         val MOVES = Move.entries.associateBy { it.key }
-
-        /** "0-3 7 9*2" -> 0 1 2 3 7 9 9 */
-        fun runs(text: String): IntArray = text.split(' ').flatMap { word ->
-            if ('-' in word) (word.substringBefore('-').toInt()..word.substringAfter('-').toInt()).toList() else repeats(word).toList()
-        }.toIntArray()
-
-        /** "1*3 -1 0" -> 1 1 1 -1 0 */
-        fun repeats(text: String): IntArray = text.split(' ').flatMap { word ->
-            val value = word.substringBefore('*').toInt()
-            List(if ('*' in word) word.substringAfter('*').toInt() else 1) { value }
-        }.toIntArray()
     }
+}
+
+/** Deretan angka ringkas di [HeroMoveData] dan [HeroActData]. */
+internal object MoveScript {
+    /** "0-3 7 9*2" -> 0 1 2 3 7 9 9 */
+    fun runs(text: String): IntArray = text.split(' ').flatMap { word ->
+        if ('-' in word) (word.substringBefore('-').toInt()..word.substringAfter('-').toInt()).toList() else repeats(word).toList()
+    }.toIntArray()
+
+    /** "1*3 -1 0" -> 1 1 1 -1 0 */
+    fun repeats(text: String): IntArray = text.split(' ').flatMap { word ->
+        val value = word.substringBefore('*').toInt()
+        List(if ('*' in word) word.substringAfter('*').toInt() else 1) { value }
+    }.toIntArray()
 }

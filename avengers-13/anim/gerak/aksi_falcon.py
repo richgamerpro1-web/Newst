@@ -33,7 +33,7 @@ def jurus(S):
         def f(k):
             if t<9: return -.06*ease(t/6)
             a=1-m.fall(t-9-.3*k,.62,.62)
-            if t>=100: a=m.fall(t-100-.6*k,.34,.86)
+            if t>=100: a=m.fall(t-100-.6*k,.34,.86)*(1-ease((t-116)/10))
             return max(-.1,min(1.12,a))
         return f
     ay=alur([(0,0,None),(28,0,None),(34,24,ease),(39,-34,cepat),(46,34,ease),(51,-42,berat),(58,-32,ease),(68,4,ease),(80,-3,ease),(92,4,ease),(100,0,ease)])

@@ -26,15 +26,23 @@ sesuai pose asli, dan tidak ada warna RGB baru.
 | Iron Man | ![](iron-man/out/aksi/iron_man_attack.gif) | ![](iron-man/out/aksi/iron_man_special.gif) | ![](iron-man/out/aksi/iron_man_ultimate.gif) |
 | Thor | ![](thor/out/aksi/thor_attack.gif) | ![](thor/out/aksi/thor_special.gif) | ![](thor/out/aksi/thor_ultimate.gif) |
 
-**Adegan Doctor Strange** (80 frame dari lembar gerakan pemilik repo, latar hitamnya sudah bening):
+**Lembar adegan Doctor Strange** (80 frame dari lembar gerakan pemilik repo, latar hitamnya sudah bening; di aplikasi menjadi badan adegan barunya di bawah ini):
 
 ![](doctor-strange/out/aksi/doctor_strange_scene.gif)
+
+**Adegan, jurus, dan gaya santai** (28 aksi, 2.966 gambar berbeda, 30 gambar per detik; lihat [Jurus, gaya santai, dan adegan](#jurus-gaya-santai-dan-adegan)). GIF ini 15 gambar per detik:
+
+![Doctor Strange melihat masa depan, Iron Man menjentikkan jari, dan Thor berganti senjata](preview/hero_adegan.gif)
+
+![Jurus dua belas hero](preview/hero_jurus.gif)
+
+![Gaya santai tiga belas hero](preview/hero_gaya.gif)
 
 **Hero berjalan di atas ikon aplikasi** (tampilan aplikasi yang dirender di komputer; lihat [README utama](../../README.md#hero-berjalan-di-atas-ikon-aplikasi)):
 
 ![Hero berjalan di atas navigasi bawah](preview/hero_desktop_jalan.gif)
 
-![Hulk diangkat lalu dijatuhkan ke tombol +](preview/hero_desktop_angkat.gif)
+![Hulk diangkat lalu dijatuhkan ke tombol chat](preview/hero_desktop_angkat.gif)
 
 ![Serangan, spesial, dan ultimate Captain America, Iron Man, dan Thor](preview/hero_aksi_baru.gif)
 
@@ -115,6 +123,7 @@ Tampilkan dengan filter **nearest-neighbor / Point**, tanpa smoothing.
   - Latar hitam dibuat bening. Lingkaran emas dan sihir hijau menjadi cahaya tembus pandang, sehingga cocok di mode terang dan gelap.
   - Derau JPG diredam per piksel sepanjang waktu supaya pose yang diam tidak berkedip.
   - Pada frame 1–14 ujung jubahnya terpotong batas sel gambar. Ujungnya diambil dari sprite diam di atlas, yang jubahnya sama persis.
+  - Aplikasi tidak memutar lembar ini langsung. `gerak/adegan_strange.py` memakai ke-80 posenya sebagai badan adegan yang baru.
 
 ## Gerak di panggung aplikasi (`gerak/`)
 
@@ -137,12 +146,42 @@ sprite aslinya tertutup, misalnya badan tegak War Machine) digambar ulang per pi
 - **Jubah, rambut, dan senjata** disimulasikan (rantai Verlet) atau digerakkan menyusul badan.
 - **Data geraknya** (`HeroMoveData.kt`) ditulis `gerak/kotlin.py`; jangan diubah dengan tangan.
 
+### Jurus, gaya santai, dan adegan
+
+Aksi panjang ada di `app/src/main/assets/atlas/aksi/<nama>_<jenis>.png`, digambar rig yang sama, 30 gambar per detik.
+Angka di tabel = jumlah gambar berbeda.
+
+| Hero | Jurus | Gaya santai | Adegan |
+|---|---|---|---|
+| War Machine | 114: rentetan meriam bahu, tembakan pergelangan, roket kecil | 63: memeriksa senjata | |
+| Falcon | 127: tebasan sayap, hantaman angin, drone menembak | 130: meregangkan sayap, drone hinggap di lengan | |
+| Doctor Strange | 120: perisai mandala, lalu pukulan lewat dua gerbang | 116: jubahnya usil menepuk pipinya | 235: melihat masa depan |
+| Spider-Man | 125: sapuan kaki, *handspring*, pukulan naik, salto mundur | 127: jongkok, firasat bahaya, garuk kepala | |
+| Vision | 132: sinar dari dahi, lalu memadat dan jatuh menghantam | 135: menembus lantai dan muncul lagi | |
+| Hawkeye | 105: panah biasa, listrik, dan peledak | 76: memutar dan melempar-tangkap panah | |
+| Scarlet Witch | 83: dua bola sihir menyatu lalu dilontarkan | 77: bola sihir berpindah tangan | |
+| Captain America | 60: terjang perisai | 57: lempar-tangkap perisai sambil hormat | |
+| Thor | | 59: memutar pedang | 221: pedang ke punggung, palu petir, lalu kapak |
+| Hulk | 76: tepuk guntur, lalu menghantam lantai | 59: memukul dada dan meraung | |
+| Iron Man | 112: bola daya dihantamkan ke lantai | 51: layar cahaya di lengan | 226: jentikan jari, "I am Iron Man." |
+| Black Widow | 73: rentetan tongkat listrik, tendangan putar, sengatan lantai | 64: memutar tongkat, mengibas rambut | |
+| Black Panther | 73: tiga cakaran, lalu ledakan energi | 70: meregang seperti kucing | |
+
+- **Menyambung tanpa loncatan.** Gambar pertama dan terakhir tiap aksi sama persis dengan gambar pertama pose diamnya, dan badannya kembali ke titik berangkat. `HeroActSheetsTest` memeriksanya dari piksel sheet.
+- **Bukan salinan adegan film.** Gerakan dan urutan adegannya disusun sendiri.
+- **Yang dirancang baru:** efek cahaya, batu, kartu harga, dan palu Thor. Kapak Thor dari lembar gerakan pemilik repo. Badan Doctor Strange di adegannya memakai 80 pose lembar pemilik repo dengan urutan yang sama.
+- **Data waktunya** (`HeroActData.kt`) ditulis `gerak/paket_aksi.py`; jangan diubah dengan tangan.
+
 Membuat ulang (hanya butuh Python 3, Pillow, dan numpy):
 
 ```bash
 cd avengers-13/anim/gerak
-python3 paket.py        # semua hero, atau misalnya: python3 paket.py thor cap
-python3 kotlin.py       # salin sheet ke aplikasi dan tulis HeroMoveData.kt
+python3 paket.py             # gerak semua hero, atau misalnya: python3 paket.py thor cap
+python3 kotlin.py            # salin sheet gerak ke aplikasi dan tulis HeroMoveData.kt
+# jurus, gaya santai, dan adegan (boleh dibagi ke beberapa proses), lalu HeroActData.kt dari ke-13 hasilnya
+python3 paket_aksi.py war falcon strange spider vision hawk scarlet cap thor hulk iron widow panther
+python3 paket_aksi.py kotlin
+python3 pratinjau_aksi.py    # GIF adegan, jurus, dan gaya santai -> ../preview/
 ```
 
 ## Aset aplikasi (Mode Swipe)
@@ -176,7 +215,7 @@ dari `HeroReactionMath`). GIF ini simulasi, bukan rekaman HP.
 ## Batasan (terus terang)
 
 - Idle dan walk 8 frame di folder tiap hero **bukan** pose baru yang digambar ulang. Yang di `gerak/` digambar per frame. Tidak ada arah lain (belakang, diagonal); arah kiri adalah cerminan arah kanan.
-- Serangan, spesial, dan ultimate dari gambar gerakan baru ada untuk 3 hero. Sepuluh hero lain masih memakai baris serangan di atlasnya.
+- Serangan, spesial, dan ultimate dari gambar gerakan pemilik repo ada untuk 3 hero. Sepuluh hero lain memakai jurus dari `gerak/`; baris serangan di atlasnya hanya tampil saat semua hero beraksi serentak ("Kumpul!" dan sesudah pamungkas Hulk), atau kalau sheet jurusnya gagal dimuat.
 - Idle berupa napas/melayang dengan gerakan ikutan dan efek. Jumlah frame yang benar-benar berbeda ada di `idle_report.json` (`distinct_frames`).
 - Walk hanya dibuat untuk 5 karakter yang berdiri dengan kaki terpisah, ditambah Tony berdiri (`iron-man-standing`). Iron Man asli (pose mendarat), karakter yang terbang atau melayang, dan Black Widow (kaki menyilang) tidak cocok untuk metode ini.
 

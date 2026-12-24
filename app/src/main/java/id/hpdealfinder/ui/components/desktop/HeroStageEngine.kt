@@ -27,9 +27,12 @@ import kotlin.math.roundToInt
 
 /** Potongan gambar satu hero pada satu tick dan letaknya di layar. */
 internal class HeroPose {
-    /** Sheet gerak atau sheet aksi yang dipakai; keduanya null = atlas hero. */
+    /** Sheet gerak, aksi panjang, atau sheet aksi singkat yang dipakai; ketiganya null = atlas hero. */
     var moves: HeroMoves? = null
+    var act: HeroAct? = null
     var sheet: SpriteAnimation? = null
+
+    /** Sel yang digambar. Untuk [act], [col] = nomor potongannya di [ActCells]. */
     var col = 0
     var row = 0
 
@@ -63,8 +66,12 @@ internal class HeroPose {
     val dy: Int
         get() = moves?.let { HeroStageEngine.FOOT_Y - it.footY } ?: sheet?.let { HeroStageEngine.FOOT_Y - it.pivotY } ?: 0
 
+    /** Batas atas dan bawah gambarnya terhadap [y] (px sprite). Untuk [act] = batas seluruh aksinya. */
+    val top: Int get() = act?.let { HeroStageEngine.FOOT_Y + it.top } ?: min(0, dy)
+    val bottom: Int get() = act?.let { HeroStageEngine.FOOT_Y + it.bottom } ?: max(AtlasLayout.CELL, dy + height)
+
     fun signature(): Int {
-        var h = moves?.heroId ?: sheet?.atlasKey.hashCode()
+        var h = act?.sheet?.hashCode() ?: moves?.heroId ?: sheet?.atlasKey.hashCode()
         h = h * 31 + col
         h = h * 31 + row
         h = h * 31 + x
@@ -76,7 +83,7 @@ internal class HeroPose {
 }
 
 /** Balon ucapan hero. [x], [y] = pusat badannya di panggung (px layar). */
-internal data class HeroSpeech(val x: Int, val y: Int)
+internal data class HeroSpeech(val x: Int, val y: Int, val text: String)
 
 /**
  * Isi panggung di luar Compose: dunia hero, percikan efek, dan pose yang digambar. Compose hanya diberi tahu lewat
@@ -92,7 +99,7 @@ internal class HeroStageEngine(
 ) : HeroStageTouchHandler {
     val states: List<CharacterAnimState> = CharacterCatalog.characters.map { CharacterAnimState(it) }
     val particles = ParticleSystem(ParticlePool(128))
-    val world = DesktopHeroWorld(states, heroOfDay, seed, onAct = ::sparkle, onLand = ::dust)
+    val world = DesktopHeroWorld(states, heroOfDay, seed, onAct = ::sparkle, onLand = ::dust, onThump = ::shock)
     val poses: List<HeroPose> = states.map { HeroPose() }
 
     var order: List<Int> = emptyList()
@@ -118,6 +125,9 @@ internal class HeroStageEngine(
     var finger: Offset? = null
         private set
     var onPickedUp: () -> Unit = {}
+
+    /** Benturan dari aksi yang diminta pengguna; kekuatannya 0 (ringan) sampai 4. */
+    var onShock: (power: Int) -> Unit = {}
     var menuOpen = false
     var onCloseMenu: () -> Unit = {}
 
@@ -125,6 +135,9 @@ internal class HeroStageEngine(
     private var skyHash = 0
     private val comboCount = IntArray(states.size)
     private val comboAt = LongArray(states.size)
+
+    /** Giliran tap tiap hero: jurus, gerakan singkat, gaya santai, dan seterusnya. */
+    private val tapTurn = IntArray(states.size)
     private val lastStep = IntArray(states.size)
     private var ledges: List<Ledge> = emptyList()
 
@@ -135,7 +148,10 @@ internal class HeroStageEngine(
         if (!world.placed) return
         if (particles.pool.active > 0) particles.tick(dtMs.roundToInt().coerceIn(1, 50))
         world.tick(dtMs)
-        speech = world.bodies.getOrNull(world.speaker)?.let { HeroSpeech(it.x.roundToInt(), it.y.roundToInt()) }
+        speech = world.bodies.getOrNull(world.speaker)?.let { b ->
+            val middle = if (b.aloft) b.y else b.y - AtlasLayout.CELL * 0.3f * world.unit
+            HeroSpeech((b.x + b.actX * world.unit).roundToInt(), middle.roundToInt(), world.saying)
+        }
         kickUpDust()
         controller.scan?.let { if (SystemClock.uptimeMillis() - it.startedAtMs > HeroStageMath.SCAN_PULSE_MS) controller.scan = null }
         pose()
@@ -149,6 +165,7 @@ internal class HeroStageEngine(
         val player = spots[HeroSpot.PLAYER]
         val bar = spots[HeroSpot.BAR]
         val floorRect = player ?: bar
+        world.music = player != null
         if (floorRect != null) {
             val radius = (if (player != null) 20f else 32f) * density
             found += floorRect.ledge("floor", LedgeKind.FLOOR, radius)
@@ -197,9 +214,7 @@ internal class HeroStageEngine(
         for (i in order) {
             val p = poses[i]
             poseHero(i, p, u)
-            val above = min(0, p.dy)
-            val below = max(AtlasLayout.CELL, p.dy + p.height)
-            p.inSky = i == world.held || p.turn != 0 || p.web || p.y + above * u < band.top || p.y + below * u > band.bottom
+            p.inSky = i == world.held || p.turn != 0 || p.web || p.y + p.top * u < band.top || p.y + p.bottom * u > band.bottom
             if (p.inSky) sky = sky * 31 + p.signature() else lane = lane * 31 + p.signature()
         }
         particles.pool.forEachActive { p ->
@@ -228,7 +243,18 @@ internal class HeroStageEngine(
         // x,y badan = titik pijaknya, atau pusat badannya selama terbang.
         var origin = if (b.aloft) AtlasLayout.CELL / 2 else FOOT_Y
         p.turn = world.tumble(i)
-        if (anim.type != AnimType.IDLE) {
+        p.act = b.act
+        val act = b.act
+        if (act != null) {
+            p.moves = null
+            p.sheet = null
+            p.nudge = 0
+            p.flip = b.facingLeft
+            p.col = act.cells[b.actFrame]
+            p.row = 0
+            // Adegan yang dimainkan sambil melayang digambar terhadap titik di bawah pusat badannya.
+            if (b.aloft) origin = FOOT_Y - DesktopHeroWorld.HOVER_FOOT
+        } else if (anim.type != AnimType.IDLE) {
             val look = DesktopHeroLooks.of(st.def.id)
             val f = anim.frames[st.frameIndex]
             p.moves = null
@@ -269,6 +295,7 @@ internal class HeroStageEngine(
     // ------------------------------------------------------------------ efek
 
     private fun sparkle(i: Int, type: AnimType) {
+        if (world.bodies[i].act != null) return // aksi panjang sudah membawa efeknya sendiri
         val suffix = if (type == AnimType.ULTIMATE) "ultimate" else "touch"
         val fx = Effects.byId("vfx_world_${(i + 1).toString().padStart(2, '0')}_$suffix") ?: return
         val b = world.bodies[i]
@@ -277,6 +304,26 @@ internal class HeroStageEngine(
     }
 
     private fun dust(i: Int) = puff(i, 5)
+
+    /** Hantaman: debu melesat di sepanjang lantai ke dua arah, dan HP ikut bergetar bila pengguna yang memintanya. */
+    private fun shock(i: Int, x: Float, power: Int) {
+        val b = world.bodies[i]
+        if (b.order?.asked == true) onShock(power)
+        if (power <= 0 || b.aloft) return
+        repeat(4 + 4 * power) { n ->
+            val p = particles.pool.acquire() ?: return
+            val side = if (n % 2 == 0) -1f else 1f
+            p.x = x / world.unit + side * (6f + n)
+            p.y = world.floor.topAt(x) / world.unit - 1f
+            p.vx = side * (0.5f + 0.16f * n)
+            p.vy = -0.2f - 0.05f * (n % 5)
+            p.ax = 0f
+            p.ay = 0.02f
+            p.size = if (n < 4) 2 else 1
+            p.color = DUST
+            p.lifeMs = 300 + 30 * n
+        }
+    }
 
     /** Debu kecil di telapak kaki setiap langkah saat berlari. */
     private fun kickUpDust() {
@@ -320,6 +367,8 @@ internal class HeroStageEngine(
 
     override fun press(position: Offset): Boolean {
         touched = heroUnder(position)
+        world.touched()
+        if (touched >= 0) world.getReady(touched)
         if (!menuOpen) return false
         if (listOf(HeroSpot.MENU, HeroSpot.TOOLS).any { controller.spots[it]?.contains(position) == true }) return false
         onCloseMenu()
@@ -333,15 +382,9 @@ internal class HeroStageEngine(
         if (now - comboAt[i] > HeroStageMath.TAP_COMBO_WINDOW_MS) comboCount[i] = 0
         comboCount[i]++
         comboAt[i] = now
-        val action = HeroStageMath.tapAction(comboCount[i])
-        world.act(i, action)
-        if (action == AnimType.ULTIMATE) {
-            comboCount[i] = 0
-            // Kejutan: 5 tap ke Hulk membuat semua hero ikut menyerang.
-            if (states[i].def.id == HeroStageMath.ID_HULK) {
-                for (j in world.roster) if (j != i) world.act(j, AnimType.ATTACK)
-            }
-        }
+        val move = HeroStageMath.tapMove(comboCount[i], tapTurn[i])
+        if (move == HeroStageMath.TapMove.FINALE) comboCount[i] = 0 else tapTurn[i]++
+        world.tapped(i, move)
         return true
     }
 
@@ -385,7 +428,7 @@ internal class HeroStageEngine(
 
         /** Jalur bawah: setinggi jalur terbang di atas lantai, dan sedikit di bawahnya (px sprite). */
         const val BAND_ABOVE = 196
-        const val BAND_BELOW = 16
+        const val BAND_BELOW = 20
         private const val DUST = 0xFFA9AEBD.toInt()
     }
 }

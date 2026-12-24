@@ -28,7 +28,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Balon ucapan Doctor Strange setelah feed di-refresh. */
+/** Balon ucapan: Doctor Strange setelah feed di-refresh, Iron Man sebelum menjentikkan jarinya. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
@@ -44,7 +44,7 @@ class HeroSpeechBubbleTest {
         compose.setContent {
             MallHuntTheme {
                 Box(Modifier.fillMaxSize().clickable { clicks++ })
-                HeroSpeechBubble(speech, HeroStageMath.FORESEE_LINE)
+                HeroSpeechBubble(speech)
             }
         }
         fun say(next: HeroSpeech?) {
@@ -58,7 +58,7 @@ class HeroSpeechBubbleTest {
         val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
         // Tepi kiri, tengah, dan tepi kanan jalur terbang.
         for (x in listOf(68, 360, 528, 700)) {
-            say(HeroSpeech(x, 900))
+            say(HeroSpeech(x, 900, HeroStageMath.FORESEE_LINE))
             compose.onNodeWithText(HeroStageMath.FORESEE_LINE, useUnmergedTree = true).assertExists()
             val b = compose.onNodeWithTag("hero_speech", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             assertTrue("$b di dalam $screen", b.left >= screen.left && b.right <= screen.right && b.top >= screen.top)
@@ -69,6 +69,9 @@ class HeroSpeechBubbleTest {
             compose.waitForIdle()
             assertEquals("sentuhan sampai ke feed di bawahnya", before + 1, clicks)
         }
+        // Hero lain, kalimat lain, di balon yang sama.
+        say(HeroSpeech(360, 900, HeroStageMath.SNAP_LINE))
+        compose.onNodeWithText("I am Iron Man.", useUnmergedTree = true).assertExists()
         say(null)
         assertTrue("balonnya hilang", !shown())
     }

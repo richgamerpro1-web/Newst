@@ -15,6 +15,8 @@ object HeroStageMath {
     const val REACTION_COOLDOWN_MS = 1500L
     /** Kata Doctor Strange setelah feed di-refresh dan ia selesai melihat masa depan. Angkanya tidak boleh terpisah baris. */
     const val FORESEE_LINE = "Aku sudah melihat 19\u00A0juta kemungkinan"
+    /** Kata Iron Man tepat sebelum menjentikkan jarinya. */
+    const val SNAP_LINE = "I am Iron Man."
     /** Tahan sekian lama untuk mengangkat hero (menggeser lebih cepat = scroll feed biasa). */
     const val LONG_PRESS_MS = 320L
 
@@ -33,12 +35,23 @@ object HeroStageMath {
     const val ID_BLACK_WIDOW = 12
     const val ID_BLACK_PANTHER = 13
 
-    /** Tap ke-1, 3: serang; ke-2, 4: jurus spesial; tap ke-5 dalam satu combo: ultimate. */
-    fun tapAction(tapsInCombo: Int): AnimType = when {
-        tapsInCombo >= ULTIMATE_TAPS -> AnimType.ULTIMATE
-        tapsInCombo % 2 == 1 -> AnimType.ATTACK
-        else -> AnimType.SPECIAL
-    }
+    /** Yang dimainkan hero saat ditap: jurus panjang, gerakan singkat, gaya santai, atau pamungkas. */
+    enum class TapMove { SKILL, QUICK, STYLE, FINALE }
+
+    private val TAP_TURNS = listOf(TapMove.SKILL, TapMove.QUICK, TapMove.STYLE)
+
+    /**
+     * Tap bergiliran jurus, gerakan singkat, dan gaya santai; giliran ke-[turn] tetap berlanjut walau ditap pelan-pelan.
+     * Ketukan ke-5 dalam satu combo selalu pamungkas.
+     */
+    fun tapMove(tapsInCombo: Int, turn: Int): TapMove =
+        if (tapsInCombo >= ULTIMATE_TAPS) TapMove.FINALE else TAP_TURNS[turn.mod(TAP_TURNS.size)]
+
+    /** Hero yang punya adegan panjang, menurut giliran tampilnya. */
+    val SHOW_IDS: List<Int> get() = listOf(ID_DOCTOR_STRANGE, ID_IRON_MAN, ID_THOR)
+
+    /** Kalimat hero [heroId] di tengah adegannya. */
+    fun lineOf(heroId: Int): String = if (heroId == ID_IRON_MAN) SNAP_LINE else FORESEE_LINE
 
     fun localEpochDay(nowMillis: Long, utcOffsetMillis: Int): Long = (nowMillis + utcOffsetMillis).floorDiv(86_400_000L)
 
@@ -63,7 +76,7 @@ object HeroStageMath {
     // ------------------------------------------------------------------ duet antar-hero
     /**
      * Dua hero beraksi berurutan: [leadId] dulu, [partnerId] menyusul [delayMs] kemudian.
-     * [gap] = jarak masing-masing dari titik tengah (px sprite).
+     * [gap] = jarak masing-masing dari titik tengah (px sprite): cukup jauh supaya yang menerjang tidak menembus lawannya.
      */
     data class Duet(
         val leadId: Int,
@@ -78,15 +91,20 @@ object HeroStageMath {
     val DUETS: List<Duet> = listOf(
         // Thor berdiri tepat di ujung lemparan perisai, dan menjawab begitu perisainya kena.
         Duet(ID_CAPTAIN_AMERICA, AnimType.ATTACK, ID_THOR, AnimType.SPECIAL, 380, "Perisai Cap memantul ke palu Thor", gap = 42),
-        Duet(ID_HAWKEYE, AnimType.ATTACK, ID_BLACK_PANTHER, AnimType.SPECIAL, 260, "Panah Hawkeye ditangkap Black Panther"),
-        Duet(ID_IRON_MAN, AnimType.ATTACK, ID_WAR_MACHINE, AnimType.ATTACK, 120, "Repulsor Iron Man & War Machine"),
-        Duet(ID_SCARLET_WITCH, AnimType.SPECIAL, ID_VISION, AnimType.SPECIAL, 220, "Energi Wanda & Mind Stone Vision"),
+        Duet(ID_HAWKEYE, AnimType.ATTACK, ID_BLACK_PANTHER, AnimType.SPECIAL, 260, "Panah Hawkeye ditangkap Black Panther", gap = 40),
+        Duet(ID_IRON_MAN, AnimType.ATTACK, ID_WAR_MACHINE, AnimType.ATTACK, 120, "Repulsor Iron Man & War Machine", gap = 34),
+        Duet(ID_SCARLET_WITCH, AnimType.SPECIAL, ID_VISION, AnimType.SPECIAL, 220, "Energi Wanda & Mind Stone Vision", gap = 36),
         Duet(ID_SPIDER_MAN, AnimType.MOVEMENT, ID_FALCON, AnimType.MOVEMENT, 160, "Kejar-kejaran Spider-Man & Falcon"),
-        Duet(ID_DOCTOR_STRANGE, AnimType.SPECIAL, ID_BLACK_WIDOW, AnimType.MOVEMENT, 420, "Portal Strange, Black Widow melompat"),
-        Duet(ID_HULK, AnimType.ATTACK, ID_THOR, AnimType.ATTACK, 260, "Adu kekuatan Hulk & Thor"),
+        Duet(ID_DOCTOR_STRANGE, AnimType.SPECIAL, ID_BLACK_WIDOW, AnimType.MOVEMENT, 420, "Portal Strange, Black Widow melompat", gap = 32),
+        Duet(ID_HULK, AnimType.ATTACK, ID_THOR, AnimType.ATTACK, 260, "Adu kekuatan Hulk & Thor", gap = 34),
     )
 
     fun duetAt(n: Int): Duet = DUETS[n.mod(DUETS.size)]
+
+    /** Duet untuk dua hero yang dipertemukan pengguna: pasangan aslinya bila ada, selain itu keduanya mengeluarkan jurus. */
+    fun duetOf(firstId: Int, secondId: Int): Duet =
+        DUETS.firstOrNull { (it.leadId == firstId && it.partnerId == secondId) || (it.leadId == secondId && it.partnerId == firstId) }
+            ?: Duet(firstId, AnimType.SPECIAL, secondId, AnimType.SPECIAL, 350, "Dipertemukan pengguna", gap = 42)
 
     /** Jeda sebelum duet berikutnya: 13–20 detik, berbeda tiap putaran. */
     fun duetGapMs(n: Int): Long = 13_000L + (n * 7919 + 17).mod(8) * 1_000L

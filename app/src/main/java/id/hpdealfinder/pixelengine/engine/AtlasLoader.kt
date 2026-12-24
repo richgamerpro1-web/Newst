@@ -49,7 +49,7 @@ object AtlasLoader {
     ): List<String> {
         val problems = mutableListOf<String>()
         for (def in characters) {
-            for (anim in def.everyAnimation) {
+            for (anim in def.animations.values) {
                 val type = anim.type
                 val atlas = atlases[anim.atlasKey]
                 if (atlas == null) {

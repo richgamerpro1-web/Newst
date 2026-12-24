@@ -15,8 +15,6 @@ import id.hpdealfinder.pixelengine.engine.SpriteFrame
 object HeroActionSheets {
     private const val COLUMNS = 6
     private const val TICK_MS = 50
-    private const val SCENE_FRAMES = 80
-    private const val SCENE_TICK_MS = 70
 
     private val sheets: Map<Int, Map<AnimType, SpriteAnimation>> = mapOf(
         CAPTAIN_AMERICA to listOf(
@@ -54,21 +52,6 @@ object HeroActionSheets {
         ),
     ).mapValues { (_, list) -> list.associateBy { it.type } }
 
-    /**
-     * Doctor Strange bersila, mata ketiganya terbuka, tangannya menjadi banyak, dan sihir waktunya berputar: 80 frame
-     * dengan urutan yang sama seperti di lembar pemilik repo. Frame terakhir (mengangkat satu jari) ditahan sebentar.
-     *
-     * Frame 66x60 dipotong dari sel 80x80 mulai (6, 12), jadi pusat lingkarannya tepat di pusat sel seperti pose diamnya.
-     */
-    private val strangeScene = sheet(
-        AnimType.ULTIMATE, "doctor_strange_scene", 66, 60, 34, 60,
-        (0 until SCENE_FRAMES).joinToString(" ") { if (it == SCENE_FRAMES - 1) "${it}x10" else "${it}x1" },
-        tickMs = SCENE_TICK_MS,
-    )
-
-    /** Adegan panjang hero [heroId], tampil bergantian dengan ultimate-nya; null bila tidak punya. */
-    fun sceneOf(heroId: Int): SpriteAnimation? = if (heroId == DOCTOR_STRANGE) strangeScene else null
-
     /** Aksi hero [heroId] yang menggantikan baris atlas; kosong untuk hero lain. */
     fun of(heroId: Int): Map<AnimType, SpriteAnimation> = sheets[heroId].orEmpty()
 
@@ -81,7 +64,6 @@ object HeroActionSheets {
         footX: Int,
         footY: Int,
         play: String,
-        tickMs: Int = TICK_MS,
     ) =
         SpriteAnimation(
             type = type,
@@ -92,14 +74,13 @@ object HeroActionSheets {
                 val (frame, ticks) = step.split('x').map(String::toInt)
                 SpriteFrame(col = frame % COLUMNS, row = frame / COLUMNS, holdTicks = ticks)
             },
-            tickMs = tickMs,
+            tickMs = TICK_MS,
             loop = false,
             pivot = Offset(footX.toFloat() / width, footY.toFloat() / height),
         )
 }
 
 // Id di CharacterCatalog.
-private const val DOCTOR_STRANGE = 3
 private const val CAPTAIN_AMERICA = 8
 private const val THOR = 9
 private const val IRON_MAN = 11

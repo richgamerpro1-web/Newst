@@ -104,23 +104,35 @@ berjalan. Tidak ada kotak atau latar gelap di belakang mereka.
 
 ![Hero berjalan di atas navigasi bawah, pindah tab, lalu Kumpul!](avengers-13/anim/preview/hero_desktop_jalan.gif)
 
-![Hulk diangkat, dibawa, lalu dijatuhkan ke tombol +](avengers-13/anim/preview/hero_desktop_angkat.gif)
+![Hulk diangkat, dibawa, lalu dijatuhkan ke tombol chat](avengers-13/anim/preview/hero_desktop_angkat.gif)
+
+![Doctor Strange melihat masa depan, Iron Man menjentikkan jari, dan Thor berganti senjata](avengers-13/anim/preview/hero_adegan.gif)
+
+![Jurus dua belas hero](avengers-13/anim/preview/hero_jurus.gif)
+
+![Gaya santai tiga belas hero](avengers-13/anim/preview/hero_gaya.gif)
 
 ![Serangan, spesial, dan ultimate Captain America, Iron Man, dan Thor di mode terang dan gelap](avengers-13/anim/preview/hero_aksi_baru.gif)
 
 | Kejadian | Reaksi |
 |---|---|
-| Tidak disentuh | Hero berjalan, berlari, berbalik, berhenti, dan meloncat naik-turun ke tombol. Iron Man mulai berlutut, lalu bangkit dan ikut berjalan. Spider-Man berayun dengan jaringnya. Hero terbang (War Machine, Falcon, Doctor Strange, Vision) melayang, sesekali memutari layar, lalu bergantian turun, berjalan di bar, dan lepas landas lagi. |
-| Tap hero | Tap pertama menyerang, tap berikutnya jurus spesial, dan 5 tap cepat memicu ultimate. 5 tap ke Hulk membuat semua hero ikut menyerang. 5 tap ke Doctor Strange memutar adegan bersilanya, bergantian dengan ultimate biasanya. |
+| Tidak disentuh | Hero berjalan, berlari, berbalik, berhenti, dan meloncat naik-turun ke tombol. Di sela-selanya mereka bergaya santai (memutar perisai, meregang, menggaruk kepala) dan bergantian memamerkan jurusnya. Iron Man mulai berlutut, lalu bangkit dan ikut berjalan. Spider-Man berayun dengan jaringnya. Hero terbang (War Machine, Falcon, Doctor Strange, Vision) melayang, sesekali memutari layar, lalu bergantian turun, berjalan di bar, dan lepas landas lagi. |
+| Adegan panjang | Bergiliran: Doctor Strange melihat masa depan, Iron Man menjentikkan jari ("I am Iron Man."), dan Thor menyarungkan pedangnya lalu memakai palu dan kapak. Yang pertama kira-kira 9 detik setelah hero muncul, berikutnya paling cepat tiap 34 detik. Hero lain menyingkir, lalu menonton. |
+| Tap hero | Tap bergiliran: jurus, gerak cepat, lalu gaya santai. 5 tap cepat memicu pamungkas, dan hero lain bersorak. Pamungkas Doctor Strange, Iron Man, dan Thor adalah adegan panjangnya, bergantian dengan jurus atau ultimate biasanya. Pamungkas Hulk mengguncang satu layar, lalu semua hero ikut menyerang. |
+| Hantaman keras | Hero di dekatnya terpental. Kalau aksinya diminta lewat tap, HP ikut bergetar. |
 | **Tahan hero lalu seret** | Hero terangkat dan mengikuti jari. Saat dilepas, hero terlempar: jatuh kena gravitasi, memantul, lalu mendarat di navigasi bawah, tombol, atau kartu di bawahnya. Spider-Man tergantung di jari pada jaring pendek dan ikut terayun. |
+| **Jatuhkan hero di atas hero lain** | Keduanya berhadapan, lalu beraksi berdua. |
+| **Goyang HP** | Hero yang berpijak terlempar lalu mendarat lagi, dan yang terbang terombang-ambing. |
+| Charger dicolok | Thor memanggil petir, dan Iron Man memeriksa dayanya. |
+| Musik diputar, atau layar 12 detik tidak disentuh | Hero lebih sering bergaya santai. |
 | **Bawa Black Widow ke kartu promo** | Bidikan pixel muncul di jari. Kalau dilepas di atas kartu, kartunya dipindai lalu detail promonya terbuka. |
 | Pindah tab | Penjaga tab berlari ke ikon tabnya: Semua → Iron Man, Mall → Black Panther, Promo → Black Widow, Makan → Thor, Gratisan → Hulk, AI → Vision, Tersimpan → Captain America |
 | Promo disimpan | Captain America berlari ke ikon Simpan |
 | Item baru masuk setelah sinkronisasi | Vision menyorot; kalau ada 5 item atau lebih, Spider-Man ikut |
-| **Feed di-refresh** (tarik ke bawah atau tombol sinkron) | Doctor Strange memainkan adegan bersilanya, lalu berkata "Aku sudah melihat 19 juta kemungkinan". Kalau ia sedang tidak dipilih di toolbar, ia datang sebentar lalu pergi lagi. Thor menyambar. |
+| **Feed di-refresh** (tarik ke bawah atau tombol sinkron) | Doctor Strange melihat masa depan, lalu berkata "Aku sudah melihat 19 juta kemungkinan". Kalau ia sedang tidak dipilih di toolbar, ia datang sebentar lalu pergi lagi. Thor menyambar. |
 | Feed digulir cepat | Hero terbang ikut melesat |
 | Sesekali | Duet dua hero, dan ultimate dari **hero hari ini**. Ke-13 hero mendapat giliran dalam 13 hari. |
-| Malam (22.00–05.00), mode hemat daya, atau baterai ≤15% | Hero lebih santai, tanpa duet dan ultimate otomatis. Saat hemat baterai, animasinya 15 fps. |
+| Malam (22.00–05.00), mode hemat daya, atau baterai ≤15% | Hero lebih santai, tanpa duet, ultimate, dan adegan otomatis. Tap dan refresh tetap bekerja. Saat hemat baterai, animasinya 15 fps dan goyangan HP tidak dibaca. |
 
 **Toolbar hero** ada di kiri bawah, bergambar wajah hero hari ini:
 - **Gerak:** Otomatis, Jalan terus, atau Santai.
@@ -134,14 +146,17 @@ Keterangan:
 - **Feed tetap berfungsi.** Scroll dan tap kartu tetap jalan di sela-sela hero. Yang diambil hero hanya tap yang tepat mengenai badannya, dan geseran saat ia sedang dipegang.
 - **Saat feed tertutup** layar lain (baca artikel, musik, radar), hero berhenti digambar supaya tidak membebani HP.
 - **"Hapus animasi" aktif:** gerak awalnya Santai, dan reaksi otomatis mati.
-- **Gerak 30 gambar per detik.** Jalan, berhenti, meloncat, turun, dan lepas landas digambar per frame dari sprite tiap hero ([cara kerjanya](avengers-13/anim/README.md#gerak-di-panggung-aplikasi-gerak)). Badan hanya berpindah bersama gambarnya, jadi telapak kaki tidak meluncur di lantai.
+- **Gerak 30 gambar per detik.** Jalan, berhenti, meloncat, turun, lepas landas, jurus, gaya santai, dan adegan digambar per frame dari sprite tiap hero ([cara kerjanya](avengers-13/anim/README.md#gerak-di-panggung-aplikasi-gerak)). Jurus, gaya, dan adegan saja berisi 2.966 gambar berbeda dalam 28 aksi. Badan hanya berpindah bersama gambarnya, jadi telapak kaki tidak meluncur di lantai.
 - **Jaring Spider-Man** hanya tampak selama ditembakkan dan selama ia berayun atau tergantung di jari. Ayunannya bandul sungguhan: tali tidak mulur, lalu ia lepas dan jatuh mengikuti gravitasi.
-- **File gambar hero tidak diubah.** Semua piksel berasal dari `assets/atlas/` dan sheet di [`avengers-13/anim/`](avengers-13/anim/README.md), diperbesar dengan kelipatan bulat tanpa penghalusan.
+- **File gambar hero tidak diubah.** Kepala, badan, dan senjata hero memakai piksel sprite aslinya. Lengan dan kaki yang menekuk, efek cahaya, serta palu Thor digambar per piksel di [`avengers-13/anim/gerak/`](avengers-13/anim/README.md#gerak-di-panggung-aplikasi-gerak). Semuanya diperbesar dengan kelipatan bulat tanpa penghalusan.
 - **Frame serangan utuh.** Di atlas, badan hero pada 83 frame serangan dan spesial terpotong atau melar. Aplikasi menampilkan versi utuhnya dari `assets/atlas/utuh/`, yang disusun ulang dari sprite asli hero yang sama ([sebelum dan sesudah](avengers-13/anim/preview/frame_utuh.png)).
-- **Serangan baru Captain America, Iron Man, dan Thor.** Serangan, spesial, dan ultimate ketiganya memakai 111 frame dari gambar gerakan pemilik repo (`assets/atlas/aksi/`): perisai terlempar lalu kembali, sinar dan misil Iron Man, kapak dan petir Thor. Efeknya menjangkau jauh, jadi di dekat tepi layar hero berbalik ke sisi yang lapang.
-- **Adegan Doctor Strange.** Ia bersila, mata ketiganya terbuka, tangannya menjadi banyak, dan sihir waktunya berputar: 80 frame dari lembar gerakan pemilik repo ([pratinjau](avengers-13/anim/doctor-strange/out/aksi/doctor_strange_scene.gif)), 6,2 detik. Pada gerak Otomatis adegannya juga tampil sendiri kira-kira tiap 45 detik.
-- **GIF di atas** direkam dari tampilan aplikasi yang dirender di komputer (Robolectric), bukan dari HP.
-- **Kode:** `ui/components/desktop/` (gerak di `DesktopHeroWorld.kt`, `HeroBody.kt`, dan `WebSwing.kt`, gambar di `DesktopHeroStage.kt`, toolbar di `HeroDock.kt`) dan `ui/components/HeroStageInteraction.kt`. Tesnya `DesktopHeroWorldTest`, `HeroMovesTest`, `HeroStageTouchTest`, `HeroSpeechBubbleTest`, dan `DesktopHeroStageUiTest`.
+- **Serangan Captain America, Iron Man, dan Thor.** Serangan, spesial, dan ultimate singkat ketiganya memakai 111 frame dari gambar gerakan pemilik repo (`assets/atlas/aksi/`): perisai terlempar lalu kembali, sinar dan misil Iron Man, kapak dan petir Thor. Efeknya menjangkau jauh, jadi di dekat tepi layar hero berbalik ke sisi yang lapang.
+- **Adegan Doctor Strange** (235 gambar, 7,9 detik). Badannya 80 pose dari lembar gerakan pemilik repo ([pratinjau](avengers-13/anim/doctor-strange/out/aksi/doctor_strange_scene.gif)): bersila, mata ketiga terbuka, tangan menjadi banyak. Ditambah bayangan dirinya di masa depan lain dan kartu kemungkinan harga yang gugur satu per satu sampai tersisa satu.
+- **Adegan Iron Man** (226 gambar, 7,7 detik). Lima batu terangkat dari lantai, menyala, mengitarinya, lalu tertarik ke kepalannya. Ia berkata "I am Iron Man." dan menjentikkan jari. Armornya padam dan ia berlutut, sampai dayanya menyala lagi.
+- **Adegan Thor** (221 gambar, 7,4 detik). Pedangnya disarungkan ke punggung, palu datang bersama petir, lalu ia menebas dengan kapak dan mencabut pedangnya lagi. Kapaknya dari lembar gerakan pemilik repo; palunya rancangan baru.
+- **Memori.** Gambar jurus dan adegan dimuat saat dibutuhkan (paling banyak kira-kira 24 MB) dan dilepas saat layarnya tertutup atau Android meminta memori.
+- **GIF di atas** bukan rekaman HP. Yang menampilkan layar aplikasi direkam dari tampilan yang dirender di komputer (Robolectric). GIF adegan, jurus, dan gaya santai dirender dari gambar dan waktu yang sama dengan aplikasi (`gerak/pratinjau_aksi.py`).
+- **Kode:** `ui/components/desktop/` (gerak di `DesktopHeroWorld.kt`, `HeroBody.kt`, dan `WebSwing.kt`, jurus dan adegan di `HeroActs.kt` dan `HeroActSheets.kt`, goyangan dan charger di `HeroPhoneEvents.kt`, gambar di `DesktopHeroStage.kt`, toolbar di `HeroDock.kt`) dan `ui/components/HeroStageInteraction.kt`. Tesnya `DesktopHeroWorldTest`, `HeroActsWorldTest`, `HeroWorldChaosTest` (sentuhan dan kejadian HP dalam urutan acak), `HeroActSheetsTest`, `HeroMovesTest`, `HeroStageTouchTest`, `HeroSpeechBubbleTest`, dan `DesktopHeroStageUiTest`.
 
 ## Rust
 

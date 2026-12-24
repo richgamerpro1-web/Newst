@@ -15,6 +15,7 @@ import id.hpdealfinder.ui.components.desktop.DesktopHeroLooks
 import id.hpdealfinder.ui.components.HeroSpot
 import id.hpdealfinder.ui.components.HeroStageController
 import id.hpdealfinder.ui.components.HeroStageMath
+import id.hpdealfinder.ui.components.desktop.ActOrder
 import id.hpdealfinder.ui.components.desktop.BodyPhase
 import id.hpdealfinder.ui.components.desktop.HeroStageEngine
 import kotlinx.coroutines.runBlocking
@@ -112,71 +113,6 @@ class HeroActionSheetsTest {
         }
     }
 
-    /** Lembar kedua pemilik repo: Doctor Strange bersila lalu memutar waktu. Semua frame-nya tampil, sesuai urutannya. */
-    @Test
-    fun doctorStrangeSceneShowsAllEightyFramesInOrder() {
-        for (hero in CharacterCatalog.characters) {
-            assertEquals(hero.name, hero.id == HeroStageMath.ID_DOCTOR_STRANGE, hero.scene != null)
-        }
-        val strange = CharacterCatalog.characters[HeroStageMath.ID_DOCTOR_STRANGE - 1]
-        val scene = strange.scene!!
-        assertEquals((0 until 80).toList(), scene.frames.map { it.row * 6 + it.col })
-        assertTrue("${scene.cycleMs} ms", scene.cycleMs in 5_000..7_000)
-        assertFalse(scene.loop)
-        assertEquals(AnimType.IDLE, scene.nextOnFinish)
-        // Ultimate lamanya masih ada.
-        assertEquals(strange.idle.atlasKey, strange.animations.getValue(AnimType.ULTIMATE).atlasKey)
-
-        val bundle = runBlocking { AtlasLoader.loadAll(RuntimeEnvironment.getApplication(), CharacterCatalog.atlasKeys) }
-        assertEquals(emptyList<String>(), AtlasLoader.validate(bundle.atlases, listOf(strange)))
-        val bitmap = image(scene)
-        assertEquals(6 * scene.frameWidth, bitmap.width)
-        assertEquals(14 * scene.frameHeight, bitmap.height)
-        val w = scene.frameWidth
-        val h = scene.frameHeight
-        for (f in scene.frames) {
-            val px = bitmap.frame(scene, f.col, f.row)
-            val name = "frame ${f.row * 6 + f.col + 1}"
-            assertTrue(name, px.count { it ushr 24 == 255 } > 700)
-            // Latar hitamnya hilang: tepi atas dan bawah sel bening, begitu juga keempat sudutnya.
-            assertTrue(name, (0 until w).all { px[it] ushr 24 == 0 && px[(h - 1) * w + it] ushr 24 == 0 })
-            for (y in listOf(4, h - 8)) for (x in listOf(1, w - 2)) assertEquals("$name $x,$y", 0, px[y * w + x] ushr 24)
-        }
-    }
-
-    /** Adegannya dimulai tepat di tempat ia melayang (pusat badan yang sama), dan arah hadapnya tidak berubah. */
-    @Test
-    fun doctorStrangeSceneStartsExactlyWhereHeFloats() {
-        val controller = HeroStageController()
-        controller.spots[HeroSpot.BAR] = Rect(20f, 1_500f, 780f, 1_620f)
-        val engine = HeroStageEngine(controller, heroOfDay = 0, seed = 7).apply {
-            size = IntSize(800, 1_700)
-            density = 2f
-        }
-        engine.tick(16f)
-        val i = HeroStageMath.ID_DOCTOR_STRANGE - 1
-        val pose = engine.poses[i]
-        for (left in listOf(false, true)) {
-            engine.world.bodies[i].apply {
-                halt()
-                x = 400f
-                facingLeft = left
-            }
-            engine.pose()
-            val moves = pose.moves!!
-            val side = if (left) -1 else 1
-            val before = listOf(pose.x + side * moves.hoverX * 2, pose.y + (HeroStageEngine.FOOT_Y - 40 - moves.hoverY) * 2, pose.flip)
-            assertNull(pose.sheet)
-            engine.world.bodies[i].sceneNext = true
-            engine.world.act(i, AnimType.ULTIMATE)
-            engine.pose()
-            assertEquals(HeroActionSheets.sceneOf(HeroStageMath.ID_DOCTOR_STRANGE), pose.sheet)
-            assertEquals(before, listOf(pose.x, pose.y, pose.flip))
-            assertEquals("potongan sel mulai 6,12", 6 to 12, pose.dx to pose.dy)
-            engine.states[i].resetToIdle()
-        }
-    }
-
     /** Atlas Thor digambar menghadap kiri, sheet gerak dan sheet aksinya menghadap kanan: di panggung semuanya searah. */
     @Test
     fun heroesFaceTheSameWayWhileWalkingAndActing() {
@@ -197,7 +133,7 @@ class HeroActionSheetsTest {
             engine.pose()
             assertEquals("diam $id", left, engine.poses[i].flip)
             for (type in actions) {
-                engine.world.act(i, type, aim = false)
+                engine.world.perform(i, ActOrder(type, aim = false, short = true))
                 engine.pose()
                 assertEquals("$id $type", left, engine.poses[i].flip)
                 engine.states[i].resetToIdle()
@@ -224,7 +160,7 @@ class HeroActionSheetsTest {
                 b.ledge = engine.world.floor.id
                 b.x = 400f
                 b.y = engine.world.floor.topAt(400f)
-                engine.world.act(i, type)
+                engine.world.perform(i, ActOrder(type, short = true))
                 engine.pose()
                 val pose = engine.poses[i]
                 val sheet = HeroActionSheets.of(id).getValue(type)

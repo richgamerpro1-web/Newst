@@ -13,7 +13,12 @@ enum class BodyPhase { STAND, WALK, HOP, FLY, HELD, AIR, DESCEND, ASCEND, SWING 
  * Tubuh satu hero. x,y = titik pijak, atau pusat badan selama hero terbang [aloft]; dalam px layar.
  * [flySpeed] = kecepatan terbang (px sprite per detik). Kecepatan berjalan ada di gambarnya sendiri ([MoveClip.shift]).
  */
-class HeroBody(val flyer: Boolean, val moves: HeroMoves, val flySpeed: Float) {
+class HeroBody(
+    val flyer: Boolean,
+    val moves: HeroMoves,
+    val flySpeed: Float,
+    val acts: Map<ActKind, HeroAct> = emptyMap(),
+) {
     var x = 0f
     var y = 0f
     var vx = 0f
@@ -74,6 +79,68 @@ class HeroBody(val flyer: Boolean, val moves: HeroMoves, val flySpeed: Float) {
         frame = 0
         return false
     }
+
+    /** Langsung ke gambar berikutnya tanpa menunggu lama tampilnya. */
+    fun skip() {
+        ticks = 0
+        frame = (frame + 1) % clip.size
+    }
+
+    // ------------------------------------------------------------------ aksi panjang
+
+    /** Aksi yang sedang diputar. Badannya tetap berpijak di (x, y): loncatan dan terjangannya ada di dalam gambarnya. */
+    var act: HeroAct? = null
+        private set
+    var actFrame = 0
+        private set
+    private var actTicks = 0
+
+    /** Aksi berikutnya: menunggu gambarnya dimuat dan napas hero kembali ke gambar pertama. */
+    var next: HeroAct? = null
+        private set
+    var nextTicks = 0
+
+    /** Perintah yang sedang dijalankan aksi panjangnya. */
+    var order: ActOrder? = null
+        private set
+
+    /** Letak badan yang terlihat terhadap (x, y) selama aksi (px sprite, menurut arah hadapnya). */
+    val actX: Int get() = act?.let { if (facingLeft) -it.bodyX[actFrame] else it.bodyX[actFrame] } ?: 0
+    val actY: Int get() = act?.let { it.bodyY[actFrame] } ?: 0
+
+    fun prepare(upcoming: HeroAct, from: ActOrder) {
+        act = null
+        next = upcoming
+        nextTicks = 0
+        order = from
+    }
+
+    fun begin() {
+        act = next
+        next = null
+        actFrame = 0
+        actTicks = 0
+    }
+
+    /** Satu tick aksi. true = gambarnya baru berganti, atau aksinya habis ([act] kembali null). */
+    fun stepAct(): Boolean {
+        val now = act ?: return true
+        if (++actTicks < now.hold[actFrame]) return false
+        actTicks = 0
+        if (actFrame + 1 < now.size) actFrame++ else act = null
+        return true
+    }
+
+    /** Aksi panjang dibatalkan: diangkat, jatuh, atau pijakannya hilang. */
+    fun stopAct() {
+        act = null
+        next = null
+        order = null
+    }
+
+    /** Waktu sampai gelombang hantaman tiba (ms; negatif = tidak ada), dan setinggi apa ia terpental (px sprite). */
+    var bumpMs = -1f
+    var bump = 0f
 
     // ------------------------------------------------------------------ berjalan
 
@@ -166,15 +233,26 @@ class HeroBody(val flyer: Boolean, val moves: HeroMoves, val flySpeed: Float) {
     var goalX = 0f
     var goalAct: AnimType? = null
 
+    /** Hero terbang yang sedang berpijak menempuh tujuannya dengan berjalan, bukan lepas landas. */
+    var onFoot = false
+
     /** Selisih dari tujuan yang masih dianggap sampai (px sprite); sisanya ditutup dengan satu loncatan kecil. */
     var goalSlack = 0f
 
-    /** Aksi yang menunggu sampai langkah, loncatan, atau pendaratannya selesai. */
-    var queued: AnimType? = null
-    var queuedAim = true
+    /** Perintah yang menunggu sampai langkah, loncatan, pendaratan, atau aksinya selesai. */
+    var queued: ActOrder? = null
 
     /** Ultimate berikutnya memakai adegan panjangnya (hero yang punya), lalu bergantian dengan ultimate biasa. */
     var sceneNext = true
+
+    /** Sama untuk spesial: jurus panjang bergantian dengan lembar spesial milik hero itu sendiri. */
+    var skillNext = true
+
+    /** Serangan singkat berikutnya saat ditap memakai lembar spesial. */
+    var quickSpecial = false
+
+    /** Sudah menampilkan sesuatu sejak turun terakhir (hero terbang). */
+    var performed = false
 
     // ------------------------------------------------------------------ terbang
 
@@ -187,8 +265,9 @@ class HeroBody(val flyer: Boolean, val moves: HeroMoves, val flySpeed: Float) {
     /** Baru dilempar: melayang bebas dulu sebelum terbang pulang. */
     var glideMs = 0f
 
-    /** Lintasan menuju titik turun; null bila tidak sedang mau mendarat. */
+    /** Lintasan menuju titik turun; null bila tidak sedang mau mendarat. [hurry] = turunnya dipercepat. */
     var approach: Approach? = null
+    var hurry = false
 
     /** Sudah berapa kali turun ke lantai, dan apakah sudah berjalan sejak turun terakhir. */
     var landings = 0
@@ -221,6 +300,7 @@ class HeroBody(val flyer: Boolean, val moves: HeroMoves, val flySpeed: Float) {
     fun clearGoal() {
         hasGoal = false
         goalAct = null
+        onFoot = false
     }
 
     fun clearRoute() {
@@ -237,6 +317,7 @@ class HeroBody(val flyer: Boolean, val moves: HeroMoves, val flySpeed: Float) {
     }
 
     fun halt() {
+        stopAct()
         vx = 0f
         vy = 0f
         running = false

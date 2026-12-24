@@ -43,6 +43,10 @@ KAPAK=art("""
 ......ie.....
 ......ee.....""")
 KAPAK_G=(6.5,14)
+SIKU0=ST['thor'](m)['aN'][1]
+def putaran(t,T,k):
+    """fase kilau petir di badannya: laju yang sama dengan pose diam, tetapi tepat bulat di gambar terakhir"""
+    return (t*max(1,round((T-1)*k/16))/(T-1))%1
 def alat(art_,g,tangan,ang):
     """benda bergagang di tangan; ang = arah kepala benda dari bawah (180 = tegak ke atas)"""
     a=math.radians(ang); d=(math.sin(a),math.cos(a)); n=(-d[1],d[0]); o={}
@@ -113,7 +117,7 @@ def senjata(S):
         if 143<=t<152: x,y,a=palu_pergi(t); lepas=alat(PALU,(6,4),(x,y-8),a)
         if 143<=t<153: x,y,a=kapak_datang(t); lepas2=alat(KAPAK,(6.5,6),(x,y-8),a)
         else: lepas2=None
-        f,tg=gambar_thor(P,m.cloth(C(t),thorshade(m,(t*S.k/16)%1)),pg,None,blk,lepas,6*(1-ease((t-19)/4)) if t<23 else 6*ease((t-203)/2) if t>=203 else 0)
+        f,tg=gambar_thor(P,m.cloth(C(t),thorshade(m,putaran(t,T,S.k))),pg,None,blk,lepas,6*(1-ease((t-19)/4)) if t<23 else 6*ease((t-203)/2) if t>=203 else 0)
         if lepas2: f.part(lepas2)
         kepala=ujung(tg,P['sw'],10); tg=(tg[0],tg[1]+Y); kp=(kepala[0],kepala[1]+Y)
         if 28<=t<50: listrik(ov,tg[0],tg[1]-2,3+4*(t-28)/22,t,2,3)
@@ -153,21 +157,21 @@ def senjata(S):
         if 199<=t<205: q=t-199; pita(un,lambda z:(tg[0]+2,tg[1]-9-13*max(0,z-199)**1.2),t,2.5,[(-2,CB),(0,PUTIH),(1,CY)],230); kilat(ov,tg[0],tg[1]-8,max(1,8-2*q),CY)
         for s_ in (deb,bat):
             for z,c in s_.at(t).items(): (un if s_ is deb else ov).setdefault(z,c)
-        for z,c in m.WISP.at(((t*S.k)/16)%1).items(): un.setdefault((z[0],z[1]+rnd(Y)),c)
+        for z,c in m.WISP.at(putaran(t,T,S.k)).items(): un.setdefault((z[0],z[1]+rnd(Y)),c)
         fr.append(stage(f,un,ov,0,Y))
     S.add('senjata',fr,saat=dict(palu=50,hantam=116,kapak=153,tebas=175))
 def tgn(P):
-    b=rnd(P['b']); sh=(45.9-.7*P['tw']+P.get('ln',0)*.9,43+b); _,wr=m.armN.joints(sh,*P['aN']); a=math.radians(P['aN'][1]); return wr[0]+.4+1.2*math.sin(a),wr[1]+1.2*math.cos(a)
+    b=rnd(P['b']); sh=(45.9-.7*P['tw']+P.get('ln',0)*.9,43+b); _,wr=m.armN.joints(sh,*P['aN']); a=math.radians(P['aN'][1]); u=ease(min(1,abs(P['aN'][1]-SIKU0)/14)); return wr[0]+.4+1.2*math.sin(a)*u,wr[1]+1.4*(1-u)+1.2*math.cos(a)*u       # di pose diam genggamannya sama persis dengan thor.draw
 def gaya(S):
     st=S.st; T=60
     K=[(0,st,None),(7,pose(st,b=1.8,bh=2.0,bf=1.6,aN=(-40,-20),sw=30),ease),(12,pose(st,b=.6,bh=.4,bf=.6,aN=(4,64),sw=96),ease),(16,pose(st,b=.6,bh=.4,bf=.6,aN=(6,74),sw=156),lin),(33,pose(st,b=.6,bh=.2,bf=.6,aN=(6,74),sw=56+360*2),lin),
        (40,pose(st,b=1.2,bh=.8,bf=1.0,aN=(34,86),sw=100+720),cepat),(48,pose(st,b=1.0,bh=.6,bf=.8,aN=(32,84),sw=98+720),ease),(54,pose(st,b=2.0,bh=2.0,bf=1.6,aN=(-30,-16),sw=48+720),ease),(59,pose(st,sw=48+720),ease)]
     Pt=lambda t:track(K,t); C=S.kain(Pt,T); fr=[]
     for t in range(T):
-        P=tanah(m,Pt(t)); f,tg=gambar_thor(P,m.cloth(C(t),thorshade(m,(t*S.k/16)%1))); un={}; ov={}
+        P=tanah(m,Pt(t)); f,tg=gambar_thor(P,m.cloth(C(t),thorshade(m,putaran(t,T,S.k)))); un={}; ov={}
         if 13<=t<=42: pita(un,lambda q:ujung(tg,track(K,q)['sw'],13.5),t,5,[(-2,CD),(-1,CB),(0,PUTIH),(1,CY)],230)
         if 40<=t<=47: x,y=ujung(tg,P['sw'],3+12*(t-40)/7); kilat(ov,x,y,[3,3,3,4,5,6,5,3][t-40],CY)
-        wisp=m.WISP.at(((t*S.k)/16)%1); un={**{q:c for q,c in wisp.items()},**un}; fr.append(stage(f,un,ov))
+        wisp=m.WISP.at(putaran(t,T,S.k)); un={**{q:c for q,c in wisp.items()},**un}; fr.append(stage(f,un,ov))
     S.add('gaya',fr)
 def buat(): S=Aksi('thor'); senjata(S); gaya(S); return S
 if __name__=='__main__':

@@ -5,6 +5,7 @@ import android.os.BatteryManager
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -41,6 +42,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.Constraints
@@ -113,6 +115,7 @@ fun DesktopHeroStage(
     val context = LocalContext.current
     val density = LocalDensity.current.density
     val haptics = LocalHapticFeedback.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
     val reduceMotion = rememberReduceMotion()
     val store = remember(context) { HeroDesktopStore(context.applicationContext) }
@@ -125,6 +128,14 @@ fun DesktopHeroStage(
         val now = System.currentTimeMillis()
         val day = HeroStageMath.localEpochDay(now, TimeZone.getDefault().getOffset(now))
         HeroStageEngine(controller, HeroStageMath.heroOfDay(day, CharacterCatalog.characters.size), seed = now.toInt())
+    }
+    // Gambar jurus dan adegan dimuat saat dibutuhkan; yang sedang tampil tidak pernah dilepas.
+    val acts = remember(engine) {
+        HeroActSheets(
+            scope = scope,
+            inUse = { engine.world.bodies.mapNotNullTo(HashSet()) { (it.act ?: it.next)?.sheet } },
+            load = { HeroActSheets.load(context.applicationContext, it) },
+        ).also { engine.world.library = it }
     }
     var sprites by remember { mutableStateOf<HeroSprites?>(null) }
     var phone by remember { mutableStateOf(PhoneCondition()) }
@@ -149,6 +160,7 @@ fun DesktopHeroStage(
         engine.density = density
         engine.hasBottomBar = hasBottomBar
         engine.onPickedUp = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
+        engine.onShock = { power -> view.performHapticFeedback(buzzOf(power)) }
         engine.menuOpen = dockOpen
         engine.onCloseMenu = { dockOpen = false }
         engine.world.mode = mode
@@ -163,6 +175,15 @@ fun DesktopHeroStage(
         onTick = engine::tick,
     )
     if (!reduceMotion) FeedReactions(controller, engine, density)
+    if (visible && crowd > 0 && !reduceMotion) {
+        if (!phone.saver) OnShake(engine.world::shake)
+        OnCharging {
+            phone = readPhoneCondition(context)
+            engine.world.charge()
+        }
+    }
+    LaunchedEffect(acts, visible, crowd) { if (!visible || crowd == 0) acts.trim(0) }
+    OnMemoryNeeded { acts.trim(0) }
     if (visible) {
         DisposableEffect(controller, engine) {
             controller.touch = engine
@@ -196,7 +217,7 @@ fun DesktopHeroStage(
             ) {
                 @Suppress("UNUSED_EXPRESSION")
                 engine.laneTick
-                translate(top = -engine.band.top.toFloat()) { drawHeroes(engine, images, sky = false) }
+                translate(top = -engine.band.top.toFloat()) { drawHeroes(engine, images, acts, sky = false) }
             }
             Canvas(
                 Modifier
@@ -207,10 +228,10 @@ fun DesktopHeroStage(
             ) {
                 @Suppress("UNUSED_EXPRESSION")
                 engine.skyTick
-                drawHeroes(engine, images, sky = true)
+                drawHeroes(engine, images, acts, sky = true)
                 drawWidowScan(engine, controller)
             }
-            HeroSpeechBubble(engine.speech, HeroStageMath.FORESEE_LINE)
+            HeroSpeechBubble(engine.speech)
         }
         HeroDock(
             state = HeroDockState(
@@ -245,6 +266,14 @@ fun DesktopHeroStage(
             menuModifier = Modifier.heroSpot(controller, HeroSpot.MENU),
         )
     }
+}
+
+/** Getaran HP untuk hantaman sekuat [power]: ketukan halus sampai hentakan. */
+private fun buzzOf(power: Int): Int = when {
+    power <= 0 -> HapticFeedbackConstants.CLOCK_TICK
+    power == 1 -> HapticFeedbackConstants.KEYBOARD_TAP
+    power == 2 -> HapticFeedbackConstants.VIRTUAL_KEY
+    else -> HapticFeedbackConstants.LONG_PRESS
 }
 
 /** Kejadian di feed membuat hero bereaksi: berlari ke ikon tab, menyorot item baru, ikut melesat saat feed dilempar. */
@@ -287,13 +316,13 @@ private fun FeedReactions(controller: HeroStageController, engine: HeroStageEngi
 
 // ---------------------------------------------------------------------- gambar
 
-private fun DrawScope.drawHeroes(engine: HeroStageEngine, sprites: HeroSprites, sky: Boolean) {
+private fun DrawScope.drawHeroes(engine: HeroStageEngine, sprites: HeroSprites, acts: HeroActSheets, sky: Boolean) {
     val u = engine.world.unit.toInt()
     for (i in engine.order) {
         val pose = engine.poses[i]
         if (pose.inSky != sky) continue
         if (pose.web) drawWeb(pose, u)
-        drawHero(pose, engine.states[i].def.idle.atlasKey, sprites, u)
+        drawHero(pose, engine.states[i].def.idle.atlasKey, sprites, acts, u)
     }
     engine.particles.pool.forEachActive { p ->
         val life = 1f - p.ageMs.toFloat() / p.lifeMs.coerceAtLeast(1)
@@ -312,11 +341,26 @@ private fun DrawScope.drawHeroes(engine: HeroStageEngine, sprites: HeroSprites, 
 }
 
 /** Satu frame, diperbesar dengan kelipatan bulat tanpa penghalusan, sehingga pikselnya persis seperti file aslinya. */
-private fun DrawScope.drawHero(pose: HeroPose, atlasKey: String, sprites: HeroSprites, u: Int) {
-    val moves = pose.moves
-    val image = (if (moves != null) sprites.moves[moves.heroId] else sprites.atlas[pose.sheet?.atlasKey ?: atlasKey]) ?: return
-    val w = pose.width
-    val h = pose.height
+private fun DrawScope.drawHero(pose: HeroPose, atlasKey: String, sprites: HeroSprites, acts: HeroActSheets, u: Int) {
+    val image: ImageBitmap
+    val from: IntOffset
+    val size: IntSize
+    val at: IntOffset // terhadap pojok sel, px sprite
+    val act = pose.act
+    if (act != null) {
+        val sheet = acts[act] ?: return
+        val c = sheet.cells
+        image = sheet.image
+        from = IntOffset(c.x(pose.col), c.y(pose.col))
+        size = IntSize(c.width(pose.col), c.height(pose.col))
+        at = IntOffset(AtlasLayout.CELL / 2 + c.left(pose.col), HeroStageEngine.FOOT_Y + c.top(pose.col))
+    } else {
+        val moves = pose.moves
+        image = (if (moves != null) sprites.moves[moves.heroId] else sprites.atlas[pose.sheet?.atlasKey ?: atlasKey]) ?: return
+        size = IntSize(pose.width, pose.height)
+        from = IntOffset(pose.col * size.width, pose.row * size.height)
+        at = IntOffset(pose.dx, pose.dy)
+    }
     val center = Offset(pose.x + AtlasLayout.CELL / 2f * u, pose.y + (HeroStageEngine.FOOT_Y - 24f) * u)
     withTransform({
         if (pose.turn != 0) rotate(90f * pose.turn, center)
@@ -324,10 +368,10 @@ private fun DrawScope.drawHero(pose: HeroPose, atlasKey: String, sprites: HeroSp
     }) {
         drawImage(
             image = image,
-            srcOffset = IntOffset(pose.col * w, pose.row * h),
-            srcSize = IntSize(w, h),
-            dstOffset = IntOffset(pose.x + pose.dx * u, pose.y + pose.dy * u),
-            dstSize = IntSize(w * u, h * u),
+            srcOffset = from,
+            srcSize = size,
+            dstOffset = IntOffset(pose.x + at.x * u, pose.y + at.y * u),
+            dstSize = IntSize(size.width * u, size.height * u),
             filterQuality = FilterQuality.None,
         )
     }

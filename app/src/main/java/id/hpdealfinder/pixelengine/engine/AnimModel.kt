@@ -75,8 +75,6 @@ data class CharacterDef(
     val animations: Map<AnimType, SpriteAnimation>,
     val sizeMultiplier: Int = 1,
     val zOrder: Int = 0,
-    /** Adegan panjang tambahan (hanya hero tertentu); [animations] tetap lengkap tanpanya. */
-    val scene: SpriteAnimation? = null,
 ) {
     init {
         require(animations.keys.containsAll(AnimType.entries.toSet())) {
@@ -87,9 +85,6 @@ data class CharacterDef(
     }
 
     val idle: SpriteAnimation get() = animations.getValue(AnimType.IDLE)
-
-    /** Semua animasi hero ini, termasuk adegannya. */
-    val everyAnimation: List<SpriteAnimation> get() = animations.values + listOfNotNull(scene)
 }
 
 @Immutable

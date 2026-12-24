@@ -29,7 +29,7 @@ def jurus(S):
     def sudut(t): return 0 if t<34 else 360*ease_(t,34,56) if t<56 else 0 if t<100 else -360*ease_(t,100,115) if t<115 else 0
     def ease_(t,a,b): u=(t-a)/(b-a); return u*.75+ease(u)*.25
     def putar_(t): return math.cos(2*math.pi*(t-19)/10) if 19<=t<29 else 1
-    deb=fx.Puffs([(10,42,72,-1.8,.3,2.2,13),(56,104,72,-1.4,.3,2.2,13),(56,122,72,1.4,.3,2.2,13),(62,114,72,1.6,.4,2.4,14),(83,108,72,-1.9,.35,2.6,15),(83,130,72,1.9,.35,2.6,15),(99,118,72,1.5,.4,2.4,14),(118,42,72,-1.4,.3,2.2,12),(118,60,72,1.4,.3,2.2,12)]+[(20+i,81+26*math.cos(i*.7),72,math.cos(i*.7)*1.1,.25,1.8,12) for i in range(9)],DEBU)
+    deb=fx.Puffs([(10,42,72,-1.8,.3,2.2,13),(56,104,72,-1.4,.3,2.2,13),(56,122,72,1.4,.3,2.2,13),(62,114,72,1.6,.4,2.4,14),(83,108,72,-1.9,.35,2.6,15),(83,130,72,1.9,.35,2.6,15),(99,118,72,1.5,.4,2.4,14),(117,42,72,-1.4,.3,2.2,8),(117,60,72,1.4,.3,2.2,8)]+[(20+i,81+26*math.cos(i*.7),72,math.cos(i*.7)*1.1,.25,1.8,12) for i in range(9)],DEBU)
     sp=[fx.Sparks(3,14,108,68,3.0,-30,60,[PUTIH,MR,BM],(7,13),.16,20,.94,1,73),fx.Sparks(4,16,128,36,3.2,-60,70,[PUTIH,MR,BM],(8,15),.14,45,.94,1,73),fx.Sparks(5,26,122,14,3.8,-90,110,[PUTIH,MR,BM],(9,18),.16,67,.94,2,73)]
     def gbr(P,t):
         im=m.draw(P).rgba(); k=putar_(t); d=sudut(t)
@@ -68,8 +68,9 @@ def gaya(S):
     for i in range(5): K.append((95+i*3,pose(st,b=.8,bh=1.0+.4*(i%2),hx=-.6,aN=(-154 if i%2 else -146,144 if i%2 else 156),aF=(14,30)),lin))
     K+=[(116,pose(st,b=.4,bh=.2,aN=(-60,-20),aF=(12,32)),ease),(131,st,ease)]
     KEP=m.HEAD; BLK={(101-x,y):c for (x,y),c in KEP.items()}
-    def gbr(P,t):      # menoleh ke belakang memeriksa: hanya kepalanya
-        m.HEAD=BLK if 60<=t<73 else KEP
+    def gbr(P,t):      # menoleh ke belakang memeriksa: hanya kepalanya. Selama menunggu ia tetap bernapas dan menggeser berat badannya
+        m.HEAD=BLK if 60<=t<73 else KEP; w=min(1,t/9,max(0,(118-t)/9)); g=lambda k,p,f=0: k*w*math.sin(2*math.pi*(t+f)/p)
+        P={**P,'b':P['b']+g(.6,22),'bh':P['bh']+g(.6,22),'hx':P['hx']+g(.5,31,6),'aN':(P['aN'][0]+g(5,22,-5),P['aN'][1]+g(6,22,-9)),'aF':(P['aF'][0]-g(5,22,-4),P['aF'][1]-g(6,22,-8))}
         try: return m.draw({**P,'hx':P['hx']+(-1 if t in(58,59,60,61) or t in(73,74) else 0)}).rgba()
         finally: m.HEAD=KEP
     def efek(t,P,un,ov,X,Y):
