@@ -36,7 +36,7 @@ HERO_DIR = P('gerbang-emas', 'assets', 'original_heroes')
 TIMELINE = P('gerbang-emas', 'documentation', 'emergence_timeline.json')
 PIXELBOLT = ['npx', '-y', 'pixelbolt@0.26.0']
 PLAYGROUND_LIMIT = 16384          # batas panjang link `pixelbolt share`
-SCALE = 4                         # salinan frame @4x (sama dengan avengers-13/)
+SCALE = 4                         # salinan frame @4x (sama dengan hero-13/)
 BG = (0x0b, 0x0f, 0x1a)
 
 CATEGORIES = ['idle', 'walk', 'run', 'jump', 'land', 'move', 'attack', 'special', 'ultimate']
@@ -44,7 +44,7 @@ FPS = {'idle': 8, 'walk': 10, 'run': 14, 'jump': 12, 'land': 12, 'move': 10, 'at
        'special': 12, 'ultimate': 14}
 LOOP = {'idle': True, 'walk': True, 'run': True, 'jump': False, 'land': False, 'move': True,
         'attack': False, 'special': True, 'ultimate': False}
-# kunci aksi untuk AvengersSheetManifest di app (kunci yang tidak dikenal diabaikan loader)
+# kunci aksi untuk HeroSheetManifest di app (kunci yang tidak dikenal diabaikan loader)
 LOADER_KEY = {'idle': 'idle', 'walk': 'walk', 'run': 'run', 'jump': 'jump', 'attack': 'attack',
               'special': 'cast', 'land': 'land', 'move': 'move', 'ultimate': 'ultimate'}
 
@@ -100,7 +100,7 @@ def hero_order():
 # ----------------------------------------------------------------------------- inventory
 def tracked_originals():
     files = [SOURCE_SHEET]
-    for d in ('avengers-13', 'heroes'):
+    for d in ('hero-13', 'heroes'):
         files += [f'{d}/{f}' for f in sorted(os.listdir(P(d))) if f.endswith('.png')]
     for h in sorted(os.listdir(HERO_DIR)):
         if os.path.isdir(os.path.join(HERO_DIR, h)):
@@ -134,7 +134,7 @@ def cmd_inventory(_):
         cut = load_rgba(os.path.join(HERO_DIR, slug, 'badan.png'))
         box = src[b['y']:b['y'] + b['h'], b['x']:b['x'] + b['w']]
         m = cut[..., 3] > 0
-        a13 = load_rgba(P('avengers-13', f'{slug}.png'))
+        a13 = load_rgba(P('hero-13', f'{slug}.png'))
         a13_is_4x = bool((a13[::4, ::4].repeat(4, 0).repeat(4, 1) == a13).all())
         chars.append({
             'slug': slug, 'name': man['hero'][slug]['nama'], 'no': man['hero'][slug]['no'],
@@ -142,8 +142,8 @@ def cmd_inventory(_):
             'cutout_matches_source_sheet': bool((box[m] == cut[m]).all()),
             'source_rect': [b['x'], b['y'], b['w'], b['h']],
             'other_parts': sorted(k for k in man['hero'][slug]['bagian'] if k != 'badan'),
-            'avengers13_file': f'avengers-13/{slug}.png', 'avengers13_is_exact_4x': a13_is_4x,
-            'avengers13_native_size': [a13.shape[1] // 4, a13.shape[0] // 4],
+            'hero13_file': f'hero-13/{slug}.png', 'hero13_is_exact_4x': a13_is_4x,
+            'hero13_native_size': [a13.shape[1] // 4, a13.shape[0] // 4],
             'heroes_1024_file': f'heroes/{slug}.png',
         })
     existing = {
@@ -153,11 +153,11 @@ def cmd_inventory(_):
         'gerbang-emas/spritesheets': sorted(os.path.relpath(os.path.join(d, f), ROOT) for d, _, fs in os.walk(P('gerbang-emas/spritesheets')) for f in fs),
         'intro-portal/efek': {k: len(os.listdir(P('intro-portal/efek', k))) for k in sorted(os.listdir(P('intro-portal/efek')))},
         'strange-pixel/frames': {k: len(os.listdir(P('strange-pixel/frames', k))) for k in sorted(os.listdir(P('strange-pixel/frames')))},
-        'app/src/main/assets/avengers': sorted(os.path.relpath(os.path.join(d, f), ROOT) for d, _, fs in os.walk(P('app/src/main/assets/avengers')) for f in fs)[:60],
+        'app/src/main/assets/hero': sorted(os.path.relpath(os.path.join(d, f), ROOT) for d, _, fs in os.walk(P('app/src/main/assets/hero')) for f in fs)[:60],
         'gerbang-emas/renders/final': sorted(os.listdir(P('gerbang-emas/renders/final'))),
     }
     notes = [
-        'avengers-13/<hero>.png adalah perbesaran 4x persis dari kotak di PNG sumber; kotak itu ikut memuat piksel tetangga '
+        'hero-13/<hero>.png adalah perbesaran 4x persis dari kotak di PNG sumber; kotak itu ikut memuat piksel tetangga '
         '(mis. doctor-strange.png berisi lingkaran emas yang menutupi badan). Pipeline memakai potongan badan.png yang bersih.',
         'heroes/<hero>.png (1024x1024) adalah versi gambar lain (bukan perbesaran integer sumber); diinventaris, tidak dipakai.',
         'Status lisensi PNG sumber tidak tercatat di repo (THIRD_PARTY_NOTICES.md tidak menyebutnya). Hasil di output/ adalah turunan '
@@ -167,10 +167,10 @@ def cmd_inventory(_):
     json.dump(data, open(os.path.join(OUT, 'inventory.json'), 'w'), indent=1, ensure_ascii=False)
     # snapshot hash untuk dibandingkan di verify
     json.dump({i['file']: i['sha256'] for i in inv}, open(os.path.join(OUT, 'original_hashes.json'), 'w'), indent=1)
-    lines = ['# Inventaris aset', '', '| # | Hero | Sumber pipeline | Ukuran | Cocok dgn PNG sumber | avengers-13 4x |', '|---|---|---|---|---|---|']
+    lines = ['# Inventaris aset', '', '| # | Hero | Sumber pipeline | Ukuran | Cocok dgn PNG sumber | hero-13 4x |', '|---|---|---|---|---|---|']
     for c in chars:
         r = c['source_rect']
-        lines.append(f"| {c['no']} | {c['name']} | `{c['pipeline_source']}` | {r[2]}x{r[3]} | {'ya' if c['cutout_matches_source_sheet'] else 'TIDAK'} | {'ya' if c['avengers13_is_exact_4x'] else 'tidak'} |")
+        lines.append(f"| {c['no']} | {c['name']} | `{c['pipeline_source']}` | {r[2]}x{r[3]} | {'ya' if c['cutout_matches_source_sheet'] else 'TIDAK'} | {'ya' if c['hero13_is_exact_4x'] else 'tidak'} |")
     lines += ['', '## Berkas asli (SHA-256)', '', '| Berkas | Ukuran | Mode | Alpha | SHA-256 |', '|---|---|---|---|---|']
     for i in inv:
         lines.append(f"| `{i['file']}` | {i.get('width', '-')}x{i.get('height', '-')} | {i.get('mode', '-')} | "
@@ -764,7 +764,7 @@ def cmd_characters(args):
                 durs = [c - (cum[i - 1] if i else 0) for i, c in enumerate(cum)]
                 ims[0].save(os.path.join(rd, 'gifs', f'{cat}.gif'), save_all=True, append_images=ims[1:],
                             duration=durs, loop=0)
-        # sheet baris-per-aksi dari frame hasil Pixelbolt (format AvengersSheetLoader di app)
+        # sheet baris-per-aksi dari frame hasil Pixelbolt (format HeroSheetLoader di app)
         cols = max(a['frames'] for a in actions.values())
         sheet = np.zeros((hero.H * len(CATEGORIES), hero.W * cols, 4), np.uint8)
         frames_json, tags, idx = [], [], 0

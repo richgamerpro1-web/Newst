@@ -10,7 +10,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 RES = os.path.join(ROOT, "app/src/main/res/drawable-nodpi")
-KT = os.path.join(ROOT, "app/src/main/java/id/hpdealfinder/ui/pixel/PixelArtAssets.kt")
+KT = os.path.join(ROOT, "app/src/main/java/id/newst/ui/pixel/PixelArtAssets.kt")
 LOOP = {"christmas-sky": True, "christmas-gift": True, "snowfall": True, "save-sparkle": False}
 
 def pixelbolt(args):
@@ -45,9 +45,9 @@ def const(name):
     return name.upper().replace("-", "_")
 
 lines = [
-    "package id.hpdealfinder.ui.pixel",
+    "package id.newst.ui.pixel",
     "",
-    "import id.hpdealfinder.R",
+    "import id.newst.R",
     "",
     "// DIBUAT OTOMATIS oleh art/pixelbolt/build_assets.py dari resep Pixelbolt. Jangan edit manual.",
     "object PixelArtAssets {",

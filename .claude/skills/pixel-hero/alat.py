@@ -5,7 +5,7 @@
   lembar   lembar banyak pose -> gambar satu per satu pada satu kisi dan satu palet
   periksa  cari yang kaku atau rusak: gambar kembar, loncatan, kedip warna, titik lepas, tepi setengah bening, sambungan putaran
   gif      pratinjau bergerak dari strip atau folder gambar
-  hero     gambar ulang, bungkus, dan pasang hero ke aplikasi lewat rig avengers-13/anim/gerak
+  hero     gambar ulang, bungkus, dan pasang hero ke aplikasi lewat rig hero-13/anim/gerak
   peta     cari di mana sesuatu dipakai di kode (codebase-memory-mcp, tanpa jaringan)
   pasang   unduh alat luar yang belum ada di komputer ini
   lama     jalankan alat piksel lain yang sudah ada di repo (tidak ada yang dihapus)
@@ -21,7 +21,7 @@ import forge_pixelgrid as fp
 SINI = Path(__file__).resolve().parent
 SKILL = SINI.parent
 REPO = SKILL.parent.parent
-GERAK = REPO / "avengers-13/anim/gerak"
+GERAK = REPO / "hero-13/anim/gerak"
 ALAT = Path(os.environ.get("PIXEL_HERO_ALAT", Path.home() / ".cache/pixel-hero"))
 
 

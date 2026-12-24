@@ -161,12 +161,12 @@ disetujui, batas per jam, arti 401/402/429), `PromoReaderTest` (jawaban AI dicoc
 (isi request chatbot, termasuk yang tidak boleh ada di dalamnya), serta `FreshSourcesTest`, `NewsFeedTest`, dan
 `PromoCatalogTest` (umpan berita dan katalog).
 
-`app/src/test/java/id/hpdealfinder/FreeAiRecoveryTest.kt` menjalankan skenario lewat server palsu di BELAKANG
+`app/src/test/java/id/newst/FreeAiRecoveryTest.kt` menjalankan skenario lewat server palsu di BELAKANG
 `FreeOnlyInterceptor`: penyedia A kuota habis, penyedia B kena rate limit (backoff ×2), penyedia gratis berikutnya
 menjawab; semua penyedia tidak tersedia (Offline Degraded Mode, antrean, nol request); penyedia gratis pulih (antrean
 dijawab, cache terisi); penyedia berubah jadi berbayar (katalog & HTTP 402 → diblokir, tidak dipanggil lagi). Setelah
 setiap skenario dicek bahwa tidak ada request ke host lain atau yang membawa kredensial/bukti bayar.
-`app/src/test/java/id/hpdealfinder/FreeAiPolicyTest.kt` menguji klasifikasi 402/401/429/billing (termasuk
+`app/src/test/java/id/newst/FreeAiPolicyTest.kt` menguji klasifikasi 402/401/429/billing (termasuk
 teks asli "Free limit reached" dari Pollinations → menunggu 45 detik), 404/400 model, isi katalog asli
 (hanya `openai-fast` → AI-2..AI-8 nonaktif, AI-1 memakai nama resmi), jatah 1 request/45 detik, deteksi
 perubahan katalog (termasuk keputusan pengguna mengaktifkan lagi), jatah harian Firebase & reset Pasifik,
