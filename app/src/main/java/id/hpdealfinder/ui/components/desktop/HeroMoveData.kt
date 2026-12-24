@@ -198,6 +198,20 @@ internal object HeroMoveData {
                 "tapak|126-140 76|0*16|1*16",
             ),
         ),
+        // shang_chi: 144 gambar
+        HeroMoves(
+            heroId = 14, frameWidth = 58, frameHeight = 63, columns = 35, cells = 144, footX = 29, footY = 63,
+            script = listOf(
+                "diam|66-89|0*24|2*24",
+                "mulai|26-37|0 0 1 0 1 0 1 1 0 1 1 0|1*12|masuk=1",
+                "jalan|0-25|0 1*3 0 1*4 0 1*6 0 1*4 0 1*3 0|1*26",
+                "henti|38-66|1 1 0 1 1 0 1 0 1 0 1 0 1 0*3 1 0*12|1*29",
+                "henti2|90-107 64 108 109 66|0 1 0*3 1 0*16|1*22|masuk=1",
+                "ancang|110-115|0*6|1*6",
+                "udara|115-128|0*14|1*14",
+                "tapak|129-143 66|0*16|1*16",
+            ),
+        ),
     ).associateBy { it.heroId }
 
     fun of(heroId: Int): HeroMoves = all.getValue(heroId)

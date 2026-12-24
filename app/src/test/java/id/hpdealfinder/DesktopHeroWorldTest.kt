@@ -92,7 +92,7 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
                 if (b.phase == BodyPhase.WALK && phase[i] == BodyPhase.WALK && dx > 0f) {
                     moved++
                     assertNotEquals("$name bergeser tanpa berganti gambar", cell[i], b.cell)
-                    assertEquals("$name bergeser ${dx / u} px sprite", 0f, dx % u, 0.01f)
+                    assertEquals("$name bergeser ${dx / u} px sprite", Math.round(dx / u).toFloat(), dx / u, 0.01f)
                     assertTrue("$name meloncat ${dx / u} px sprite", dx <= 4f * u)
                 }
                 if (b.phase == BodyPhase.STAND && phase[i] == BodyPhase.STAND) {

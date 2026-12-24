@@ -46,7 +46,7 @@ internal class HeroDance {
 
         /** Dari kiri; yang tidak muat di layar sempit adalah yang di belakang daftar. */
         val CAST: List<Int> = with(HeroStageMath) {
-            listOf(ID_SPIDER_MAN, ID_CAPTAIN_AMERICA, ID_IRON_MAN, ID_HULK, ID_THOR, ID_BLACK_PANTHER, ID_BLACK_WIDOW, ID_SCARLET_WITCH)
+            listOf(ID_SPIDER_MAN, ID_CAPTAIN_AMERICA, ID_IRON_MAN, ID_SHANG_CHI, ID_HULK, ID_THOR, ID_BLACK_PANTHER, ID_BLACK_WIDOW, ID_SCARLET_WITCH)
         }
     }
 }

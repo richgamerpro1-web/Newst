@@ -2266,7 +2266,7 @@ class DesktopHeroWorld(
         }
 
         /** Jumlah hero yang bisa dipilih di toolbar, dari ramai ke sembunyi. */
-        val CROWDS = listOf(13, 6, 3, 0)
+        val CROWDS = listOf(14, 6, 3, 0)
 
         /** Susunan hero untuk jumlah yang dipilih, sebagai indeks. */
         fun rosterOf(count: Int, ids: List<Int>): List<Int> {

@@ -57,5 +57,6 @@ object DesktopHeroLooks {
         HeroStageMath.ID_IRON_MAN to HeroLook("Iron Man", R.drawable.hero_move_iron_man, 1, -36),
         HeroStageMath.ID_BLACK_WIDOW to HeroLook("Black Widow", R.drawable.hero_move_black_widow, -1, -36),
         HeroStageMath.ID_BLACK_PANTHER to HeroLook("Black Panther", R.drawable.hero_move_black_panther, 0, -32),
+        HeroStageMath.ID_SHANG_CHI to HeroLook("Shang-Chi", R.drawable.hero_move_shang_chi, 0, -37),
     )
 }

@@ -33,9 +33,10 @@ object HeroStageMath {
     const val ID_IRON_MAN = 11
     const val ID_BLACK_WIDOW = 12
     const val ID_BLACK_PANTHER = 13
+    const val ID_SHANG_CHI = 14
 
     /** Semua hero di panggung. */
-    val HERO_IDS: List<Int> = (ID_WAR_MACHINE..ID_BLACK_PANTHER).toList()
+    val HERO_IDS: List<Int> = (ID_WAR_MACHINE..ID_SHANG_CHI).toList()
 
     /** Yang dimainkan hero saat ditap: jurus panjang, gerakan singkat, gaya santai, atau pamungkas. */
     enum class TapMove { SKILL, QUICK, STYLE, FINALE }
@@ -57,7 +58,7 @@ object HeroStageMath {
 
     fun localEpochDay(nowMillis: Long, utcOffsetMillis: Int): Long = (nowMillis + utcOffsetMillis).floorDiv(86_400_000L)
 
-    /** Hero hari ini: bergantian tiap hari dan melewati ke-13 hero dalam 13 hari (5 dan 13 saling prima). */
+    /** Hero hari ini: bergantian tiap hari dan melewati ke-14 hero dalam 14 hari (5 dan 14 saling prima). */
     fun heroOfDay(epochDay: Long, count: Int): Int =
         if (count <= 0) 0 else (epochDay * 5L + 2L).mod(count.toLong()).toInt()
 
@@ -102,6 +103,7 @@ object HeroStageMath {
         Duet(Part(ID_SPIDER_MAN, null, 5), Part(ID_FALCON, null), 21, "Kejar-kejaran Spider-Man & Falcon"),
         Duet(Part(ID_DOCTOR_STRANGE, ActKind.QUICK, 18), Part(ID_BLACK_WIDOW, ActKind.QUICK, 13), 56, "Mandala Strange menahan tongkat Black Widow"),
         Duet(Part(ID_THOR, ActKind.QUICK, 20), Part(ID_HULK, ActKind.QUICK, 15), 49, "Adu kekuatan Hulk & Thor"),
+        Duet(Part(ID_DOCTOR_STRANGE, ActKind.QUICK, 18), Part(ID_SHANG_CHI, ActKind.QUICK, 15), 72, "Lima gelang Shang-Chi ditahan mandala Strange"),
     )
 
     fun duetAt(n: Int): Duet = DUETS[n.mod(DUETS.size)]

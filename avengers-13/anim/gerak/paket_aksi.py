@@ -19,6 +19,7 @@ SAAT={('cap','jurus'):dict(kena='K',hantam='G2'),('thor','senjata'):dict(palu='G
       ('war','serang'):dict(satu='K',dua='K',tiga='K'),('falcon','serang'):dict(kibas='K'),('strange','serang'):dict(dorong='K'),('spider','serang'):dict(pukul='K',tendang='K'),('vision','serang'):dict(sinar='K'),
       ('hawk','serang'):dict(lepas='K'),('scarlet','serang'):dict(lepas='K'),('hulk','serang'):dict(pukul='G1'),('widow','serang'):dict(satu='K',dua='K'),('war','udara'):dict(satu='K',dua='K',tiga='K'),('falcon','udara'):dict(satu='K',dua='K',tiga='K'),('strange','udara'):dict(dorong='K'),('vision','udara'):dict(sinar='K'),('panther','serang'):dict(satu='K',dua='K'),
       ('cap','serang'):dict(kena='K',tangkap='K'),('cap','spesial'):dict(dorong='K'),('cap','pamungkas'):dict(hantam='G2'),('thor','serang'):dict(sambar='K',hantam='G2'),('thor','spesial'):dict(sambar='K',hentak='G1'),('thor','pamungkas'):dict(hantam='G3'),
+      ('shang','serang'):dict(kena='K'),('shang','jurus'):dict(lepas='K',pukul1='K',pukul2='K',pukul3='K',pukul4='K',pukul5='K',sembur='K',ledak='G2'),('shang','pamungkas'):dict(lepas='G1',hempas='K',mendarat='G1',ledak='G3'),
       ('iron','serang'):dict(tembak='K'),('iron','spesial'):dict(sinar='K'),('iron','pamungkas'):dict(misil='K',sinar='K',mendarat='G1')}
 def rak(uk,W):
     """susun potongan di rak, dari yang tertinggi; -> letak dan tinggi sheet"""

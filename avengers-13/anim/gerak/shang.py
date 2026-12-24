@@ -166,7 +166,7 @@ BADAN=[TORSO,geserisi(TORSO,1),geserisi(TORSO,2)]; SYAL=[LEHER,geserisi(LEHER,1)
 # ---------------------------------------------------------------- cincin api
 _F=np.asarray(Image.open(f'{DATA}fx_{NAME}.png').convert('RGBA'))
 ASLI={(int(x),int(y)):tuple(int(v) for v in _F[y,x]) for y,x in zip(*np.where(_F[...,3]>0))}
-MERAH,JINGGA,TUA,KUNING=(246,70,36),(255,140,40),(255,120,40),(255,204,72); PIJAR=(255,240,190); CAHAYA=(255,84,30); EMAS=(255,170,50)
+MERAH,JINGGA,TUA,KUNING=(246,70,36),(255,140,40),(255,120,40),(255,204,72); PIJAR=(255,240,190); PANAS={MERAH:TUA,JINGGA:KUNING,TUA:(255,226,130),KUNING:(255,252,224)}; CAHAYA=(255,84,30); EMAS=(255,170,50)
 _G=[(-8.5,1),(-7.5,2),(-6.5,4),(-6,8),(-5.5,11),(-5,16),(-4.5,23),(-4,33),(-3.5,44),(-3,62),(-2.5,78),(-2,100),(-1.95,105),(1.95,107),(2.5,97),(3,75),(3.5,56),(4,41),(4.5,31),(5,21),(5.5,13),(6,9),(6.5,5),(7,3),(8,1),(8.6,0)]
 def _cahaya(d):
     """alfa cahaya merah menurut jarak d dari tengah pita (px); diukur dari gambar aslinya"""
@@ -200,7 +200,7 @@ def api(t=0.0,dx=0.0,dy=0.0,R=18.5,utuh=0.0,a=1.0,liar=0.0,tebal=1.0,inti=0.0,mu
                     z=((th+f*per+per/2)%per)-per/2; c=KUNING if abs(z)<3.7 else TUA
                     if bulat and not liar and tebal==1 and R==18.5: k=ASLI.get((x-rnd(dx),y-rnd(dy))); c=k[:3] if k and k[3]==255 else c
                 else: c=MERAH
-                if inti: c=tuple(rnd(p+(q-p)*inti*(1 if c!=MERAH else .55)) for p,q in zip(c,PIJAR))
+                if inti: c=tuple(rnd(p+(q-p)*min(1,inti)) for p,q in zip(c,PANAS[c]))
                 o[(x,y)]=(*c,int(255*a))
             else:
                 q=_cahaya(d-(lidah if d>0 else 0))
@@ -229,21 +229,22 @@ def kilau(px):
 # ---------------------------------------------------------------- jalan
 g=Gait(N=N,a=6.0,lift=3.0,bob=1.0)
 OXN,OXF=-.6,.6
-def standP(): return dict(b=0.0,bh=0.0,ln=0.0,tw=0.0,hd=0.0,aN=DIAMN,aF=DIAMF,lN=(-3.0,71,'flat'),lF=(3.0,71,'flat'),rx=0.0,ry=0.0,ut=0.0,li=0.0,kd=0.0)
+KHUSUS=dict(sn=0.0,sf=0.0,pN=0.0,pF=0.0,R=18.5,ra=1.0,it=0.0,lp=0.0)      # untuk jurus: bahu maju, telapak terbuka, besar/terang/panas cincin api
+def standP(): return dict(b=0.0,bh=0.0,ln=0.0,tw=0.0,hd=0.0,aN=DIAMN,aF=DIAMF,lN=(-3.0,71,'flat'),lF=(3.0,71,'flat'),rx=0.0,ry=0.0,ut=0.0,li=0.0,kd=0.0,**KHUSUS)
 def walkP(p):
     tw=cyc(p); bo=lambda q:-g.bobv(q); aN=-2-25*tw; aF=2+25*cyc(p,.02)
     return dict(b=bo(p)+1.1,bh=bo(p-.06)+1.1,ln=.7,tw=tw,hd=1.0,aN=(aN,aN+17-13*cyc(p,.11)),aF=(aF,aF+17+13*cyc(p,.11)),
         lN=legN.pose(g,p),lF=legF.pose(g,p+.5),rx=-1.4+.5*cyc(2*p,.2),ry=.7*bo(p-.16)+.6,ut=1.0,li=.55,kd=0.0)
 def hips(P): b,tw,k=rnd(P['b']),P['tw'],P['hd']; d=lerp(3.0,1.7,k); return (54-d+.6*tw*k,62+b),(54+d-.6*tw*k,62+b)
 def bahu(P):
-    b,tw,k,ln=rnd(P['b']),P['tw'],P['hd'],P['ln']; return (BAHU[0]+.8*k-.6*tw+ln,48+b),(108-BAHU[0]-1.0*k+.5*tw+ln,48+b)
+    b,tw,k,ln=rnd(P['b']),P['tw'],P['hd'],P['ln']; return (BAHU[0]+.8*k-.6*tw+ln+P.get('sn',0),48+b),(108-BAHU[0]-1.0*k+.5*tw+ln+P.get('sf',0),48+b)
 GELANG5=(1,1,1,1,1); LANTAI=73
 def draw(P):
     f=Frame(h); b,bh,k,ln=rnd(P['b']),rnd(P['bh']),P['hd'],P['ln']; hipN,hipF=hips(P); shN,shF=bahu(P); v=0 if k<.34 else 1 if k<.72 else 2
     bawah=lambda x,y:y>LANTAI
     for L,hp,q,ox in ((legN,hipN,P['lN'],OXN),(legF,hipF,P['lF'],OXF)):       # menghadap depan: lututnya menekuk ke arah kita, jadi kakinya hanya memendek
         lurus=math.hypot(CX+ox+q[0]-hp[0],q[1]-hp[1])/2+.01; L.l1=L.l2=4.95 if k>=.34 else max(2.0,min(4.95,lurus))
-    A,_,wF=lengan(ATF,BWF,shF,*P['aF'],P.get('gF',GELANG5),P.get('tF','kepal'),1); atasF=P.get('atasF',0)
+    A,_,wF=lengan(ATF,BWF,shF,*P['aF'],P.get('gF',GELANG5),'telapak' if P.get('pF',0)>.5 else 'kepal',1); atasF=P.get('atasF',0)
     if not atasF: f.part(A,noline=bawah)
     x,y,q=P['lF']; Z,_=leg_at(legF,hipF,(CX+OXF+x,y),q); f.part(Z,noline=bawah)
     x,y,q=P['lN']; q='luar' if q=='flat' and k<.5 else q; Z,_=leg_at(legN,hipN,(CX+OXN+x,y),q); f.part(Z,noline=bawah)
@@ -252,14 +253,14 @@ def draw(P):
     for z in range(bh+1,b+1): f.put(shift({q:c for q,c in H_.items() if q[1]>=43},rnd(ln*1.2),z))      # kepala terangkat: lehernya ikut memanjang
     f.put(shift(H_,rnd(ln*1.2),bh))
     if atasF: f.part(A,noline=bawah)
-    A,_,wN=lengan(ATN,BWN,shN,*P['aN'],P.get('gN',GELANG5),P.get('tN','kepal')); f.part(A,noline=lambda x,y:y>LANTAI or (x>=48+rnd(ln) and y<=49+b) or (x>=47+rnd(ln) and y<=47+b))
+    A,_,wN=lengan(ATN,BWN,shN,*P['aN'],P.get('gN',GELANG5),'telapak' if P.get('pN',0)>.5 else 'kepal'); f.part(A,noline=(lambda x,y:y>LANTAI or (x>=48+rnd(ln) and y<=49+b) or (x>=47+rnd(ln) and y<=47+b)) if P.get('sn',0)<1.5 else bawah)
     f.px={q:c for q,c in f.px.items() if q[1]<=LANTAI}; f.wN,f.wF=wN,wF; return f
 def lapis(P,t=0.0,cincin=True,**k):
     """-> (badan, cahaya di belakangnya): cincin api, bara, dan pantulan emas gelangnya; t dalam satuan 1/16 putaran"""
     f=draw(P); R=P.get('R',18.5); dx,dy=P.get('rx',0),P.get('ry',0); a=P.get('ra',1.0)
     un=api(t,dx,dy,R=R,utuh=P.get('ut',0),liar=P.get('li',0)*max(P.get('lp',0),math.sin(math.pi*((t/16)%1))**2),a=a,inti=P.get('it',0),**k) if cincin and a>.02 else {}
     if cincin and a>.02: bara(un,t,dx,dy,R=R,a=a)
-    if P.get('b',0) or P.get('hd',0) or P['aN']!=DIAMN or P['aF']!=DIAMF:
+    if P.get('b',0) or P.get('hd',0) or any(abs(p-q)>1e-6 for p,q in zip((*P['aN'],*P['aF']),(*DIAMN,*DIAMF))):       # pose diam sudah punya pantulan aslinya
         for q,c in kilau(f.px).items():
             if q not in un or un[q][3]<c[3]: un[q]=c
     return f,un

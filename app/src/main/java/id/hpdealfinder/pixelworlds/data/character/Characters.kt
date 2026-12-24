@@ -43,7 +43,8 @@ object Characters {
         CharacterSpec(HeroStageMath.ID_HULK, 0x2E8B2E, "vfx_heavy_punch", "vfx_ground_smash", "vfx_jump_slam"),
         CharacterSpec(HeroStageMath.ID_IRON_MAN, 0xD4341B, "vfx_hand_repulsor", "vfx_thruster_dodge", "vfx_armor_blast"),
         CharacterSpec(HeroStageMath.ID_BLACK_WIDOW, 0x6A2030, "vfx_dual_baton", "vfx_martial_combo", "vfx_widows_bite"),
-        CharacterSpec(HeroStageMath.ID_BLACK_PANTHER, 0x24202C, "vfx_vibranium_claw", "vfx_pounce", "vfx_kinetic_release")
+        CharacterSpec(HeroStageMath.ID_BLACK_PANTHER, 0x24202C, "vfx_vibranium_claw", "vfx_pounce", "vfx_kinetic_release"),
+        CharacterSpec(HeroStageMath.ID_SHANG_CHI, 0xCF2138, "vfx_ring_projectile", "vfx_ring_beam", "vfx_fire_wheel_slam")
     )
 
     val all: List<CharacterDefinition> = specs.map(::build)

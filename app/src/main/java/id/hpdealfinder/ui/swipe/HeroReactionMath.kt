@@ -72,7 +72,7 @@ object HeroReactionMath {
     /** Urutan tampil: separuh pertama di baris belakang (yang terbang dan yang besar), sisanya di depan. */
     val ASSEMBLE: List<Int> = with(HeroStageMath) {
         listOf(
-            ID_FALCON, ID_SCARLET_WITCH, ID_VISION, ID_DOCTOR_STRANGE, ID_WAR_MACHINE, ID_HULK,
+            ID_FALCON, ID_SCARLET_WITCH, ID_VISION, ID_SHANG_CHI, ID_DOCTOR_STRANGE, ID_WAR_MACHINE, ID_HULK,
             ID_HAWKEYE, ID_BLACK_WIDOW, ID_SPIDER_MAN, ID_CAPTAIN_AMERICA, ID_IRON_MAN, ID_THOR, ID_BLACK_PANTHER,
         )
     }

@@ -34,7 +34,8 @@ object Worlds {
         WorldSpec("world_10", "character_10", "Rubble Arena", 0x2A2418, 0x5C4A2A, 0x80D040, "boulder_a", "boulder_b", "girder", "crack", "object_smash"),
         WorldSpec("world_11", "character_11", "Launch Deck", 0x181C28, 0x3A4458, 0xFF8822, "bay_door", "warning_lamp", "fuel_drum", "service_tag", "thruster_course"),
         WorldSpec("world_12", "character_12", "Spy Facility", 0x14181C, 0x2E3A44, 0xFF3344, "laser_grid", "terminal", "camera", "vent", "laser_disable"),
-        WorldSpec("world_13", "character_13", "Vibranium Grove", 0x14201A, 0x2C4A32, 0x9A6AE8, "ore_node", "vine", "rock_face", "glyph", "kinetic_storage")
+        WorldSpec("world_13", "character_13", "Vibranium Grove", 0x14201A, 0x2C4A32, 0x9A6AE8, "ore_node", "vine", "rock_face", "glyph", "kinetic_storage"),
+        WorldSpec("world_14", "character_14", "Dragon Gate", 0x24121A, 0x5E2A24, 0xFFB040, "lantern", "gong", "training_post", "scroll", "ring_return")
     )
 
     val all: List<WorldDefinition> = specs.map(::build)
