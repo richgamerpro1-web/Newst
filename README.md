@@ -77,7 +77,7 @@ seperti sebelumnya.
 | Lewati | Simpan | Kembali |
 |---|---|---|
 | ![War Machine mendorong kartu](avengers-13/anim/preview/swipe_skip_war_machine.gif) | ![Captain America melempar perisai](avengers-13/anim/preview/swipe_save_cap_shield.gif) | ![Doctor Strange membuka portal](avengers-13/anim/preview/swipe_undo_strange_portal.gif) |
-| War Machine masuk dari kanan, menempel di kartu, lalu mendorongnya keluar | Captain America melempar perisai (8 frame putar) lalu menangkapnya kembali | Doctor Strange membuka portal (40 frame), kartu keluar dari portal |
+| War Machine masuk dari kanan, menempel di kartu, lalu mendorongnya keluar | Captain America melompat masuk, melempar perisai, lalu menangkapnya kembali | Doctor Strange membuka portal (40 frame), kartu keluar dari portal |
 
 | Swipe dibatalkan | Lempar cepat | Tiap 10 simpanan | Saat dibuka |
 |---|---|---|---|
@@ -87,13 +87,13 @@ seperti sebelumnya.
 | Semua kartu sudah dilihat |
 |---|
 | ![Doctor Strange beraura api emas](avengers-13/anim/preview/swipe_empty_strange_aura.gif) |
-| Doctor Strange beraura api emas, 48 frame dari sheet pengguna, diputar maju-mundur. Kalau "Hapus animasi" aktif, tampil emoji 🎉. |
+| Empat lembar gambar pemilik repo bergantian, masing-masing diputar maju lalu mundur: mandala (100 gambar), Iron Man dengan lima batu (72), gerbang besar (100), dan api emas (48). Kalau "Hapus animasi" aktif, tampil emoji 🎉. |
 
 Keterangan:
-- GIF di atas adalah **simulasi**, bukan rekaman HP. GIF dirender di Python dengan strip PNG dan timeline yang sama
-  dengan aplikasi ([`avengers-13/anim/make_swipe_previews.py`](avengers-13/anim/make_swipe_previews.py)).
+- GIF di atas adalah **simulasi**, bukan rekaman HP, dan dibuat sebelum gerakan 30 gambar per detik dipasang. Di aplikasi gerakannya lebih halus,
+  dan halaman terakhirnya memutar empat lembar, bukan satu. Pembuatnya [`avengers-13/anim/make_swipe_previews.py`](avengers-13/anim/make_swipe_previews.py).
 - Kode reaksi ada di `ui/swipe/HeroReactions.kt` dan `ui/swipe/HeroReactionMath.kt` (diuji di `HeroReactionMathTest`).
-- Animasi idle 14 hero dan asal setiap frame dijelaskan di
+- Asal setiap lembar gambar dijelaskan di
   [`avengers-13/anim/README.md`](avengers-13/anim/README.md).
 
 ## Hero berjalan di atas ikon aplikasi
@@ -146,10 +146,9 @@ Keterangan:
 - **Feed tetap berfungsi.** Scroll dan tap kartu tetap jalan di sela-sela hero. Yang diambil hero hanya tap yang tepat mengenai badannya, dan geseran saat ia sedang dipegang.
 - **Saat feed tertutup** layar lain (baca artikel, musik, radar), hero berhenti digambar supaya tidak membebani HP.
 - **"Hapus animasi" aktif:** gerak awalnya Santai, dan reaksi otomatis mati.
-- **Gerak 30 gambar per detik.** Jalan, berhenti, meloncat, turun, lepas landas, jurus, gaya santai, dan adegan digambar per frame dari sprite tiap hero ([cara kerjanya](avengers-13/anim/README.md#gerak-di-panggung-aplikasi-gerak)). Jurus, gaya, dan adegan saja berisi 2.966 gambar berbeda dalam 28 aksi. Badan hanya berpindah bersama gambarnya, jadi telapak kaki tidak meluncur di lantai.
+- **Gerak 30 gambar per detik.** Jalan, berhenti, meloncat, turun, lepas landas, jurus, gaya santai, dan adegan digambar per frame dari sprite tiap hero ([cara kerjanya](avengers-13/anim/README.md#gerak-di-panggung-aplikasi-gerak)). Serangan, jurus, gaya, dan adegan berisi 4.165 gambar berbeda dalam 55 aksi. Badan hanya berpindah bersama gambarnya, jadi telapak kaki tidak meluncur di lantai.
 - **Jaring Spider-Man** hanya tampak selama ditembakkan dan selama ia berayun atau tergantung di jari. Ayunannya bandul sungguhan: tali tidak mulur, lalu ia lepas dan jatuh mengikuti gravitasi.
 - **File gambar hero tidak diubah.** Kepala, badan, dan senjata hero memakai piksel sprite aslinya. Lengan dan kaki yang menekuk, efek cahaya, serta palu Thor digambar per piksel di [`avengers-13/anim/gerak/`](avengers-13/anim/README.md#gerak-di-panggung-aplikasi-gerak). Semuanya diperbesar dengan kelipatan bulat tanpa penghalusan.
-- **Frame serangan utuh.** Di atlas, badan hero pada 83 frame serangan dan spesial terpotong atau melar. Aplikasi menampilkan versi utuhnya dari `assets/atlas/utuh/`, yang disusun ulang dari sprite asli hero yang sama ([sebelum dan sesudah](avengers-13/anim/preview/frame_utuh.png)).
 - **Serangan Captain America, Iron Man, dan Thor.** Serangan, spesial, dan ultimate singkat ketiganya memakai 111 frame dari gambar gerakan pemilik repo (`assets/atlas/aksi/`): perisai terlempar lalu kembali, sinar dan misil Iron Man, kapak dan petir Thor. Efeknya menjangkau jauh, jadi di dekat tepi layar hero berbalik ke sisi yang lapang.
 - **Adegan Doctor Strange** (235 gambar, 7,9 detik). Badannya 80 pose dari lembar gerakan pemilik repo ([pratinjau](avengers-13/anim/doctor-strange/out/aksi/doctor_strange_scene.gif)): bersila, mata ketiga terbuka, tangan menjadi banyak. Ditambah bayangan dirinya di masa depan lain dan kartu kemungkinan harga yang gugur satu per satu sampai tersisa satu.
 - **Adegan Iron Man** (226 gambar, 7,7 detik). Lima batu terangkat dari lantai, menyala, mengitarinya, lalu tertarik ke kepalannya. Ia berkata "I am Iron Man." dan menjentikkan jari. Armornya padam dan ia berlutut, sampai dayanya menyala lagi.

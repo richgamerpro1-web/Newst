@@ -181,6 +181,23 @@ class HeroReactionMathTest {
     }
 
     @Test
+    fun theLastPageShowsEveryPictureOfEverySheetWithoutAJump() {
+        val sheets = HeroSwipeAssets.END_TURNS
+        val total = sheets.sumOf { (2L * it.frameCount - 1) * it.durationsMs[0] }
+        val turns = (0L until total step 10).map { HeroReactionMath.sheetTurn(it, sheets) }
+        for ((i, s) in sheets.withIndex()) {
+            assertEquals((0 until s.frameCount).toSet(), turns.filter { it.sheet == i }.map { it.frame }.toSet())
+        }
+        for ((a, b) in turns.zipWithNext()) {
+            if (a.sheet == b.sheet) assertTrue(kotlin.math.abs(a.frame - b.frame) <= 1) else assertEquals(0 to 0, a.frame to b.frame)
+        }
+        assertEquals("putaran berikutnya mulai dari awal", 0 to 0, HeroReactionMath.sheetTurn(total, sheets).let { it.sheet to it.frame })
+        assertEquals(100, HeroSwipeAssets.STRANGE_MANDALA.frameCount)
+        assertEquals(100, HeroSwipeAssets.STRANGE_GATE.frameCount)
+        assertEquals("frame 101 sampai 172", 72, HeroSwipeAssets.IRON_MAN_STONES.frameCount)
+    }
+
+    @Test
     fun ironManIntroPlaysEveryFrameInOrder() {
         val frames = (0..HeroReactionMath.INTRO_TOTAL_MS step 5).map { HeroReactionMath.introFrame(it.toFloat()) }
         assertEquals(0, frames.first())

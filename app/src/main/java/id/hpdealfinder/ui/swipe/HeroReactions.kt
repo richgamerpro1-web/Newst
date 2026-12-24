@@ -5,6 +5,7 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -26,10 +27,10 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import id.hpdealfinder.ui.components.HeroStageMath
 import id.hpdealfinder.ui.components.desktop.ActSheet
 import id.hpdealfinder.ui.components.desktop.HeroAct
 import id.hpdealfinder.ui.components.desktop.drawCel
@@ -49,8 +50,13 @@ private val BoltCore = Color(0xFFFFFFFF)
  * frameWidth*pixel x frameHeight*pixel; posisikan dengan graphicsLayer di parent yang rata tengah.
  */
 @Composable
-internal fun HeroFrame(spec: PixelSpriteSpec, frame: Int, pixel: Int, modifier: Modifier = Modifier) {
-    val image: ImageBitmap = ImageBitmap.imageResource(spec.drawableRes)
+internal fun HeroFrame(
+    spec: PixelSpriteSpec,
+    frame: Int,
+    pixel: Int,
+    modifier: Modifier = Modifier,
+    image: ImageBitmap = ImageBitmap.imageResource(spec.drawableRes)
+) {
     val density = LocalDensity.current
     val w = with(density) { (spec.frameWidth * pixel).toDp() }
     val h = with(density) { (spec.frameHeight * pixel).toDp() }
@@ -58,7 +64,7 @@ internal fun HeroFrame(spec: PixelSpriteSpec, frame: Int, pixel: Int, modifier: 
     Canvas(modifier.size(w, h)) {
         drawImage(
             image = image,
-            srcOffset = IntOffset(f * spec.frameWidth, 0),
+            srcOffset = spec.offset(f),
             srcSize = IntSize(spec.frameWidth, spec.frameHeight),
             dstOffset = IntOffset.Zero,
             dstSize = IntSize(spec.frameWidth * pixel, spec.frameHeight * pixel),
@@ -234,18 +240,20 @@ internal fun AssembleReaction(trigger: Int, sheets: Map<Int, ActSheet>, modifier
     }
 }
 
-/** Semua kartu sudah dilihat: Doctor Strange dengan api emas, diputar maju-mundur tanpa lompatan. */
+/** Semua kartu sudah dilihat: lembar gambar pemilik repo bergantian, masing-masing diputar maju lalu mundur tanpa lompatan. */
 @Composable
 internal fun StrangeAuraBadge(widthDp: Int = 120, modifier: Modifier = Modifier) {
-    val spec = HeroSwipeAssets.STRANGE_AURA
-    val clockMs = rememberLoopClockMs()
+    val images = HeroSwipeAssets.END_TURNS.map { ImageBitmap.imageResource(it.drawableRes) }
+    val turn = HeroReactionMath.sheetTurn(rememberLoopClockMs(), HeroSwipeAssets.END_TURNS)
+    val spec = HeroSwipeAssets.END_TURNS[turn.sheet]
     val widthPx = with(LocalDensity.current) { widthDp.dp.toPx() }
-    HeroFrame(
-        spec = spec,
-        frame = HeroStageMath.pingPongFrame(clockMs, 60, spec.frameCount),
-        pixel = HeroReactionMath.pixelScale(widthPx, spec.frameWidth, 1f),
-        modifier = modifier
-    )
+    // Ukuran pikselnya sama untuk semua lembar, jadi hero yang gambarnya lebih sempit tidak membesar.
+    val widest = HeroSwipeAssets.END_TURNS.maxOf { it.frameWidth }
+    val k = HeroReactionMath.pixelScale(widthPx, widest, 1f)
+    val box = with(LocalDensity.current) { DpSize((widest * k).toDp(), (HeroSwipeAssets.END_TURNS.maxOf { it.frameHeight } * k).toDp()) }
+    Box(modifier.size(box), contentAlignment = Alignment.BottomCenter) {
+        HeroFrame(spec = spec, frame = turn.frame, pixel = k, image = images[turn.sheet])
+    }
 }
 
 /** Saat Mode Swipe dibuka: Iron Man jatuh di kanan bawah, mendarat, berdiri, lalu menjadi debu. */

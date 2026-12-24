@@ -4,6 +4,7 @@ import id.hpdealfinder.ui.components.HeroStageMath
 import id.hpdealfinder.ui.components.desktop.HeroAct
 import id.hpdealfinder.ui.components.desktop.HeroMoveData
 import id.hpdealfinder.ui.components.desktop.Move
+import id.hpdealfinder.ui.pixel.PixelSpriteSpec
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -81,6 +82,23 @@ object HeroReactionMath {
     const val INTRO_DROP_MS = 280
     private val INTRO_FRAME_MS = IntArray(41) { i -> if (i < 12) 70 else if (i < 17) 130 else 65 }
     val INTRO_TOTAL_MS: Int = INTRO_DROP_MS + INTRO_FRAME_MS.sum()
+
+    /** Lembar ke-[sheet] sedang menampilkan gambar ke-[frame]. */
+    class SheetTurn(val sheet: Int, val frame: Int)
+
+    /** Beberapa lembar bergantian: tiap lembar maju sampai gambar terakhir lalu mundur ke gambar pertama, baru lembar berikutnya. */
+    fun sheetTurn(clockMs: Long, sheets: List<PixelSpriteSpec>): SheetTurn {
+        fun round(s: PixelSpriteSpec) = (2L * s.frameCount - 1) * s.durationsMs[0]
+        var t = clockMs % sheets.sumOf { round(it) }
+        for ((i, s) in sheets.withIndex()) {
+            if (t < round(s)) {
+                val step = (t / s.durationsMs[0]).toInt()
+                return SheetTurn(i, if (step < s.frameCount) step else 2 * s.frameCount - 2 - step)
+            }
+            t -= round(s)
+        }
+        error("waktu di luar putaran")
+    }
 
     /** Skala piksel bulat (tanpa piksel belang) agar sprite selebar kira-kira [fraction] area. */
     fun pixelScale(areaWidthPx: Float, frameWidth: Int, fraction: Float): Int =

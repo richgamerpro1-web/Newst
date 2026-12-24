@@ -48,9 +48,14 @@ class PixelSpriteSpec(
     val frameWidth: Int,
     val frameHeight: Int,
     val durationsMs: IntArray,
-    val loop: Boolean
+    val loop: Boolean,
+    /** Banyak gambar per baris di lembarnya; bawaannya satu baris panjang. */
+    val columns: Int = durationsMs.size
 ) {
     val frameCount: Int get() = durationsMs.size
+
+    /** Pojok kiri atas gambar ke-[frame] di lembarnya. */
+    fun offset(frame: Int) = IntOffset(frame % columns * frameWidth, frame / columns * frameHeight)
 }
 
 /**
@@ -101,7 +106,7 @@ fun PixelSprite(
         val dh = (fh * scale).roundToInt().coerceAtLeast(1)
         drawImage(
             image = image,
-            srcOffset = IntOffset(frame * spec.frameWidth, 0),
+            srcOffset = spec.offset(frame),
             srcSize = IntSize(spec.frameWidth, spec.frameHeight),
             dstOffset = IntOffset(((size.width - dw) / 2f).roundToInt(), ((size.height - dh) / 2f).roundToInt()),
             dstSize = IntSize(dw, dh),

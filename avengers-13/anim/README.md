@@ -3,14 +3,11 @@
 File di sini **baru dan terpisah**. PNG asli di `avengers-13/` tidak diubah. Aplikasi memakai sebagian hasilnya
 untuk reaksi hero di Mode Swipe (lihat [Aset aplikasi](#aset-aplikasi-mode-swipe)).
 
-Animasi idle dibuat dari pixel sprite asli yang diperkecil ke 1x (skala asli 4x). Animasinya satu arah,
-sesuai pose asli, dan tidak ada warna RGB baru.
+Hasil idle kaku yang lama sudah dihapus dari repo; skripnya (`idle.py`) tetap disimpan.
 
 ## Pratinjau
 
-**Idle 16 frame, 14 hero** (napas bertahap, kedip, gerakan ikutan, efek):
 
-![Idle 14 hero](all_13_idle_preview.gif)
 
 **Serangan, spesial, dan ultimate Captain America, Iron Man, dan Thor** (111 frame dari gambar gerakan pemilik repo; lihat [cara kerja](#cara-kerja)):
 
@@ -24,7 +21,7 @@ sesuai pose asli, dan tidak ada warna RGB baru.
 
 ![](doctor-strange/out/aksi/doctor_strange_scene.gif)
 
-**Adegan, jurus, dan gaya santai** (28 aksi, 2.966 gambar berbeda, 30 gambar per detik; lihat [Jurus, gaya santai, dan adegan](#jurus-gaya-santai-dan-adegan)). GIF ini 15 gambar per detik:
+**Adegan, jurus, dan gaya santai** (bagian dari 55 aksi, 4.165 gambar berbeda, 30 gambar per detik; lihat [Jurus, gaya santai, dan adegan](#jurus-gaya-santai-dan-adegan)). GIF ini 15 gambar per detik:
 
 ![Doctor Strange melihat masa depan, Iron Man menjentikkan jari, dan Thor berganti senjata](preview/hero_adegan.gif)
 
@@ -50,7 +47,6 @@ sesuai pose asli, dan tidak ada warna RGB baru.
 
 | Animasi | Karakter | Frame | Waktu |
 |---|---|---|---|
-| idle | ke-13 karakter + `iron-man-standing` | 16 | 110 ms, loop |
 | attack | captain-america, iron-man, thor | 9, 8, 9 | 850 ms, sekali main |
 | special | captain-america, iron-man, thor | 12, 12, 12 | 1,1–1,35 detik, sekali main |
 | ultimate | captain-america, iron-man, thor | 16, 16, 17 | 1,55–1,85 detik, sekali main |
@@ -65,27 +61,20 @@ digabung dari pixel yang sudah ada (lihat `iron-man-standing/make_stand.py`):
 
 Isi folder setiap karakter:
 - `base_1x.png`: sprite asli yang diperkecil 4x dengan nearest-neighbor
-- `out/idle/`:
-  - `<nama>_idle_sheet_1x.png` dan `_4x.png`: sprite sheet horizontal transparan
-  - `<nama>_idle.json`: ukuran frame, posisi x/y/w/h, ms, dan loop
-  - `frames/idle_NN.png` (1x) dan `idle_NN_4x.png`
-  - `<nama>_idle.gif`: pratinjau, warnanya dikompres
 - `out/aksi/` (khusus captain-america, iron-man, thor: `attack`, `special`, `ultimate`; doctor-strange: `scene`), per aksi:
   - `<nama>_<aksi>_sheet_1x.png` dan `_4x.png`: sprite sheet transparan, 6 kolom
   - `<nama>_<aksi>.json`: ukuran dan posisi frame, titik pijak (`foot_x`, `foot_y`), dan urutan main dengan lama tahan tiap frame (`play`)
   - `<nama>_<aksi>.gif`: pratinjau
 
 Di folder ini sendiri:
-- `idle_index.json`: daftar semua sheet idle
-- `idle_report.json`: hasil cek per karakter
-- `all_13_idle_preview.gif`: pratinjau gabungan
-- `pulihkan_frame.py`: menyusun ulang 83 frame serangan dan spesial yang di `app/src/main/assets/atlas/` badannya terpotong atau melar, hanya dari piksel sprite aslinya. Lihat [sebelum dan sesudah](preview/frame_utuh.png) dan daftarnya di `frame_utuh.json`. Hasilnya di `app/src/main/assets/atlas/utuh/` dan dipasang aplikasi saat atlas dimuat (`HeroAtlas.kt`); file atlas aslinya tidak diubah. Kalau sebuah atlas diganti, jalankan ulang skrip ini.
+- `pulihkan_frame.py`: alat lama yang menyusun ulang frame serangan terpotong dari piksel sprite asli. Hasilnya sudah tidak dipakai aplikasi dan sudah dihapus; skripnya disimpan.
+- `lembar_utuh.py`: memotong lembar pemilik repo menjadi gambar per frame apa adanya, tanpa gambar tambahan (lihat [Aset aplikasi](#aset-aplikasi-mode-swipe))
 
 Tampilkan dengan filter **nearest-neighbor / Point**, tanpa smoothing.
 
 ## Cara kerja
 
-- **idle** (`idle.py`):
+- **idle** (`idle.py`, alat lama):
   - **Karakter berdiri:** napas bertahap. Perut turun dulu, kepala menyusul satu frame kemudian. Caranya dengan membuang atau menggandakan satu baris paling seragam di betis dan di pinggang.
   - **Karakter melayang:** naik-turun 2 px mengikuti kurva sinus.
   - **Gerakan ikutan:** rambut, kepalan, anak panah, jubah, sayap, dan kaki menyusul satu ketukan (maksimal 1 px).
@@ -103,7 +92,7 @@ Tampilkan dengan filter **nearest-neighbor / Point**, tanpa smoothing.
   - Pada pose berdiri yang piksel aslinya diketahui, hasilnya sama persis di 99,2% piksel (Captain America), 98,3% (Iron Man), dan 94% (Thor; jubah dan wajahnya di gambar memang sedikit berbeda).
   - Latar abu-abu dan label nomor frame dibuang. Ujung sinar yang terpotong tepi gambar dibulatkan.
   - Tidak ada pose tambahan di antara frame. Yang diatur hanya lama tahan tiap frame: ancang-ancang lebih lama, benturan ditahan sebentar.
-  - Aplikasi memakai salinannya di `app/src/main/assets/atlas/aksi/`; urutan mainnya di `pixelengine/data/HeroActionSheets.kt`.
+  - Aplikasi memakai salinannya di `app/src/main/assets/atlas/aksi/`; urutan mainnya di `HeroActData.kt`.
 - **scene Doctor Strange** (`out/aksi/doctor_strange_scene*`):
   - Asalnya satu gambar JPG berisi 80 pose berlatar hitam (10 kolom, 8 baris) yang dikirim pemilik repo. Semua pose dipakai dengan urutan yang sama; tidak ada pose tambahan.
   - Pose pertamanya sama dengan sprite diam di atlas, jadi ukuran piksel aslinya dicari dengan mencocokkan keduanya. Hasilnya 1 piksel sheet = 1 piksel sprite aplikasi, dan ukuran badannya tidak berubah saat adegan mulai.
@@ -145,7 +134,7 @@ Angka di tabel = jumlah gambar berbeda.
 | Doctor Strange | 120: perisai mandala, lalu pukulan lewat dua gerbang | 116: jubahnya usil menepuk pipinya | 235: melihat masa depan |
 | Spider-Man | 125: sapuan kaki, *handspring*, pukulan naik, salto mundur | 127: jongkok, firasat bahaya, garuk kepala | |
 | Vision | 132: sinar dari dahi, lalu memadat dan jatuh menghantam | 135: menembus lantai dan muncul lagi | |
-| Hawkeye | 105: panah biasa, listrik, dan peledak | 76: memutar dan melempar-tangkap panah | |
+| Hawkeye | 104: panah biasa, listrik, dan peledak | 76: memutar dan melempar-tangkap panah | |
 | Scarlet Witch | 83: dua bola sihir menyatu lalu dilontarkan | 77: bola sihir berpindah tangan | |
 | Captain America | 60: terjang perisai | 57: lempar-tangkap perisai sambil hormat | |
 | Thor | | 59: memutar pedang | 221: pedang ke punggung, palu petir, lalu kapak |
@@ -153,6 +142,7 @@ Angka di tabel = jumlah gambar berbeda.
 | Iron Man | 112: bola daya dihantamkan ke lantai | 51: layar cahaya di lengan | 226: jentikan jari, "I am Iron Man." |
 | Black Widow | 73: rentetan tongkat listrik, tendangan putar, sengatan lantai | 64: memutar tongkat, mengibas rambut | |
 | Black Panther | 73: tiga cakaran, lalu ledakan energi | 70: meregang seperti kucing | |
+| Shang-Chi | 123: sepuluh cincin, lima di tiap lengan | 95: memutar cincin | |
 
 - **Menyambung tanpa loncatan.** Gambar pertama dan terakhir tiap aksi sama persis dengan gambar pertama pose diamnya, dan badannya kembali ke titik berangkat. `HeroActSheetsTest` memeriksanya dari piksel sheet.
 - **Bukan salinan adegan film.** Gerakan dan urutan adegannya disusun sendiri.
@@ -165,8 +155,8 @@ Membuat ulang (hanya butuh Python 3, Pillow, dan numpy):
 cd avengers-13/anim/gerak
 python3 paket.py             # gerak semua hero, atau misalnya: python3 paket.py thor cap
 python3 kotlin.py            # salin sheet gerak ke aplikasi dan tulis HeroMoveData.kt
-# jurus, gaya santai, dan adegan (boleh dibagi ke beberapa proses), lalu HeroActData.kt dari ke-13 hasilnya
-python3 paket_aksi.py war falcon strange spider vision hawk scarlet cap thor hulk iron widow panther
+# serangan, jurus, gaya santai, dan adegan (boleh dibagi ke beberapa proses), lalu HeroActData.kt dari ke-14 hasilnya
+python3 paket_aksi.py war falcon strange spider vision hawk scarlet cap thor hulk iron widow panther shang
 python3 paket_aksi.py kotlin
 python3 pratinjau_aksi.py    # GIF adegan, jurus, dan gaya santai -> ../preview/
 ```
@@ -178,9 +168,9 @@ Spesifikasinya ada di `ui/swipe/HeroSwipeAssets.kt`:
 
 | Strip | Frame | Asal |
 |---|---|---|
-| `hero_idle_<nama>` (14 hero) | 16 | idle di folder ini |
-| `hero_cap_throw` | 1 | Captain America tanpa perisai: perisai dibuang, separuh kiri badan dicerminkan |
-| `hero_shield_spin` | 8 | perisai dipotong dari sprite Captain America, lalu diputar (dipipihkan dan dicerminkan) |
+| `hero_strange_mandala` | 100 | `sources/strange_mandala_sheet.webp`, semua gambar; dibuat `lembar_utuh.py`, 25 gambar per baris |
+| `hero_strange_portal_full` | 100 | `sources/strange_portal_sheet.webp`, semua gambar; dibuat `lembar_utuh.py`, 25 gambar per baris |
+| `hero_iron_stones` | 72 | `sources/ironman_stones_sheet.jpg`, frame 101–172, latar biru tuanya dilepas; dibuat `lembar_utuh.py`, 25 gambar per baris |
 | `hero_strange_portal` | 40 | sheet pengguna `sources/strange_portal_sheet.webp` (portal emas) |
 | `hero_strange_aura` | 48 | sheet pengguna `sources/strange_aura_sheet.webp` (frame 013–060, api emas; label nomor frame di tiap sel dibuang) |
 | `hero_ironman_land` | 41 | sheet pengguna `sources/ironman_land_dust_sheet.webp` (mendarat, berdiri, jadi debu) |
@@ -201,9 +191,8 @@ dari `HeroReactionMath`). GIF ini simulasi, bukan rekaman HP.
 
 ## Batasan (terus terang)
 
-- Idle di folder tiap hero **bukan** pose baru yang digambar ulang. Yang di `gerak/` digambar per frame. Tidak ada arah lain (belakang, diagonal); arah kiri adalah cerminan arah kanan.
+- Yang di `gerak/` digambar per frame. Tidak ada arah lain (belakang, diagonal); arah kiri adalah cerminan arah kanan.
 - Serangan, spesial, dan ultimate dari gambar gerakan pemilik repo ada untuk 3 hero. Sepuluh hero lain memakai jurus dari `gerak/`; baris serangan di atlasnya hanya tampil saat semua hero beraksi serentak ("Kumpul!" dan sesudah pamungkas Hulk), atau kalau sheet jurusnya gagal dimuat.
-- Idle berupa napas/melayang dengan gerakan ikutan dan efek. Jumlah frame yang benar-benar berbeda ada di `idle_report.json` (`distinct_frames`).
 
 ## Membuat ulang
 
@@ -212,8 +201,9 @@ Butuh Python 3, Pillow, numpy, scipy, dan [sprite-forge](https://github.com/isab
 
 ```bash
 python3 iron-man-standing/make_stand.py   # pose berdiri Tony -> iron-man-standing/base_1x.png
-python3 idle.py                  # idle ke-13 karakter + iron-man-standing + idle_report.json
-python3 make_idle_preview.py     # pratinjau gabungan + idle_index.json + validasi sheet
-python3 build_app_assets.py      # strip hero_* untuk Mode Swipe -> app/src/main/res/drawable-nodpi
+python3 idle.py                  # alat lama: idle kaku ke-13 karakter (hasilnya tidak lagi disimpan di repo)
+python3 make_idle_preview.py     # alat lama: pratinjau gabungan idle
+python3 build_app_assets.py      # strip dari lembar pemilik repo -> app/src/main/res/drawable-nodpi (--lama: juga strip kaku lama -> lama/)
+python3 lembar_utuh.py pasang    # lembar utuh: mandala, gerbang, dan lima batu
 python3 make_swipe_previews.py   # GIF simulasi reaksi Mode Swipe -> preview/
 ```

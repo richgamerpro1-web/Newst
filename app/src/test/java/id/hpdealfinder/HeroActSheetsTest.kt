@@ -24,6 +24,7 @@ import id.hpdealfinder.ui.components.desktop.HeroActSheets
 import id.hpdealfinder.ui.components.desktop.HeroMoveData
 import id.hpdealfinder.ui.components.desktop.HeroStageEngine
 import id.hpdealfinder.ui.components.desktop.Move
+import id.hpdealfinder.ui.swipe.HeroSwipeAssets
 import id.hpdealfinder.ui.swipe.SwipeActData
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -105,6 +106,21 @@ class HeroActSheetsTest {
             pictures += (0 until c.size).map { listOf(c.x(it), c.y(it)) }.toSet().size
         }
         assertTrue("$pictures gambar berbeda", pictures > 3_800)
+    }
+
+    /** Lembar pemilik repo untuk Mode Swipe: ukurannya pas dengan susunannya, dan tiap gambarnya berisi dan bergerak. */
+    @Test
+    fun sheetsFromTheOwnerHoldAllTheirPictures() {
+        for (s in HeroSwipeAssets.END_TURNS + HeroSwipeAssets.STRANGE_PORTAL + HeroSwipeAssets.IRON_MAN_LAND) {
+            val bitmap = BitmapFactory.decodeResource(app.resources, s.drawableRes, BitmapFactory.Options().apply { inScaled = false })
+            val name = app.resources.getResourceEntryName(s.drawableRes)
+            assertEquals(name, s.columns * s.frameWidth to (s.frameCount + s.columns - 1) / s.columns * s.frameHeight, bitmap.width to bitmap.height)
+            val pictures = (0 until s.frameCount).map { s.offset(it).let { o -> bitmap.pixels(o.x, o.y, s.frameWidth, s.frameHeight, 0, 0) } }
+            // Debu Iron Man menipis sampai habis: hanya ujungnya yang boleh kosong, paling banyak dua gambar.
+            val shown = pictures.dropLastWhile { it.isEmpty() }
+            assertTrue("$name berisi", shown.size >= s.frameCount - 2 && shown.all { it.isNotEmpty() })
+            assertTrue("$name bergerak", pictures.toSet().size >= s.frameCount * 9 / 10)
+        }
     }
 
     /** Aksi menyambung tanpa loncatan: gambar pertama dan terakhirnya sama persis dengan pose diam hero itu. */
