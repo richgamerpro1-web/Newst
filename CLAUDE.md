@@ -4,7 +4,7 @@
 
 - Tidak ada pembayaran otomatis, upgrade otomatis, request berbayar, atau fallback ke layanan berbayar.
 - Jika tidak ada penyedia gratis yang siap, AI menunggu / Offline Degraded Mode — jangan menambah jalur berbayar.
-- Semua penyedia AI cloud wajib lewat `FreeTierValidator` (`app/src/main/java/id/hpdealfinder/data/ai/FreeAiRecovery.kt`);
+- Semua penyedia AI cloud wajib lewat `FreeTierValidator` (`app/src/main/java/id/newst/data/ai/FreeAiRecovery.kt`);
   harga tidak diketahui = ditolak. Detail: `docs/AUDIT_BIAYA.md`.
 - Jangan klaim sistem bebas biaya sebelum jalur request dan konfigurasi billing diaudit ulang.
 

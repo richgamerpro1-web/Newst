@@ -29,8 +29,8 @@ Langkah terpisah: `inventory`, `characters [--only thor,hulk]`, `verify`.
 
 1. **Sumber**: `gerbang-emas/assets/original_heroes/<hero>/badan.png`. Ini potongan piksel-persis dari
    `dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png`; `inventory` mencocokkannya ulang dengan PNG sumber.
-   `avengers-13/` tidak dipakai karena kotaknya ikut memuat piksel tetangga
-   (`avengers-13/doctor-strange.png` tertutup lingkaran emas). `heroes/` (1024×1024) adalah gambar lain, bukan perbesaran.
+   `hero-13/` tidak dipakai karena kotaknya ikut memuat piksel tetangga
+   (`hero-13/doctor-strange.png` tertutup lingkaran emas). `heroes/` (1024×1024) adalah gambar lain, bukan perbesaran.
 2. **Resep Pixelbolt**: badan asli masuk sebagai simbol grid, dengan satu kunci palet per warna asli dan tanpa kuantisasi.
    Gerak dibuat dari operasi `copy` pita-baris simbol itu: geser, condong per baris, dan squash/stretch vertikal nearest.
    Efeknya memakai operasi Pixelbolt (`ellipse`, `line`, `pixel`, `rect`), sedangkan aura, kilat, dan bayangan sisa
@@ -53,7 +53,7 @@ Langkah terpisah: `inventory`, `characters [--only thor,hulk]`, `verify`.
 | `<hero>.pixel.json` | Resep Pixelbolt (sumber yang bisa diedit) |
 | `pixelbolt/<hero>.png`, `.atlas.json` | Sheet dan atlas buatan Pixelbolt (resep tertanam di PNG) |
 | `pixelbolt/frames/`, `animations/*.png`, `gifs/*.gif`, `preview.html` | Frame PNG, APNG, GIF ×4, pemutar HTML |
-| `sheet_rows.png` + `manifest.json` | Satu baris per aksi, dalam format `AvengersSheetLoader.loadCharacter` di app (`special` → `cast`) |
+| `sheet_rows.png` + `manifest.json` | Satu baris per aksi, dalam format `HeroSheetLoader.loadCharacter` di app (`special` → `cast`) |
 | `frames@4x/<aksi>/0000.png…` | Urutan PNG ×4 nearest |
 | `animation.json` | Metadata: sel, pivot, teknik dan batasan tiap aksi, frameTags, info Pixelbolt |
 | `playground_link.txt` | Link playground, atau alasan kenapa tidak ada |
