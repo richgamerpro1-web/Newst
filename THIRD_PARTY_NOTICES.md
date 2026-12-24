@@ -24,9 +24,9 @@ Pixel Worlds & VFX subsystems in this Android application incorporate structural
 - **Attribution:** Copyright (c) shivas1432 / Animated-DesignsP1 contributors
 - **Scope in app:** Native Jetpack Compose behavioural interaction utilities (`InteractionPatterns`: scroll reveal stagger, whole-pixel press offset, deterministic glitch jitter, staged loading cells, snapped slider steps, and toggle position curves). No HTML, CSS, or JavaScript is bundled.
 
-## 4. pixelfx rendered sheets (`assets/avengers/fx/`)
-- **License:** MIT (rendered samples generated and verified under `docs/avengers-research/samples/`)
-- **Scope in app:** `portal`, `disintegrate`, `arcane-beam`, `chain-lightning`, and `shield-block` sprite sheets (PNG + Aseprite JSON) loaded by `AvengersSheetLoader.loadFx`. Sheets are copied verbatim; no source asset is modified at runtime.
+## 4. pixelfx rendered sheets (`assets/hero/fx/`)
+- **License:** MIT (rendered samples generated and verified under `docs/hero-research/samples/`)
+- **Scope in app:** `portal`, `disintegrate`, `arcane-beam`, `chain-lightning`, and `shield-block` sprite sheets (PNG + Aseprite JSON) loaded by `HeroSheetLoader.loadFx`. Sheets are copied verbatim; no source asset is modified at runtime.
 
 ## 5. Agent skills (`.claude/skills/`)
 These files are tooling for coding agents (Claude Code). They are **not** compiled into or shipped with the Android app. Each is copied verbatim from upstream with its license kept beside it; see `.claude/skills/README.md`.
@@ -44,7 +44,7 @@ These files are tooling for coding agents (Claude Code). They are **not** compil
 ## 7. pixelfx (`patch-gg/pixelfx`) — efek tambahan
 
 - Lisensi: MIT, Copyright (c) 2026 Patch, Copyright (c) 2026 Hugo Duprez. https://github.com/patch-gg/pixelfx
-- Dipakai: `gem-spin`, `confetti`, `hologram`, `campfire` (PNG + JSON) di `app/src/main/assets/avengers/fx/`,
+- Dipakai: `gem-spin`, `confetti`, `hologram`, `campfire` (PNG + JSON) di `app/src/main/assets/hero/fx/`,
   dirender dengan `node tools/render.mjs <id> --sheet --no-actor --fps 15`.
 
 ## 8. Mirage (`AndroidPoet/mirage`) — shader mesh gradient

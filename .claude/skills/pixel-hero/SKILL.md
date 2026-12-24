@@ -10,7 +10,7 @@ description: Satu alat gabungan untuk semua pekerjaan pixel art di repo ini. Pak
 | Bagian | Asal | Untuk apa |
 |---|---|---|
 | Pembaca piksel (`forge_pixelgrid.py`) | agent-sprite-forge (MIT) | gambar yang diperbesar atau kabur menjadi sprite 1x |
-| Rig gerak (`avengers-13/anim/gerak`) | dibuat di repo ini | langkah yang menapak, jubah, rambut, senjata, efek, 30 gambar per detik |
+| Rig gerak (`hero-13/anim/gerak`) | dibuat di repo ini | langkah yang menapak, jubah, rambut, senjata, efek, 30 gambar per detik |
 | Peta kode (codebase-memory-mcp, MIT) | diunduh lewat `pasang` | menemukan semua tempat yang harus tahu ada hero baru |
 
 Alat lama tetap ada dan tetap bisa dipakai: `alat.py lama` menampilkan daftarnya, `alat.py lama <nama> …` menjalankannya.

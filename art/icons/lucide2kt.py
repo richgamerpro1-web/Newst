@@ -43,7 +43,7 @@ def el2d(e):
 def paths(name):
     root = ET.parse(os.path.join(SRC, name + ".svg")).getroot()
     return [el2d(e) for e in root if e.tag.split("}")[-1] != "title"]
-out = ["package id.hpdealfinder.ui.icons","",
+out = ["package id.newst.ui.icons","",
 "import androidx.compose.ui.graphics.Color","import androidx.compose.ui.graphics.SolidColor",
 "import androidx.compose.ui.graphics.StrokeCap","import androidx.compose.ui.graphics.StrokeJoin",
 "import androidx.compose.ui.graphics.vector.ImageVector","import androidx.compose.ui.graphics.vector.addPathNodes",

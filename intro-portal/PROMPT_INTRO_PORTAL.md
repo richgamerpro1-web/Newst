@@ -12,7 +12,7 @@
 4. Untuk mesin animasi sendiri (misalnya di aplikasi), susun lapisannya dengan urutan: `efek/belakang` → karakter dari `potongan/` sesuai `timeline.json` → `efek/depan`.
 5. **Lampiran teknis** di bagian paling bawah berisi angka (frame, detik, koordinat). Pakai hanya bila alatnya butuh.
 
-> Catatan: file di `avengers-13/` warnanya sudah berbeda dari PNG asli. Untuk hasil yang persis, pakai `potongan/`.
+> Catatan: file di `hero-13/` warnanya sudah berbeda dari PNG asli. Untuk hasil yang persis, pakai `potongan/`.
 > Logo huruf A besar tidak dipakai. Latarnya kosong.
 
 ---

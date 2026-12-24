@@ -52,7 +52,7 @@ class PushPingTest(unittest.TestCase):
         self.assertTrue(all(f["reliability"] == "OFFICIAL" and f.get("mallId") for f in feeds))
 
     def test_message_carries_no_content_and_matches_the_app(self):
-        kotlin = (pp.SOURCES.parents[2] / "java/id/hpdealfinder/notify/PushCheck.kt").read_text()
+        kotlin = (pp.SOURCES.parents[2] / "java/id/newst/notify/PushCheck.kt").read_text()
         self.assertIn(f'const val TOPIC = "{pp.TOPIC}"', kotlin)
         self.assertEqual({"type": pp.TOPIC}, pp.message()["message"]["data"])
         self.assertNotIn("notification", pp.message()["message"])

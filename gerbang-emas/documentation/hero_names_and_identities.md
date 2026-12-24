@@ -1,6 +1,6 @@
 # Nama dan identitas hero
 
-Cara identifikasi: setiap figur diperiksa langsung di PNG asli (kostum, warna, atribut), lalu dicocokkan dengan nama file yang sudah ada di repo (`avengers-13/`, `heroes/`). Ke-13 nama saling cocok dan semua figur mudah dikenali, jadi **ke-13 identitas terkonfirmasi**. Tidak ada nama yang dikarang.
+Cara identifikasi: setiap figur diperiksa langsung di PNG asli (kostum, warna, atribut), lalu dicocokkan dengan nama file yang sudah ada di repo (`hero-13/`, `heroes/`). Ke-13 nama saling cocok dan semua figur mudah dikenali, jadi **ke-13 identitas terkonfirmasi**. Tidak ada nama yang dikarang.
 
 | # | Nama | Ciri yang dipakai untuk mengenali | Status |
 |---|---|---|---|

@@ -5,7 +5,7 @@ Logika inti aplikasi Android dipindah ke Rust tanpa mengubah tampilan atau peril
 | Crate | Isi |
 |---|---|
 | `newst-core/` | Logika murni tanpa dependensi: pembaca tanggal promo, deteksi stok habis, signature & token dedup, pengelompokan berita Radar Global, filter makanan Mode Swipe, kalender WIB. |
-| `newst-jni/` | Jembatan JNI → menghasilkan `libnewst.so` yang dipanggil Kotlin (`id.hpdealfinder.core.NewstCore`). |
+| `newst-jni/` | Jembatan JNI → menghasilkan `libnewst.so` yang dipanggil Kotlin (`id.newst.core.NewstCore`). |
 
 ## Cara kerja di aplikasi
 
