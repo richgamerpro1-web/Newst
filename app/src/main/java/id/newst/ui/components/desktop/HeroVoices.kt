@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
@@ -114,15 +115,15 @@ internal object HeroVoiceMath {
  */
 internal class HeroVoices(context: Context, private val scope: CoroutineScope) {
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-    private val known = HashMap<Int, ShortArray>()
-    private var playing: Job? = null
+    private val known = ConcurrentHashMap<Int, ShortArray>()
+
+    /** Suara yang sedang terdengar. Ekornya boleh bertumpuk dengan hero berikutnya: giliran doanya lebih pendek dari suaranya. */
+    private val playing = mutableListOf<Job>()
 
     fun pray(heroId: Int, asked: Boolean) {
         if (!asked || !allowed()) return
-        val before = playing
-        playing = scope.launch(Dispatchers.Default) {
-            before?.cancel()
-            before?.join()
+        playing.removeAll { it.isCompleted }
+        playing += scope.launch(Dispatchers.Default) {
             val wave = known.getOrPut(heroId) { HeroVoiceMath.prayer(heroId) }
             val track = runCatching { track(wave) }.getOrNull() ?: return@launch
             try {
@@ -136,7 +137,8 @@ internal class HeroVoices(context: Context, private val scope: CoroutineScope) {
     }
 
     fun stop() {
-        playing?.cancel()
+        playing.forEach { it.cancel() }
+        playing.clear()
     }
 
     private fun allowed(): Boolean = audio != null && audio.ringerMode == AudioManager.RINGER_MODE_NORMAL && !audio.isMusicActive
