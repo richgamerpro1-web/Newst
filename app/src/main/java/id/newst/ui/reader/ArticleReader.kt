@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
@@ -52,6 +53,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,6 +79,7 @@ import id.newst.data.StockStatus
 import id.newst.data.local.PromoItem
 import id.newst.smartfeed.FeedAction
 import id.newst.ui.components.PromoDetailBody
+import id.newst.ui.components.desktop.rememberMoveSheets
 import id.newst.ui.discover.CategoryStyles
 import id.newst.ui.glasmio.GlasmioTheme
 import id.newst.ui.icons.MhIcons
@@ -94,7 +97,7 @@ internal fun returnTargets(ids: List<String>, startIndex: Int, index: Int): List
     if (index == startIndex) emptyList() else ids.subList(0, index + 1).asReversed()
 
 /**
- * Layar baca artikel: tumpukan kartu 3D. Geser kiri = berikutnya, geser kanan = sebelumnya.
+ * Layar baca artikel: tumpukan kartu 3D. Geser kiri = berikutnya, geser kanan = sebelumnya. Kartunya didorong Iron Man atau Vision.
  *
  * Berpindah artikel hanya mengubah state di dalam layar ini. Feed di belakang diam dan baru diberi tahu lewat
  * [onClosing] saat pengguna kembali. Urutan artikel dikunci saat dibuka supaya sinkron otomatis tidak menggesernya.
@@ -189,6 +192,10 @@ fun ArticleReader(
         var warm by remember { mutableStateOf(setOf(index)) }
         var lastStep by remember { mutableIntStateOf(1) }
         var cardHeight by remember { mutableIntStateOf(0) }
+        val heroSheets = rememberMoveSheets(ArticlePush.heroIds, wanted = entered && !reduceMotion && ids.size > 1)
+        /** Banyaknya artikel yang sudah didorong; Iron Man dan Vision bergantian. */
+        var pushes by remember { mutableIntStateOf(0) }
+        val hero = ArticlePush.turns[pushes % ArticlePush.turns.size]
 
         LaunchedEffect(index, entered) {
             if (!entered) return@LaunchedEffect
@@ -214,13 +221,17 @@ fun ArticleReader(
             // Artikel tujuan bisa jadi masih dalam perjalanan keluar: ambil kembali.
             leaving.filter { it.id == ids[next] }.forEach { it.motion?.cancel(); leaving.remove(it) }
             if (!reduceMotion) {
-                val card = LeavingCard(ids[index], offset, grip)
+                val card = LeavingCard(ids[index], offset, grip, hero)
                 leaving += card
-                val distance = -step * widthPx * 1.25f - offset
+                pushes++
+                val byButton = offset == 0f && velocity == 0f
+                val distance = -step * widthPx * ArticlePush.EXIT_WIDTHS - offset
                 val ms = SwipeDeckMath.exitMs(distance, velocity)
                 val start = SwipeDeckMath.startSlope(distance, velocity, ms)
+                val from = offset
                 card.motion = scope.launch {
-                    animate(offset, offset + distance, animationSpec = tween(ms, easing = Easing { SwipeDeckMath.carry(it, start, end = 1.7f) })) { v, _ -> card.x = v }
+                    if (byButton) animate(0f, -step.toFloat(), animationSpec = tween(ArticlePush.ARRIVE_MS, easing = LinearOutSlowInEasing)) { v, _ -> card.arrived = v }
+                    animate(from, from + distance, animationSpec = tween(ms, easing = Easing { SwipeDeckMath.carry(it, start, end = 1.7f) })) { v, _ -> card.x = v }
                     leaving.remove(card)
                 }
             }
@@ -367,6 +378,25 @@ fun ArticleReader(
                         }
                     }
                 }
+
+                // Iron Man atau Vision mendorong kartu yang digeser, lalu ikut keluar bersamanya.
+                val moving by remember { derivedStateOf { offset != 0f || leaving.isNotEmpty() } }
+                if (moving && heroSheets.isNotEmpty()) {
+                    val clock = remember { mutableFloatStateOf(0f) }
+                    LaunchedEffect(Unit) {
+                        val start = withFrameMillis { it }
+                        while (true) withFrameMillis { clock.floatValue = (it - start).toFloat() }
+                    }
+                    val cardWidthPx = with(LocalDensity.current) { CARD_MAX_WIDTH.toPx() }
+                    if (towards != 0 && index + towards in ids.indices) {
+                        PushingHero(hero, heroSheets[hero.heroId], { clock.floatValue }, { offset }, { grip }, widthPx, cardWidthPx)
+                    }
+                    leaving.forEach { card ->
+                        key(card.id) {
+                            PushingHero(card.hero, heroSheets[card.hero.heroId], { clock.floatValue }, { card.x }, { card.grip }, widthPx, cardWidthPx, { card.arrived })
+                        }
+                    }
+                }
             }
 
             if (ids.size > 1) {
@@ -392,8 +422,11 @@ fun ArticleReader(
 }
 
 /** Kartu yang sudah dilempar dan masih keluar layar. */
-private class LeavingCard(val id: String, x: Float, val grip: Float) {
+private class LeavingCard(val id: String, x: Float, val grip: Float, val hero: PushMove) {
     var x by mutableFloatStateOf(x)
+
+    /** Hero yang datang lebih dulu sebelum kartunya bergerak (lewat tombol): -1..0 dari kanan, 0..1 dari kiri. */
+    var arrived by mutableFloatStateOf(0f)
     var motion: Job? = null
 }
 
@@ -409,17 +442,24 @@ private fun GraphicsLayerScope.place(depth: Float, x: Float = 0f, widthPx: Float
     // Mengecil dari tepi bawah: kartu belakang menyembul di bawah kartu atas.
     translationY = SwipeDeckMath.STACK_STEP_DP * 0.5f * depth * density + (1f - s) * size.height / 2f
     rotationX = 3f * depth
-    rotationY = SwipeDeckMath.rotationY(x, widthPx)
-    rotationZ = SwipeDeckMath.rotationZ(x, widthPx, grip) * 0.6f
-    cameraDistance = 14f * density
+    rotationY = readerRotationY(x, widthPx)
+    rotationZ = readerRotationZ(x, widthPx, grip)
+    cameraDistance = READER_CAMERA * density
 }
+
+/** Miringnya kartu artikel yang digeser sejauh [x]; dipakai juga oleh hero yang memegang tepinya. */
+internal const val READER_CAMERA = 14f
+internal fun readerRotationY(x: Float, widthPx: Float): Float = SwipeDeckMath.rotationY(x, widthPx)
+internal fun readerRotationZ(x: Float, widthPx: Float, grip: Float): Float = SwipeDeckMath.rotationZ(x, widthPx, grip) * 0.6f
+
+private val CARD_MAX_WIDTH = 640.dp
 
 @Composable
 private fun ReaderCard(modifier: Modifier, content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(28.dp)
     Box(
         modifier = modifier
-            .widthIn(max = 640.dp)
+            .widthIn(max = CARD_MAX_WIDTH)
             .fillMaxWidth()
             .fillMaxHeight()
             .shadow(12.dp, shape)
