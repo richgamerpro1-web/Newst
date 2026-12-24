@@ -93,7 +93,7 @@ Keterangan:
 - GIF di atas adalah **simulasi**, bukan rekaman HP. GIF dirender di Python dengan strip PNG dan timeline yang sama
   dengan aplikasi ([`avengers-13/anim/make_swipe_previews.py`](avengers-13/anim/make_swipe_previews.py)).
 - Kode reaksi ada di `ui/swipe/HeroReactions.kt` dan `ui/swipe/HeroReactionMath.kt` (diuji di `HeroReactionMathTest`).
-- Animasi idle 14 hero, sheet jalan, dan asal setiap frame dijelaskan di
+- Animasi idle 14 hero dan asal setiap frame dijelaskan di
   [`avengers-13/anim/README.md`](avengers-13/anim/README.md).
 
 ## Hero berjalan di atas ikon aplikasi

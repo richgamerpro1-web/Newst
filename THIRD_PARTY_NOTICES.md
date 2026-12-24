@@ -28,37 +28,26 @@ Pixel Worlds & VFX subsystems in this Android application incorporate structural
 - **License:** MIT (rendered samples generated and verified under `docs/avengers-research/samples/`)
 - **Scope in app:** `portal`, `disintegrate`, `arcane-beam`, `chain-lightning`, and `shield-block` sprite sheets (PNG + Aseprite JSON) loaded by `AvengersSheetLoader.loadFx`. Sheets are copied verbatim; no source asset is modified at runtime.
 
-## 5. PixelForge sample sheet (`assets/avengers/hero/testhero_sheet`)
-- **License:** MIT (Agent Skill PixelForge sample, `docs/avengers-research/samples/character/`)
-- **Scope in app:** Reference hero sheet (64x64, 4x4 grid) used to validate the manifest-driven `AvengersSheetLoader.loadCharacter` format (cell/pivot/footBaseline/actions). It is a test/sample asset, not a shipped character.
-
-## 6. Agent skills (`.claude/skills/`)
+## 5. Agent skills (`.claude/skills/`)
 These files are tooling for coding agents (Claude Code). They are **not** compiled into or shipped with the Android app. Each is copied verbatim from upstream with its license kept beside it; see `.claude/skills/README.md`.
 - **Pixelbolt** (`skulitom/Pixelbolt`, skill `pixelbolt-pixel-art`, v0.26.0): MIT License (`.claude/skills/pixelbolt-pixel-art/LICENSE`).
 - **UI UX Pro Max** (`nextlevelbuilder/ui-ux-pro-max-skill`): MIT License, Copyright (c) 2024 Next Level Builder (`.claude/skills/_licenses/ui-ux-pro-max-skill-LICENSE`). The bundled `ui-styling` skill is Apache License 2.0 (`.claude/skills/ui-styling/LICENSE.txt`); its fonts in `ui-styling/canvas-fonts/` are under the SIL Open Font License (per-font `*-OFL.txt`).
 - **Stitch Skills** (`google-labs-code/stitch-skills`): Apache License 2.0 (`.claude/skills/_licenses/stitch-skills-LICENSE`).
 
-## 7. last30days skill (`mvanhorn/last30days-skill`)
+## 6. last30days skill (`mvanhorn/last30days-skill`)
 
 - Lokasi: `.claude/skills/last30days/` (skill Claude Code, tidak ikut masuk APK).
 - Lisensi: MIT, Copyright (c) 2026 Matt Van Horn — teks lengkap di `.claude/skills/last30days/LICENSE`.
 - Sumber: commit `827d1080b3dfde26158dc8705176d3dfbef8061c`; `assets/` dan skrip pengembangan tidak disalin.
 - Di dalamnya ada `scripts/lib/vendor/bird-search` (MIT, lisensi di folder tersebut).
 
-## 8. Pixelbolt CLI untuk sprite sheet 13 hero (`animation-pipeline/`, `output/animations/`)
-
-- Alat: Pixelbolt 0.26.0 (`skulitom/Pixelbolt`), MIT. Dipanggil lewat `npx -y pixelbolt@0.26.0` untuk `import --cutout`, `validate`, `render`, dan `share`; tidak ada kodenya yang disalin ke repo.
-- `output/animations/<hero>/pixelbolt/` (sheet, atlas, frame, APNG, GIF, `player.js`, `preview.html`, `.tres`) adalah keluaran render Pixelbolt dari resep `<hero>.pixel.json`.
-- Piksel karakter berasal dari `dbxae9c-fafb1ccc-7978-49a0-a555-ceb19548aff8.png`, lewat `gerbang-emas/assets/original_heroes/`. Status lisensi gambar itu tidak tercatat di repo; hasil turunannya mewarisi status tersebut.
-- Pillow (MIT-CMU/HPND) dan numpy (BSD-3-Clause) dipakai oleh skrip; keduanya tidak disertakan di repo.
-
-## 9. pixelfx (`patch-gg/pixelfx`) — efek tambahan
+## 7. pixelfx (`patch-gg/pixelfx`) — efek tambahan
 
 - Lisensi: MIT, Copyright (c) 2026 Patch, Copyright (c) 2026 Hugo Duprez. https://github.com/patch-gg/pixelfx
 - Dipakai: `gem-spin`, `confetti`, `hologram`, `campfire` (PNG + JSON) di `app/src/main/assets/avengers/fx/`,
   dirender dengan `node tools/render.mjs <id> --sheet --no-actor --fps 15`.
 
-## 10. Mirage (`AndroidPoet/mirage`) — shader mesh gradient
+## 8. Mirage (`AndroidPoet/mirage`) — shader mesh gradient
 
 - Lisensi: Apache License 2.0, Copyright 2026 Ranbir Singh (AndroidPoet). https://github.com/AndroidPoet/mirage
 - Dipakai: adaptasi shader AGSL `MeshGradient` di `ui/discover/MeshBackdrop.kt` (4 warna tetap, tanpa grain, UV disederhanakan).
@@ -66,7 +55,7 @@ These files are tooling for coding agents (Claude Code). They are **not** compil
   (https://github.com/paper-design/shaders), licensed under the Apache License, Version 2.0."
 - Teks lisensi: http://www.apache.org/licenses/LICENSE-2.0
 
-## 11. Skill pixel art (`.claude/skills/`)
+## 9. Skill pixel art (`.claude/skills/`)
 
 Alat untuk agen pemrograman, tidak ikut masuk APK. Semuanya MIT, teks lisensi ada di folder masing-masing:
 
@@ -76,14 +65,14 @@ Alat untuk agen pemrograman, tidak ikut masuk APK. Semuanya MIT, teks lisensi ad
 - `gamedev-2d-art-animation-frames`: `claude-dev-suite/claude-dev-suite` commit `522d405`.
 - `codixel`: `mankidev/codixel` commit `604a9dc`.
 
-## 12. Library Android tambahan
+## 10. Library Android tambahan
 
 - Zoomable 1.6.2 (`usuiat/Zoomable`), Apache License 2.0: perbesar foto promo di `ui/components/PhotoZoomViewer.kt`.
 - Calendar 2.6.0 (`kizitonwose/Calendar`), MIT, Copyright (c) 2019 Kizito Nwose: kalender promo di `ui/calendar/`.
 - LeakCanary 2.14 (`square/leakcanary`), Apache License 2.0, Copyright 2015 Square, Inc.: hanya di APK debug.
 - desugar_jdk_libs 2.1.5 (Google/OpenJDK), GPL-2.0 with Classpath Exception: `java.time` untuk Android 7.
 
-## 13. Sumber data musik (layanan daring, tidak ada kode yang disalin)
+## 11. Sumber data musik (layanan daring, tidak ada kode yang disalin)
 
 - **Radio Browser** (https://www.radio-browser.info): direktori stasiun radio buatan komunitas; datanya domain publik. Suara diputar
   langsung dari server masing-masing stasiun, tidak direkam dan tidak disimpan.

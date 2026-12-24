@@ -3,7 +3,7 @@
 File di sini **baru dan terpisah**. PNG asli di `avengers-13/` tidak diubah. Aplikasi memakai sebagian hasilnya
 untuk reaksi hero di Mode Swipe (lihat [Aset aplikasi](#aset-aplikasi-mode-swipe)).
 
-Animasi idle dan walk dibuat dari pixel sprite asli yang diperkecil ke 1x (skala asli 4x). Animasinya satu arah,
+Animasi idle dibuat dari pixel sprite asli yang diperkecil ke 1x (skala asli 4x). Animasinya satu arah,
 sesuai pose asli, dan tidak ada warna RGB baru.
 
 ## Pratinjau
@@ -11,12 +11,6 @@ sesuai pose asli, dan tidak ada warna RGB baru.
 **Idle 16 frame, 14 hero** (napas bertahap, kedip, gerakan ikutan, efek):
 
 ![Idle 14 hero](all_13_idle_preview.gif)
-
-**Siklus jalan 8 frame** (versi pertama, tidak dipakai aplikasi lagi; penggantinya ada di [Gerak di panggung aplikasi](#gerak-di-panggung-aplikasi-gerak)):
-
-| Captain America | Black Panther | Hawkeye | Hulk | Thor | Tony berdiri |
-|---|---|---|---|---|---|
-| ![](captain-america/out/captain_america_walk.gif) | ![](black-panther/out/black_panther_walk.gif) | ![](hawkeye/out/hawkeye_walk.gif) | ![](hulk/out/hulk_walk.gif) | ![](thor/out/thor_walk.gif) | ![](iron-man-standing/out/iron_man_standing_walk.gif) |
 
 **Serangan, spesial, dan ultimate Captain America, Iron Man, dan Thor** (111 frame dari gambar gerakan pemilik repo; lihat [cara kerja](#cara-kerja)):
 
@@ -57,7 +51,6 @@ sesuai pose asli, dan tidak ada warna RGB baru.
 | Animasi | Karakter | Frame | Waktu |
 |---|---|---|---|
 | idle | ke-13 karakter + `iron-man-standing` | 16 | 110 ms, loop |
-| walk_in_place | captain-america, black-panther, hawkeye, hulk, thor, iron-man-standing | 8 | 120 ms, loop |
 | attack | captain-america, iron-man, thor | 9, 8, 9 | 850 ms, sekali main |
 | special | captain-america, iron-man, thor | 12, 12, 12 | 1,1–1,35 detik, sekali main |
 | ultimate | captain-america, iron-man, thor | 16, 16, 17 | 1,55–1,85 detik, sekali main |
@@ -81,7 +74,6 @@ Isi folder setiap karakter:
   - `<nama>_<aksi>_sheet_1x.png` dan `_4x.png`: sprite sheet transparan, 6 kolom
   - `<nama>_<aksi>.json`: ukuran dan posisi frame, titik pijak (`foot_x`, `foot_y`), dan urutan main dengan lama tahan tiap frame (`play`)
   - `<nama>_<aksi>.gif`: pratinjau
-- `out/` (khusus 6 karakter yang punya animasi walk): `<nama>_walk_sheet_1x.png`/`_4x.png`, `<nama>_walk.json`, `frames/walk_NN*.png`, dan GIF
 
 Di folder ini sendiri:
 - `idle_index.json`: daftar semua sheet idle
@@ -93,11 +85,6 @@ Tampilkan dengan filter **nearest-neighbor / Point**, tanpa smoothing.
 
 ## Cara kerja
 
-- **walk_in_place** (`walk_front.py`, `thor/make_walk.py`):
-  - Kaki dibangun ulang per frame dari baris pixelnya sendiri. Lutut naik karena baris paha dan sepatu dibuang, dan telapak terangkat.
-  - Badan naik 1 px saat lutut di posisi tertinggi, kecuali Thor.
-  - Pada Hulk, bayangan tetap di lantai.
-  - Pada Thor, petir dan gagang Stormbreaker menjadi lapisan depan yang diam.
 - **idle** (`idle.py`):
   - **Karakter berdiri:** napas bertahap. Perut turun dulu, kepala menyusul satu frame kemudian. Caranya dengan membuang atau menggandakan satu baris paling seragam di betis dan di pinggang.
   - **Karakter melayang:** naik-turun 2 px mengikuti kurva sinus.
@@ -214,10 +201,9 @@ dari `HeroReactionMath`). GIF ini simulasi, bukan rekaman HP.
 
 ## Batasan (terus terang)
 
-- Idle dan walk 8 frame di folder tiap hero **bukan** pose baru yang digambar ulang. Yang di `gerak/` digambar per frame. Tidak ada arah lain (belakang, diagonal); arah kiri adalah cerminan arah kanan.
+- Idle di folder tiap hero **bukan** pose baru yang digambar ulang. Yang di `gerak/` digambar per frame. Tidak ada arah lain (belakang, diagonal); arah kiri adalah cerminan arah kanan.
 - Serangan, spesial, dan ultimate dari gambar gerakan pemilik repo ada untuk 3 hero. Sepuluh hero lain memakai jurus dari `gerak/`; baris serangan di atlasnya hanya tampil saat semua hero beraksi serentak ("Kumpul!" dan sesudah pamungkas Hulk), atau kalau sheet jurusnya gagal dimuat.
 - Idle berupa napas/melayang dengan gerakan ikutan dan efek. Jumlah frame yang benar-benar berbeda ada di `idle_report.json` (`distinct_frames`).
-- Walk hanya dibuat untuk 5 karakter yang berdiri dengan kaki terpisah, ditambah Tony berdiri (`iron-man-standing`). Iron Man asli (pose mendarat), karakter yang terbang atau melayang, dan Black Widow (kaki menyilang) tidak cocok untuk metode ini.
 
 ## Membuat ulang
 
@@ -226,12 +212,8 @@ Butuh Python 3, Pillow, numpy, scipy, dan [sprite-forge](https://github.com/isab
 
 ```bash
 python3 iron-man-standing/make_stand.py   # pose berdiri Tony -> iron-man-standing/base_1x.png
-python3 walk_front.py            # walk: captain-america, black-panther, hawkeye, hulk, iron-man-standing
-python3 thor/make_walk.py        # walk: thor
-python3 make_walk_manifests.py   # JSON walk
 python3 idle.py                  # idle ke-13 karakter + iron-man-standing + idle_report.json
 python3 make_idle_preview.py     # pratinjau gabungan + idle_index.json + validasi sheet
 python3 build_app_assets.py      # strip hero_* untuk Mode Swipe -> app/src/main/res/drawable-nodpi
 python3 make_swipe_previews.py   # GIF simulasi reaksi Mode Swipe -> preview/
-python3 make_feed_stage_preview.py   # GIF feed_stage_*: simulasi panggung lama, sudah diganti hero berjalan
 ```
