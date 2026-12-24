@@ -14,15 +14,22 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ApplicationProvider
 import id.hpdealfinder.data.EffortLevel
 import id.hpdealfinder.data.KategoriPromo
 import id.hpdealfinder.data.StockStatus
 import id.hpdealfinder.data.local.PromoItem
 import id.hpdealfinder.ui.animation.liquid.LiquidSwipeTransition
+import id.hpdealfinder.ui.components.HeroStageMath
+import id.hpdealfinder.ui.components.desktop.HeroMoveSheets
+import id.hpdealfinder.ui.reader.ArticlePush
 import id.hpdealfinder.ui.reader.ArticleReader
 import id.hpdealfinder.ui.theme.MallHuntTheme
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -129,6 +136,53 @@ class ArticleSwipeMotionTest {
         touch { up() }
         run(1_000)
         position("5 / 20")
+    }
+
+    // ---- Iron Man dan Vision mendorong artikelnya
+
+    private val ironMan = "reader_push_${HeroStageMath.ID_IRON_MAN}"
+    private val vision = "reader_push_${HeroStageMath.ID_VISION}"
+    private fun shown(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().size
+
+    /** Sheet dimuat lebih dulu dan dipegang, supaya tes tidak menunggu pemuatan di latar. */
+    private val sheets = runBlocking { ArticlePush.heroIds.map { HeroMoveSheets.load(ApplicationProvider.getApplicationContext(), it) } }
+
+    @Test fun ironManThenVisionPushTheArticle() {
+        assertEquals(2, sheets.size)
+        openReader(4)
+        assertEquals("diam: tidak ada hero", 0, shown(ironMan) + shown(vision))
+        drag(widths = -0.4f, ms = 160)
+        assertEquals("ikut selama digeser", 1, shown(ironMan))
+        touch { up() }; run(64)
+        assertEquals("ikut keluar bersama kartunya", 1, shown(ironMan))
+        run(1_000)
+        assertEquals("lalu pergi", 0, shown(ironMan) + shown(vision))
+        position("6 / 20")
+        drag(widths = 0.4f, ms = 160)
+        assertEquals("giliran Vision", listOf(0, 1), listOf(shown(ironMan), shown(vision)))
+        touch { up() }; run(1_000)
+        position("5 / 20")
+    }
+
+    @Test fun theHeroLeavesWhenTheSwipeIsCancelledAndNeverComesWithoutAnArticle() {
+        openReader(0)
+        drag(widths = -0.15f, ms = 320); run(200)
+        assertEquals(1, shown(ironMan))
+        touch { up() }; run(1_500)
+        assertEquals("batal: hero mundur", 0, shown(ironMan))
+        drag(widths = 0.4f, ms = 160)
+        assertEquals("tidak ada artikel sebelumnya", 0, shown(ironMan) + shown(vision))
+        touch { up() }; run(1_500)
+        position("1 / 20")
+    }
+
+    @Test fun theButtonsBringTheHeroToo() {
+        openReader(4)
+        compose.onNodeWithTag("btn_reader_next").performClick(); run(48)
+        assertEquals(1, shown(ironMan))
+        position("6 / 20")
+        run(1_000)
+        assertEquals(0, shown(ironMan))
     }
 
     // ---- Radar Berita (gelombang cair)

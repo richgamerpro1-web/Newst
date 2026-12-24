@@ -96,6 +96,17 @@ Keterangan:
 - Asal setiap lembar gambar dijelaskan di
   [`avengers-13/anim/README.md`](avengers-13/anim/README.md).
 
+## Iron Man dan Vision mendorong artikel
+
+Di layar baca, artikel yang digeser didorong keluar oleh Iron Man, lalu Vision, bergantian. Heronya terbang masuk mengikuti
+jari, telapaknya menempel di tepi artikel, dan ia mundur lagi bila geserannya dibatalkan. Tombol panah di bawah memanggilnya
+juga. Gambarnya sama persis dengan yang berjalan di layar utama. Kalau "Hapus animasi" aktif, heronya tidak muncul.
+
+![Iron Man dan Vision bergantian mendorong artikel](avengers-13/anim/preview/artikel_dorong_iron_man_vision.gif)
+
+GIF ini difoto dari layar baca aplikasi dengan sentuhan simulasi, bukan rekaman HP. Kodenya di `ui/reader/ArticlePush.kt`
+(diuji di `ArticlePushTest` dan `ArticleSwipeMotionTest`).
+
 ## Hero berjalan di atas ikon aplikasi
 
 Ke-13 hero berjalan di layar aplikasi seperti *desktop pet*: berpindah tempat sungguhan di atas navigasi bawah,

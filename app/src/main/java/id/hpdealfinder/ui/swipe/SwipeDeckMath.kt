@@ -107,6 +107,21 @@ object SwipeDeckMath {
     /** [grip] dari [gripAt]: kartu yang dipegang di bawah berayun ke arah sebaliknya, seperti kartu sungguhan. */
     fun rotationZ(offsetX: Float, width: Float, grip: Float = 1f): Float = tilt(offsetX, width) * MAX_ROTATION_Z * grip
 
+    /** Satuan `cameraDistance` di Android dalam px. */
+    private const val CAMERA_PX = 72f
+
+    /**
+     * Tengah tepi kartu terhadap tengah kartunya, sesudah kartu dimiringkan [rotationY] dan [rotationZ] derajat dan dilihat dengan
+     * perspektif [cameraDistance] (nilai graphicsLayer). [half] = setengah lebar kartu; negatif = tepi kiri.
+     */
+    fun tiltedEdge(half: Float, rotationY: Float, rotationZ: Float, cameraDistance: Float): Pair<Float, Float> {
+        val y = rotationY * (Math.PI / 180).toFloat()
+        val z = rotationZ * (Math.PI / 180).toFloat()
+        val camera = cameraDistance * CAMERA_PX
+        val near = camera / (camera + half * cos(z) * sin(y))
+        return half * cos(z) * cos(y) * near to half * sin(z) * near
+    }
+
     /** 1 = dipegang di atas atau tengah, turun halus sampai -0,7 di tepi bawah. [y] 0..1 dari atas kartu. */
     fun gripAt(y: Float): Float = 1f - 1.7f * smooth((y - 0.55f) / 0.35f)
 
