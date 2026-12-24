@@ -1,6 +1,6 @@
-"""Intro 13 Gerbang Arunika: 100 frame, 30 fps (3,33 detik), 1920x1080.
+"""Intro 14 Gerbang Arunika: 100 frame, 30 fps (3,33 detik). Dua susunan: "lebar" 1920x1080 dan "hp" 1080x2200.
 
-    python3 intro-13-gerbang/buat_intro.py          (butuh numpy, pillow, numba, ffmpeg, gifsicle, img2webp)
+    python3 intro-14-gerbang/buat_intro.py          (butuh numpy, pillow, numba, ffmpeg, gifsicle)
 
 Yang digambar kode ini: gerbang emas, cahaya, serpihan, debu, dan panggung pratinjau. Hero tidak digambar di sini;
 semua frame heronya diambil dari berkas yang sudah ada di repo (lihat hero.py) dan hanya diatur letak dan waktunya.
@@ -25,9 +25,30 @@ import hero as berkas
 from gerbang import (AMB0, AMB1, BAYER, GLD0, GLD1, HOT, LAMA_TUTUP, PAL, Gerbang, bukaan, clamp, gambar, halus, sumbu)
 
 DI = Path(__file__).resolve().parent
+AST = DI.parent / "app/src/main/assets/intro"     # dibaca NewstIntro.kt
+_C = {}                             # hero, adegan, dan latar yang sudah disiapkan
 N, FPS = 100, 30
-VX, VY, W, H = -12, 78, 384, 216    # jendela 16:9 di koordinat gambar asli (362x294)
-LANTAI = 240
+LANTAI = 240                        # garis lantai di gambar asli
+KOL_SHEET, PER_SHEET = 5, 10        # sheet aplikasi: 5x2 sel per berkas supaya memori HP tetap kecil
+
+# geser = letak kelompok hero + gerbangnya terhadap gambar asli; bayang = geseran tegak bayangan hero terbang; muka = baris depan
+TATA = {
+    "lebar": dict(VX=-118, VY=24, W=480, H=270, SK=4, UFUK=236, geser={}, bayang={}, muka=()),
+    "hp": dict(VX=0, VY=0, W=216, H=440, SK=5, UFUK=300, muka=("captain-america", "iron-man", "shang-chi", "black-widow", "black-panther"),
+               bayang={"falcon": 142, "spider-man": 142, "war-machine": 128, "doctor-strange": 130, "vision": 128},
+               geser={"falcon": (-70, -39), "spider-man": (-100, -70), "war-machine": (-21, 16), "doctor-strange": (-81, 29), "vision": (-134, 30),
+                      "hawkeye": (-1, 64), "scarlet-witch": (0, 64), "thor": (-40, 64), "hulk": (-27, 64),
+                      "captain-america": (-89, 122), "iron-man": (-194, 122), "shang-chi": (138, 130), "black-widow": (-146, 122),
+                      "black-panther": (-145, 122)}),
+}
+
+
+def pakai(nama):
+    """Pilih susunan; semua fungsi di bawah membaca VX, VY, W, H, SK, UFUK."""
+    globals().update(TATA[nama], NAMA=nama)
+    _C.clear()
+
+
 SILUET = (150, 78, 8)               # hero yang masih di balik cahaya: tembaga hangat
 G = 480.0                           # gravitasi, piksel/detik^2
 SELESAI = 92                        # mulai frame ini semua hero persis di pose dan letak aslinya
@@ -47,6 +68,7 @@ ADEGAN = [
     ("scarlet-witch", "jalan", "V", (46, None), 14, 33, 1, 14.5, 27),
     ("black-panther", "jalan", "V", (347, None), 12, 26, -1, 15.9, 36),
     ("hawkeye", "jalan", "V", (12, None), 12, 26, 1, 17.3, 34),
+    ("shang-chi", "jatuh", "H", (-30.5, 168), 31, 8, 1, 18.7, 62),
 ]
 MIRING = {"war-machine": .49}
 # jalan: klip penutup, sel terakhir yang dipakai sebelum pose asli, dan kecepatan putar (1 = 30 gambar/detik)
@@ -55,7 +77,7 @@ LANGKAH = {"captain-america": ("henti", 33, 1.1), "black-panther": ("henti", 41,
 LAJU_KIBAR = {"vision": (16, 95), "falcon": (25, 170), "doctor-strange": (17, 95)}     # sel "turun" paling jauh, pada kecepatan sekian
 PEGAS = {"doctor-strange": (5.0, .78, 45), "falcon": (7.6, .50, 110), "vision": (6.0, .66, 55), "war-machine": (7.0, .62, 80),
          }
-MENDARAT = {"hulk": 18, "iron-man": 4, "black-widow": 16}      # lama klip "tapak" sebelum pose asli
+MENDARAT = {"hulk": 18, "iron-man": 4, "black-widow": 16, "shang-chi": 16}      # lama klip "tapak" sebelum pose asli
 V_JATUH = 70.0
 SPIDER = (0, 0)                     # geser sel "jatuh" supaya kepalanya menyambung ke pose asli
 DEPAN = ("doctor-strange", "falcon", "spider-man", "vision", "war-machine")     # bayangannya di lantai depan
@@ -80,6 +102,8 @@ class Peran:
     napak: float = field(default=1e9)
     langkah: list = field(default_factory=list)     # hero yang berjalan: (sel, jarak ke letak akhir) per 1/30 detik klip
     laju: float = 1.0
+    lt: float = LANTAI              # garis lantai di bawah hero ini
+    lapis: int = 0                  # 0 baris belakang, 1 baris depan, 2 terbang
 
     @property
     def lama(self):
@@ -174,7 +198,9 @@ def sikap(p, t):
         return (*h.dasar, 0.0, 0.0)
     if p.gerak == "jalan":
         i = max(0, math.floor((t - p.mulai) * p.laju + 1e-6))
-        return (*(h.gambar(p.langkah[i][0]) if i < len(p.langkah) else h.dasar), ox, oy)
+        if i < len(p.langkah):
+            return (*h.gambar(p.langkah[i][0]), ox, oy)
+        return (*h.nyala(.45 + .55 * lembut((t - p.mulai - p.lama) / 7)), ox, oy)
     if p.gerak == "jatuh":
         if t < p.napak:             # udara: separuh kedua loncatan, kaki terjulur mencari lantai
             u = clamp((t - p.mulai) / (p.napak - p.mulai))
@@ -216,6 +242,12 @@ def susun(H):
     out = []
     for no, (k, gerak, pose, pusat, a, b, arah, buka, mulai) in enumerate(ADEGAN):
         h, phi = H[k], MIRING.get(k, 0.0)
+        gsx, gsy = geser.get(k, (0, 0))
+        h.x, h.y = h.x + gsx, h.y + gsy
+        h.lain = {n: (im, x + gsx, y + (gsy if n == "jaring" else bayang.get(k, gsy))) for n, (im, x, y) in h.lain.items()}
+        pusat = pusat and (pusat[0] + gsx, pusat[1] and pusat[1] + gsy)
+        terbang = k in DEPAN
+        lt = LANTAI + (32 + bayang.get(k, 0) if terbang else gsy)
         g = Gerbang(k, pose, a, b, arah, buka, 1e9, fase=.37 * no)
         nx, ny = (math.cos(phi) * arah, math.sin(phi) * arah) if pose == "V" else (0.0, 1.0)
         ys, xs = np.nonzero(h.dasar[0][..., 3] > 24)
@@ -225,9 +257,9 @@ def susun(H):
             q = (X - mx) * nx + (Y - my) * ny
             gx, gy = mx + nx * (q.min() - 2), my + ny * (q.min() - 2)
         else:
-            gx, gy = pusat[0], pusat[1] if pusat[1] else LANTAI + 1.5 - b
+            gx, gy = pusat[0], pusat[1] if pusat[1] else lt + 1.5 - b
         q = (X - gx) * nx + (Y - gy) * ny
-        p = Peran(h, gerak, g, gx, gy, phi, nx, ny, mulai, no, D=float(q.max() + .5), qmin=float(q.min() - .5))
+        p = Peran(h, gerak, g, gx, gy, phi, nx, ny, mulai, no, D=float(q.max() + .5), qmin=float(q.min() - .5), lt=lt, lapis=2 if terbang else int(k in muka))
         if gerak == "jalan":
             p.langkah, p.laju = rute(h, p.D + 4)
         t = float(mulai)
@@ -252,7 +284,7 @@ def serpihan(adegan):
 
     def emas(t, x, y, vx, vy, umur, besar=1.0):
         P.append((t, x, y, vx, vy, umur, besar, rng.uniform(0, 6.28), rng.uniform(7, 15), rng.uniform(1, 5),
-                  LANTAI + rng.uniform(2, 20), 230.0, 2.4, 0))
+                  p.lt + rng.uniform(2, 20) - (12 if p.lapis == 2 else 0), 230.0, 2.4, 0))
 
     def debu(t, x, y, vx, vy, umur, besar=1.0):
         P.append((t, x, y, vx, vy, umur, besar, rng.uniform(0, 6.28), 0.0, 0.0, y + 2, 55.0, 5.0, 1))
@@ -278,10 +310,10 @@ def serpihan(adegan):
             emas(g.tutup + rng.uniform(5.5, 8), p.gx + (0 if g.pose == "V" else sp * g.a), p.gy + (sp * g.b if g.pose == "V" else 0),
                  math.cos(th) * v, math.sin(th) * v * .7 - 40, rng.uniform(12, 22), rng.choice([1, 1, 1.5, 2]))
         if p.gerak == "jatuh":      # debu tersibak ke kiri dan kanan telapak
-            n, kuat = {"hulk": (34, 190), "iron-man": (18, 140), "black-widow": (10, 95)}[h.nama]
+            n, kuat = {"hulk": (34, 190), "iron-man": (18, 140), "black-widow": (10, 95), "shang-chi": (22, 140)}[h.nama]
             for i in range(n):
                 sg = -1 if i % 2 else 1
-                debu(p.napak + rng.uniform(0, 1.2), h.x + h.w / 2 + sg * rng.uniform(.25, .5) * h.w, LANTAI + rng.uniform(-1, 3),
+                debu(p.napak + rng.uniform(0, 1.2), h.x + h.w / 2 + sg * rng.uniform(.25, .5) * h.w, p.lt + rng.uniform(-1, 3),
                      sg * rng.uniform(.25, 1) * kuat, -rng.uniform(.05, .42) * kuat, rng.uniform(11, 23), rng.choice([1, 1.5, 2, 2, 2.5]))
         if p.gerak == "jalan":
             for i in range(1, 9):
@@ -289,7 +321,7 @@ def serpihan(adegan):
                 if tt > p.mulai + p.lama:
                     break
                 for _ in range(3):
-                    debu(tt, h.x + h.w / 2 + p.nx * maju(p, tt)[0] + rng.uniform(-9, 9), LANTAI + rng.uniform(0, 2),
+                    debu(tt, h.x + h.w / 2 + p.nx * maju(p, tt)[0] + rng.uniform(-9, 9), p.lt + rng.uniform(0, 2),
                          -p.nx * rng.uniform(8, 34), -rng.uniform(4, 16), rng.uniform(7, 12))
     return P
 
@@ -395,7 +427,6 @@ def tempel_jaring(dst, src, jx, jy, vx, vy, s, dy, jarak, buka):
 
 
 # ---------------------------------------------------------------- satu frame
-_C = {}
 
 
 def siap():
@@ -403,11 +434,12 @@ def siap():
         A = berkas.muat()
         ad = susun(A)
         jr, jx, jy = A["spider-man"].lain["jaring"]
+        gsx, gsy = geser.get("spider-man", (0, 0))
         jarak = np.full(jr.shape[:2], 9.0)
         yy, xx = np.nonzero(jr[..., 3])
         for kiri, tx in ((True, 239), (False, 283)):
-            m = (xx + jx < 260) == kiri
-            jarak[yy[m], xx[m]] = np.hypot(xx[m] + jx - tx, yy[m] + jy - 150) / 90
+            m = (xx + jx - gsx < 260) == kiri
+            jarak[yy[m], xx[m]] = np.hypot(xx[m] + jx - gsx - tx, yy[m] + jy - gsy - 150) / 90
         _C.update(H=A, ad=ad, sp=serpihan(ad), jaring=(jr, jx, jy, jarak))
     return _C
 
@@ -451,9 +483,9 @@ def frame(t, S):
     for p, gx, gy, o, _ in st:
         if o:
             kuat = clamp(o[2] / 7) * (1 - halus(o[3] / LAMA_TUTUP))
-            depan = p.h.nama in DEPAN
-            tinggi = max(0.0, LANTAI - gy - (p.g.b if p.g.pose == "V" else 0))
-            genangan(F, S, gx, 272 if depan else LANTAI + 5, (p.g.a if p.g.pose == "H" else 24) + 5, 8 if depan else 9, kuat * (.9 - tinggi / 240) * (.40 if depan else 1))
+            depan = p.lapis == 2
+            tinggi = max(0.0, p.lt - gy - (p.g.b if p.g.pose == "V" else 0))
+            genangan(F, S, gx, p.lt if depan else p.lt + 5, (p.g.a if p.g.pose == "H" else 24) + 5, 8 if depan else 9, kuat * (.9 - tinggi / 240) * (.40 if depan else 1))
 
     # 2. bayangan asli: ikut pemiliknya, menipis kalau pemiliknya masih tinggi
     for p, gx, gy, o, (s, v) in st:
@@ -476,12 +508,13 @@ def frame(t, S):
     for p, *_ in st:
         r = t - p.napak
         if p.gerak == "jatuh" and 0 < r < 13:
-            R = {"hulk": 58, "iron-man": 40, "black-widow": 30}[p.h.nama]
-            gelombang(F, S, p.h.x + p.h.w / 2, LANTAI + 1, 8 + (R - 8) * (1 - (1 - r / 13) ** 2.4), (1 - r / 13) ** 1.3)
+            R = {"hulk": 58, "iron-man": 40, "black-widow": 30, "shang-chi": 46}[p.h.nama]
+            gelombang(F, S, p.h.x + p.h.w / 2, p.lt + 1, 8 + (R - 8) * (1 - (1 - r / 13) ** 2.4), (1 - r / 13) ** 1.3)
 
     # 4. gerbang dan hero: kelompok lantai dulu, lalu kelompok terbang di depannya
-    for depan in (False, True):
-        kel = [q for q in st if (q[0].h.nama in DEPAN) == depan]
+    for lapis in (0, 1, 2):
+        depan = lapis == 2
+        kel = [q for q in st if q[0].lapis == lapis]
         for p, gx, gy, o, _ in kel:
             if o:
                 riuh = lembut((t - p.mulai + 3) / 5) * (1 - lembut((t - p.keluar) / 6))
@@ -490,7 +523,8 @@ def frame(t, S):
                     tempel(F, lay, round((gx - VX) * S) + x0 * S, round((gy - VY) * S) + y0 * S, S, 256, 0, 0)
         if depan and tj > 0:
             jr, jx, jy, jarak = c["jaring"]
-            tempel_jaring(F, jr, jx, jy, VX, VY, S, maju(sm[0], t)[0], jarak, lembut(tj / 5) * 1.05 if tj < 5 else 8.0)
+            gsx, gsy = geser.get("spider-man", (0, 0))
+            tempel_jaring(F, jr, jx - gsx, jy - gsy, VX - gsx, VY - gsy, S, maju(sm[0], t)[0], jarak, lembut(tj / 5) * 1.05 if tj < 5 else 8.0)
         for p, gx, gy, o, _ in kel:
             if t < p.mulai - 8:
                 continue
@@ -522,6 +556,7 @@ def frame(t, S):
 
 # ---------------------------------------------------------------- panggung pratinjau (tidak ada di frame transparan)
 LANGIT = np.array([(14, 12, 30), (20, 16, 40), (28, 21, 51), (39, 28, 63), (53, 36, 75), (70, 46, 87), (91, 59, 98), (117, 75, 106), (147, 97, 112), (180, 125, 119)], np.uint8)
+NAT = (5, 12, 22, 36, 55, 80, 112, 152)
 LANT = np.array([(58, 45, 86), (66, 52, 95), (75, 60, 105), (85, 69, 115), (97, 80, 126)], np.uint8)
 
 
@@ -532,10 +567,10 @@ def panggung(t):
         yy, xx = np.mgrid[0:H, 0:W]
         bay = BAYER[yy % 4, xx % 4]
         rng = np.random.default_rng(7)
-        bint = [(int(rng.integers(0, 105) ** 1.0), int(rng.integers(0, W)), rng.uniform(0, 6.28), rng.uniform(.10, .24), int(rng.integers(0, 3))) for _ in range(58)]
+        bint = [(int(rng.integers(0, (UFUK - VY) * .66)), int(rng.integers(0, W)), rng.uniform(0, 6.28), rng.uniform(.10, .24), int(rng.integers(0, 3))) for _ in range(W * (UFUK - VY) // 1200)]
         P = _C["latar"] = (yy, xx, bay, bint)
     yy, xx, bay, bint = P
-    uf = LANTAI - 4 - VY
+    uf = UFUK - VY
     fajar = lembut(t / 70)
     p = .4 + (5.2 + 2.3 * fajar) * np.clip(yy / uf, 0, 1) ** 1.55 + (.5 + .7 * fajar) * np.exp(-((xx - W / 2) / 150.0) ** 2) * (yy / uf) ** 3
     im = LANGIT[np.clip(np.floor(p + bay), 0, 9).astype(int)]
@@ -544,7 +579,7 @@ def panggung(t):
     m = (yy >= bukit) & (yy < uf)
     im[m] = LANGIT[np.clip(np.floor(p + bay) - 1, 0, 9).astype(int)][m]
     for y, x, f, w, b in bint:
-        k = (.5 + .5 * math.sin(w * t + f)) * (1 - .55 * fajar) * (1 - y / 150)
+        k = (.5 + .5 * math.sin(w * t + f)) * (1 - .55 * fajar) * (1 - y / uf)
         if k > .16:
             im[y, x] = ((120, 110, 160), (176, 166, 206), (236, 230, 246))[min(2, int(k * 3.4))]
             if b == 2 and k > .5:
@@ -555,8 +590,8 @@ def panggung(t):
     lt = LANT[np.clip(np.floor(q * 2.6 + .8 * fajar * (1 - q) + bay), 0, 4).astype(int)]
     # nat batu: garis mendatar makin renggang ke depan, garis miring menuju satu titik hilang
     d = np.clip(yy - uf, 0, None)
-    baris = np.isin(d, (5, 12, 22, 36))
-    kol = np.floor((xx - W / 2) / (d + 14.0) * 2.1 + np.digitize(d, (5, 12, 22, 36)) % 2 * .5)
+    baris = np.isin(d, NAT)
+    kol = np.floor((xx - W / 2) / (d + 14.0) * 2.1 + np.digitize(d, NAT) % 2 * .5)
     tegak = kol != np.roll(kol, 1, 1)
     lt[(baris | tegak) & (d > 0)] = LANT[np.clip(np.floor(q * 2.6 + bay) - 1, 0, 4).astype(int)][(baris | tegak) & (d > 0)]
     im = np.where((yy >= uf)[..., None], lt, im)
@@ -572,15 +607,15 @@ def di_panggung(F, t, S):
 
 # ---------------------------------------------------------------- keluaran
 def tulis(i):
-    F = frame(float(i), 5)
-    Image.fromarray(F).save(DI / "frames" / f"{i + 1:04d}.png", compress_level=7)
-    return di_panggung(F, i, 5).tobytes()
+    F = frame(float(i), SK)
+    if NAMA == "lebar":
+        Image.fromarray(F).save(DI / "frames" / f"{i + 1:04d}.png", compress_level=7)
+    return di_panggung(F, i, SK).tobytes()
 
 
 def ekspor(i):
     """Sel sheet 1x (transparan), frame 3x transparan untuk WebP, frame 2x di panggung untuk GIF."""
     T = DI / ".sementara"
-    Image.fromarray(frame(float(i), 3)).save(T / f"w{i:03d}.png", compress_level=1)
     Image.fromarray(di_panggung(frame(float(i), 2), i, 2)).save(T / f"g{i:03d}.png", compress_level=1)
     return frame(float(i), 1)
 
@@ -614,12 +649,12 @@ def sheet_portal():
             simpan_sheet(f"{nama}_{k}x", [np.repeat(np.repeat(f, k, 0), k, 1) for f in sel], 8, buka=[0, 13], hidup=[14, 37], tutup=[38, 47], pusat_x=jx * k, pusat_y=jy * k)
 
 
-def main():
-    for d in ("frames", "sheet", ".sementara"):
-        (DI / d).mkdir(exist_ok=True)
-    frame(40.0, 1)                  # kompilasi numba sekali di proses induk
-    ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W * 5}x{H * 5}", "-r", str(FPS), "-i", "-",
-                           "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(DI / "intro_13_gerbang.mp4")],
+def video(nama):
+    """Render satu susunan ke MP4 dan kembalikan 100 sel 1x."""
+    pakai(nama)
+    frame(40.0, 1)                  # kompilasi numba dan isi _C sekali di proses induk
+    ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W * SK}x{H * SK}", "-r", str(FPS), "-i", "-",
+                           "-c:v", "libx264", "-preset", "medium", "-crf", "15", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(DI / f"intro_{nama}.mp4")],
                           stdin=subprocess.PIPE)
     with Pool(4) as pool:
         for buf in pool.imap(tulis, range(N)):
@@ -628,20 +663,50 @@ def main():
     ff.stdin.close()
     if ff.wait():
         sys.exit("ffmpeg gagal")
-    simpan_sheet("intro_100_frame_1x", sel, 10)
-    sheet_portal()
+    print(nama, N, "frame", f"{W * SK}x{H * SK}")
+    return sel
+
+
+def aset_aplikasi(sel):
+    """Sheet susunan HP untuk layar pembuka: WebP lossless 5x2 sel; frame sesudah SELESAI sama semua, jadi cukup satu."""
+    AST.mkdir(parents=True, exist_ok=True)
+    for f in AST.glob("*.webp"):
+        f.unlink()
+    sel = sel[:SELESAI + 1]
+    assert all((f == sel[-1]).all() for f in sel[SELESAI:])
+    for n in range(0, len(sel), PER_SHEET):
+        im = np.zeros((H * (PER_SHEET // KOL_SHEET), W * KOL_SHEET, 4), np.uint8)
+        for i, f in enumerate(sel[n:n + PER_SHEET]):
+            y, x = i // KOL_SHEET * H, i % KOL_SHEET * W
+            im[y:y + H, x:x + W] = f
+        im[im[..., 3] == 0] = 0
+        Image.fromarray(im).save(AST / f"gerbang_{n // PER_SHEET}.webp", lossless=True, quality=100, method=6, exact=True)
+    # panggung kosong, lebih lebar dan lebih tinggi dari sel supaya menutup layar HP, lipat, dan tablet
+    lebar_sel, tinggi_sel = W, H
+    globals().update(W=960, H=480)
+    for nama, t in (("malam", 0), ("fajar", 100)):
+        _C.pop("latar", None)
+        Image.fromarray(panggung(t)).save(AST / f"panggung_{nama}.webp", lossless=True, quality=100, method=6)
+    globals().update(W=lebar_sel, H=tinggi_sel)
+
+
+def main():
     T = DI / ".sementara"
-    gif = str(DI / "intro_13_gerbang.gif")
-    a = subprocess.Popen(["img2webp", "-loop", "1", "-lossless", "-m", "3", "-d", "33", *map(str, sorted(T.glob("w*.png"))), "-o",
-                          str(DI / "intro_13_gerbang_transparan.webp")], stdout=subprocess.DEVNULL)
+    for d in ("frames", "sheet", ".sementara"):
+        (DI / d).mkdir(exist_ok=True)
+    simpan_sheet("intro_lebar_1x", video("lebar"), 10)
+    gif = str(DI / "intro_lebar.gif")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "100/3", "-i", str(T / "g%03d.png"), "-filter_complex",
                     "split[a][b];[a]palettegen=max_colors=255[p];[b][p]paletteuse=dither=none:diff_mode=rectangle", gif], check=True)
     subprocess.run(["gifsicle", "-b", "-O3", gif], check=True)
-    if a.wait():
-        sys.exit("img2webp gagal")
+    sheet_portal()
+    sel = video("hp")
+    simpan_sheet("intro_hp_1x", sel, 10)
+    aset_aplikasi(sel)
     shutil.rmtree(T)
-    print("selesai:", N, "frame", f"{W * 5}x{H * 5}")
 
+
+pakai("lebar")
 
 if __name__ == "__main__":
     main()

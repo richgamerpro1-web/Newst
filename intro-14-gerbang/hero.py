@@ -1,7 +1,8 @@
-"""Memuat 13 hero dari berkas yang SUDAH ada di repo. Tidak ada piksel hero yang digambar di sini.
+"""Memuat 14 hero dari berkas yang SUDAH ada di repo. Tidak ada piksel hero yang digambar di sini.
 
 Sumber:
   gerbang-emas/assets/original_heroes/<hero>/          badan, bayangan, jaring (potongan persis dbxae9c-...png)
+  hero-13/anim/sources/grup_14_hero.png                 Shang-Chi: badan (dengan cincin api), bayangan, dan letaknya
   app/src/main/res/drawable-nodpi/hero_move_<hero>.png  sheet gerak terbaru, 30 gambar per detik
   app/src/main/java/.../desktop/HeroMoveData.kt         urutan sel dan geseran badan (telapak tidak meluncur)
 
@@ -20,6 +21,8 @@ from PIL import Image
 REPO = Path(__file__).resolve().parent.parent
 POTONG = REPO / "gerbang-emas" / "assets" / "original_heroes"
 SHEET = REPO / "app/src/main/res/drawable-nodpi"
+GRUP = REPO / "hero-13/anim/sources/grup_14_hero.png"    # 68 kolom tambahan di kiri gambar asli
+PETIR = REPO / "hero-13/anim/gerak/data/fx_thor.npy"
 KOTLIN = REPO / "app/src/main/java/id/newst/ui/components/desktop/HeroMoveData.kt"
 
 HADAP_KIRI = ("war-machine", "falcon", "thor", "black-widow", "black-panther")
@@ -27,7 +30,7 @@ KEPALA = {"vision": (13, 0, 28, 17), "falcon": (27, 13, 42, 29), "doctor-strange
 # sel yang posenya paling dekat dengan badan.png: titik sambung dari gerak ke pose asli
 ACUAN = {k: (lambda m, a=a, i=i: m[a]["sel"][i]) for k, (a, i) in {
     "captain-america": ("henti", -3), "thor": ("jalan", 25), "black-panther": ("diam", 1), "hawkeye": ("diam", -1), "scarlet-witch": ("henti", -1),
-    "hulk": ("diam", 0), "black-widow": ("diam", 0), "iron-man": ("bangun", 0), "spider-man": ("jatuh", 0),
+    "hulk": ("diam", 0), "shang-chi": ("diam", 0), "black-widow": ("diam", 0), "iron-man": ("bangun", 0), "spider-man": ("jatuh", 0),
     "war-machine": ("layang", 0), "falcon": ("layang", 0), "doctor-strange": ("layang", 0), "vision": ("layang", 0)}.items()}
 PELAT_A, PELAT_C = 125 / 255, 2.0   # pelat logo di gambar asli
 CAHAYA = ("doctor-strange", "scarlet-witch", "war-machine", "thor")
@@ -117,12 +120,13 @@ class Hero:
     """Gambar disimpan sebagai (rgba, dx, dy) relatif ke pojok kiri atas badan.png di pose akhir."""
 
     def __init__(self, nama, bagian, meta):
+        """bagian: {"badan" | "bayangan" | "jaring" | "bayangan_jaring": (rgba, x, y)} di koordinat gambar asli."""
         self.nama, self.meta = nama, meta
-        self.asli = buka(POTONG / nama / "badan.png")
-        self.x, self.y = bagian["badan"]["x"], bagian["badan"]["y"]
+        self.asli, self.x, self.y = bagian["badan"]
         self.h, self.w = self.asli.shape[:2]
-        self.lain = {n: (buka(POTONG / nama / f"{n}.png"), p["x"], p["y"]) for n, p in bagian.items() if n != "badan"}
+        self.lain = {n: p for n, p in bagian.items() if n != "badan"}
         self.dasar = (bersihkan(self.asli, nama), 0, 0)
+        self.aura = self._aura()
         sheet = buka(SHEET / f"hero_move_{nama.replace('-', '_')}.png")
         fw, fh, kol = meta["frameWidth"], meta["frameHeight"], meta["columns"]
         self.sel = [sheet[i // kol * fh:(i // kol + 1) * fh, i % kol * fw:(i % kol + 1) * fw] for i in range(meta["cells"])]
@@ -130,6 +134,26 @@ class Hero:
             self.sel = [f[:, ::-1] for f in self.sel]
         self._cache = {}
         self.jangkar, self.cocok = self._cocokkan(self.sel[ACUAN[nama](meta)])
+
+    def _aura(self):
+        """Piksel petir Thor (masker repo) dan sihir Wanda (merah muda), untuk dinyalakan bertahap."""
+        a = self.asli.astype(int)
+        if self.nama == "thor":
+            m = np.zeros((130, 170, 4), int)
+            m[:90, :110] = np.load(PETIR)
+            m = m[15:15 + self.h, 20:20 + self.w]
+            return (m[..., 3] > 0) | ((a[..., 3] > 0) & (a[..., 3] < 255))
+        if self.nama == "scarlet-witch":
+            return (a[..., 3] > 0) & ((a[..., 3] < 255) | ((a[..., 0] > 150) & (a[..., 2] - a[..., 1] > 50)))
+        return None
+
+    def nyala(self, k):
+        """Pose asli dengan auranya seterang k (1 = persis asli)."""
+        if self.aura is None or k >= 1:
+            return self.dasar
+        img = self.dasar[0].copy()
+        img[self.aura, 3] = np.round(img[self.aura, 3] * k)
+        return img, 0, 0
 
     def _lacak(self, klip):
         """Ikuti kepala dari sel ke sel: berapa piksel ia naik-turun di dalam sel, dihitung dari sel pertama."""
@@ -185,4 +209,11 @@ class Hero:
 def muat():
     man = json.loads((POTONG / "manifest.json").read_text())["hero"]
     gerak = baca_gerak()
-    return {k: Hero(k, v["bagian"], gerak[k]) for k, v in man.items()}
+    out = {k: Hero(k, {n: (buka(POTONG / k / f"{n}.png"), p["x"], p["y"]) for n, p in v["bagian"].items()}, gerak[k]) for k, v in man.items()}
+    g = buka(GRUP)[:, :68]          # hero ke-14; telapaknya di baris 239, mulai baris 240 bayangannya
+    bagian = {}
+    for n, potong, atas in (("badan", g[:240], 0), ("bayangan", g[240:], 240)):
+        img, x, y = rapat(potong)
+        bagian[n] = (img, x - 68, y + atas)
+    out["shang-chi"] = Hero("shang-chi", bagian, gerak["shang-chi"])
+    return out

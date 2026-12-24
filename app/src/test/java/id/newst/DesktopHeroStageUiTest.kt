@@ -81,6 +81,7 @@ class DesktopHeroStageUiTest {
         runBlocking { AppDatabase.getInstance(compose.activity).promoDao().upsertAll((0 until 12).map { promo(it).toEntity() }) }
         waitFor("promo_card_p0")
         waitFor("hero_lane")
+        compose.onNodeWithTag("newst_intro").performTouchInput { click() }     // lewati intro pembuka
         step(2_000)
     }
 

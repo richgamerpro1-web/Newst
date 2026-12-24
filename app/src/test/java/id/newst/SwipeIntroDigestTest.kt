@@ -115,19 +115,32 @@ class SwipeIntroDigestTest {
     }
 
     @Test
-    fun introTimelineLandsLogoRevealsAppAndEnds() {
-        assertEquals(100f, IntroMath.logoRotationY(0), 0.001f)
-        assertEquals(0f, IntroMath.logoRotationY(700), 0.001f)
-        assertEquals(1f, IntroMath.logoScale(700), 0.001f)
-        assertTrue(IntroMath.letterProgress(0, 11, 900) > IntroMath.letterProgress(10, 11, 900))
-        assertEquals(1f, IntroMath.letterProgress(10, 11, 1_400), 0.001f)
-        assertEquals(0f, IntroMath.revealRadius(1_000, 400f, 800f), 0.001f)
+    fun introTimelinePlaysEveryFrameRevealsAppAndEnds() {
+        val frames = (0L..IntroMath.TOTAL_MS).map { IntroMath.frameAt(it) }
+        assertEquals(0, frames.first())
+        assertEquals(IntroMath.FRAMES - 1, frames.last())
+        assertTrue("tidak ada gambar yang terlewat atau mundur", frames.zipWithNext().all { (x, y) -> y - x in 0..1 })
+        assertTrue("pose akhir tampil sebelum tersingkap", IntroMath.frameAt(IntroMath.REVEAL_MS - 300) == IntroMath.FRAMES - 1)
+        assertTrue(IntroMath.letterProgress(0, 11, 2_700) > IntroMath.letterProgress(10, 11, 2_700))
+        assertEquals(1f, IntroMath.letterProgress(10, 11, IntroMath.REVEAL_MS), 0.001f)
+        assertEquals(0f, IntroMath.revealRadius(IntroMath.REVEAL_MS, 400f, 800f), 0.001f)
         assertTrue(IntroMath.revealRadius(IntroMath.TOTAL_MS, 400f, 800f) >= 447f) // setengah diagonal 894
         assertFalse(IntroMath.isFinished(1_000, reducedMotion = false))
         assertTrue(IntroMath.isFinished(IntroMath.TOTAL_MS, reducedMotion = false))
         assertTrue(IntroMath.isFinished(IntroMath.REDUCED_MOTION_MS, reducedMotion = true))
-        val front = IntroMath.orbitPoint(0, 0, 100f)
-        assertTrue(front[2] in -1f..1f)
+    }
+
+    @Test
+    fun introStageCoversEveryScreenAndKeepsHeroesVisible() {
+        val screens = listOf(720f to 1280f, 1080f to 2400f, 1440f to 3120f, 1080f to 2520f, 1812f to 2176f, 1600f to 2560f, 2400f to 1080f)
+        for ((w, h) in screens) {
+            val p = IntroMath.place(w, h)
+            assertTrue("$w x $h: panggung menutup layar", p.stageLeft <= 0 && p.stageLeft + p.stageWidth >= w)
+            assertTrue("$w x $h: panggung menutup tinggi", p.top <= 1 && p.top + p.stageHeight >= h - 1)
+            assertTrue("$w x $h: baris hero 48..432 terlihat", p.top + 48 * p.scale >= -1 && p.top + 432 * p.scale <= h + 1)
+            assertTrue("$w x $h: sisi hero 8..208 terlihat", p.left + 8 * p.scale >= 0 && p.left + 208 * p.scale <= w)
+        }
+        assertEquals(5f, IntroMath.place(1080f, 2400f).scale, 0.001f)
     }
 
     @Test
