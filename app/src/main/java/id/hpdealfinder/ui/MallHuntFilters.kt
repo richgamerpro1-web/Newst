@@ -114,7 +114,7 @@ import id.hpdealfinder.ui.theme.LocalMallHuntColors
 
 /** Banyaknya filter yang mengubah isi feed dari keadaan bawaan. */
 internal fun activeFilterCount(state: RadarScreenState): Int = listOf(
-    state.sortMode != SortMode.NEWEST,
+    state.sortMode != (if (state.activeTab == AppTab.AI) SortMode.NEWEST else SortMode.RECOMMENDED),
     state.onlyAllFree,
     state.onlyMyThreads,
     state.onlyJustUploaded,

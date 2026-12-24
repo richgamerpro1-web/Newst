@@ -15,9 +15,17 @@ enum class IntelCategory(val label: String) {
     DEV("Programming"),
     SCIENCE("Sains & Riset"),
     GAMING("Gaming"),
-    TECH("Teknologi");
+    TECH("Teknologi"),
+
+    /** Dua kategori feed utama. Datanya dikoleksi mesin yang sama, tetapi tidak dicampur ke layar Radar Global. */
+    LOCAL_NEWS("Berita Indonesia"),
+    LOCAL_DEALS("Promo resmi");
+
+    val isLocal: Boolean get() = this == LOCAL_NEWS || this == LOCAL_DEALS
 
     companion object {
+        val RADAR: List<IntelCategory> = entries.filterNot { it.isLocal }
+
         fun fromName(name: String?): IntelCategory =
             entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: TECH
     }

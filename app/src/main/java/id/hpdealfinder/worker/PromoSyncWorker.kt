@@ -16,7 +16,9 @@ import id.hpdealfinder.data.ai.LocalTransformersEngine
 import id.hpdealfinder.data.local.AppDatabase
 import id.hpdealfinder.data.local.UserPrefsRepository
 import id.hpdealfinder.data.scraper.ThreadsScraperService
-import id.hpdealfinder.notify.PromoNotifier
+import id.hpdealfinder.notify.DealNotifier
+import id.hpdealfinder.smartfeed.SmartFeedRepository
+import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
 class PromoSyncWorker(
@@ -31,20 +33,19 @@ class PromoSyncWorker(
         // Pengunci "AI cloud gratis saja" yang sama dengan aplikasi (disimpan di DataStore).
         val router = FreeAiRouter(guardStore = prefs)
         val scraper = ThreadsScraperService(applicationContext)
-        val repo = PromoRepository(db.promoDao(), prefs, localEngine, router, scraper)
+        val smartFeed = SmartFeedRepository(applicationContext)
+        val repo = PromoRepository(db.promoDao(), prefs, localEngine, router, scraper, smartFeed)
 
         repo.purgeExpiredRecords()
+        runCatching { smartFeed.cleanup() }
+        // Dua sumber yang berdiri sendiri: bila Threads gagal, promo dari situs resmi tetap masuk.
+        runCatching { smartFeed.syncOfficialFeeds() }
+            .onFailure { if (it is CancellationException) throw it else Log.w(TAG, "Feed resmi gagal disinkronkan", it) }
         val syncResult = repo.syncFromThreads(searchKeyword = null) {}
 
-        syncResult.onSuccess { outcome ->
-            runCatching {
-                val snapshot = prefs.getSnapshot()
-                if (snapshot.notifyNewPromos) {
-                    val notifiable = PromoNotifier.selectNotifiable(outcome.newItems, snapshot.selectedCity)
-                    PromoNotifier.notifyNewPromos(applicationContext, notifiable)
-                }
-            }.onFailure { Log.w(TAG, "Gagal mengirim notifikasi promo baru", it) }
-        }
+        // Notifikasi memakai wilayah tersimpan. Pekerjaan latar ini tidak pernah menyalakan GPS.
+        runCatching { DealNotifier(applicationContext, smartFeed).run(prefs.getSnapshot()) }
+            .onFailure { if (it is CancellationException) throw it else Log.w(TAG, "Gagal mengirim notifikasi promo baru", it) }
 
         return when {
             syncResult.isSuccess -> Result.success()

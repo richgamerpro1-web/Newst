@@ -12,10 +12,11 @@ import id.hpdealfinder.data.local.ThreadsAccountProfile
 import id.hpdealfinder.data.local.UserPrefs
 import id.hpdealfinder.data.local.UserPrefsRepository
 import id.hpdealfinder.data.local.toDomain
-import id.hpdealfinder.data.local.toEntity
 import id.hpdealfinder.data.scraper.RawThreadPost
+import id.hpdealfinder.discovery.Verification
 import id.hpdealfinder.data.scraper.ThreadsScraperService
 import id.hpdealfinder.data.scraper.ThreadsSessionGuard
+import id.hpdealfinder.smartfeed.SmartFeedRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -39,7 +40,8 @@ class PromoRepository(
     private val prefs: UserPrefsRepository,
     private val localTransformers: LocalTransformersEngine,
     private val freeAiRouter: FreeAiRouter,
-    private val scraper: ThreadsScraperService
+    private val scraper: ThreadsScraperService,
+    private val smartFeed: SmartFeedRepository
 ) {
     val userPrefsFlow: Flow<UserPrefs> = prefs.prefsFlow
     val modelStatusFlow: StateFlow<LocalModelStatus> = localTransformers.modelStatus
@@ -54,8 +56,8 @@ class PromoRepository(
     suspend fun removeThreadsAccount(accountId: String) = prefs.removeAccount(accountId)
 
     fun observeActiveFeed(): Flow<List<PromoItem>> {
-        val cutoff = System.currentTimeMillis() - MallHuntConstants.FEED_MAX_AGE_MILLIS
-        return dao.observeActiveFeed(cutoff).map { list -> list.map { it.toDomain() } }
+        val now = System.currentTimeMillis()
+        return dao.observeActiveFeed(now - MallHuntConstants.FEED_MAX_AGE_MILLIS, MallHuntConstants.currentWibDateIso(now)).map { list -> list.map { it.toDomain() } }
     }
 
     fun observeSavedPromos(): Flow<List<PromoItem>> {
@@ -66,7 +68,7 @@ class PromoRepository(
     suspend fun purgeExpiredRecords(): Int {
         val now = System.currentTimeMillis()
         val feedCutoff = now - MallHuntConstants.FEED_MAX_AGE_MILLIS
-        dao.expireOldFeedItems(feedCutoff)
+        dao.expireOldFeedItems(feedCutoff, MallHuntConstants.currentWibDateIso(now))
         val purgedSaved = dao.deleteExpiredSavedItems(now)
         dao.deleteOrphanItems()
         return purgedSaved
@@ -205,8 +207,9 @@ class PromoRepository(
         val previouslyKnownIds = withContext(Dispatchers.IO) {
             instantItems.map { it.id }.chunked(400).flatMap { dao.getExistingIds(it) }.toHashSet()
         }
+        val sourceTexts = refinedCandidates.associate { (rawPost, _, item) -> item.id to rawPost.text }
         if (instantItems.isNotEmpty()) {
-            upsertWithMerge(instantItems)
+            upsertWithMerge(instantItems, sourceTexts)
         }
         val candidateNewIds = instantItems.map { it.id }.filterNot { previouslyKnownIds.contains(it) }
 
@@ -241,7 +244,7 @@ class PromoRepository(
                             }
                         }.map { it.await() }
                     }
-                    upsertWithMerge(enrichedChunk.distinctBy { it.id })
+                    upsertWithMerge(enrichedChunk.distinctBy { it.id }, sourceTexts)
                 }
             }
         }
@@ -322,8 +325,8 @@ class PromoRepository(
             expiresAtMillis = if (autoSave) now + MallHuntConstants.SAVED_TTL_MILLIS else null
         )
 
-        upsertWithMerge(listOf(finalItem))
-        return Result.success(finalItem)
+        val stored = upsertWithMerge(listOf(finalItem), mapOf(finalItem.id to targetPost.text))
+        return Result.success(stored.firstOrNull() ?: finalItem)
     }
 
     private fun classifyInstantSemantic(
@@ -390,8 +393,9 @@ class PromoRepository(
         )
     }
 
-    private suspend fun upsertWithMerge(incoming: List<PromoItem>) {
-        val mergedEntities = incoming.map { item ->
+    private suspend fun upsertWithMerge(incoming: List<PromoItem>, sourceTexts: Map<String, String> = emptyMap()): List<PromoItem> {
+        val textsByFinalId = HashMap<String, String>()
+        val merged = incoming.map { item ->
             val existingById = dao.getById(item.id)?.toDomain()
             val existingBySig = if (existingById == null && item.dedupSignature.isNotBlank()) {
                 dao.getByDedupSignature(item.dedupSignature)?.toDomain()
@@ -454,13 +458,43 @@ class PromoRepository(
                     },
                     isSaved = existing.isSaved || item.isSaved,
                     savedAtMillis = existing.savedAtMillis ?: item.savedAtMillis,
-                    expiresAtMillis = existing.expiresAtMillis ?: item.expiresAtMillis
-                ).toEntity()
+                    expiresAtMillis = existing.expiresAtMillis ?: item.expiresAtMillis,
+                    regionIds = item.regionIds.ifEmpty { existing.regionIds },
+                    mallId = item.mallId ?: existing.mallId,
+                    sourceId = item.sourceId ?: existing.sourceId,
+                    verification = existing.verification,
+                    lastCheckedAtMillis = existing.lastCheckedAtMillis
+                )
             } else {
-                item.toEntity()
-            }
+                item
+            }.also { final -> sourceTexts[item.id]?.let { textsByFinalId[final.id] = it } }
         }.distinctBy { it.id }
-        dao.upsertAll(mergedEntities)
+        return smartFeed.store.save(merged, textsByFinalId)
+    }
+
+    /** Baca ulang postingan aslinya lalu verifikasi lagi. Dipakai tombol "Cek ulang" di detail promo. */
+    suspend fun recheck(item: PromoItem): Result<Verification> {
+        if (item.sourceId != null) {
+            if (!smartFeed.refreshSource(item.sourceId)) {
+                return Result.failure(IllegalStateException("Situs resminya belum bisa dihubungi. Status terakhir tidak diubah."))
+            }
+            val current = dao.getById(item.id)?.toDomain() ?: item
+            return Result.success(smartFeed.store.recheck(current, null).verification)
+        }
+        val postUrl = item.sourceLinks.map { it.url }.firstOrNull { ThreadsSessionGuard.isThreadsUrl(it) }
+            ?: return Result.failure(IllegalStateException("Promo ini tidak punya postingan asli yang bisa diperiksa ulang."))
+        val post = withContext(Dispatchers.IO) { scraper.fetchSinglePublicPostUrl(postUrl) }
+            .getOrElse { return Result.failure(it) }.firstOrNull()
+            ?: return Result.failure(IllegalStateException("Postingan aslinya tidak bisa dibuka lagi."))
+        val current = dao.getById(item.id)?.toDomain() ?: item
+        val soldOut = MallHuntConstants.looksSoldOutOrEnded(post.text)
+        val refreshed = current.copy(
+            statusStok = if (soldOut) StockStatus.HABIS else current.statusStok,
+            likeCount = maxOf(current.likeCount, post.likeCount),
+            replyCount = maxOf(current.replyCount, post.replyCount),
+            updatedAtMillis = System.currentTimeMillis()
+        )
+        return Result.success(smartFeed.store.recheck(refreshed, post.text).verification)
     }
 
     suspend fun updateStockStatus(id: String, status: StockStatus) {
@@ -470,6 +504,7 @@ class PromoRepository(
     suspend fun toggleSave(item: PromoItem): Boolean {
         val now = System.currentTimeMillis()
         val nextSaved = !item.isSaved
+        smartFeed.ensureStored(item)
         dao.updateSavedState(
             id = item.id,
             isSaved = nextSaved,

@@ -1,5 +1,6 @@
 package id.hpdealfinder.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -8,6 +9,7 @@ import id.hpdealfinder.data.KategoriPromo
 import id.hpdealfinder.data.PromoValidityStatus
 import id.hpdealfinder.data.SourceLink
 import id.hpdealfinder.data.StockStatus
+import id.hpdealfinder.discovery.VerificationStatus
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -57,7 +59,16 @@ data class PromoEntity(
     val isSaved: Boolean = false,
     val savedAtMillis: Long? = null,
     val expiresAtMillis: Long? = null,
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+    // Ditambahkan di versi 5 (feed pintar).
+    /** Kode wilayah dipisah koma, mis. "kuta,seminyak" atau "nasional". Kosong = tidak disebutkan. */
+    @ColumnInfo(defaultValue = "") val regionIds: String = "",
+    val mallId: String? = null,
+    /** Id feed RSS resmi asal item ini, atau null untuk postingan media sosial. */
+    val sourceId: String? = null,
+    @ColumnInfo(defaultValue = "UNVERIFIED") val verificationStatus: String = "UNVERIFIED",
+    /** 0 = belum pernah diperiksa [id.hpdealfinder.discovery.PromoVerifier]. */
+    @ColumnInfo(defaultValue = "0") val lastCheckedAtMillis: Long = 0L
 )
 
 data class PromoItem(
@@ -98,7 +109,13 @@ data class PromoItem(
     val isSaved: Boolean,
     val savedAtMillis: Long?,
     val expiresAtMillis: Long?,
-    val updatedAtMillis: Long
+    val updatedAtMillis: Long,
+    /** Kode wilayah dari katalog (lihat RegionCatalog). Kosong = sumber tidak menyebut lokasi. */
+    val regionIds: List<String> = emptyList(),
+    val mallId: String? = null,
+    val sourceId: String? = null,
+    val verification: VerificationStatus = VerificationStatus.UNVERIFIED,
+    val lastCheckedAtMillis: Long = 0L
 )
 
 private val jsonCodec = Json { ignoreUnknownKeys = true }
@@ -153,7 +170,12 @@ fun PromoEntity.toDomain(): PromoItem {
         isSaved = isSaved,
         savedAtMillis = savedAtMillis,
         expiresAtMillis = expiresAtMillis,
-        updatedAtMillis = updatedAtMillis
+        updatedAtMillis = updatedAtMillis,
+        regionIds = if (regionIds.isEmpty()) emptyList() else regionIds.split(','),
+        mallId = mallId,
+        sourceId = sourceId,
+        verification = VerificationStatus.fromCode(verificationStatus),
+        lastCheckedAtMillis = lastCheckedAtMillis
     )
 }
 
@@ -195,5 +217,10 @@ fun PromoItem.toEntity(): PromoEntity = PromoEntity(
     isSaved = isSaved,
     savedAtMillis = savedAtMillis,
     expiresAtMillis = expiresAtMillis,
-    updatedAtMillis = updatedAtMillis
+    updatedAtMillis = updatedAtMillis,
+    regionIds = regionIds.joinToString(","),
+    mallId = mallId,
+    sourceId = sourceId,
+    verificationStatus = verification.name,
+    lastCheckedAtMillis = lastCheckedAtMillis
 )

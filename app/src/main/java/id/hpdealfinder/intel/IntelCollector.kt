@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.room.withTransaction
 import id.hpdealfinder.data.MallHuntConstants
+import id.hpdealfinder.discovery.SmartCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -35,6 +36,7 @@ private const val EVENT_LOOKBACK_MS = 72L * 3_600_000L
 private const val MAX_BACKOFF_MS = 24L * 3_600_000L
 private const val BASE_BACKOFF_MS = 15L * 60_000L
 private const val REDDIT_MAX_PAGES = 2
+private const val LOCAL_DEAL_KEEP_DAYS = 60L
 
 data class SyncSummary(
     val checked: Int,
@@ -69,7 +71,9 @@ private sealed interface FetchResult {
 class IntelCollector(
     context: Context,
     private val db: IntelDatabase = IntelDatabase.getInstance(context),
-    private val settingsRepo: IntelSettingsRepository = IntelSettingsRepository(context.applicationContext)
+    private val settingsRepo: IntelSettingsRepository = IntelSettingsRepository(context.applicationContext),
+    /** RSS resmi mall dan berita Indonesia untuk feed utama, dari `assets/smartfeed/sources.json`. */
+    private val localSources: suspend () -> List<IntelSource> = { LocalSources.of(SmartCatalog.get(context)) }
 ) {
     private val dao = db.dao()
 
@@ -88,7 +92,24 @@ class IntelCollector(
 
     suspend fun ensureBuiltInSources() {
         dao.insertSourcesIgnore(BuiltInSources.ALL)
+        syncLocalSources()
         syncRedditAvailability(settingsRepo.snapshot().redditClientId.isNotBlank(), allowEnable = false)
+    }
+
+    /** Katalog adalah acuan untuk alamat feed; aktif/nonaktif dan jadwal tetap milik pengguna. */
+    private suspend fun syncLocalSources() {
+        val wanted = localSources()
+        dao.insertSourcesIgnore(wanted)
+        dao.deleteRetiredLocalSources(wanted.map { it.id })
+        val stored = dao.allSources().associateBy { it.id }
+        wanted.forEach { source ->
+            val current = stored[source.id] ?: return@forEach
+            if (current.url != source.url || current.category != source.category) {
+                dao.updateSource(
+                    current.copy(url = source.url, name = source.name, category = source.category, etag = null, lastModified = null, nextAllowedMillis = 0L)
+                )
+            }
+        }
     }
 
     /**
@@ -107,14 +128,22 @@ class IntelCollector(
             }
     }
 
-    /** Sinkronkan sumber yang jatuh tempo (atau semua bila [force]). */
-    suspend fun syncDue(trigger: String, force: Boolean = false): SyncSummary = withContext(Dispatchers.IO) {
+    /**
+     * Sinkronkan sumber yang jatuh tempo (atau semua bila [force]). Radar Global dan feed utama ([localOnly]) berjalan
+     * terpisah, supaya sumber yang sama tidak diambil dua kali saat aplikasi dibuka. [maxAgeMinutes] memperpendek jadwalnya.
+     */
+    suspend fun syncDue(
+        trigger: String,
+        force: Boolean = false,
+        localOnly: Boolean = false,
+        maxAgeMinutes: Int? = null
+    ): SyncSummary = withContext(Dispatchers.IO) {
         ensureBuiltInSources()
         val settings = settingsRepo.snapshot()
         val now = System.currentTimeMillis()
-        val sources = dao.enabledSources().filter { source ->
+        val sources = dao.enabledSources().filter { IntelCategory.fromName(it.category).isLocal == localOnly }.filter { source ->
             force || (now >= source.nextAllowedMillis &&
-                now - source.lastAttemptMillis >= source.intervalMinutes * 60_000L)
+                now - source.lastAttemptMillis >= minOf(source.intervalMinutes, maxAgeMinutes ?: Int.MAX_VALUE) * 60_000L)
         }
         syncSources(sources, settings, trigger)
     }
@@ -514,8 +543,9 @@ class IntelCollector(
         candidates: EventMatcher
     ): Triple<Int, Int, Int> {
         val now = System.currentTimeMillis()
-        val oldest = now - settings.retentionDays * MallHuntConstants.MILLIS_PER_DAY
         val sourceCategory = IntelCategory.fromName(source.category)
+        val keepDays = if (sourceCategory == IntelCategory.LOCAL_DEALS) LOCAL_DEAL_KEEP_DAYS else settings.retentionDays.toLong()
+        val oldest = now - keepDays * MallHuntConstants.MILLIS_PER_DAY
         val reliability = Reliability.fromName(source.reliability)
         val isReddit = source.type == SourceType.REDDIT.name
         var newCount = 0
@@ -532,7 +562,19 @@ class IntelCollector(
                 if (existing != null) {
                     val changed = existing.titleOriginal != item.title ||
                         (item.summary.isNotBlank() && existing.summaryOriginal != item.summary)
-                    if (changed) {
+                    if (sourceCategory.isLocal) {
+                        // updatedMillis = terakhir kali terlihat di feed resminya. Voucher yang diterbitkan ulang ikut maju tanggalnya.
+                        dao.updateArticle(
+                            existing.copy(
+                                titleOriginal = item.title,
+                                summaryOriginal = item.summary.ifBlank { existing.summaryOriginal },
+                                imageUrl = item.imageUrl ?: existing.imageUrl,
+                                publishedMillis = maxOf(existing.publishedMillis, item.publishedMillis?.coerceAtMost(now) ?: 0L),
+                                updatedMillis = now
+                            )
+                        )
+                        if (changed) updatedCount++ else duplicates++
+                    } else if (changed) {
                         dao.updateArticle(
                             existing.copy(
                                 titleOriginal = item.title,
@@ -589,7 +631,7 @@ class IntelCollector(
                     candidates.addFirst(newEvent, eventSignature(newEvent))
                 }
 
-                val isIndonesian = looksIndonesian("${item.title} ${item.summary}")
+                val isIndonesian = sourceCategory.isLocal || looksIndonesian("${item.title} ${item.summary}")
                 val inserted = dao.insertArticle(
                     IntelArticle(
                         id = id,
@@ -695,6 +737,7 @@ class IntelCollector(
     suspend fun cleanup(settings: IntelSettings): Int = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         var removed = dao.deleteOldArticles(now - settings.retentionDays * MallHuntConstants.MILLIS_PER_DAY)
+        removed += dao.deleteOldLocalDeals(now - LOCAL_DEAL_KEEP_DAYS * MallHuntConstants.MILLIS_PER_DAY)
         removed += dao.trimArticles(settings.maxArticles)
         dao.deleteOrphanEvents()
         dao.deleteOldLogs(now - 7L * MallHuntConstants.MILLIS_PER_DAY)

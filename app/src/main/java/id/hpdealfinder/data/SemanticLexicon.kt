@@ -12,7 +12,10 @@ enum class KategoriPromo(val label: String, val code: String) {
     EVENT("Event", "EVENT"),
     GIVEAWAY("Giveaway", "GIVEAWAY"),
     AI("AI Terkini", "AI"),
-    SOSIAL("Media Sosial", "SOSIAL");
+    SOSIAL("Media Sosial", "SOSIAL"),
+
+    /** Artikel berita dari RSS media. Tidak pernah dihasilkan AI dan bukan penawaran. */
+    BERITA("Berita", "BERITA");
 
     companion object {
         fun fromCode(code: String?): KategoriPromo =
@@ -61,6 +64,8 @@ enum class PromoValidityStatus(val label: String, val code: String) {
 }
 
 enum class SortMode(val label: String, val shortLabel: String) {
+    /** Peringkat feed pintar: wilayah, minat, kebaruan, sumber, dan masa berlaku. */
+    RECOMMENDED("Untukmu (paling relevan)", "Untukmu"),
     NEWEST("No.1 Paling Baru", "No.1 Terbaru"),
     MOST_ENGAGED("No.1 Like & Komen Terbanyak", "Like & Komen"),
     POPULAR_AND_NEWEST("Campuran (Baru + Populer)", "Campuran");

@@ -40,9 +40,20 @@ interface IntelDao {
     @Query("DELETE FROM intel_sources WHERE id = :id AND isBuiltIn = 0")
     suspend fun deleteCustomSource(id: String)
 
+    /** Sumber feed utama yang sudah dihapus dari katalog. */
+    @Query("DELETE FROM intel_sources WHERE isBuiltIn = 1 AND category IN ('LOCAL_NEWS', 'LOCAL_DEALS') AND id NOT IN (:keepIds)")
+    suspend fun deleteRetiredLocalSources(keepIds: List<String>)
+
     // ------------------------------------------------------------------ artikel
     @Query("SELECT * FROM intel_articles WHERE id = :id LIMIT 1")
     suspend fun getArticle(id: String): IntelArticle?
+
+    /** Berita atau promo resmi terbaru untuk feed utama. */
+    @Query("SELECT * FROM intel_articles WHERE category = :category AND publishedMillis >= :sinceMillis ORDER BY publishedMillis DESC LIMIT :limit")
+    fun observeLocal(category: String, sinceMillis: Long, limit: Int): Flow<List<IntelArticle>>
+
+    @Query("SELECT * FROM intel_articles WHERE category = :category AND updatedMillis >= :sinceMillis ORDER BY publishedMillis DESC LIMIT :limit")
+    suspend fun localSeenSince(category: String, sinceMillis: Long, limit: Int): List<IntelArticle>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertArticle(article: IntelArticle): Long
@@ -75,8 +86,12 @@ interface IntelDao {
     suspend fun countArticles(): Int
 
     /** Hapus artikel lama (bookmark TIDAK pernah dihapus). */
-    @Query("DELETE FROM intel_articles WHERE isBookmarked = 0 AND publishedMillis < :cutoff")
+    @Query("DELETE FROM intel_articles WHERE isBookmarked = 0 AND publishedMillis < :cutoff AND category != 'LOCAL_DEALS'")
     suspend fun deleteOldArticles(cutoff: Long): Int
+
+    /** Promo mall bisa berlaku berminggu-minggu, jadi disimpan lebih lama daripada berita. */
+    @Query("DELETE FROM intel_articles WHERE isBookmarked = 0 AND publishedMillis < :cutoff AND category = 'LOCAL_DEALS'")
+    suspend fun deleteOldLocalDeals(cutoff: Long): Int
 
     /** Batasi jumlah artikel (perkiraan ukuran cache); yang paling lama dibuang lebih dulu. */
     @Query(
@@ -110,7 +125,7 @@ interface IntelDao {
         FROM intel_events e
         INNER JOIN intel_articles a ON a.id = e.primaryArticleId
         WHERE e.lastUpdatedMillis >= :fromMillis AND e.lastUpdatedMillis < :toMillis
-          AND (:category = '' OR e.category = :category)
+          AND ((:category = '' AND e.category NOT IN ('LOCAL_NEWS', 'LOCAL_DEALS')) OR e.category = :category)
           AND (:reliability = '' OR a.reliability = :reliability)
           AND (:query = '' OR a.titleOriginal LIKE '%' || :query || '%'
                OR IFNULL(a.titleId, '') LIKE '%' || :query || '%'
@@ -133,7 +148,7 @@ interface IntelDao {
         SELECT COUNT(*) FROM intel_events e
         INNER JOIN intel_articles a ON a.id = e.primaryArticleId
         WHERE e.lastUpdatedMillis >= :fromMillis AND e.lastUpdatedMillis < :toMillis
-          AND (:category = '' OR e.category = :category)
+          AND ((:category = '' AND e.category NOT IN ('LOCAL_NEWS', 'LOCAL_DEALS')) OR e.category = :category)
           AND (:reliability = '' OR a.reliability = :reliability)
           AND (:query = '' OR a.titleOriginal LIKE '%' || :query || '%'
                OR IFNULL(a.titleId, '') LIKE '%' || :query || '%'
@@ -152,7 +167,7 @@ interface IntelDao {
         """
         SELECT COUNT(*) FROM intel_articles
         WHERE publishedMillis >= :fromMillis AND publishedMillis < :toMillis
-          AND (:category = '' OR category = :category)
+          AND ((:category = '' AND category NOT IN ('LOCAL_NEWS', 'LOCAL_DEALS')) OR category = :category)
         """
     )
     fun observeArticleCount(fromMillis: Long, toMillis: Long, category: String): Flow<Int>

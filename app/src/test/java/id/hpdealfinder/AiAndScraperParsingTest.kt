@@ -9,7 +9,12 @@ import id.hpdealfinder.data.ai.FreeAiRouter
 import id.hpdealfinder.data.ai.LocalClassificationResult
 import id.hpdealfinder.data.scraper.RawThreadPost
 import id.hpdealfinder.data.scraper.ThreadsScraperService
-import id.hpdealfinder.notify.PromoNotifier
+import id.hpdealfinder.notify.NotificationPolicy
+import id.hpdealfinder.notify.NotificationPrefs
+import id.hpdealfinder.smartfeed.ContentClassifier
+import id.hpdealfinder.smartfeed.LocationScope
+import id.hpdealfinder.smartfeed.SmartFeedPrefs
+import id.hpdealfinder.smartfeed.testCatalog
 import id.hpdealfinder.ui.components.buildPromoShareText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -147,13 +152,29 @@ class AiAndScraperParsingTest {
         assertTrue(text.contains("MallHunt AI"))
     }
 
+    /** Dari teks postingan sampai notifikasi: kota dikenali, promo habis tidak pernah dikabarkan. */
     @Test
-    fun notifierFiltersSectionCityAndExpired() {
-        val jakarta = router.extractOfflineInstant(post("Gratis es teh di Kota Kasablanka hari ini"), promoLocal)
-        val bandung = router.extractOfflineInstant(post("Gratis es teh di Paris Van Java hari ini"), promoLocal)
-        val soldOut = router.extractOfflineInstant(post("Gratis es teh di Gandaria City sudah habis"), promoLocal)
-        val picked = PromoNotifier.selectNotifiable(listOf(jakarta, bandung, soldOut), "Jakarta")
-        assertEquals(listOf(jakarta.id), picked.map { it.id })
-        assertEquals(2, PromoNotifier.selectNotifiable(listOf(jakarta, bandung, soldOut), "Semua Kota").size)
+    fun notificationsFollowRegionAndSkipSoldOut() {
+        val now = System.currentTimeMillis()
+        val texts = listOf(
+            "Gratis es teh di Kota Kasablanka hari ini", "Gratis es teh di Paris Van Java hari ini", "Gratis es teh di Gandaria City sudah habis"
+        )
+        val items = texts.map { testCatalog.annotator.annotate(router.extractOfflineInstant(post(it), promoLocal), now, it).item }
+        fun picked(region: String) = NotificationPolicy.select(
+            items, { ContentClassifier.classify(it) }, NotificationPrefs(verifiedOnly = false, quietHours = false),
+            LocationScope(testCatalog.regions, testCatalog.malls, region, null, SmartFeedPrefs()), emptySet(), emptySet(), emptyList(), now
+        )
+        assertEquals(listOf(items[0].id), picked("jakarta").map { it.id })
+        assertEquals(2, picked("").size)
+    }
+
+    @Test
+    fun placeNamesNeedWholeWords() {
+        fun cityOf(text: String) = router.extractOfflineInstant(post(text), promoLocal).kotaLokasi
+        assertEquals("Indonesia", cityOf("Gratis kopi, promo kembali hadir untuk pembalian barang"))
+        assertEquals("Jakarta Pusat", cityOf("Gratis kopi di Jalan Medan Merdeka Barat"))
+        assertEquals("Bali", cityOf("Gratis kopi khusus Bali"))
+        assertEquals("Jakarta", cityOf("Gratis kopi #promojakarta"))
+        assertEquals("Lotus bukan nama mall", "Cek Sumber", router.extractOfflineInstant(post("Gratis biskuit lotus"), promoLocal).namaMall)
     }
 }

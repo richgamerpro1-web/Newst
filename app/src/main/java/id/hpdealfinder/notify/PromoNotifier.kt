@@ -14,8 +14,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import id.hpdealfinder.MainActivity
 import id.hpdealfinder.R
-import id.hpdealfinder.data.PromoValidityStatus
 import id.hpdealfinder.data.local.PromoItem
+import id.hpdealfinder.location.ActiveRegion
+import id.hpdealfinder.location.RegionOrigin
 
 /**
  * Notifikasi lokal MallHunt AI: promo baru dari sinkronisasi latar belakang dan
@@ -29,9 +30,6 @@ object PromoNotifier {
     private const val NOTIF_ID_NEW_PROMOS = 41_001
     private const val NOTIF_ID_EXPIRING_BASE = 42_000
     private const val GROUP_EXPIRING = "id.hpdealfinder.EXPIRING"
-
-    /** Bagian feed yang layak dikabari (AI & media sosial umum terlalu ramai untuk notifikasi). */
-    private val NOTIFIABLE_SECTIONS = setOf("MALL", "PROMO", "GRATISAN")
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -62,29 +60,10 @@ object PromoNotifier {
         return NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 
-    /** Pilih item yang pantas dikabari: bagian Mall/Promo/Gratisan, belum kedaluwarsa, cocok kota. */
-    fun selectNotifiable(items: List<PromoItem>, selectedCity: String): List<PromoItem> {
-        return items
-            .filter { it.cachedSection in NOTIFIABLE_SECTIONS }
-            .filter { it.validityStatus != PromoValidityStatus.KEDALUWARSA }
-            .filter { matchesCity(it, selectedCity) }
-            .sortedByDescending { it.relevanceScore * 10 + it.likeCount }
-    }
-
-    internal fun matchesCity(item: PromoItem, selectedCity: String): Boolean {
-        if (selectedCity.isBlank() || selectedCity == "Semua Kota") return true
-        val loc = "${item.kotaLokasi} ${item.namaMall}".lowercase()
-        if (loc.contains("indonesia") || loc.contains("nasional") || loc.contains("semua cabang")) return true
-        return when (selectedCity) {
-            "Tangerang & BSD" -> listOf("tangerang", "bsd", "serpong", "bintaro").any { loc.contains(it) }
-            "Yogyakarta" -> loc.contains("yogyakarta") || loc.contains("jogja")
-            else -> loc.contains(selectedCity.lowercase())
-        }
-    }
-
+    /** @return true bila notifikasinya benar-benar terkirim. */
     @SuppressLint("MissingPermission")
-    fun notifyNewPromos(context: Context, items: List<PromoItem>) {
-        if (items.isEmpty() || !canPostNotifications(context)) return
+    fun notifyNewPromos(context: Context, items: List<PromoItem>, region: ActiveRegion): Boolean {
+        if (items.isEmpty() || !canPostNotifications(context)) return false
         ensureChannels(context)
 
         val top = items.take(5)
@@ -93,24 +72,36 @@ object PromoNotifier {
         } else {
             "${items.size} promo baru di MallHunt AI"
         }
-        val firstLine = top.first().let { "${it.freeItem} · ${it.namaMall}" }
+        val firstLine = top.first().let { describe(it.freeItem.ifBlank { it.namaEvent }, it) }
         val style = NotificationCompat.InboxStyle().setBigContentTitle(title)
-        top.forEach { style.addLine("${it.namaEvent} — ${it.namaMall}") }
-        if (items.size > top.size) style.setSummaryText("+${items.size - top.size} lainnya")
+        top.forEach { style.addLine(describe(it.namaEvent, it)) }
+        val more = if (items.size > top.size) "+${items.size - top.size} lainnya" else null
+        style.setSummaryText(listOfNotNull(more, regionLine(region)).joinToString(" · "))
 
         val notification = NotificationCompat.Builder(context, CHANNEL_NEW_PROMOS)
             .setSmallIcon(R.drawable.ic_stat_mallhunt)
             .setContentTitle(title)
             .setContentText(firstLine)
             .setStyle(style)
+            .setSubText(regionLine(region))
             .setNumber(items.size)
             .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
             .setAutoCancel(true)
             .setContentIntent(openAppIntent(context, requestCode = NOTIF_ID_NEW_PROMOS))
             .build()
 
-        if (!canPostNotifications(context)) return
         NotificationManagerCompat.from(context).notify(NOTIF_ID_NEW_PROMOS, notification)
+        return true
+    }
+
+    private fun describe(text: String, item: PromoItem): String =
+        if (item.mallId == null || item.namaMall.isBlank()) text else "$text · ${item.namaMall}"
+
+    /** Jujur soal asal wilayahnya: notifikasi dibuat tanpa GPS, jadi bukan "di dekatmu sekarang". */
+    private fun regionLine(region: ActiveRegion): String? = when (region.origin) {
+        RegionOrigin.NONE -> null
+        RegionOrigin.MANUAL -> "Wilayah pilihan: ${region.name}"
+        RegionOrigin.CURRENT, RegionOrigin.LAST_KNOWN -> "Lokasi terakhir: ${region.name}"
     }
 
     @SuppressLint("MissingPermission")

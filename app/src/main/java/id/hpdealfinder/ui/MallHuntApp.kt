@@ -605,7 +605,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                 ThreadsHeaderBar(
                                     state = state,
                                     isSyncing = syncState is OperationUiState.Loading,
-                                    onCitySelected = viewModel::selectCity,
+                                    onCitySelected = {},
                                     onAiProviderSelected = viewModel::selectAiProvider,
                                     onOpenThreadsLogin = viewModel::openThreadsLogin,
                                     onAddSecondAccount = viewModel::openThreadsAddSecondAccount,

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "weights": {
+    "location": 0.22,
+    "freshness": 0.20,
+    "interest": 0.16,
+    "quality": 0.12,
+    "popularity": 0.10,
+    "category": 0.08,
+    "validity": 0.08,
+    "engagement": 0.04
+  },
+  "newsHalfLifeHours": 10,
+  "dealHalfLifeHours": 36,
+  "eventHalfLifeHours": 60,
+  "activeDealFreshnessFloor": 0.35,
+  "seenPenalty": 0.72,
+  "seenPenaltyFloor": 0.40,
+  "openedPenalty": 0.55,
+  "savedPenalty": 0.70,
+  "minInteractionsToLearn": 8,
+  "interestHalfLifeDays": 14,
+  "maxSameSourceInRow": 1,
+  "maxSameCategoryInRow": 2,
+  "diversityLookahead": 24,
+  "pageSize": 20,
+  "prefetchDistance": 6
+}

@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import id.hpdealfinder.data.ClaudeReferral
 import id.hpdealfinder.data.EffortLevel
 import id.hpdealfinder.data.SyncFocus
-import id.hpdealfinder.ui.swipe.SwipeDeckMath
 import id.hpdealfinder.data.KategoriPromo
 import id.hpdealfinder.data.MallHuntConstants
 import id.hpdealfinder.data.PromoRepository
@@ -41,6 +40,12 @@ import id.hpdealfinder.data.local.UserPrefs
 import id.hpdealfinder.data.local.UserPrefsRepository
 import id.hpdealfinder.data.scraper.ThreadsScraperService
 import id.hpdealfinder.data.PromoDateParser
+import id.hpdealfinder.location.ActiveRegion
+import id.hpdealfinder.smartfeed.FeedAction
+import id.hpdealfinder.smartfeed.FeedCategory
+import id.hpdealfinder.smartfeed.FeedRequest
+import id.hpdealfinder.smartfeed.SmartFeedController
+import id.hpdealfinder.smartfeed.SmartFeedRepository
 import id.hpdealfinder.intel.startIntelOnAppOpen
 import id.hpdealfinder.worker.ExpiryReminderWorker
 import id.hpdealfinder.worker.PromoSyncWorker
@@ -73,6 +78,27 @@ enum class AppTab {
     SAVED
 }
 
+/** Kategori utama sebuah tab, atau null untuk AI dan Tersimpan yang tidak memakai filter kategori. */
+val AppTab.category: FeedCategory?
+    get() = when (this) {
+        AppTab.ALL -> FeedCategory.FOR_YOU
+        AppTab.MALL -> FeedCategory.MALL
+        AppTab.PROMO -> FeedCategory.PROMOTIONS
+        AppTab.MAKAN -> FeedCategory.FOOD
+        AppTab.GRATISAN -> FeedCategory.FREEBIES
+        AppTab.AI, AppTab.SAVED -> null
+    }
+
+/** Tab bawah tempat sebuah kategori berada, supaya bar bawah dan filter di atas selalu sejalan. */
+val FeedCategory.tab: AppTab
+    get() = when (this) {
+        FeedCategory.FOR_YOU, FeedCategory.NEWS, FeedCategory.SHOPPING -> AppTab.ALL
+        FeedCategory.MALL -> AppTab.MALL
+        FeedCategory.PROMOTIONS, FeedCategory.VOUCHERS, FeedCategory.FLASH_SALES -> AppTab.PROMO
+        FeedCategory.FOOD -> AppTab.MAKAN
+        FeedCategory.FREEBIES, FeedCategory.GIVEAWAYS -> AppTab.GRATISAN
+    }
+
 /** Dua pilihan di dalam tab AI. */
 enum class AiMode(val label: String) {
     NEWS("News AI"),
@@ -83,6 +109,11 @@ sealed interface OperationUiState {
     data object Idle : OperationUiState
     data class Loading(val stepMessage: String) : OperationUiState
     data class Error(val message: String) : OperationUiState
+}
+
+/** Baris terakhir feed: mencari konten lain, sudah habis, atau gagal. [key] = daftar yang dimaksud. */
+data class FeedTail(val key: String = "", val status: Status = Status.IDLE, val message: String = "") {
+    enum class Status { IDLE, LOADING, END, ERROR }
 }
 
 data class ThreadsBrowserRequest(
@@ -115,7 +146,21 @@ data class RadarScreenState(
     val uploadsLast30sCount: Int = 0,
     val isLiveAutoSyncing: Boolean = false,
     val isThreadsLoggedIn: Boolean = false,
-    val nowMillis: Long = System.currentTimeMillis()
+    val nowMillis: Long = System.currentTimeMillis(),
+    /** Filter aktif di atas feed. Tidak berlaku di tab AI dan Tersimpan. */
+    val category: FeedCategory = FeedCategory.FOR_YOU,
+    /** Kunci posisi gulir daftar yang sedang tampil. */
+    val feedKey: String = FeedCategory.FOR_YOU.name,
+    /** Berganti setiap kali daftar disusun ulang dari atas. */
+    val sessionId: Int = 0,
+    /** Potongan awal [filteredFeed] yang sudah dibuka oleh pagination. */
+    val visibleFeed: List<PromoItem> = emptyList(),
+    /** Konten baru yang menunggu di atas sampai pengguna menekannya, supaya bacaan tidak bergeser. */
+    val freshCount: Int = 0,
+    val reasons: Map<String, List<String>> = emptyMap(),
+    val region: ActiveRegion = ActiveRegion(),
+    /** false hanya sampai data pertama selesai dibaca dari database. */
+    val isFeedReady: Boolean = false
 )
 
 class RadarViewModel(application: Application) : AndroidViewModel(application) {
@@ -128,11 +173,13 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     /** Router dipakai bersama agar jeda (cooldown) penyedia gratis konsisten. */
     private val freeAiRouter = FreeAiRouter(guardStore = prefsStore)
 
+    private val smartFeed = SmartFeedRepository(application)
+
     init {
         val db = AppDatabase.getInstance(application)
         val localEngine = LocalTransformersEngine.getInstance(application)
         val scraper = ThreadsScraperService(application)
-        repository = PromoRepository(db.promoDao(), prefsStore, localEngine, freeAiRouter, scraper)
+        repository = PromoRepository(db.promoDao(), prefsStore, localEngine, freeAiRouter, scraper, smartFeed)
     }
 
     private val aiChatbotRepository by lazy { AiChatbotRepository(guardStore = prefsStore) }
@@ -141,7 +188,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
 
     val modelStatus: StateFlow<LocalModelStatus> = repository.modelStatusFlow
 
-    private val _activeTab = MutableStateFlow(AppTab.ALL)
+    private val _selection = MutableStateFlow(FeedSelection())
     private val _aiMode = MutableStateFlow(AiMode.NEWS)
     private val _searchQuery = MutableStateFlow("")
     private val _selectedEffort = MutableStateFlow<EffortLevel?>(null)
@@ -191,6 +238,14 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
 
+    /** Wilayah, kategori, pagination, dan umpan balik feed pintar. */
+    val smart = SmartFeedController(application, viewModelScope, prefsStore, smartFeed) { _snackbarMessage.value = it }
+
+    private val _feedTail = MutableStateFlow(FeedTail())
+    val feedTail: StateFlow<FeedTail> = _feedTail.asStateFlow()
+    private val lastTailFetchMillis = HashMap<String, Long>()
+    private var lastSyncError: String? = null
+
     private val feedFlow = repository.observeActiveFeed()
     private val savedFlow = repository.observeSavedPromos()
 
@@ -202,13 +257,13 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     private val prefsFlow = repository.userPrefsFlow
 
     private val filterBundle = combine(
-        _activeTab,
+        _selection,
         _searchQuery,
         _selectedEffort,
         _onlyAllFree,
         _onlyMyThreads
-    ) { tab, query, effort, allFree, myThreads ->
-        FilterParams(tab, query, effort, allFree, myThreads, false)
+    ) { selection, query, effort, allFree, myThreads ->
+        FilterParams(selection, query, effort, allFree, myThreads, false)
     }.combine(_onlyJustUploaded) { base, freshOnly ->
         base.copy(onlyJustUploaded = freshOnly)
     }.combine(_aiMode) { base, mode ->
@@ -223,19 +278,27 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         StatusParams(loggedIn, autoSyncing, now)
     }
 
+    private val newsFlow = smartFeed.observeNews(System.currentTimeMillis() - SmartFeedRepository.NEWS_WINDOW_MILLIS)
+
+    /** Promo dan berita dalam satu daftar tanpa kembaran. Hanya dihitung ulang bila isi database berubah. */
+    private val contentFlow = combine(smart.assembler, feedFlow, newsFlow, savedFlow) { assembler, feed, news, saved ->
+        ContentParams(assembler.merge(feed, news, saved.mapTo(HashSet()) { it.id }), saved)
+    }
+
     val screenState: StateFlow<RadarScreenState> = combine(
         filterBundle,
         statusBundle,
         prefsFlow,
-        feedFlow,
-        savedFlow
-    ) { filters, status, prefs, feed, saved ->
+        contentFlow,
+        smart.inputs
+    ) { filters, status, prefs, content, inputs ->
+        val assembler = inputs.assembler
+        val saved = content.saved
         val cookieLoggedIn = status.loggedIn
         val autoSyncing = status.autoSyncing
         val now = status.now
 
         val expandedTerms = MallHuntConstants.expandLocalQuery(filters.query)
-        val cityFilter = prefs.selectedCity
         val freshCutoff = now - (30L * 60_000L)
         val oneMinCutoff = now - 60_000L
         val thirtySecCutoff = now - 30_000L
@@ -243,17 +306,13 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
             if (it.startsWith("@")) it else "@$it"
         }
 
-        val activeSortMode = when (filters.tab) {
-            AppTab.ALL -> prefs.mallSortMode
-            AppTab.MALL -> prefs.mallSortMode
-            AppTab.PROMO -> prefs.promoSortMode
-            AppTab.MAKAN -> prefs.promoSortMode
-            AppTab.GRATISAN -> prefs.gratisanSortMode
-            AppTab.AI -> prefs.aiSortMode
-            AppTab.SAVED -> prefs.mallSortMode
-        }
+        val tab = filters.selection.tab
+        val category = filters.selection.category
+        val activeSortMode = prefs.sortModeForSection(filters.selection.sortSection)
+        val region = ActiveRegion.of(prefs.location, assembler.catalog.regions, inputs.detectedThisSession)
+        val reachable = assembler.eligible(content.merged, region.regionId, region.district, prefs.smartFeed, inputs.history, now)
 
-        val baseFilteredFeed = feed.filter { item ->
+        val baseFilteredFeed = reachable.filter { item ->
             val matchEffort = filters.effort == null || item.effortLevel == filters.effort
             // "Sembunyikan habis" juga menyembunyikan promo yang tanggal berakhirnya sudah lewat.
             val matchStock = !prefs.hideSoldOut || (
@@ -261,41 +320,52 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
                     item.validityStatus != PromoValidityStatus.KEDALUWARSA &&
                     !PromoDateParser.isPast(item.tanggalBerakhir, now)
                 )
-            val matchCity = matchesCityFilter(item, cityFilter)
             val matchQuery = matchesExpandedQuery(item, expandedTerms)
             val matchAllFree = !filters.onlyAllFree || isAllFreeMatch(item)
             val matchMyThreads = !filters.onlyMyThreads ||
                 item.sourceChannel in setOf("PERSONAL_FEED", "MY_PROFILE", "FOLLOWING") ||
                 (activePersonalHandle != null && item.authorHandle.equals(activePersonalHandle, ignoreCase = true))
             val matchFresh = !filters.onlyJustUploaded || item.eventTimestampMillis >= freshCutoff
-            matchEffort && matchStock && matchCity && matchQuery && matchAllFree && matchMyThreads && matchFresh
+            matchEffort && matchStock && matchQuery && matchAllFree && matchMyThreads && matchFresh
         }
 
-        val mallItems = baseFilteredFeed.filter { it.cachedSection == "MALL" }
-        val promoItems = baseFilteredFeed.filter { it.cachedSection == "PROMO" }
-        val gratisanItems = baseFilteredFeed.filter { it.cachedSection == "GRATISAN" }
-        val aiItems = baseFilteredFeed.filter { it.cachedSection == "AI" }
+        val (referralItems, aiNewsItems) = baseFilteredFeed.filter { it.cachedSection == "AI" }.partition(ClaudeReferral::isReferral)
+        val forYouItems = assembler.inCategory(baseFilteredFeed, FeedCategory.FOR_YOU, prefs.smartFeed.mutedCategories)
+        fun countOf(wanted: FeedCategory) = baseFilteredFeed.count { wanted in assembler.featuresOf(it).labels.categories }
 
-        val (referralItems, aiNewsItems) = aiItems.partition(ClaudeReferral::isReferral)
-        val foodItems = baseFilteredFeed.filter(SwipeDeckMath::isFoodDeal)
-
+        val isReferral = tab == AppTab.AI && filters.aiMode == AiMode.REFERRAL
         // "Semua Gratis" menggabungkan semua tab, kecuali yang isinya memang khusus.
-        val isTopicTab = filters.tab == AppTab.MAKAN || (filters.tab == AppTab.AI && filters.aiMode == AiMode.REFERRAL)
-        val tabFeed = if (filters.onlyAllFree && filters.tab != AppTab.SAVED && !isTopicTab) {
-            baseFilteredFeed
-        } else {
-            when (filters.tab) {
-                AppTab.ALL -> baseFilteredFeed
-                AppTab.MALL -> mallItems
-                AppTab.PROMO -> promoItems
-                AppTab.MAKAN -> foodItems
-                AppTab.GRATISAN -> gratisanItems
-                AppTab.AI -> if (filters.aiMode == AiMode.REFERRAL) referralItems else aiNewsItems
-                AppTab.SAVED -> emptyList()
-            }
+        val mergesTabs = filters.onlyAllFree && !isReferral &&
+            (tab == AppTab.AI || (category == tab.category && category != FeedCategory.FOOD))
+        val tabFeed = when {
+            tab == AppTab.SAVED -> emptyList()
+            mergesTabs || category == FeedCategory.FOR_YOU && tab == AppTab.ALL -> forYouItems
+            isReferral -> referralItems
+            tab == AppTab.AI -> aiNewsItems
+            else -> assembler.inCategory(baseFilteredFeed, category)
         }
 
-        val sortedFeed = sortFeedItems(tabFeed, activeSortMode, now, activePersonalHandle)
+        val feedKey = filters.selection.keyFor(filters.aiMode)
+        val page = assembler.arrange(
+            FeedRequest(
+                key = feedKey,
+                category = if (tab == AppTab.AI) FeedCategory.FOR_YOU else category,
+                sortMode = activeSortMode,
+                identity = listOf(
+                    filters.copy(selection = FeedSelection()), activeSortMode, prefs.hideSoldOut, prefs.smartFeed,
+                    region.regionId, region.district, inputs.paging.epoch, inputs.paging.generation[feedKey]
+                ),
+                regionId = region.regionId,
+                district = region.district,
+                prefs = prefs.smartFeed,
+                profile = inputs.profile,
+                history = inputs.history,
+                revealed = inputs.paging.revealed[feedKey],
+                touchedSessionId = inputs.paging.touched[feedKey] ?: 0
+            ),
+            tabFeed,
+            now
+        ) { sortFeedItems(it, activeSortMode, now, activePersonalHandle) }
 
         val visibleSaved = saved.filter { item ->
             matchesExpandedQuery(item, expandedTerms)
@@ -305,10 +375,10 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         val uploads30s = baseFilteredFeed.count { it.eventTimestampMillis >= thirtySecCutoff }
 
         RadarScreenState(
-            activeTab = filters.tab,
+            activeTab = tab,
             aiMode = filters.aiMode,
             referralCount = referralItems.size,
-            foodCount = foodItems.size,
+            foodCount = countOf(FeedCategory.FOOD),
             sortMode = activeSortMode,
             searchQuery = filters.query,
             selectedEffort = filters.effort,
@@ -316,19 +386,27 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
             onlyMyThreads = filters.onlyMyThreads,
             onlyJustUploaded = filters.onlyJustUploaded,
             prefs = prefs,
-            filteredFeed = sortedFeed,
+            filteredFeed = page.items,
             filteredSaved = visibleSaved,
-            mallCount = mallItems.size,
-            promoCount = promoItems.size,
-            gratisanCount = gratisanItems.size,
-            aiCount = aiItems.size,
-            totalFeedCount = baseFilteredFeed.size,
+            mallCount = countOf(FeedCategory.MALL),
+            promoCount = countOf(FeedCategory.PROMOTIONS),
+            gratisanCount = countOf(FeedCategory.FREEBIES),
+            aiCount = referralItems.size + aiNewsItems.size,
+            totalFeedCount = forYouItems.size,
             totalSavedCount = saved.size,
             uploadsLast1mCount = uploads1m,
             uploadsLast30sCount = uploads30s,
             isLiveAutoSyncing = autoSyncing,
             isThreadsLoggedIn = cookieLoggedIn || prefs.activeAccount != null,
-            nowMillis = now
+            nowMillis = now,
+            category = category,
+            feedKey = feedKey,
+            sessionId = page.sessionId,
+            visibleFeed = page.visible,
+            freshCount = page.freshCount,
+            reasons = page.reasons,
+            region = region,
+            isFeedReady = true
         )
     }
         .conflate()
@@ -410,6 +488,8 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
             runCatching { ExpiryReminderWorker.schedule(getApplication()) }
             // Radar Global: jadwal latar belakang + sinkron sumber yang jatuh tempo saat app dibuka.
             runCatching { startIntelOnAppOpen(getApplication()) }
+            // Promo dan berita dari situs resmi berjalan sendiri, tidak menunggu Threads.
+            launch { smart.syncOfficialFeeds(userAsked = false) }
             // Restore active saved account cookie to WebView CookieManager seamlessly
             currentPrefs.activeAccount?.cookieHeader?.takeIf { it.isNotBlank() }?.let { cookieStr ->
                 applyCookieHeaderToWebView(cookieStr)
@@ -442,8 +522,51 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Filter kategori di atas feed. Tab bawah ikut berpindah ke tempat kategori itu berada. */
+    fun selectCategory(category: FeedCategory) {
+        _selection.value = FeedSelection(category.tab, category)
+    }
+
+    /** Bagian bawah feed hampir tercapai: buka halaman berikutnya, atau cari konten baru bila semuanya sudah tampil. */
+    fun loadMoreFeed() {
+        val state = screenState.value
+        if (state.visibleFeed.size < state.filteredFeed.size) {
+            smart.reveal(state.feedKey, state.sessionId, state.visibleFeed.size + FEED_PAGE_SIZE)
+        } else if (state.isFeedReady && state.filteredFeed.isNotEmpty()) {
+            fetchMore(state)
+        }
+    }
+
+    /** Pastikan artikel yang terakhir dibaca ikut terbuka, supaya feed bisa digulir ke sana. */
+    fun revealUpTo(itemId: String) {
+        val state = screenState.value
+        val index = state.filteredFeed.indexOfFirst { it.id == itemId }
+        if (index >= state.visibleFeed.size) smart.reveal(state.feedKey, state.sessionId, (index / FEED_PAGE_SIZE + 1) * FEED_PAGE_SIZE)
+    }
+
+    /** Satu kali per daftar lalu jeda, supaya ujung feed tidak membanjiri sumber dengan permintaan berulang. */
+    private fun fetchMore(state: RadarScreenState, userAsked: Boolean = false) {
+        val key = state.feedKey
+        val now = System.currentTimeMillis()
+        val current = _feedTail.value
+        if (current.status == FeedTail.Status.LOADING) return
+        if (!userAsked && now - (lastTailFetchMillis[key] ?: 0L) < TAIL_COOLDOWN_MS) {
+            if (current.key != key) _feedTail.value = FeedTail(key, FeedTail.Status.END)
+            return
+        }
+        lastTailFetchMillis[key] = now
+        viewModelScope.launch {
+            _feedTail.value = FeedTail(key, FeedTail.Status.LOADING)
+            triggerSync(customKeyword = state.searchQuery.takeIf { it.isNotBlank() }, silentAuto = true)
+            activeSyncJob?.join()
+            _feedTail.value = lastSyncError?.let { FeedTail(key, FeedTail.Status.ERROR, it) } ?: FeedTail(key, FeedTail.Status.END)
+        }
+    }
+
+    fun retryFeedTail() = fetchMore(screenState.value, userAsked = true)
+
     fun selectTab(tab: AppTab) {
-        _activeTab.value = tab
+        _selection.value = FeedSelection(tab, tab.category ?: _selection.value.category)
         if (tab == AppTab.SAVED) {
             viewModelScope.launch {
                 val purged = repository.purgeExpiredRecords()
@@ -459,25 +582,15 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectSortMode(mode: SortMode) {
-        val section = when (_activeTab.value) {
-            AppTab.ALL -> "MALL"
-            AppTab.MALL -> "MALL"
-            AppTab.PROMO -> "PROMO"
-            AppTab.MAKAN -> "PROMO"
-            AppTab.GRATISAN -> "GRATISAN"
-            AppTab.AI -> "AI"
-            AppTab.SAVED -> "MALL"
-        }
+        val selection = _selection.value
         viewModelScope.launch {
-            repository.setCategorySortMode(section, mode)
-            val sectionLabel = when (_activeTab.value) {
-                AppTab.ALL -> "Semua Media Sosial"
-                AppTab.MALL -> "Mall"
-                AppTab.PROMO -> "Promo"
-                AppTab.MAKAN -> "Promo & Makan"
-                AppTab.GRATISAN -> "Gratisan"
-                AppTab.AI -> "AI Terkini"
-                AppTab.SAVED -> "Tersimpan"
+            repository.setCategorySortMode(selection.sortSection, mode)
+            val sectionLabel = when (selection.sortSection) {
+                "FOR_YOU" -> "Untukmu, Berita & Belanja"
+                "MALL" -> "Mall"
+                "PROMO" -> "Promo, Makan, Voucher & Flash Sale"
+                "GRATISAN" -> "Gratisan & Giveaway"
+                else -> "AI Terkini"
             }
             _snackbarMessage.value = "Urutan $sectionLabel: ${mode.label}"
         }
@@ -501,12 +614,6 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectEffort(effort: EffortLevel?) {
         _selectedEffort.value = if (_selectedEffort.value == effort) null else effort
-    }
-
-    fun selectCity(city: String) {
-        viewModelScope.launch {
-            repository.setSelectedCity(city)
-        }
     }
 
     fun selectAiProvider(provider: AiProviderId) {
@@ -567,6 +674,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openDetail(item: PromoItem) {
         _selectedPromo.value = item
+        smart.record(item, FeedAction.OPEN)
     }
 
     fun closeDetail() {
@@ -1028,12 +1136,14 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 _syncState.value = OperationUiState.Loading("Menyinkronkan Threads & Threads-ku...")
             }
+            launch { smart.syncOfficialFeeds(userAsked = !silentAuto) }
+            lastSyncError = null
             try {
                 val result = repository.syncFromThreads(
                     searchKeyword = customKeyword,
                     focus = when {
-                        _activeTab.value == AppTab.MAKAN -> SyncFocus.FOOD
-                        _activeTab.value == AppTab.AI && _aiMode.value == AiMode.REFERRAL -> SyncFocus.CLAUDE_REFERRAL
+                        _selection.value.tab == AppTab.MAKAN -> SyncFocus.FOOD
+                        _selection.value.tab == AppTab.AI && _aiMode.value == AiMode.REFERRAL -> SyncFocus.CLAUDE_REFERRAL
                         else -> null
                     },
                     onProgress = { msg ->
@@ -1047,6 +1157,8 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
                     _isLiveAutoSyncing.value = false
                     _clockMillis.value = System.currentTimeMillis()
                     if (!silentAuto) {
+                        // Pengguna sendiri yang menyegarkan, jadi susun ulang dari atas dengan konten barunya.
+                        smart.restartAll()
                         _snackbarMessage.value = if (outcome.detectedPromos > 0) {
                             "${outcome.detectedPromos} promo unik tampil (${outcome.diagnostic})."
                         } else {
@@ -1055,6 +1167,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }.onFailure { err ->
                     _isLiveAutoSyncing.value = false
+                    lastSyncError = err.localizedMessage ?: "Gagal mengambil data Threads."
                     if (!silentAuto) {
                         _syncState.value = OperationUiState.Error(
                             err.localizedMessage ?: "Gagal mengambil data Threads."
@@ -1070,6 +1183,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
                 throw e
             } catch (t: Throwable) {
                 _isLiveAutoSyncing.value = false
+                lastSyncError = t.localizedMessage ?: "Terjadi kendala saat menyinkronkan Threads."
                 if (!silentAuto) {
                     _syncState.value = OperationUiState.Error(
                         t.localizedMessage ?: "Terjadi kendala saat menyinkronkan Threads."
@@ -1123,6 +1237,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleSave(item: PromoItem) {
         viewModelScope.launch {
             val savedNow = repository.toggleSave(item)
+            smart.record(item, if (savedNow) FeedAction.SAVE else FeedAction.UNSAVE)
             if (_selectedPromo.value?.id == item.id) {
                 val now = System.currentTimeMillis()
                 _selectedPromo.value = item.copy(
@@ -1163,19 +1278,6 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         activePersonalHandle: String?
     ): List<PromoItem> = Companion.sortFeedItems(items, mode, nowMillis, activePersonalHandle)
 
-    private fun matchesCityFilter(item: PromoItem, cityFilter: String): Boolean {
-        if (cityFilter == "Semua Kota") return true
-        val loc = "${item.kotaLokasi} ${item.namaMall}".lowercase()
-        if (loc.contains("indonesia") || loc.contains("semua cabang") || loc.contains("nasional")) {
-            return true
-        }
-        return when (cityFilter) {
-            "Tangerang & BSD" -> loc.contains("tangerang") || loc.contains("bsd") || loc.contains("serpong") || loc.contains("bintaro")
-            "Yogyakarta" -> loc.contains("yogyakarta") || loc.contains("jogja")
-            else -> loc.contains(cityFilter.lowercase())
-        }
-    }
-
     private fun matchesExpandedQuery(item: PromoItem, expandedTerms: List<String>): Boolean {
         if (expandedTerms.isEmpty()) return true
         val searchable = buildString {
@@ -1193,7 +1295,7 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private data class FilterParams(
-        val tab: AppTab,
+        val selection: FeedSelection,
         val query: String,
         val effort: EffortLevel?,
         val onlyAllFree: Boolean,
@@ -1201,6 +1303,27 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         val onlyJustUploaded: Boolean,
         val aiMode: AiMode = AiMode.NEWS
     )
+
+    /** Tab dan kategori dalam satu nilai, supaya layar tidak pernah menampilkan keduanya berselisih. */
+    private data class FeedSelection(val tab: AppTab = AppTab.ALL, val category: FeedCategory = FeedCategory.FOR_YOU) {
+        /** Bagian preferensi tempat urutannya disimpan. */
+        val sortSection: String
+            get() = when (tab) {
+                AppTab.ALL -> "FOR_YOU"
+                AppTab.MALL, AppTab.SAVED -> "MALL"
+                AppTab.PROMO, AppTab.MAKAN -> "PROMO"
+                AppTab.GRATISAN -> "GRATISAN"
+                AppTab.AI -> "AI"
+            }
+
+        fun keyFor(aiMode: AiMode): String = when (tab) {
+            AppTab.AI -> "AI_${aiMode.name}"
+            AppTab.SAVED -> "SAVED"
+            else -> category.name
+        }
+    }
+
+    private data class ContentParams(val merged: List<PromoItem>, val saved: List<PromoItem>)
 
     private data class StatusParams(
         val loggedIn: Boolean,
@@ -1210,6 +1333,11 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
 
     companion object {
         private const val MAX_SHARED_TEXT_CHARS = 20_000
+
+        /** Banyak kartu yang ditambahkan setiap kali ujung daftar hampir tercapai. */
+        const val FEED_PAGE_SIZE = 20
+        private const val TAIL_COOLDOWN_MS = 90_000L
+
         fun engagementScore(item: PromoItem): Int {
             return item.likeCount.coerceAtLeast(0) +
                 (item.replyCount.coerceAtLeast(0) * 3) +
@@ -1239,7 +1367,8 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
                         .thenByDescending { it.eventTimestampMillis }
                 )
 
-                SortMode.POPULAR_AND_NEWEST -> items.sortedWith(
+                // Peringkat "Untukmu" dihitung RecommendationEngine; di luar feed (tanpa konteks pengguna) padanannya campuran.
+                SortMode.RECOMMENDED, SortMode.POPULAR_AND_NEWEST -> items.sortedWith(
                     compareBy<PromoItem> { item ->
                         if (item.statusStok == StockStatus.HABIS || item.validityStatus == PromoValidityStatus.KEDALUWARSA) 1 else 0
                     }.thenByDescending { item ->

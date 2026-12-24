@@ -1034,19 +1034,20 @@ class FreeAiRouter(
             Triple("gandaria city", "Gandaria City", "Jakarta Selatan"),
             Triple("gancit", "Gandaria City", "Jakarta Selatan"),
             Triple("pondok indah mall", "Pondok Indah Mall", "Jakarta Selatan"),
-            Triple("pim ", "Pondok Indah Mall", "Jakarta Selatan"),
+            Triple("pim", "Pondok Indah Mall", "Jakarta Selatan"),
             Triple("blok m plaza", "Blok M Plaza", "Jakarta Selatan"),
             Triple("lippo mall kemang", "Lippo Mall Kemang", "Jakarta Selatan"),
-            Triple("lotus", "Lotte Shopping Avenue", "Jakarta Selatan"),
+            Triple("lotte shopping avenue", "Lotte Shopping Avenue", "Jakarta Selatan"),
             Triple("lotte alley", "Lotte Alley", "Jakarta Selatan"),
-            Triple("kelapa gading", "Mall Kelapa Gading", "Jakarta Utara"),
+            Triple("mall kelapa gading", "Mall Kelapa Gading", "Jakarta Utara"),
+            Triple("mal kelapa gading", "Mall Kelapa Gading", "Jakarta Utara"),
             Triple("mall of indonesia", "Mall of Indonesia", "Jakarta Utara"),
             Triple("pik avenue", "PIK Avenue", "Jakarta Utara"),
             Triple("central park", "Central Park Mall", "Jakarta Barat"),
             Triple("neo soho", "Neo Soho Mall", "Jakarta Barat"),
             Triple("taman anggrek", "Mall Taman Anggrek", "Jakarta Barat"),
             Triple("lippo mall puri", "Lippo Mall Puri", "Jakarta Barat"),
-            Triple("puri indah", "Puri Indah Mall", "Jakarta Barat"),
+            Triple("puri indah mall", "Puri Indah Mall", "Jakarta Barat"),
             Triple("aeon mall bsd", "AEON Mall BSD City", "Tangerang & BSD"),
             Triple("aeon mall tanjung barat", "AEON Mall Tanjung Barat", "Jakarta Selatan"),
             Triple("summarecon mall serpong", "Summarecon Mall Serpong", "Tangerang & BSD"),
@@ -1083,11 +1084,13 @@ class FreeAiRouter(
             Triple("palembang icon", "Palembang Icon", "Palembang")
         )
         for ((k, name, city) in knownMalls) {
-            if (lower.contains(k)) return name to city
+            if (mentions(lower, k)) return name to city
         }
         val mallRegex = Regex("(?i)([A-Z][a-zA-Z0-9\\s&'-]{2,34}?\\b(?:Mall|Mal|Plaza|Square|Center|Centre|Park|Avenue|Junction|Town|Walk|City)\\b)")
         val mall = mallRegex.find(text)?.groupValues?.getOrNull(1)?.trim() ?: "Cek Sumber"
         val cityMap = mapOf(
+            // Jalan Medan Merdeka ada di Jakarta, dan Kelapa Gading adalah nama kecamatan, bukan nama mall.
+            "medan merdeka" to "Jakarta Pusat", "kelapa gading" to "Jakarta Utara",
             "jaksel" to "Jakarta Selatan", "jakpus" to "Jakarta Pusat", "jakbar" to "Jakarta Barat",
             "jakut" to "Jakarta Utara", "jaktim" to "Jakarta Timur", "jakarta" to "Jakarta",
             "bsd" to "Tangerang & BSD", "serpong" to "Tangerang & BSD", "bintaro" to "Tangerang & BSD",
@@ -1098,7 +1101,25 @@ class FreeAiRouter(
             "bali" to "Bali", "denpasar" to "Bali", "makassar" to "Makassar",
             "palembang" to "Palembang", "batam" to "Batam", "malang" to "Malang", "solo" to "Solo"
         )
-        val city = cityMap.entries.firstOrNull { lower.contains(it.key) }?.value ?: "Indonesia"
+        val city = cityMap.entries.firstOrNull { mentions(lower, it.key) }?.value ?: "Indonesia"
         return mall to city
+    }
+
+    /** Hanya kata utuh: "kembali" bukan "bali". Nama kota di dalam tagar (#promojakarta) tetap dikenali. */
+    private fun mentions(lower: String, place: String): Boolean {
+        var start = lower.indexOf(place)
+        while (start >= 0) {
+            val end = start + place.length
+            val wholeWord = (start == 0 || !lower[start - 1].isLetterOrDigit()) && (end == lower.length || !lower[end].isLetterOrDigit())
+            if (wholeWord || (place.length >= 6 && isInHashtag(lower, start))) return true
+            start = lower.indexOf(place, end)
+        }
+        return false
+    }
+
+    private fun isInHashtag(text: String, index: Int): Boolean {
+        var i = index - 1
+        while (i >= 0 && (text[i].isLetterOrDigit() || text[i] == '_')) i--
+        return i >= 0 && text[i] == '#'
     }
 }

@@ -9,17 +9,21 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface PromoDao {
 
+    /** Umur maksimum 7 hari, kecuali promo dari situs resmi yang tanggal berakhirnya belum lewat. */
     @Query(
         """
         SELECT * FROM promos
-        WHERE isInFeed = 1 AND eventTimestampMillis >= :feedCutoffMillis
+        WHERE isInFeed = 1 AND (
+            eventTimestampMillis >= :feedCutoffMillis
+            OR (sourceId IS NOT NULL AND tanggalBerakhir GLOB '20??-??-??' AND tanggalBerakhir >= :todayIso)
+        )
         ORDER BY CASE WHEN statusStok = 'HABIS' THEN 1 ELSE 0 END ASC,
                  likeCount DESC,
                  eventTimestampMillis DESC,
                  updatedAtMillis DESC
         """
     )
-    fun observeActiveFeed(feedCutoffMillis: Long): Flow<List<PromoEntity>>
+    fun observeActiveFeed(feedCutoffMillis: Long, todayIso: String): Flow<List<PromoEntity>>
 
     @Query(
         """
@@ -48,6 +52,20 @@ interface PromoDao {
 
     @Query("SELECT id FROM promos WHERE isInFeed = 1 AND aiSourceLabel NOT LIKE '%AI Offline%'")
     suspend fun getRemoteAiEnrichedIds(): List<String>
+
+    /** Baris lama dari sebelum versi 5 yang belum punya wilayah dan status verifikasi. */
+    @Query("SELECT * FROM promos WHERE lastCheckedAtMillis = 0 LIMIT :limit")
+    suspend fun getUnchecked(limit: Int): List<PromoEntity>
+
+    /** Promo aktif yang baru masuk, untuk notifikasi. Semuanya dari database, tanpa GPS. */
+    @Query(
+        """
+        SELECT * FROM promos
+        WHERE isInFeed = 1 AND eventTimestampMillis >= :sinceMillis AND statusStok != 'HABIS'
+        ORDER BY eventTimestampMillis DESC LIMIT :limit
+        """
+    )
+    suspend fun getRecent(sinceMillis: Long, limit: Int): List<PromoEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<PromoEntity>)
@@ -79,8 +97,14 @@ interface PromoDao {
     @Query("DELETE FROM promos WHERE id = :id")
     suspend fun deleteById(id: String)
 
-    @Query("UPDATE promos SET isInFeed = 0 WHERE isInFeed = 1 AND eventTimestampMillis < :feedCutoffMillis")
-    suspend fun expireOldFeedItems(feedCutoffMillis: Long): Int
+    @Query(
+        """
+        UPDATE promos SET isInFeed = 0
+        WHERE isInFeed = 1 AND eventTimestampMillis < :feedCutoffMillis
+          AND NOT (sourceId IS NOT NULL AND tanggalBerakhir GLOB '20??-??-??' AND tanggalBerakhir >= :todayIso)
+        """
+    )
+    suspend fun expireOldFeedItems(feedCutoffMillis: Long, todayIso: String): Int
 
     @Query("DELETE FROM promos WHERE isSaved = 1 AND expiresAtMillis IS NOT NULL AND expiresAtMillis <= :nowMillis")
     suspend fun deleteExpiredSavedItems(nowMillis: Long): Int
