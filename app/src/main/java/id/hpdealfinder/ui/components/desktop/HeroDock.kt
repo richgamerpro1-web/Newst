@@ -173,20 +173,17 @@ private fun DockRow(icon: ImageVector, label: String, value: String?, tag: Strin
 private fun HeroFace(heroId: Int, sprites: HeroSprites, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val look = DesktopHeroLooks.of(heroId)
-        val strip = look.idle
-        val image = (if (strip != null) sprites.strips[strip.res] else sprites.atlas["char_%02d".format(heroId)]) ?: return@Canvas
-        val w = strip?.frameWidth ?: AtlasLayout.CELL
-        val h = strip?.frameHeight ?: AtlasLayout.CELL
+        val image = sprites.atlas["char_%02d".format(heroId)] ?: return@Canvas
         val k = density.roundToInt().coerceAtLeast(1)
         drawImage(
             image = image,
             srcOffset = IntOffset.Zero,
-            srcSize = IntSize(w, h),
+            srcSize = IntSize(AtlasLayout.CELL, AtlasLayout.CELL),
             dstOffset = IntOffset(
-                (size.width / 2f).roundToInt() - (look.headX - (strip?.dx ?: 0)) * k,
-                (size.height / 2f).roundToInt() - (look.headY - (strip?.dy ?: 0)) * k
+                (size.width / 2f).roundToInt() - look.headX * k,
+                (size.height / 2f).roundToInt() - look.headY * k
             ),
-            dstSize = IntSize(w * k, h * k),
+            dstSize = IntSize(AtlasLayout.CELL * k, AtlasLayout.CELL * k),
             filterQuality = FilterQuality.None,
         )
     }

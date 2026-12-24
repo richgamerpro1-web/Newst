@@ -12,7 +12,7 @@ sesuai pose asli, dan tidak ada warna RGB baru.
 
 ![Idle 14 hero](all_13_idle_preview.gif)
 
-**Siklus jalan 8 frame** (di file ini kakinya melangkah di tempat; di aplikasi hero berpindah sejauh langkahnya):
+**Siklus jalan 8 frame** (versi pertama, tidak dipakai aplikasi lagi; penggantinya ada di [Gerak di panggung aplikasi](#gerak-di-panggung-aplikasi-gerak)):
 
 | Captain America | Black Panther | Hawkeye | Hulk | Thor | Tony berdiri |
 |---|---|---|---|---|---|
@@ -116,6 +116,35 @@ Tampilkan dengan filter **nearest-neighbor / Point**, tanpa smoothing.
   - Derau JPG diredam per piksel sepanjang waktu supaya pose yang diam tidak berkedip.
   - Pada frame 1–14 ujung jubahnya terpotong batas sel gambar. Ujungnya diambil dari sprite diam di atlas, yang jubahnya sama persis.
 
+## Gerak di panggung aplikasi (`gerak/`)
+
+Hero yang berjalan di atas navigasi bawah memakai `app/src/main/res/drawable-nodpi/hero_move_<nama>.png`: satu sheet per
+hero, 30 gambar per detik, semuanya menghadap kanan. Isinya digambar oleh rig di [`gerak/`](gerak/): kepala, badan, dan
+senjata dari piksel sprite asli hero itu sendiri, sedangkan lengan dan kaki yang harus menekuk (serta bagian yang di
+sprite aslinya tertutup, misalnya badan tegak War Machine) digambar ulang per piksel dengan palet warna hero yang sama.
+
+| Rangkaian | Hero | Keterangan |
+|---|---|---|
+| diam, mulai, jalan, henti, henti2 | 13 | Bernapas, langkah pertama, satu putaran jalan (28–36 gambar), dan berhenti dari kaki mana pun |
+| ancang, udara, tapak | 9 yang berdiri | Jongkok, melayang, menapak |
+| bangun | Iron Man | Dari pose mendarat berlutut (sprite aslinya) sampai berdiri |
+| layang, turun, naik | War Machine, Falcon, Doctor Strange, Vision | Melayang, turun sampai menapak di lantai, lepas landas |
+| tembak, ayun, salto, jatuh, darat | Spider-Man | Menembak jaring, berayun, salto, jatuh, mendarat. Jaringnya digambar aplikasi, hanya selama ia berayun. |
+
+- **Telapak tidak meluncur.** Tiap gambar punya geseran badannya sendiri, dihitung dari telapak yang sedang menapak. Di
+  aplikasi badan hanya berpindah sebanyak itu, bersama gambarnya. `HeroMovesTest` memeriksanya dari piksel sheet: satu
+  titik lantai yang sama tertutup telapak 56–61% dari satu putaran jalan.
+- **Jubah, rambut, dan senjata** disimulasikan (rantai Verlet) atau digerakkan menyusul badan.
+- **Data geraknya** (`HeroMoveData.kt`) ditulis `gerak/kotlin.py`; jangan diubah dengan tangan.
+
+Membuat ulang (hanya butuh Python 3, Pillow, dan numpy):
+
+```bash
+cd avengers-13/anim/gerak
+python3 paket.py        # semua hero, atau misalnya: python3 paket.py thor cap
+python3 kotlin.py       # salin sheet ke aplikasi dan tulis HeroMoveData.kt
+```
+
 ## Aset aplikasi (Mode Swipe)
 
 `build_app_assets.py` menulis strip horizontal transparan ke `app/src/main/res/drawable-nodpi/hero_*.png`.
@@ -124,7 +153,6 @@ Spesifikasinya ada di `ui/swipe/HeroSwipeAssets.kt`:
 | Strip | Frame | Asal |
 |---|---|---|
 | `hero_idle_<nama>` (14 hero) | 16 | idle di folder ini |
-| `hero_walk_<nama>` (6 hero) | 8 | siklus jalan di folder ini; dipakai hero yang berjalan di atas navigasi bawah |
 | `hero_cap_throw` | 1 | Captain America tanpa perisai: perisai dibuang, separuh kiri badan dicerminkan |
 | `hero_shield_spin` | 8 | perisai dipotong dari sprite Captain America, lalu diputar (dipipihkan dan dicerminkan) |
 | `hero_strange_portal` | 40 | sheet pengguna `sources/strange_portal_sheet.webp` (portal emas) |
@@ -147,7 +175,7 @@ dari `HeroReactionMath`). GIF ini simulasi, bukan rekaman HP.
 
 ## Batasan (terus terang)
 
-- Idle dan walk **bukan** pose baru yang digambar ulang. Tidak ada arah lain (belakang, samping, diagonal).
+- Idle dan walk 8 frame di folder tiap hero **bukan** pose baru yang digambar ulang. Yang di `gerak/` digambar per frame. Tidak ada arah lain (belakang, diagonal); arah kiri adalah cerminan arah kanan.
 - Serangan, spesial, dan ultimate dari gambar gerakan baru ada untuk 3 hero. Sepuluh hero lain masih memakai baris serangan di atlasnya.
 - Idle berupa napas/melayang dengan gerakan ikutan dan efek. Jumlah frame yang benar-benar berbeda ada di `idle_report.json` (`distinct_frames`).
 - Walk hanya dibuat untuk 5 karakter yang berdiri dengan kaki terpisah, ditambah Tony berdiri (`iron-man-standing`). Iron Man asli (pose mendarat), karakter yang terbang atau melayang, dan Black Widow (kaki menyilang) tidak cocok untuk metode ini.

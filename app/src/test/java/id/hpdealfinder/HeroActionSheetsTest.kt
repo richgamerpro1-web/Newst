@@ -144,7 +144,7 @@ class HeroActionSheetsTest {
         }
     }
 
-    /** Adegannya dimulai tepat di tempat pose diamnya, dan arah hadapnya tidak berubah. */
+    /** Adegannya dimulai tepat di tempat ia melayang (pusat badan yang sama), dan arah hadapnya tidak berubah. */
     @Test
     fun doctorStrangeSceneStartsExactlyWhereHeFloats() {
         val controller = HeroStageController()
@@ -163,7 +163,9 @@ class HeroActionSheetsTest {
                 facingLeft = left
             }
             engine.pose()
-            val before = listOf(pose.x, pose.y, pose.flip)
+            val moves = pose.moves!!
+            val side = if (left) -1 else 1
+            val before = listOf(pose.x + side * moves.hoverX * 2, pose.y + (HeroStageEngine.FOOT_Y - 40 - moves.hoverY) * 2, pose.flip)
             assertNull(pose.sheet)
             engine.world.bodies[i].sceneNext = true
             engine.world.act(i, AnimType.ULTIMATE)
@@ -175,7 +177,7 @@ class HeroActionSheetsTest {
         }
     }
 
-    /** Strip Thor digambar menghadap kiri, sheet aksinya menghadap kanan: di panggung keduanya harus searah. */
+    /** Atlas Thor digambar menghadap kiri, sheet gerak dan sheet aksinya menghadap kanan: di panggung semuanya searah. */
     @Test
     fun heroesFaceTheSameWayWhileWalkingAndActing() {
         val controller = HeroStageController()
@@ -193,7 +195,7 @@ class HeroActionSheetsTest {
             b.phase = BodyPhase.STAND
             b.facingLeft = left
             engine.pose()
-            assertEquals("diam $id", left != DesktopHeroLooks.of(id).facesLeft, engine.poses[i].flip)
+            assertEquals("diam $id", left, engine.poses[i].flip)
             for (type in actions) {
                 engine.world.act(i, type, aim = false)
                 engine.pose()
@@ -227,7 +229,8 @@ class HeroActionSheetsTest {
                 val pose = engine.poses[i]
                 val sheet = HeroActionSheets.of(id).getValue(type)
                 assertEquals(sheet, pose.sheet)
-                assertEquals("kaki x $id $type", 400, pose.x + (pose.dx + sheet.pivotX) * 2)
+                val nudge = DesktopHeroLooks.of(id).actDx * 2
+                assertEquals("kaki x $id $type", 400 + nudge, pose.x + (pose.dx + sheet.pivotX) * 2)
                 assertEquals("kaki y $id $type", b.y.toInt(), pose.y + (pose.dy + sheet.pivotY) * 2)
                 assertFalse("$id $type digambar di jalur bawah", pose.inSky)
                 engine.states[i].resetToIdle()

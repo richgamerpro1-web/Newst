@@ -99,8 +99,8 @@ Keterangan:
 ## Hero berjalan di atas ikon aplikasi
 
 Ke-13 hero berjalan di layar aplikasi seperti *desktop pet*: berpindah tempat sungguhan di atas navigasi bawah,
-tombol `+`, tombol chat, dan pemutar musik. Hero terbang berkeliling di atasnya. Tidak ada kotak atau latar gelap di
-belakang mereka.
+tombol `+`, tombol chat, dan pemutar musik. Hero terbang berkeliling di atasnya, dan bergantian turun lalu ikut
+berjalan. Tidak ada kotak atau latar gelap di belakang mereka.
 
 ![Hero berjalan di atas navigasi bawah, pindah tab, lalu Kumpul!](avengers-13/anim/preview/hero_desktop_jalan.gif)
 
@@ -110,9 +110,9 @@ belakang mereka.
 
 | Kejadian | Reaksi |
 |---|---|
-| Tidak disentuh | Hero berdiri berjalan, berlari, berbalik, berhenti, dan meloncat naik-turun ke tombol. Hero terbang melayang dan sesekali memutari layar. |
+| Tidak disentuh | Hero berjalan, berlari, berbalik, berhenti, dan meloncat naik-turun ke tombol. Iron Man mulai berlutut, lalu bangkit dan ikut berjalan. Spider-Man berayun dengan jaringnya. Hero terbang (War Machine, Falcon, Doctor Strange, Vision) melayang, sesekali memutari layar, lalu bergantian turun, berjalan di bar, dan lepas landas lagi. |
 | Tap hero | Tap pertama menyerang, tap berikutnya jurus spesial, dan 5 tap cepat memicu ultimate. 5 tap ke Hulk membuat semua hero ikut menyerang. 5 tap ke Doctor Strange memutar adegan bersilanya, bergantian dengan ultimate biasanya. |
-| **Tahan hero lalu seret** | Hero terangkat dan mengikuti jari. Saat dilepas, hero terlempar: jatuh kena gravitasi, memantul, lalu mendarat di navigasi bawah, tombol, atau kartu di bawahnya. |
+| **Tahan hero lalu seret** | Hero terangkat dan mengikuti jari. Saat dilepas, hero terlempar: jatuh kena gravitasi, memantul, lalu mendarat di navigasi bawah, tombol, atau kartu di bawahnya. Spider-Man tergantung di jari pada jaring pendek dan ikut terayun. |
 | **Bawa Black Widow ke kartu promo** | Bidikan pixel muncul di jari. Kalau dilepas di atas kartu, kartunya dipindai lalu detail promonya terbuka. |
 | Pindah tab | Penjaga tab berlari ke ikon tabnya: Semua → Iron Man, Mall → Black Panther, Promo → Black Widow, Makan → Thor, Gratisan → Hulk, AI → Vision, Tersimpan → Captain America |
 | Promo disimpan | Captain America berlari ke ikon Simpan |
@@ -134,12 +134,14 @@ Keterangan:
 - **Feed tetap berfungsi.** Scroll dan tap kartu tetap jalan di sela-sela hero. Yang diambil hero hanya tap yang tepat mengenai badannya, dan geseran saat ia sedang dipegang.
 - **Saat feed tertutup** layar lain (baca artikel, musik, radar), hero berhenti digambar supaya tidak membebani HP.
 - **"Hapus animasi" aktif:** gerak awalnya Santai, dan reaksi otomatis mati.
+- **Gerak 30 gambar per detik.** Jalan, berhenti, meloncat, turun, dan lepas landas digambar per frame dari sprite tiap hero ([cara kerjanya](avengers-13/anim/README.md#gerak-di-panggung-aplikasi-gerak)). Badan hanya berpindah bersama gambarnya, jadi telapak kaki tidak meluncur di lantai.
+- **Jaring Spider-Man** hanya tampak selama ditembakkan dan selama ia berayun atau tergantung di jari. Ayunannya bandul sungguhan: tali tidak mulur, lalu ia lepas dan jatuh mengikuti gravitasi.
 - **File gambar hero tidak diubah.** Semua piksel berasal dari `assets/atlas/` dan sheet di [`avengers-13/anim/`](avengers-13/anim/README.md), diperbesar dengan kelipatan bulat tanpa penghalusan.
 - **Frame serangan utuh.** Di atlas, badan hero pada 83 frame serangan dan spesial terpotong atau melar. Aplikasi menampilkan versi utuhnya dari `assets/atlas/utuh/`, yang disusun ulang dari sprite asli hero yang sama ([sebelum dan sesudah](avengers-13/anim/preview/frame_utuh.png)).
 - **Serangan baru Captain America, Iron Man, dan Thor.** Serangan, spesial, dan ultimate ketiganya memakai 111 frame dari gambar gerakan pemilik repo (`assets/atlas/aksi/`): perisai terlempar lalu kembali, sinar dan misil Iron Man, kapak dan petir Thor. Efeknya menjangkau jauh, jadi di dekat tepi layar hero berbalik ke sisi yang lapang.
 - **Adegan Doctor Strange.** Ia bersila, mata ketiganya terbuka, tangannya menjadi banyak, dan sihir waktunya berputar: 80 frame dari lembar gerakan pemilik repo ([pratinjau](avengers-13/anim/doctor-strange/out/aksi/doctor_strange_scene.gif)), 6,2 detik. Pada gerak Otomatis adegannya juga tampil sendiri kira-kira tiap 45 detik.
 - **GIF di atas** direkam dari tampilan aplikasi yang dirender di komputer (Robolectric), bukan dari HP.
-- **Kode:** `ui/components/desktop/` (gerak di `DesktopHeroWorld.kt`, gambar di `DesktopHeroStage.kt`, toolbar di `HeroDock.kt`) dan `ui/components/HeroStageInteraction.kt`. Tesnya `DesktopHeroWorldTest`, `HeroStageTouchTest`, `HeroSpeechBubbleTest`, dan `DesktopHeroStageUiTest`.
+- **Kode:** `ui/components/desktop/` (gerak di `DesktopHeroWorld.kt`, `HeroBody.kt`, dan `WebSwing.kt`, gambar di `DesktopHeroStage.kt`, toolbar di `HeroDock.kt`) dan `ui/components/HeroStageInteraction.kt`. Tesnya `DesktopHeroWorldTest`, `HeroMovesTest`, `HeroStageTouchTest`, `HeroSpeechBubbleTest`, dan `DesktopHeroStageUiTest`.
 
 ## Rust
 

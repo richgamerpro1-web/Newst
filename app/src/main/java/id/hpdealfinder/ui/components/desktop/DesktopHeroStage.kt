@@ -67,20 +67,30 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.TimeZone
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Gambar yang dipakai panggung, dimuat sekali di latar belakang. */
-internal class HeroSprites(val atlas: Map<String, ImageBitmap>, val strips: Map<Int, ImageBitmap>)
+/** Gambar yang dipakai panggung: [atlas] dimuat sekali, [moves] (sheet gerak per hero) hanya untuk hero yang tampil. */
+internal class HeroSprites(val atlas: Map<String, ImageBitmap>, val moves: Map<Int, ImageBitmap> = emptyMap())
 
-private suspend fun loadHeroSprites(context: Context): HeroSprites? {
+private suspend fun loadAtlases(context: Context): HeroSprites? {
     val bundle = AtlasLoader.loadAll(context, CharacterCatalog.atlasKeys)
     val problems = AtlasLoader.validate(bundle.atlases, CharacterCatalog.characters)
     if (problems.isNotEmpty()) Log.e("DesktopHeroStage", "Masalah atlas hero: ${problems.joinToString("; ")}")
-    if (!bundle.isUsable) return null
-    val strips = withContext(Dispatchers.IO) {
-        DesktopHeroLooks.strips.associate { it.res to ImageBitmap.imageResource(context.resources, it.res) }
-    }
-    return HeroSprites(bundle.atlases, strips)
+    return if (bundle.isUsable) HeroSprites(bundle.atlases) else null
+}
+
+private suspend fun loadMoves(context: Context, heroId: Int): ImageBitmap = withContext(Dispatchers.IO) {
+    ImageBitmap.imageResource(context.resources, DesktopHeroLooks.of(heroId).sheet)
+}
+
+/** Hero yang sheet geraknya harus siap: yang dipilih, dan Doctor Strange yang bisa datang sebagai tamu saat refresh. */
+private fun heroesToLoad(crowd: Int): Set<Int> {
+    val ids = CharacterCatalog.characters.map { it.id }
+    val chosen = DesktopHeroWorld.rosterOf(crowd, ids).map { ids[it] }.toSet()
+    return if (chosen.isEmpty()) chosen else chosen + HeroStageMath.ID_DOCTOR_STRANGE
 }
 
 /**
@@ -120,7 +130,15 @@ fun DesktopHeroStage(
     var phone by remember { mutableStateOf(PhoneCondition()) }
     var dockOpen by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { sprites = loadHeroSprites(context) }
+    LaunchedEffect(Unit) { sprites = loadAtlases(context) }
+    val atlasReady = sprites != null
+    LaunchedEffect(crowd, atlasReady) {
+        val now = sprites ?: return@LaunchedEffect
+        val wanted = heroesToLoad(crowd)
+        val moves = now.moves.filterKeys { it in wanted }.toMutableMap()
+        for (id in wanted - moves.keys) moves[id] = loadMoves(context, id)
+        sprites = HeroSprites(now.atlas, moves)
+    }
     LaunchedEffect(Unit) {
         while (isActive) {
             phone = readPhoneCondition(context)
@@ -140,7 +158,7 @@ fun DesktopHeroStage(
 
     SceneClock(
         states = engine.states,
-        running = visible && sprites != null && crowd > 0,
+        running = visible && sprites?.moves?.isNotEmpty() == true && crowd > 0,
         targetFps = if (phone.saver) HeroStageMath.FPS_SAVER else HeroStageMath.FPS_NORMAL,
         onTick = engine::tick,
     )
@@ -163,7 +181,7 @@ fun DesktopHeroStage(
             .testTag("desktop_hero_stage")
     ) {
         val images = sprites
-        if (images != null && crowd > 0) {
+        if (images != null && images.moves.isNotEmpty() && crowd > 0) {
             // Jalur bawah: hanya bagian layar ini yang digambar ulang selama hero berjalan di bar.
             Canvas(
                 Modifier
@@ -273,7 +291,9 @@ private fun DrawScope.drawHeroes(engine: HeroStageEngine, sprites: HeroSprites, 
     val u = engine.world.unit.toInt()
     for (i in engine.order) {
         val pose = engine.poses[i]
-        if (pose.inSky == sky) drawHero(pose, engine.states[i].def.idle.atlasKey, engine.world.bodies[i].flyer, sprites, u)
+        if (pose.inSky != sky) continue
+        if (pose.web) drawWeb(pose, u)
+        drawHero(pose, engine.states[i].def.idle.atlasKey, sprites, u)
     }
     engine.particles.pool.forEachActive { p ->
         val life = 1f - p.ageMs.toFloat() / p.lifeMs.coerceAtLeast(1)
@@ -292,15 +312,12 @@ private fun DrawScope.drawHeroes(engine: HeroStageEngine, sprites: HeroSprites, 
 }
 
 /** Satu frame, diperbesar dengan kelipatan bulat tanpa penghalusan, sehingga pikselnya persis seperti file aslinya. */
-private fun DrawScope.drawHero(pose: HeroPose, atlasKey: String, flyer: Boolean, sprites: HeroSprites, u: Int) {
-    val strip = pose.strip
-    val image = (if (strip != null) sprites.strips[strip.res] else sprites.atlas[pose.sheet?.atlasKey ?: atlasKey]) ?: return
+private fun DrawScope.drawHero(pose: HeroPose, atlasKey: String, sprites: HeroSprites, u: Int) {
+    val moves = pose.moves
+    val image = (if (moves != null) sprites.moves[moves.heroId] else sprites.atlas[pose.sheet?.atlasKey ?: atlasKey]) ?: return
     val w = pose.width
     val h = pose.height
-    val center = Offset(
-        pose.x + AtlasLayout.CELL / 2f * u,
-        pose.y + (if (flyer) AtlasLayout.CELL / 2f else HeroStageEngine.FOOT_Y - 24f) * u
-    )
+    val center = Offset(pose.x + AtlasLayout.CELL / 2f * u, pose.y + (HeroStageEngine.FOOT_Y - 24f) * u)
     withTransform({
         if (pose.turn != 0) rotate(90f * pose.turn, center)
         if (pose.flip) scale(-1f, 1f, center)
@@ -313,6 +330,55 @@ private fun DrawScope.drawHero(pose: HeroPose, atlasKey: String, flyer: Boolean,
             dstSize = IntSize(w * u, h * u),
             filterQuality = FilterQuality.None,
         )
+    }
+}
+
+private val WebWhite = Color(0xFFF9F9F9)
+private val WebShade = Color(0x7A1B2236)
+
+/** Jaring satu piksel, di petak piksel yang sama dengan badannya; bayangannya membuatnya terbaca di latar terang. */
+private fun DrawScope.drawWeb(pose: HeroPose, u: Int) {
+    fun line(shift: Int, color: Color) = pixelRuns(pose.tipX, pose.tipY, pose.handX, pose.handY) { x, y, w, h ->
+        drawRect(
+            color = color,
+            topLeft = Offset((pose.x + (x + shift) * u).toFloat(), (pose.y + y * u).toFloat()),
+            size = Size((w * u).toFloat(), (h * u).toFloat()),
+        )
+    }
+    line(1, WebShade)
+    line(0, WebWhite)
+    if (!pose.webStuck) return
+    // Bercak kecil tempat jaringnya menempel.
+    for ((x, y) in WEB_SPLAT) {
+        drawRect(
+            color = WebWhite,
+            topLeft = Offset((pose.x + (pose.tipX + x) * u).toFloat(), (pose.y + (pose.tipY + y) * u).toFloat()),
+            size = Size(u.toFloat(), u.toFloat()),
+        )
+    }
+}
+
+private val WEB_SPLAT = listOf(-3 to 0, -2 to 0, 2 to 0, 3 to 0, 0 to -3, 0 to -2, -2 to -2, 2 to -2, -1 to -1, 1 to -1, -1 to 1, 1 to 1, -2 to 2, 2 to 2)
+
+/** Garis Bresenham sebagai deretan kotak lurus: piksel yang bersambung pada satu kolom atau baris digambar sekaligus. */
+internal inline fun pixelRuns(x0: Int, y0: Int, x1: Int, y1: Int, draw: (x: Int, y: Int, w: Int, h: Int) -> Unit) {
+    val steep = abs(y1 - y0) >= abs(x1 - x0)
+    val n = max(abs(x1 - x0), abs(y1 - y0))
+    if (n == 0) {
+        draw(x0, y0, 1, 1)
+        return
+    }
+    val along = if (steep) (y1 - y0) / n else (x1 - x0) / n // -1 atau 1
+    var start = 0
+    var across = 0
+    for (k in 0..n + 1) {
+        val side = if (k > n) Int.MIN_VALUE else ((if (steep) x1 - x0 else y1 - y0) * k.toFloat() / n).roundToInt()
+        if (k == 0) across = side
+        if (side == across) continue
+        val from = min(start * along, (k - 1) * along)
+        if (steep) draw(x0 + across, y0 + from, 1, k - start) else draw(x0 + from, y0 + across, k - start, 1)
+        start = k
+        across = side
     }
 }
 

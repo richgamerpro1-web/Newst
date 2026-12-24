@@ -21,18 +21,20 @@ import id.hpdealfinder.ui.components.HeroSpot
 import id.hpdealfinder.ui.components.HeroStageController
 import id.hpdealfinder.ui.components.HeroStageMath
 import id.hpdealfinder.ui.components.HeroStageTouchHandler
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** Potongan gambar satu hero pada satu tick dan letaknya di layar. */
 internal class HeroPose {
-    /** Strip atau sheet aksi yang dipakai; keduanya null = atlas hero. */
-    var strip: HeroStrip? = null
+    /** Sheet gerak atau sheet aksi yang dipakai; keduanya null = atlas hero. */
+    var moves: HeroMoves? = null
     var sheet: SpriteAnimation? = null
     var col = 0
     var row = 0
+
+    /** Geseran gambar aksi supaya sejajar dengan pose diamnya (px sprite). */
+    var nudge = 0
 
     /** Pojok kiri atas sel 80x80 di layar (px). */
     var x = 0
@@ -45,19 +47,30 @@ internal class HeroPose {
     /** Digambar di kanvas langit (di luar jalur bawah). */
     var inSky = false
 
-    /** Ukuran frame dan letaknya terhadap sel 80x80 (px sprite). Titik pijak sheet aksi jatuh tepat di titik pijak sel. */
-    val width: Int get() = strip?.frameWidth ?: sheet?.frameWidth ?: AtlasLayout.CELL
-    val height: Int get() = strip?.frameHeight ?: sheet?.frameHeight ?: AtlasLayout.CELL
-    val dx: Int get() = strip?.dx ?: sheet?.let { AtlasLayout.CELL / 2 - it.pivotX } ?: 0
-    val dy: Int get() = strip?.dy ?: sheet?.let { HeroStageEngine.FOOT_Y - it.pivotY } ?: 0
+    /** Jaring Spider-Man: dari tangan ke ujungnya, dalam px sprite terhadap ([x], [y]). */
+    var web = false
+    var webStuck = false
+    var handX = 0
+    var handY = 0
+    var tipX = 0
+    var tipY = 0
+
+    /** Ukuran frame dan letaknya terhadap sel 80x80 (px sprite). Titik pijak semua sheet jatuh tepat di titik pijak sel. */
+    val width: Int get() = moves?.frameWidth ?: sheet?.frameWidth ?: AtlasLayout.CELL
+    val height: Int get() = moves?.frameHeight ?: sheet?.frameHeight ?: AtlasLayout.CELL
+    val dx: Int
+        get() = nudge + (moves?.let { AtlasLayout.CELL / 2 - it.footX } ?: sheet?.let { AtlasLayout.CELL / 2 - it.pivotX } ?: 0)
+    val dy: Int
+        get() = moves?.let { HeroStageEngine.FOOT_Y - it.footY } ?: sheet?.let { HeroStageEngine.FOOT_Y - it.pivotY } ?: 0
 
     fun signature(): Int {
-        var h = strip?.res ?: sheet?.atlasKey.hashCode()
+        var h = moves?.heroId ?: sheet?.atlasKey.hashCode()
         h = h * 31 + col
         h = h * 31 + row
         h = h * 31 + x
         h = h * 31 + y
         h = h * 31 + turn * 2 + (if (flip) 1 else 0)
+        if (web) h = ((h * 31 + tipX) * 31 + tipY) * 31 + handY
         return h
     }
 }
@@ -186,7 +199,7 @@ internal class HeroStageEngine(
             poseHero(i, p, u)
             val above = min(0, p.dy)
             val below = max(AtlasLayout.CELL, p.dy + p.height)
-            p.inSky = i == world.held || p.turn != 0 || p.y + above * u < band.top || p.y + below * u > band.bottom
+            p.inSky = i == world.held || p.turn != 0 || p.web || p.y + above * u < band.top || p.y + below * u > band.bottom
             if (p.inSky) sky = sky * 31 + p.signature() else lane = lane * 31 + p.signature()
         }
         particles.pool.forEachActive { p ->
@@ -209,61 +222,48 @@ internal class HeroStageEngine(
     private fun poseHero(i: Int, p: HeroPose, u: Int) {
         val b = world.bodies[i]
         val st = states[i]
-        val look = DesktopHeroLooks.of(st.def.id)
         val anim = st.current
-        val walking = b.phase == BodyPhase.WALK || b.phase == BodyPhase.HOP
         var ox = 0
         var oy = 0
-        p.flip = b.facingLeft != look.facesLeft
+        // x,y badan = titik pijaknya, atau pusat badannya selama terbang.
+        var origin = if (b.aloft) AtlasLayout.CELL / 2 else FOOT_Y
         p.turn = world.tumble(i)
-        p.sheet = null
-        when {
-            anim.type != AnimType.IDLE -> {
-                val f = anim.frames[st.frameIndex]
-                p.strip = null
-                p.sheet = anim.takeIf { it.atlasKey != st.def.idle.atlasKey }
-                if (p.sheet != null) p.flip = b.facingLeft
-                p.col = f.col
-                p.row = f.row
-                ox = if (p.flip) -st.travel.x else st.travel.x
-                oy = st.travel.y
-            }
-            walking && !b.flyer -> {
-                val walk = look.walk
-                p.strip = walk
-                p.row = if (walk == null) AtlasLayout.ROW_MOVEMENT else 0
-                // Di udara saat meloncat: frame kaki terangkat.
-                p.col = when {
-                    b.phase == BodyPhase.HOP -> 2
-                    walk != null -> world.walkFrame(i, walk.frames)
-                    else -> world.walkFrame(i, AtlasLayout.FRAMES_MOVEMENT)
-                }
-                if (b.phase == BodyPhase.WALK) oy = -walkLift(b, look.walkStyle)
-            }
-            b.landMs > 0f && look.land != null -> still(p, look.land, i)
-            look.idle != null -> still(p, look.idle, i)
-            else -> {
-                p.strip = null
-                p.row = AtlasLayout.ROW_IDLE
-                p.col = st.frameIndex
+        if (anim.type != AnimType.IDLE) {
+            val look = DesktopHeroLooks.of(st.def.id)
+            val f = anim.frames[st.frameIndex]
+            p.moves = null
+            p.sheet = anim.takeIf { it.atlasKey != st.def.idle.atlasKey }
+            p.flip = b.facingLeft != (p.sheet == null && look.facesLeft)
+            p.nudge = if (p.sheet == null && look.facesLeft) -look.actDx else look.actDx
+            p.col = f.col
+            p.row = f.row
+            ox = if (p.flip) -st.travel.x else st.travel.x
+            oy = st.travel.y
+        } else {
+            val m = b.moves
+            p.moves = m
+            p.sheet = null
+            p.nudge = 0
+            p.flip = b.facingLeft
+            p.col = b.cell % m.columns
+            p.row = b.cell / m.columns
+            if (b.aloft) {
+                origin = FOOT_Y
+                ox = if (p.flip) m.hoverX else -m.hoverX
+                oy = m.hoverY
             }
         }
-        val foot = if (b.flyer) AtlasLayout.CELL / 2 else FOOT_Y
-        val at = if (b.flyer || look.walkStyle == WalkStyle.GLIDE) b.x else b.footX
-        p.x = at.roundToInt() - AtlasLayout.CELL / 2 * u + ox * u
-        p.y = (b.y + world.bob(i)).roundToInt() - foot * u + oy * u
-    }
-
-    private fun still(p: HeroPose, strip: HeroStrip, i: Int) {
-        p.strip = strip
-        p.row = 0
-        p.col = ((world.nowMs + i * 173f) / DesktopHeroLooks.IDLE_FRAME_MS).toInt() % strip.frames
-    }
-
-    /** Tinggi badan di atas lantai (px sprite). */
-    private fun walkLift(b: HeroBody, style: WalkStyle): Int = when (style) {
-        WalkStyle.STEP -> b.lift.roundToInt()
-        WalkStyle.GLIDE -> (min(1f, abs(b.vx) / (b.gait.speed * world.unit)) * 4f).roundToInt()
+        p.x = b.x.roundToInt() - AtlasLayout.CELL / 2 * u + ox * u
+        p.y = (b.y + world.bob(i)).roundToInt() - origin * u + oy * u
+        p.web = b.web.visible
+        if (p.web) {
+            val w = b.web
+            p.webStuck = w.stuck
+            p.handX = ((w.handX - p.x) / u).roundToInt()
+            p.handY = ((w.handY - p.y) / u).roundToInt()
+            p.tipX = ((w.tipX - p.x) / u).roundToInt()
+            p.tipY = ((w.tipY - p.y) / u).roundToInt()
+        }
     }
 
     // ------------------------------------------------------------------ efek
@@ -272,7 +272,7 @@ internal class HeroStageEngine(
         val suffix = if (type == AnimType.ULTIMATE) "ultimate" else "touch"
         val fx = Effects.byId("vfx_world_${(i + 1).toString().padStart(2, '0')}_$suffix") ?: return
         val b = world.bodies[i]
-        val y = if (b.flyer) b.y else b.y - 24f * world.unit
+        val y = if (b.aloft) b.y else b.y - 24f * world.unit
         particles.spawn(fx, b.x / world.unit, y / world.unit, "LOW", mirror = b.facingLeft)
     }
 
@@ -282,7 +282,7 @@ internal class HeroStageEngine(
     private fun kickUpDust() {
         for (i in world.roster) {
             val b = world.bodies[i]
-            if (b.flyer) continue
+            if (b.aloft) continue
             if (b.steps != lastStep[i]) {
                 lastStep[i] = b.steps
                 if (b.phase == BodyPhase.WALK && b.running) puff(i, 2)
@@ -358,7 +358,8 @@ internal class HeroStageEngine(
         val body = world.bodies.getOrNull(world.held) ?: return
         val at = position - root
         finger = at
-        world.dragTo(at.x, at.y - (if (body.flyer) 44f else 12f) * world.unit)
+        // Spider-Man tergantung di bawah jari pada jaringnya, jadi titik yang dibawa adalah jarinya sendiri.
+        world.dragTo(at.x, at.y - (if (body.flyer) 44f else if (body.webbed) 0f else 12f) * world.unit)
     }
 
     override fun release(velocityPxPerMs: Offset) {

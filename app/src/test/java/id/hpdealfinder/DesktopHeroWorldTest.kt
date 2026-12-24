@@ -7,8 +7,10 @@ import id.hpdealfinder.ui.components.HeroStageMath
 import id.hpdealfinder.ui.components.desktop.BodyPhase
 import id.hpdealfinder.ui.components.desktop.DesktopHeroWorld
 import id.hpdealfinder.ui.components.desktop.DesktopMode
+import id.hpdealfinder.ui.components.desktop.HeroMoveData
 import id.hpdealfinder.ui.components.desktop.Ledge
 import id.hpdealfinder.ui.components.desktop.LedgeKind
+import id.hpdealfinder.ui.components.desktop.Move
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -56,8 +58,8 @@ class DesktopHeroWorldTest {
     }
 
     private fun idx(id: Int) = id - 1
-    private val walkers = CharacterCatalog.characters.indices.filter { CharacterCatalog.characters[it].idle.pivot.y > 0.7f }
-    private val flyers = CharacterCatalog.characters.indices - walkers.toSet()
+    private val flyers = CharacterCatalog.characters.indices.filter { Move.HOVER in HeroMoveData.of(CharacterCatalog.characters[it].id) }
+    private val walkers = CharacterCatalog.characters.indices - flyers.toSet()
 
     @Test
     fun everyHeroReallyTravelsInsteadOfWalkingInPlace() {
@@ -81,64 +83,198 @@ class DesktopHeroWorldTest {
     fun walkingHeroesStayOnTheRealEdgeAndFaceWhereTheyGo() {
         val world = world()
         val lastX = FloatArray(13) { world.bodies[it].x }
+        val from = FloatArray(13) { Float.NaN }
         var steps = 0
+        var walks = 0
         world.run(60_000) {
             for (i in walkers) {
                 val b = world.bodies[i]
                 if (b.phase == BodyPhase.WALK || b.phase == BodyPhase.STAND) {
                     assertEquals("kaki menempel di pijakan", world.ledge(b.ledge)!!.topAt(b.x), b.y, 0.6f)
                 }
-                val dx = b.x - lastX[i]
-                if (b.phase == BodyPhase.WALK && abs(dx) > 1f) {
-                    steps++
-                    assertEquals("menghadap arah jalan", dx < 0f, b.facingLeft)
+                if (b.phase == BodyPhase.WALK) {
+                    val ahead = (b.x - lastX[i]) * (if (b.facingLeft) -1f else 1f)
+                    if (ahead != 0f) steps++
+                    assertTrue("${world.states[i].def.name} mundur ${-ahead / u} px sprite", ahead >= -1f * u - 0.01f)
+                    if (from[i].isNaN()) from[i] = lastX[i]
+                } else if (!from[i].isNaN()) {
+                    walks++
+                    if (b.phase == BodyPhase.STAND) {
+                        assertEquals("menghadap arah jalan", b.x < from[i], b.facingLeft)
+                        assertTrue("melangkah ${abs(b.x - from[i]) / u} px sprite", abs(b.x - from[i]) > 8f * u)
+                    }
+                    from[i] = Float.NaN
                 }
                 lastX[i] = b.x
             }
         }
+        assertTrue("jalan terukur: $walks", walks > 40)
         assertTrue("langkah terukur: $steps", steps > 2_000)
     }
 
-    /** Telapak di sheet jalan tidak pernah maju-mundur, jadi gambarnya harus diam total selama telapak menapak. */
+    /**
+     * Badan yang berjalan hanya berpindah bersama gambarnya, tepat sejauh yang ditempuh telapaknya di gambar itu.
+     * Bahwa jarak tiap gambar benar-benar membuat telapaknya diam di lantai, diperiksa dari pikselnya di HeroMovesTest.
+     */
     @Test
-    fun feetNeverSlideBecauseTheBodyOnlyMovesWhileAFootIsUp() {
+    fun walkingHeroesOnlyMoveTogetherWithTheirFrames() {
         val world = world()
         world.mode = DesktopMode.WALK
-        val drawn = FloatArray(13)
-        val steps = IntArray(13)
-        val planted = BooleanArray(13)
-        val walking = BooleanArray(13)
+        val x = FloatArray(13) { world.bodies[it].x }
+        val cell = IntArray(13) { world.bodies[it].cell }
+        val phase = Array(13) { world.bodies[it].phase }
         val frames = walkers.associateWith { mutableSetOf<Int>() }
-        var still = 0
         var moved = 0
-        // 16 ms = satu sub-langkah dunia, jadi tidak ada pendaratan yang terlewat di antara dua pemeriksaan.
+        var stood = 0
         world.run(120_000, step = 16) {
             for (i in walkers) {
                 val b = world.bodies[i]
                 val name = world.states[i].def.name
-                val walks = b.phase == BodyPhase.WALK
-                val down = walks && b.lift == 0f
-                if (down && planted[i] && b.steps == steps[i]) {
-                    still++
-                    assertEquals("$name meluncur saat menapak", drawn[i], b.footX, 0f)
-                }
-                if (walks && b.footX != drawn[i] && walking[i] && b.steps == steps[i]) {
+                val dx = abs(b.x - x[i])
+                if (b.phase == BodyPhase.WALK && phase[i] == BodyPhase.WALK && dx > 0f) {
                     moved++
-                    assertTrue("$name pindah tanpa mengangkat kaki", b.lift > 0f)
+                    assertNotEquals("$name bergeser tanpa berganti gambar", cell[i], b.cell)
+                    assertEquals("$name bergeser ${dx / u} px sprite", 0f, dx % u, 0.01f)
+                    assertTrue("$name meloncat ${dx / u} px sprite", dx <= 4f * u)
                 }
-                if (walks) {
-                    frames.getValue(i) += world.walkFrame(i, 8)
-                    assertTrue("$name tertinggal dari posisinya", abs(b.footX - b.x) <= b.gait.cycle * u)
+                if (b.phase == BodyPhase.STAND && phase[i] == BodyPhase.STAND) {
+                    stood++
+                    assertEquals("$name meluncur saat berdiri", 0f, dx, 0f)
                 }
-                if (walking[i] && b.phase == BodyPhase.STAND) assertEquals("$name berhenti tepat di tujuan", b.x, b.footX, 2f * u)
-                drawn[i] = b.footX
-                steps[i] = b.steps
-                planted[i] = down
-                walking[i] = walks
+                if (b.move == Move.WALK) frames.getValue(i) += b.frame
+                x[i] = b.x
+                cell[i] = b.cell
+                phase[i] = b.phase
             }
         }
-        assertTrue("menapak: $still, melangkah: $moved", still > 2_000 && moved > 2_000)
-        for ((i, seen) in frames) assertEquals("${world.states[i].def.name}: semua frame jalan terpakai", 8, seen.size)
+        assertTrue("melangkah: $moved, berdiri: $stood", moved > 4_000 && stood > 4_000)
+        for ((i, seen) in frames) {
+            assertEquals("${world.states[i].def.name}: semua gambar jalan terpakai", world.bodies[i].moves[Move.WALK].size, seen.size)
+        }
+    }
+
+    /** Hero terbang bergantian turun, berpijak tepat di bar, berjalan, lalu lepas landas lagi. */
+    @Test
+    fun flyersComeDownWalkOnTheBarAndTakeOffAgain() {
+        val world = world()
+        val landed = IntArray(13)
+        val walked = FloatArray(13)
+        val tookOff = IntArray(13)
+        val phase = Array(13) { world.bodies[it].phase }
+        val far = FloatArray(13) { world.bodies[it].walked }
+        var together = 0
+        world.run(240_000) {
+            var down = 0
+            for (i in flyers) {
+                val b = world.bodies[i]
+                if (b.phase == BodyPhase.DESCEND && phase[i] != BodyPhase.DESCEND) landed[i]++
+                if (b.phase == BodyPhase.FLY && phase[i] == BodyPhase.ASCEND) tookOff[i]++
+                if (!b.aloft) {
+                    down++
+                    assertEquals("${world.states[i].def.name} menapak di bar", bar.topAt(b.x), b.y, 0.6f)
+                }
+                if (b.phase == BodyPhase.WALK) walked[i] += b.walked - far[i]
+                far[i] = b.walked
+                phase[i] = b.phase
+            }
+            together = maxOf(together, down)
+        }
+        for (i in flyers) {
+            val name = world.states[i].def.name
+            assertTrue("$name turun ${landed[i]} kali", landed[i] >= 2)
+            assertTrue("$name lepas landas ${tookOff[i]} kali", tookOff[i] >= landed[i] - 1)
+            assertTrue("$name berjalan ${walked[i]} px sprite", walked[i] > 60f)
+        }
+        assertTrue("langit tidak pernah kosong: $together sekaligus di lantai", together in 1..2)
+    }
+
+    /** Dari terbang ke rangkaian turun, dan kembali: badannya tidak meloncat dan sudah diam sebelum gambarnya berganti. */
+    @Test
+    fun landingAndTakingOffNeverJump() {
+        val world = world()
+        var seen = 0
+        val phase = Array(13) { world.bodies[it].phase }
+        val centerX = FloatArray(13)
+        val centerY = FloatArray(13)
+        world.run(200_000) {
+            for (i in flyers) {
+                val b = world.bodies[i]
+                val m = b.moves
+                val hover = if (b.aloft) 0f else 1f
+                val cx = b.x + hover * (if (b.facingLeft) -m.hoverX else m.hoverX) * u
+                val cy = b.y - hover * m.hoverY * u + world.bob(i)
+                val switched = (phase[i] == BodyPhase.FLY && b.phase == BodyPhase.DESCEND) || (phase[i] == BodyPhase.ASCEND && b.phase == BodyPhase.FLY)
+                if (switched) {
+                    seen++
+                    assertEquals("${world.states[i].def.name} x", centerX[i], cx, 1.5f * u)
+                    assertEquals("${world.states[i].def.name} y", centerY[i], cy, 1.5f * u)
+                }
+                centerX[i] = cx
+                centerY[i] = cy
+                phase[i] = b.phase
+            }
+        }
+        assertTrue("pergantian terukur: $seen", seen >= 8)
+    }
+
+    /** Jaring hanya ada selama ditembakkan dan selama ia berayun; panjangnya tidak pernah mulur, dan ia selalu mendarat di bar. */
+    @Test
+    fun spiderManOnlyHasAWebWhileHeSwings() {
+        val world = world()
+        val i = idx(HeroStageMath.ID_SPIDER_MAN)
+        val b = world.bodies[i]
+        var swings = 0
+        var before = b.phase
+        var length = 0f
+        var from = 0f
+        var travelled = 0f
+        world.run(120_000) {
+            val swinging = b.phase == BodyPhase.SWING
+            if (swinging && before != BodyPhase.SWING) {
+                swings++
+                length = 0f
+                from = b.x
+            }
+            if (!swinging) assertFalse("jaring tampak saat ${b.phase}", b.web.visible)
+            if (swinging && b.move == Move.SWING) {
+                assertTrue("berayun dengan jaringnya", b.web.visible)
+                val now = kotlin.math.hypot(b.web.handX - b.web.tipX, b.web.handY - b.web.tipY)
+                if (length == 0f) length = now
+                assertTrue("tali mulur dari ${length / u} ke ${now / u}", now <= length + 0.5f)
+            }
+            if (before == BodyPhase.SWING && !swinging) {
+                assertEquals("mendarat di bar", bar.topAt(b.x), b.y, 0.6f)
+                travelled = maxOf(travelled, abs(b.x - from))
+            }
+            before = b.phase
+        }
+        assertTrue("berayun $swings kali", swings >= 3)
+        assertTrue("menyeberang ${travelled / u} px sprite", travelled > 120f * u)
+        // Dibawa jari: tergantung pada jaring pendek, hilang begitu dilepas.
+        world.run(4_000) { }
+        assertTrue(world.pickUp(i))
+        world.dragTo(w / 2, dp(400f))
+        world.run(1_000)
+        assertTrue(b.web.visible)
+        assertEquals("tergantung di bawah jari", w / 2, b.web.handX, 6f * u)
+        assertTrue(b.y > dp(400f))
+        world.release(0f, 0f)
+        world.run(66)
+        assertFalse(b.web.visible)
+    }
+
+    /** Iron Man mulai dalam pose mendarat berlutut, bangkit, lalu ikut berjalan seperti yang lain. */
+    @Test
+    fun ironManGetsUpFromHisKneeAndThenWalks() {
+        val world = world()
+        val b = world.bodies[idx(HeroStageMath.ID_IRON_MAN)]
+        assertEquals(Move.RISE, b.move)
+        assertEquals(0, b.frame)
+        world.run(2_500)
+        assertNotEquals("sudah bangkit", Move.RISE, b.move)
+        var walked = false
+        world.run(30_000) { walked = walked || b.move == Move.WALK }
+        assertTrue(walked)
     }
 
     @Test
@@ -497,7 +633,9 @@ class DesktopHeroWorldTest {
             if (quiet) assertFalse(acts.any { it.second == AnimType.ULTIMATE })
             return walkers.sumOf { world.bodies[it].walked.toDouble() }.toFloat()
         }
-        assertTrue(distance(quiet = true) < distance(quiet = false) * 0.75f)
+        val quiet = distance(quiet = true)
+        val lively = distance(quiet = false)
+        assertTrue("malam $quiet, siang $lively px sprite", quiet < lively * 0.75f)
     }
 
     @Test
@@ -549,7 +687,7 @@ class DesktopHeroWorldTest {
         }
         world.run(8_000)
         for (i in walkers) assertNotEquals(BodyPhase.AIR, world.bodies[i].phase)
-        for (i in flyers) assertTrue(world.bodies[i].y < bar.top)
+        for (i in flyers) assertTrue(world.bodies[i].y <= bar.topAt(world.bodies[i].x) + 0.6f)
     }
 
     @Test
