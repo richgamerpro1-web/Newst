@@ -96,7 +96,9 @@ class FeedFlowTest {
     }
 
     /** Kartu teratas yang tampil dan letaknya: dipakai untuk membuktikan posisi gulir tidak berubah. */
-    private fun topCard(): Pair<String, Float> = state.visibleFeed.first { exists("promo_card_${it.id}") }
+    private fun topCard(): Pair<String, Float> = state.visibleFeed
+        // Daftar juga menyiapkan kartu yang belum terlihat; yang dihitung hanya yang benar-benar tampak.
+        .first { exists("promo_card_${it.id}") && bounds("promo_card_${it.id}").height > 40f }
         .let { it.id to compose.onNodeWithTag("promo_card_${it.id}", useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y }
 
     private fun items(): List<PromoItem> {
@@ -128,6 +130,11 @@ class FeedFlowTest {
         // Mundur ke tengah daftar: di ujung bawah, posisinya ikut berubah bila baris penutupnya berubah tinggi.
         swipe(900f)
         swipe(-400f)
+        until("guliran berhenti") {
+            val position = topCard()
+            step(300)
+            position == topCard()
+        }
 
         // Header menyingkir, tetapi filternya tetap menempel di atas.
         val chip = bounds("chip_category_FOR_YOU")
@@ -181,6 +188,8 @@ class FeedFlowTest {
         viewModelCategory(FeedCategory.MALL)
         until("baris mall") { exists("mall_beachwalk") }
         assertTrue("mall Jakarta tidak ikut", !exists("mall_grand-indonesia"))
+        val rowModifiers = compose.onNodeWithTag("mall_row", useUnmergedTree = true).fetchSemanticsNode().layoutInfo.getModifierInfo()
+        assertTrue("hero yang lewat tidak merebut ketukan", rowModifiers.any { "MALL_ROW" in it.modifier.toString() })
         tap("mall_beachwalk")
         until("halaman mall") { exists("mall_page") }
         press("btn_mall_list")

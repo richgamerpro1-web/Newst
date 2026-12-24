@@ -274,7 +274,8 @@ internal fun RadarFeedList(
     isReady: Boolean = true,
     actions: FeedListActions = FeedListActions.NONE,
     /** Baris mall di puncak filter Mall; null di filter lain. */
-    malls: MallShelf? = null
+    malls: MallShelf? = null,
+    mallRowModifier: Modifier = Modifier
 ) {
     val isReferral = activeTab == AppTab.AI && aiMode == AiMode.REFERRAL
     val semantic = LocalMallHuntColors.current
@@ -303,7 +304,7 @@ internal fun RadarFeedList(
         if (malls != null) {
             MallRow(
                 malls,
-                modifier = Modifier
+                modifier = mallRowModifier
                     .padding(top = topContentPadding + 12.dp)
                     .zIndex(1f)
                     .onSizeChanged { mallRowHeight = with(density) { it.height.toDp() } }
@@ -365,7 +366,7 @@ internal fun RadarFeedList(
         }
         if (malls != null) {
             item(key = "mall_row", contentType = "mall_row") {
-                MallRow(malls, modifier = Modifier.padding(bottom = 16.dp))
+                MallRow(malls, modifier = mallRowModifier.padding(bottom = 16.dp))
             }
         }
         if (isReferral) {

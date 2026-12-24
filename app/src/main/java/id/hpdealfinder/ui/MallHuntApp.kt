@@ -621,7 +621,9 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                     sessionId = feed.sessionId,
                                     isReady = feed.isFeedReady,
                                     actions = feedActions,
-                                    malls = mallShelf.takeIf { feed.feedKey == FeedCategory.MALL.name && feed.searchQuery.isBlank() }
+                                    malls = mallShelf.takeIf { feed.feedKey == FeedCategory.MALL.name && feed.searchQuery.isBlank() },
+                                    // Hero yang terbang lewat tidak boleh merebut ketukan ke kartu mall.
+                                    mallRowModifier = Modifier.heroSpot(heroStage, HeroSpot.MALL_ROW)
                                 )
                             }
                         } else {
