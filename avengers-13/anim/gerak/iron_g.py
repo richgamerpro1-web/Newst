@@ -51,15 +51,15 @@ def padam(im,eye,core):
         if k<1: o[y,x,:3]=np.round(a[y,x]*k+np.array((62,22,30))*(1-k))
     return o
 def dada(P,dx=0,dy=0): return 55+rnd(P['ln']*.7)+dx,49+rnd(P['b'])+dy
-def adegan():
-    """DAYA TERAKHIR: seluruh cahaya armor dikumpulkan jadi satu bola, dihantamkan ke lantai, armornya padam, lalu menyala lagi"""
+def hantam(nama='jurus'):
+    """seluruh cahaya armor dikumpulkan jadi satu bola, dibawa melompat, lalu dihantamkan ke lantai"""
     w={**st,'lN':(-7.6,71,'flat'),'lF':(7.2,71,'flat')}
     K=[(0,st,None),(6,{**st,'b':1.2,'bh':1.6},ease),(14,{**w,'b':3.0,'bh':3.4,'ln':.4,'aN':(-46,-30),'aF':(44,60)},ease),(30,{**w,'b':3.6,'bh':4.4,'ln':.6,'aN':(-54,-34),'aF':(52,70)},ease),
        (38,{**w,'b':3.0,'bh':3.2,'ln':.8,'aN':(34,74),'aF':(46,104)},ease),(56,{**w,'b':4.4,'bh':5.0,'ln':1.0,'aN':(30,78),'aF':(44,108)},ease),
        (63,{**w,'b':1.0,'bh':.2,'ln':-.4,'aN':(150,172),'aF':(158,176)},ease),(70,{**w,'b':6.6,'bh':7.2,'ln':.6,'aN':(146,168),'aF':(154,174)},ease)]
     J={**st,'b':0,'bh':-.6,'ln':-.4,'aN':(156,174),'aF':(160,178),'lN':(-4.6,69,'down'),'lF':(2.0,66.5,'down')}; J2={**J,'b':1,'bh':1.6,'ln':2.6,'aN':(118,96),'aF':(122,100),'lN':(-7.0,68,'down'),'lF':(3.6,62,'down')}
     fr=[]; T0,T1,T2,TI=70,84,92,97       # lompat, puncak, mulai menukik, benturan
-    sp=fx.Sparks(5,46,56,70,4.2,-90,78,[CW,CY,CD],(9,22),.20,TI,.95,2,73); sm=fx.Puffs([(TI+4+i*5,50+(i*7)%13,56-(i*5)%9,(-1)**i*.12,.75,2.2+.5*(i%3),26) for i in range(9)],[(206,214,226),(156,166,184),(112,120,140)])
+    sp=fx.Sparks(5,46,56,70,4.2,-90,78,[CW,CY,CD],(9,22),.20,TI,.95,2,73)
     deb=fx.Puffs([(TI,50,72,-2.6,.25,3,20),(TI,60,72,2.6,.25,3,20),(TI+1,46,72,-1.7,.5,2.5,18),(TI+1,64,72,1.7,.5,2.5,18)],[(206,214,226),(156,166,184),(112,120,140)])
     for t in range(0,TI):
         P=tanah(m,track(K,t)) if t<=T0 else mixpose(track(K,T0),J,ease((t-T0)/5)) if t<T2-3 else mixpose(J,J2,ease((t-T2+3)/6))
@@ -98,12 +98,11 @@ def adegan():
         if t>T0 and t<T0+16:
             for q,c in deb0.at(t).items(): un.setdefault(q,c)
         fr.append(stage(f,un,ov,0,dy))
-    kn=m.squash(0).rgba(); kn1=m.squash(1).rgba(); END=TI+62; TR=END; T=TR+int(round(m.T0*m.MS/FT))+1
+    kn=m.squash(0).rgba(); kn1=m.squash(1).rgba(); TR=TI+22; T=TR+int(round(m.T0*m.MS/FT))+1
     for t in range(TI,T):
         q=t-TI; un={};ov={}
         if t<TR:
-            fl=0 if q<34 else (1 if (q in (36,37,41,42,43) or q>=47) else .12); core=max(0,1-q/7) if q<44 else min(1,(q-44)/8); eye=max(0,1-q/9) if q<34 else fl
-            f=padam(kn1 if q<5 or 30<q<=33 else kn,eye,core)
+            f=kn1 if q<5 else kn
         else: f=m.draw(m.riseP((t-TR)*FT/m.MS)).rgba() if (t-TR)*FT/m.MS>=3 else kn1
         if q<4:
             r=[20,17,10,5][q]; fx.disc(ov,61,69,r,A(CY,[150,120,90,50][q]),r*.62); fx.disc(ov,61,70,r*.7,A(CW,[235,205,150,90][q]),r*.42)
@@ -117,17 +116,17 @@ def adegan():
                     for Y in range(int(hgt)):
                         c=CW if k<.4 else CY if k<.8 else CD; aa=230*(1-Y/hgt)**.55*(1-q/13)
                         if (X+Y+q)%4 or k<.8: un[(61+X,72-Y)]=A(c,aa)
-        for s in (sp,sm,deb):
+        for s in (sp,deb):
             for z,c in s.at(t).items(): (un if s is deb else ov).setdefault(z,c)
-        if 44<=q<56: k=(q-44)/12; fx.ring(ov,58,53+0,1+9*k,1+9*k,A(CY,235*(1-k)))
         fr.append(stage(f,un,ov))
-    S.add('adegan',fr,saat=dict(hantam=TI,padam=TI+10,nyala=TI+47,bangun=TR))
+    pakai=[t for t in range(len(fr)) if t<8 or t>=58 or t%2==0]      # mengumpulkan daya dua kali lebih cepat
+    S.add(nama,[fr[t] for t in pakai],saat=dict(kumpul=pakai.index(38),lompat=pakai.index(T0),hantam=pakai.index(TI),bangun=pakai.index(TR)))
 CXN=lambda P,k:m.CX+(m.OXN if k=='lN' else m.OXF)+P[k][0]
 deb0=fx.Puffs([(71,48,72,-2.0,.3,2.6,15),(71,59,72,2.0,.3,2.6,15),(72,44,72,-1.4,.5,2.0,13),(72,63,72,1.4,.5,2.0,13)],[(206,214,226),(156,166,184),(112,120,140)])
 if __name__=='__main__':
     from view import sheet
-    dasar(); gaya(); adegan()
+    dasar(); gaya(); hantam()
     for k,v in S.seq.items(): print(k,len(v['frames']),'geser',sum(v['geser']),v.get('awal'))
     sheet(S.seq['mulai']['frames']+S.seq['henti']['frames'],k=3,cols=22,name='app/g1.png',ground=74)
-    a=S.seq['adegan']['frames']; print(S.seq['adegan']['saat']); sheet([a[i] for i in (4,12,20,30,38,46,54,60,66,70,74,78,84,90,93,95)],k=4,cols=8,name='app/g3.png',ground=BY+74); T=len(a); sheet([a[i] for i in (96,97,98,99,101,104,108,112,118,126,134,142,148,156,166,T-1)],k=4,cols=6,name='app/g4.png',ground=BY+74)
+    a=S.seq['jurus']['frames']; print(S.seq['jurus']['saat']); sheet(a[::5],k=4,cols=8,name='app/g3.png',ground=BY+74)
     g=S.seq['gaya']['frames']; sheet([g[i] for i in range(0,56,4)],k=5,cols=7,name='app/g2.png',ground=BY+74)
