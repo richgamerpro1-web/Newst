@@ -1,0 +1,1427 @@
+{
+ "lembar": "hero_transparan.png",
+ "fps": 24,
+ "sel": [
+  120,
+  92
+ ],
+ "jangkar": [
+  54,
+  73
+ ],
+ "bingkai": [
+  {
+   "nama": "bukit_120",
+   "aksi": "bukit",
+   "gambar": 112,
+   "x": 0,
+   "y": 0,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_121",
+   "aksi": "bukit",
+   "gambar": 113,
+   "x": 120,
+   "y": 0,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_122",
+   "aksi": "bukit",
+   "gambar": 114,
+   "x": 240,
+   "y": 0,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_123",
+   "aksi": "bukit",
+   "gambar": 115,
+   "x": 360,
+   "y": 0,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_124",
+   "aksi": "bukit",
+   "gambar": 116,
+   "x": 480,
+   "y": 0,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_125",
+   "aksi": "bukit",
+   "gambar": 117,
+   "x": 600,
+   "y": 0,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_126",
+   "aksi": "bukit",
+   "gambar": 118,
+   "x": 720,
+   "y": 0,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_127",
+   "aksi": "bukit",
+   "gambar": 119,
+   "x": 840,
+   "y": 0,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_128",
+   "aksi": "bukit",
+   "gambar": 120,
+   "x": 960,
+   "y": 0,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_129",
+   "aksi": "bukit",
+   "gambar": 121,
+   "x": 1080,
+   "y": 0,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_130",
+   "aksi": "bukit",
+   "gambar": 122,
+   "x": 1200,
+   "y": 0,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_131",
+   "aksi": "bukit",
+   "gambar": 123,
+   "x": 1320,
+   "y": 0,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_132",
+   "aksi": "bukit",
+   "gambar": 124,
+   "x": 1440,
+   "y": 0,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_133",
+   "aksi": "bukit",
+   "gambar": 125,
+   "x": 1560,
+   "y": 0,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_134",
+   "aksi": "bukit",
+   "gambar": 126,
+   "x": 1680,
+   "y": 0,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_135",
+   "aksi": "bukit",
+   "gambar": 127,
+   "x": 1800,
+   "y": 0,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_136",
+   "aksi": "bukit",
+   "gambar": 128,
+   "x": 0,
+   "y": 92,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_137",
+   "aksi": "bukit",
+   "gambar": 129,
+   "x": 120,
+   "y": 92,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_138",
+   "aksi": "bukit",
+   "gambar": 130,
+   "x": 240,
+   "y": 92,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_139",
+   "aksi": "bukit",
+   "gambar": 131,
+   "x": 360,
+   "y": 92,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_140",
+   "aksi": "bukit",
+   "gambar": 132,
+   "x": 480,
+   "y": 92,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_141",
+   "aksi": "bukit",
+   "gambar": 133,
+   "x": 600,
+   "y": 92,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_142",
+   "aksi": "bukit",
+   "gambar": 134,
+   "x": 720,
+   "y": 92,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_143",
+   "aksi": "bukit",
+   "gambar": 135,
+   "x": 840,
+   "y": 92,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_144",
+   "aksi": "bukit",
+   "gambar": 136,
+   "x": 960,
+   "y": 92,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_145",
+   "aksi": "bukit",
+   "gambar": 137,
+   "x": 1080,
+   "y": 92,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_146",
+   "aksi": "bukit",
+   "gambar": 138,
+   "x": 1200,
+   "y": 92,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_147",
+   "aksi": "bukit",
+   "gambar": 139,
+   "x": 1320,
+   "y": 92,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_148",
+   "aksi": "bukit",
+   "gambar": 140,
+   "x": 1440,
+   "y": 92,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_149",
+   "aksi": "bukit",
+   "gambar": 141,
+   "x": 1560,
+   "y": 92,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_150",
+   "aksi": "bukit",
+   "gambar": 142,
+   "x": 1680,
+   "y": 92,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_151",
+   "aksi": "bukit",
+   "gambar": 143,
+   "x": 1800,
+   "y": 92,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_152",
+   "aksi": "bukit",
+   "gambar": 144,
+   "x": 0,
+   "y": 184,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_153",
+   "aksi": "bukit",
+   "gambar": 145,
+   "x": 120,
+   "y": 184,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_154",
+   "aksi": "bukit",
+   "gambar": 146,
+   "x": 240,
+   "y": 184,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_155",
+   "aksi": "bukit",
+   "gambar": 147,
+   "x": 360,
+   "y": 184,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_156",
+   "aksi": "bukit",
+   "gambar": 148,
+   "x": 480,
+   "y": 184,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_157",
+   "aksi": "bukit",
+   "gambar": 149,
+   "x": 600,
+   "y": 184,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_158",
+   "aksi": "bukit",
+   "gambar": 150,
+   "x": 720,
+   "y": 184,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_159",
+   "aksi": "bukit",
+   "gambar": 151,
+   "x": 840,
+   "y": 184,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_160",
+   "aksi": "bukit",
+   "gambar": 152,
+   "x": 960,
+   "y": 184,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_161",
+   "aksi": "bukit",
+   "gambar": 153,
+   "x": 1080,
+   "y": 184,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_162",
+   "aksi": "bukit",
+   "gambar": 154,
+   "x": 1200,
+   "y": 184,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_163",
+   "aksi": "bukit",
+   "gambar": 155,
+   "x": 1320,
+   "y": 184,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_164",
+   "aksi": "bukit",
+   "gambar": 156,
+   "x": 1440,
+   "y": 184,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_165",
+   "aksi": "bukit",
+   "gambar": 157,
+   "x": 1560,
+   "y": 184,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_166",
+   "aksi": "bukit",
+   "gambar": 158,
+   "x": 1680,
+   "y": 184,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_167",
+   "aksi": "bukit",
+   "gambar": 159,
+   "x": 1800,
+   "y": 184,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_168",
+   "aksi": "bukit",
+   "gambar": 160,
+   "x": 0,
+   "y": 276,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_169",
+   "aksi": "bukit",
+   "gambar": 161,
+   "x": 120,
+   "y": 276,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_170",
+   "aksi": "bukit",
+   "gambar": 162,
+   "x": 240,
+   "y": 276,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_171",
+   "aksi": "bukit",
+   "gambar": 163,
+   "x": 360,
+   "y": 276,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_172",
+   "aksi": "bukit",
+   "gambar": 164,
+   "x": 480,
+   "y": 276,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_173",
+   "aksi": "bukit",
+   "gambar": 165,
+   "x": 600,
+   "y": 276,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_174",
+   "aksi": "bukit",
+   "gambar": 166,
+   "x": 720,
+   "y": 276,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_175",
+   "aksi": "bukit",
+   "gambar": 167,
+   "x": 840,
+   "y": 276,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_176",
+   "aksi": "bukit",
+   "gambar": 168,
+   "x": 960,
+   "y": 276,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_177",
+   "aksi": "bukit",
+   "gambar": 169,
+   "x": 1080,
+   "y": 276,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_178",
+   "aksi": "bukit",
+   "gambar": 170,
+   "x": 1200,
+   "y": 276,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_179",
+   "aksi": "bukit",
+   "gambar": 171,
+   "x": 1320,
+   "y": 276,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_180",
+   "aksi": "bukit",
+   "gambar": 172,
+   "x": 1440,
+   "y": 276,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_181",
+   "aksi": "bukit",
+   "gambar": 173,
+   "x": 1560,
+   "y": 276,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_182",
+   "aksi": "bukit",
+   "gambar": 174,
+   "x": 1680,
+   "y": 276,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_183",
+   "aksi": "bukit",
+   "gambar": 175,
+   "x": 1800,
+   "y": 276,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_184",
+   "aksi": "bukit",
+   "gambar": 176,
+   "x": 0,
+   "y": 368,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_185",
+   "aksi": "bukit",
+   "gambar": 177,
+   "x": 120,
+   "y": 368,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_186",
+   "aksi": "bukit",
+   "gambar": 178,
+   "x": 240,
+   "y": 368,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_187",
+   "aksi": "bukit",
+   "gambar": 179,
+   "x": 360,
+   "y": 368,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_188",
+   "aksi": "bukit",
+   "gambar": 180,
+   "x": 480,
+   "y": 368,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_189",
+   "aksi": "bukit",
+   "gambar": 181,
+   "x": 600,
+   "y": 368,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_190",
+   "aksi": "bukit",
+   "gambar": 182,
+   "x": 720,
+   "y": 368,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_191",
+   "aksi": "bukit",
+   "gambar": 183,
+   "x": 840,
+   "y": 368,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_192",
+   "aksi": "bukit",
+   "gambar": 184,
+   "x": 960,
+   "y": 368,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_193",
+   "aksi": "bukit",
+   "gambar": 185,
+   "x": 1080,
+   "y": 368,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_194",
+   "aksi": "bukit",
+   "gambar": 186,
+   "x": 1200,
+   "y": 368,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_195",
+   "aksi": "bukit",
+   "gambar": 187,
+   "x": 1320,
+   "y": 368,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_196",
+   "aksi": "bukit",
+   "gambar": 188,
+   "x": 1440,
+   "y": 368,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_197",
+   "aksi": "bukit",
+   "gambar": 189,
+   "x": 1560,
+   "y": 368,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_198",
+   "aksi": "bukit",
+   "gambar": 190,
+   "x": 1680,
+   "y": 368,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_199",
+   "aksi": "bukit",
+   "gambar": 191,
+   "x": 1800,
+   "y": 368,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_200",
+   "aksi": "bukit",
+   "gambar": 192,
+   "x": 0,
+   "y": 460,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_201",
+   "aksi": "bukit",
+   "gambar": 193,
+   "x": 120,
+   "y": 460,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_202",
+   "aksi": "bukit",
+   "gambar": 194,
+   "x": 240,
+   "y": 460,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_203",
+   "aksi": "bukit",
+   "gambar": 195,
+   "x": 360,
+   "y": 460,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_204",
+   "aksi": "bukit",
+   "gambar": 196,
+   "x": 480,
+   "y": 460,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_205",
+   "aksi": "bukit",
+   "gambar": 197,
+   "x": 600,
+   "y": 460,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_206",
+   "aksi": "bukit",
+   "gambar": 198,
+   "x": 720,
+   "y": 460,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_207",
+   "aksi": "bukit",
+   "gambar": 199,
+   "x": 840,
+   "y": 460,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_208",
+   "aksi": "bukit",
+   "gambar": 200,
+   "x": 960,
+   "y": 460,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_209",
+   "aksi": "bukit",
+   "gambar": 201,
+   "x": 1080,
+   "y": 460,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_210",
+   "aksi": "bukit",
+   "gambar": 202,
+   "x": 1200,
+   "y": 460,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_211",
+   "aksi": "bukit",
+   "gambar": 203,
+   "x": 1320,
+   "y": 460,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "bukit_212",
+   "aksi": "bukit",
+   "gambar": 204,
+   "x": 1440,
+   "y": 460,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_213",
+   "aksi": "atas",
+   "gambar": 205,
+   "x": 1560,
+   "y": 460,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_214",
+   "aksi": "atas",
+   "gambar": 206,
+   "x": 1680,
+   "y": 460,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_215",
+   "aksi": "atas",
+   "gambar": 207,
+   "x": 1800,
+   "y": 460,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_216",
+   "aksi": "atas",
+   "gambar": 208,
+   "x": 0,
+   "y": 552,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_217",
+   "aksi": "atas",
+   "gambar": 209,
+   "x": 120,
+   "y": 552,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_218",
+   "aksi": "atas",
+   "gambar": 210,
+   "x": 240,
+   "y": 552,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_219",
+   "aksi": "atas",
+   "gambar": 211,
+   "x": 360,
+   "y": 552,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_220",
+   "aksi": "atas",
+   "gambar": 212,
+   "x": 480,
+   "y": 552,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_221",
+   "aksi": "atas",
+   "gambar": 213,
+   "x": 600,
+   "y": 552,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_222",
+   "aksi": "atas",
+   "gambar": 214,
+   "x": 720,
+   "y": 552,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_223",
+   "aksi": "atas",
+   "gambar": 215,
+   "x": 840,
+   "y": 552,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_224",
+   "aksi": "atas",
+   "gambar": 216,
+   "x": 960,
+   "y": 552,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_225",
+   "aksi": "atas",
+   "gambar": 217,
+   "x": 1080,
+   "y": 552,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_226",
+   "aksi": "atas",
+   "gambar": 218,
+   "x": 1200,
+   "y": 552,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_227",
+   "aksi": "atas",
+   "gambar": 219,
+   "x": 1320,
+   "y": 552,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_228",
+   "aksi": "atas",
+   "gambar": 220,
+   "x": 1440,
+   "y": 552,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_229",
+   "aksi": "atas",
+   "gambar": 221,
+   "x": 1560,
+   "y": 552,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_230",
+   "aksi": "atas",
+   "gambar": 222,
+   "x": 1680,
+   "y": 552,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_231",
+   "aksi": "atas",
+   "gambar": 223,
+   "x": 1800,
+   "y": 552,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_232",
+   "aksi": "atas",
+   "gambar": 224,
+   "x": 0,
+   "y": 644,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_233",
+   "aksi": "atas",
+   "gambar": 225,
+   "x": 120,
+   "y": 644,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_234",
+   "aksi": "atas",
+   "gambar": 226,
+   "x": 240,
+   "y": 644,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_235",
+   "aksi": "atas",
+   "gambar": 227,
+   "x": 360,
+   "y": 644,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_236",
+   "aksi": "atas",
+   "gambar": 228,
+   "x": 480,
+   "y": 644,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_237",
+   "aksi": "atas",
+   "gambar": 229,
+   "x": 600,
+   "y": 644,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_238",
+   "aksi": "atas",
+   "gambar": 230,
+   "x": 720,
+   "y": 644,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_239",
+   "aksi": "atas",
+   "gambar": 231,
+   "x": 840,
+   "y": 644,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_240",
+   "aksi": "atas",
+   "gambar": 232,
+   "x": 960,
+   "y": 644,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_241",
+   "aksi": "atas",
+   "gambar": 233,
+   "x": 1080,
+   "y": 644,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_242",
+   "aksi": "atas",
+   "gambar": 234,
+   "x": 1200,
+   "y": 644,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_243",
+   "aksi": "atas",
+   "gambar": 235,
+   "x": 1320,
+   "y": 644,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_244",
+   "aksi": "atas",
+   "gambar": 236,
+   "x": 1440,
+   "y": 644,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_245",
+   "aksi": "atas",
+   "gambar": 237,
+   "x": 1560,
+   "y": 644,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_246",
+   "aksi": "atas",
+   "gambar": 238,
+   "x": 1680,
+   "y": 644,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_247",
+   "aksi": "atas",
+   "gambar": 239,
+   "x": 1800,
+   "y": 644,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_248",
+   "aksi": "atas",
+   "gambar": 240,
+   "x": 0,
+   "y": 736,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_249",
+   "aksi": "atas",
+   "gambar": 241,
+   "x": 120,
+   "y": 736,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_250",
+   "aksi": "atas",
+   "gambar": 242,
+   "x": 240,
+   "y": 736,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_251",
+   "aksi": "atas",
+   "gambar": 243,
+   "x": 360,
+   "y": 736,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_252",
+   "aksi": "atas",
+   "gambar": 244,
+   "x": 480,
+   "y": 736,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_253",
+   "aksi": "atas",
+   "gambar": 245,
+   "x": 600,
+   "y": 736,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_254",
+   "aksi": "atas",
+   "gambar": 246,
+   "x": 720,
+   "y": 736,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "atas_255",
+   "aksi": "atas",
+   "gambar": 247,
+   "x": 840,
+   "y": 736,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "batu_344",
+   "aksi": "batu",
+   "gambar": 336,
+   "x": 960,
+   "y": 736,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "batu_345",
+   "aksi": "batu",
+   "gambar": 337,
+   "x": 1080,
+   "y": 736,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "batu_346",
+   "aksi": "batu",
+   "gambar": 338,
+   "x": 1200,
+   "y": 736,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "batu_347",
+   "aksi": "batu",
+   "gambar": 339,
+   "x": 1320,
+   "y": 736,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "batu_348",
+   "aksi": "batu",
+   "gambar": 340,
+   "x": 1440,
+   "y": 736,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "batu_349",
+   "aksi": "batu",
+   "gambar": 341,
+   "x": 1560,
+   "y": 736,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "lewat_422",
+   "aksi": "lewat",
+   "gambar": 414,
+   "x": 1680,
+   "y": 736,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "lewat_423",
+   "aksi": "lewat",
+   "gambar": 415,
+   "x": 1800,
+   "y": 736,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "lewat_424",
+   "aksi": "lewat",
+   "gambar": 416,
+   "x": 0,
+   "y": 828,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "lewat_425",
+   "aksi": "lewat",
+   "gambar": 417,
+   "x": 120,
+   "y": 828,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "lewat_426",
+   "aksi": "lewat",
+   "gambar": 418,
+   "x": 240,
+   "y": 828,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "lewat_427",
+   "aksi": "lewat",
+   "gambar": 419,
+   "x": 360,
+   "y": 828,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "lewat_428",
+   "aksi": "lewat",
+   "gambar": 420,
+   "x": 480,
+   "y": 828,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "lewat_429",
+   "aksi": "lewat",
+   "gambar": 421,
+   "x": 600,
+   "y": 828,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "lewat_430",
+   "aksi": "lewat",
+   "gambar": 422,
+   "x": 720,
+   "y": 828,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "lewat_431",
+   "aksi": "lewat",
+   "gambar": 423,
+   "x": 840,
+   "y": 828,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "lewat_432",
+   "aksi": "lewat",
+   "gambar": 424,
+   "x": 960,
+   "y": 828,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "lewat_433",
+   "aksi": "lewat",
+   "gambar": 425,
+   "x": 1080,
+   "y": 828,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "lewat_434",
+   "aksi": "lewat",
+   "gambar": 426,
+   "x": 1200,
+   "y": 828,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "lewat_435",
+   "aksi": "lewat",
+   "gambar": 427,
+   "x": 1320,
+   "y": 828,
+   "w": 120,
+   "h": 92
+  },
+  {
+   "nama": "lewat_436",
+   "aksi": "lewat",
+   "gambar": 428,
+   "x": 1440,
+   "y": 828,
+   "w": 120,
+   "h": 92
+  }
+ ]
+}
