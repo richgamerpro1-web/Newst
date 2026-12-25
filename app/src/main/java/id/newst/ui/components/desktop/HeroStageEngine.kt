@@ -108,6 +108,9 @@ internal class HeroStageEngine(
     /** Benturan dari aksi yang diminta pengguna; kekuatannya 0 (ringan) sampai 4. */
     var onShock: (power: Int) -> Unit = {}
     var menuOpen = false
+
+    /** Ketukan membuka adegan jurus layar penuh; false = semua gerakan dimainkan di panggung. */
+    var scenes = false
     var onCloseMenu: () -> Unit = {}
 
     private var laneHash = 0
@@ -333,14 +336,29 @@ internal class HeroStageEngine(
     override fun tap(position: Offset): Boolean {
         val i = touched
         if (i < 0) return false
+        hit(i)
+        return true
+    }
+
+    /**
+     * Satu ketukan membuka adegan jurus; ketukan berikutnya yang cepat menyusul (juga yang mengenai adegan yang baru
+     * membuka) memainkan gerakan di panggung, sampai pamungkas pada ketukan kelima.
+     */
+    private fun hit(i: Int) {
         val now = SystemClock.uptimeMillis()
         if (now - comboAt[i] > HeroStageMath.TAP_COMBO_WINDOW_MS) comboCount[i] = 0
         comboCount[i]++
         comboAt[i] = now
+        if (scenes && comboCount[i] == 1 && controller.openScene(heroes[i], middleOf(i)) { hit(i) }) return
         val move = HeroStageMath.tapMove(comboCount[i], tapTurn[i])
         if (move == HeroStageMath.TapMove.FINALE) comboCount[i] = 0 else tapTurn[i]++
         world.tapped(i, move)
-        return true
+    }
+
+    /** Tengah badan hero di layar (koordinat root). */
+    private fun middleOf(i: Int): Offset {
+        val b = world.bodies[i]
+        return root + Offset(b.x, if (b.aloft) b.y else b.y - BODY_MIDDLE * world.unit)
     }
 
     override fun pickUp(position: Offset): Boolean {

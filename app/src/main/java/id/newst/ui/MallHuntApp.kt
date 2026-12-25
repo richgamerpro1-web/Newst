@@ -147,6 +147,7 @@ import id.newst.ui.components.SmartFeedSheet
 import id.newst.ui.components.SourceCodeExportDialog
 import id.newst.ui.components.ThreadsInAppBrowserDialog
 import id.newst.ui.components.desktop.DesktopHeroStage
+import id.newst.ui.components.desktop.scene.HeroSceneHost
 import id.newst.ui.components.heroSpot
 import id.newst.ui.components.heroStageTouch
 import id.newst.ui.glasmio.GlassPanelContent
@@ -509,7 +510,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
         }
     }
 
-    CompositionLocalProvider(LocalAmbientPaused provides (covered || showMusic)) {
+    CompositionLocalProvider(LocalAmbientPaused provides (covered || showMusic || heroStage.scene != null)) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -1007,7 +1008,7 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                             bottom = (if (useRail) 20.dp else 86.dp) + navBottomInset + miniPlayerSpace
                         ),
                         onOpenPixelWorlds = { showPixelWorlds = true },
-                        active = !showMusic && !showGlobalRadar
+                        active = !showMusic && !showGlobalRadar && heroStage.scene == null
                     )
 
                     // Snackbar di atas kepala hero yang berjalan dan di depan hero yang terbang, supaya selalu terbaca
@@ -1043,6 +1044,8 @@ fun MallHuntApp(viewModel: RadarViewModel) {
         )
     }
     }
+
+    HeroSceneHost(heroStage)
 
     if (showCalendar) {
         val promos by viewModel.calendarPromos.collectAsStateWithLifecycle()

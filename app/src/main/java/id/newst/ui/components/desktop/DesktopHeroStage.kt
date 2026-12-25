@@ -52,6 +52,7 @@ import id.newst.ui.components.HeroStageEvent
 import id.newst.ui.components.HeroStageMath
 import id.newst.ui.components.heroSpot
 import id.newst.ui.motion.LocalAmbientPaused
+import id.newst.ui.glasmio.LocalGlassAppearance
 import id.newst.ui.motion.rememberReduceMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -96,6 +97,7 @@ fun DesktopHeroStage(
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val reduceMotion = rememberReduceMotion()
+    val liteMode = LocalGlassAppearance.current.liteMode
     val store = remember(context) { HeroDesktopStore(context.applicationContext) }
     val prefs by store.prefs.collectAsStateWithLifecycle(initialValue = null)
     val mode = prefs?.mode ?: if (reduceMotion) DesktopMode.REST else DesktopMode.AUTO
@@ -137,6 +139,7 @@ fun DesktopHeroStage(
         engine.onPickedUp = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
         engine.onShock = { power -> view.performHapticFeedback(buzzOf(power)) }
         engine.menuOpen = dockOpen
+        engine.scenes = !reduceMotion && !phone.saver && !liteMode
         engine.onCloseMenu = { dockOpen = false }
         engine.world.mode = mode
         engine.world.quiet = phone.night || phone.saver
@@ -241,7 +244,7 @@ fun DesktopHeroStage(
 }
 
 /** Getaran HP untuk hantaman sekuat [power]: ketukan halus sampai hentakan. */
-private fun buzzOf(power: Int): Int = when {
+internal fun buzzOf(power: Int): Int = when {
     power <= 0 -> HapticFeedbackConstants.CLOCK_TICK
     power == 1 -> HapticFeedbackConstants.KEYBOARD_TAP
     power == 2 -> HapticFeedbackConstants.VIRTUAL_KEY
