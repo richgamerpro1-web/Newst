@@ -153,6 +153,7 @@ class HomeToolsAndMusicFlowTest {
             AppDatabase.getInstance(compose.activity).promoDao().upsertAll(listOf(promo("a", "Soto Betawi Rp15.000"), promo("b", "Diskon Sepatu 70%")).map { it.toEntity() })
         }
         waitFor("quick_tools")
+        compose.onNodeWithTag("newst_intro").performTouchInput { click() }     // lewati intro pembuka
         step(2_500)
         startRealPlaybackService()
     }

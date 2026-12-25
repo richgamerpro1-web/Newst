@@ -45,7 +45,9 @@ import id.newst.data.scraper.NewsFeed
 import id.newst.ui.components.ChatMessageBubble
 import id.newst.ui.components.FreeAiWaitingCard
 import id.newst.ui.components.FreeOnlyAiPanel
-import id.newst.ui.intro.NewstIntro
+import id.newst.ui.intro.IntroMath
+import id.newst.ui.intro.IntroScene
+import id.newst.ui.intro.IntroSheets
 import id.newst.ui.swipe.DeckFilter
 import id.newst.ui.swipe.PromoSwipeDeckScreen
 import androidx.compose.foundation.rememberScrollState
@@ -102,6 +104,11 @@ import id.newst.ui.location.LocationSheetBody
 import id.newst.ui.mall.MallSheetBody
 import id.newst.ui.mall.MallShelf
 import id.newst.ui.tab
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableLongStateOf
+import kotlinx.coroutines.runBlocking
+import org.robolectric.RuntimeEnvironment
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -326,16 +333,20 @@ class UiScreenshotTest {
     /** Beberapa bingkai intro pembuka pada waktu tertentu. */
     @Test fun introFrames() {
         runCatching {
-            compose.mainClock.autoAdvance = false
+            val sheets = IntroSheets(RuntimeEnvironment.getApplication())
+            runBlocking {
+                sheets.loadStage()
+                repeat(IntroMath.SHEETS) { sheets.load(it) }
+            }
+            var now by mutableLongStateOf(0L)
             compose.setContent {
                 MallHuntTheme(themeMode = AppThemeMode.DARK) {
-                    Box(Modifier.height(820.dp).fillMaxWidth().background(Color(0xFFF4F1EA))) { NewstIntro(onFinished = {}) }
+                    Box(Modifier.height(820.dp).fillMaxWidth().background(Color(0xFFF4F1EA))) { IntroScene({ now }, sheets, reduceMotion = false) }
                 }
             }
-            var t = 0L
-            listOf(250L, 700L, 1_200L, 1_650L).forEach { at ->
-                compose.mainClock.advanceTimeBy(at - t)
-                t = at
+            listOf(400L, 1_100L, 1_800L, 2_500L, 3_300L, 3_600L).forEach { at ->
+                now = at
+                compose.waitForIdle()
                 compose.onRoot().captureRoboImage(
                     filePath = File(outDir, "intro-${at}ms.png").path,
                     roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)

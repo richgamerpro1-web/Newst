@@ -1,19 +1,18 @@
 package id.newst.ui.intro
 
+import android.util.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,110 +25,140 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.newst.ui.icons.MhIcons
 import id.newst.ui.motion.rememberReduceMotion
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 private const val WORDMARK = "MallHunt AI"
+private val NIGHT = Color(0xFF0E0C1E)
 
 /**
- * Intro pembuka ±1,9 detik: logo berputar 3D masuk, titik-titik mengorbit seperti planet, huruf nama
- * aplikasi jatuh bergiliran, lalu lingkaran membesar menyingkap aplikasi. Ketuk untuk melewati.
- * Jika "kurangi gerak" aktif, hanya muncul sebentar lalu memudar.
+ * Intro pembuka ±3,9 detik: 14 gerbang emas terbuka, tiap hero keluar dari gerbangnya, nama aplikasi jatuh
+ * huruf demi huruf, lalu lingkaran membesar menyingkap aplikasi. Ketuk untuk melewati.
+ * Jika "kurangi gerak" aktif, hanya pose akhirnya yang muncul sebentar lalu memudar.
  * Aplikasi di bawahnya sudah dimuat sejak awal, jadi intro tidak menambah waktu tunggu data.
  */
 @Composable
 fun NewstIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
     val reduceMotion = rememberReduceMotion()
     val finish by rememberUpdatedState(onFinished)
+    val context = LocalContext.current.applicationContext
+    val sheets = remember(context) { IntroSheets(context) }
     var elapsed by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(reduceMotion) {
-        val start = withFrameMillis { it }
-        while (true) {
-            val now = withFrameMillis { it }
-            elapsed = now - start
-            if (IntroMath.isFinished(elapsed, reduceMotion)) break
+        try {
+            // Waktu baru berjalan sesudah gambar pertama siap, jadi awal intro tidak pernah terpotong.
+            sheets.loadStage()
+            sheets.load(if (reduceMotion) IntroMath.SHEETS - 1 else 0)
+            if (!reduceMotion) sheets.load(1)
+            val start = withFrameMillis { it }
+            var current = 0
+            while (!IntroMath.isFinished(elapsed, reduceMotion)) {
+                elapsed = withFrameMillis { it } - start
+                val sheet = IntroMath.sheetOf(IntroMath.frameAt(elapsed))
+                if (!reduceMotion && sheet != current) {
+                    current = sheet
+                    launch {
+                        // Gagal (misalnya memori penuh): gambar terakhir ditahan, aplikasi tetap jalan.
+                        runCatching {
+                            sheets.load(sheet)
+                            sheets.dropBefore(sheet)
+                            sheets.load(sheet + 1)
+                        }.onFailure { if (it is CancellationException) throw it else Log.w("NewstIntro", "Sheet $sheet gagal", it) }
+                    }
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("NewstIntro", "Intro dilewati", e)      // gambar gagal dibuka: langsung ke aplikasi
         }
         finish()
     }
+    IntroScene(
+        elapsed = { elapsed },
+        sheets = sheets,
+        reduceMotion = reduceMotion,
+        modifier = modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClickLabel = "Lewati"
+        ) { finish() }
+    )
+}
 
-    val accent = Color(0xFF7B61FF)
-    val mint = Color(0xFF00D1C1)
+/** Satu bingkai intro. [elapsed] hanya dibaca saat menggambar, jadi intro tidak memicu recomposition tiap gambar. */
+@Composable
+internal fun IntroScene(elapsed: () -> Long, sheets: IntroSheets, reduceMotion: Boolean, modifier: Modifier = Modifier) {
     Box(
-        contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxSize()
             .graphicsLayer {
                 compositingStrategy = CompositingStrategy.Offscreen
-                alpha = if (reduceMotion) 1f - IntroMath.window(elapsed, 250, IntroMath.REDUCED_MOTION_MS) else 1f
+                alpha = if (reduceMotion) 1f - IntroMath.window(elapsed(), 250, IntroMath.REDUCED_MOTION_MS) else 1f
             }
             .drawWithContent {
                 drawContent()
                 if (!reduceMotion) {
                     // Lubang lingkaran yang membesar: aplikasi di bawah tersingkap.
-                    val r = IntroMath.revealRadius(elapsed, size.width, size.height)
+                    val r = IntroMath.revealRadius(elapsed(), size.width, size.height)
                     if (r > 0f) drawCircle(Color.Black, radius = r, center = center, blendMode = BlendMode.Clear)
                 }
             }
-            .background(Brush.radialGradient(listOf(Color(0xFF241A55), Color(0xFF0B0C1A))))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { finish() }
+            .background(NIGHT)
             .testTag("newst_intro")
     ) {
-        // Orbit 3D: titik di belakang logo digambar redup & kecil, di depan besar & terang.
         Canvas(Modifier.fillMaxSize()) {
-            val radius = size.minDimension * 0.34f
-            val c = Offset(size.width / 2f, size.height / 2f - 40.dp.toPx())
-            val appear = IntroMath.window(elapsed, 100, 600)
-            repeat(IntroMath.ORBIT_DOTS) { i ->
-                val p = IntroMath.orbitPoint(i, elapsed, radius * (0.6f + 0.4f * appear))
-                val depth = (p[2] + 1f) / 2f
-                drawCircle(
-                    color = if (i % 3 == 0) mint else accent,
-                    radius = (2.5f + 5f * depth) * density,
-                    center = Offset(c.x + p[0], c.y + p[1]),
-                    alpha = appear * (0.25f + 0.75f * depth)
+            val now = if (reduceMotion) IntroMath.TOTAL_MS else elapsed()
+            val place = IntroMath.place(size.width, size.height)
+            sheets.night?.let { drawStage(it, place, 1f) }
+            sheets.dawn?.let { drawStage(it, place, IntroMath.dawn(now)) }
+            sheets.ready(IntroMath.frameAt(now))?.let { (sheet, frame) ->
+                drawImage(
+                    image = sheet,
+                    srcOffset = IntOffset(IntroMath.cellX(frame), IntroMath.cellY(frame)),
+                    srcSize = IntSize(IntroMath.CELL_W, IntroMath.CELL_H),
+                    dstOffset = IntOffset(place.left, place.top),
+                    dstSize = IntSize(place.cellWidth, place.cellHeight),
+                    filterQuality = FilterQuality.None      // piksel tetap tajam
                 )
             }
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(96.dp)
-                    .graphicsLayer {
-                        rotationY = if (reduceMotion) 0f else IntroMath.logoRotationY(elapsed)
-                        val s = if (reduceMotion) 1f else IntroMath.logoScale(elapsed)
-                        scaleX = s
-                        scaleY = s
-                        cameraDistance = 16f * density
-                    }
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(Brush.linearGradient(listOf(accent, Color(0xFFFF5FA2), Color(0xFFFFC145))))
-            ) {
-                Icon(MhIcons.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
-            }
-            Spacer(Modifier.height(22.dp))
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 14.dp)
+                .clearAndSetSemantics { contentDescription = WORDMARK }
+        ) {
             Row {
                 WORDMARK.forEachIndexed { i, ch ->
-                    val p = if (reduceMotion) 1f else IntroMath.letterProgress(i, WORDMARK.length, elapsed)
                     Text(
                         text = ch.toString(),
                         color = Color.White,
-                        fontSize = 34.sp,
+                        fontSize = 32.sp,
                         fontWeight = FontWeight.Black,
                         modifier = Modifier.graphicsLayer {
+                            val p = if (reduceMotion) 1f else IntroMath.letterProgress(i, WORDMARK.length, elapsed())
                             alpha = p
                             translationY = (1f - p) * -28.dp.toPx()
                             rotationX = (1f - p) * 70f
@@ -137,13 +166,24 @@ fun NewstIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
                     )
                 }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = "Radar promo · AI cloud gratis saja",
-                color = Color.White.copy(alpha = 0.75f),
+                color = Color.White.copy(alpha = 0.85f),
                 style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.graphicsLayer { alpha = if (reduceMotion) 1f else IntroMath.subtitleAlpha(elapsed) }
+                modifier = Modifier.graphicsLayer { alpha = if (reduceMotion) 1f else IntroMath.subtitleAlpha(elapsed()) }
             )
         }
     }
+}
+
+private fun DrawScope.drawStage(image: ImageBitmap, place: IntroMath.Placement, alpha: Float) {
+    if (alpha <= 0f) return
+    drawImage(
+        image = image,
+        dstOffset = IntOffset(place.stageLeft, place.top),
+        dstSize = IntSize(place.stageWidth, place.stageHeight),
+        alpha = alpha,
+        filterQuality = FilterQuality.None
+    )
 }
