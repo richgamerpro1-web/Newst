@@ -21,7 +21,7 @@ Folder hasil bisa dipindah dengan `SINEMA_HASIL=/folder/lain`.
 | `lakon.py` | adegan yang sama sebagai aksi hero: hero dan efeknya saja, tanpa langit |
 | `naskah_warna.json` | warna rata-rata kasar 12x6 per shot |
 | `palet.json` | 60 warna per shot; hitung ulang dengan `sinema.py palet` |
-| `hasil/lakon_lembar.png` | **sprite sheet utama**: 110 kotak, 8 kolom, tiap 4 gambar, hero ada di semua kotak |
+| `hasil/lakon_lembar.png` | **sprite sheet utama**: 146 kotak, 8 kolom, tiap 3 gambar, hero ada di semua kotak |
 | `hasil/lakon_transparan.png` + `.json` | 438 gambar lengkap, latar transparan, sel 192x128, jangkar sol sepatu (96,112) |
 | `hasil/lakon.mp4` | aksi itu bergerak, 1152x768 tanpa suara |
 | `hasil/lembar_adegan.png` | lembar kontak: 8 kolom, satu kotak tiap 4 gambar |
