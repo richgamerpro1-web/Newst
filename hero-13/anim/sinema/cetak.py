@@ -1,7 +1,7 @@
 """Hasil akhir adegan sinema, dibuat dari hasil/bingkai (jalankan `sinema.py semua` dulu).
 
-    python3 lembar.py            # lembar adegan, lembar hero (transparan + JSON), video, lalu pemeriksaan
-    python3 lembar.py periksa    # pemeriksaan saja"""
+    python3 cetak.py            # lembar adegan, lembar hero (transparan + JSON), video, lalu pemeriksaan
+    python3 cetak.py periksa    # pemeriksaan saja"""
 import json, os, subprocess, sys
 import numpy as np
 from PIL import Image, ImageDraw
