@@ -138,6 +138,7 @@ fun DesktopHeroStage(
         engine.onPickedUp = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
         engine.onShock = { power -> view.performHapticFeedback(buzzOf(power)) }
         engine.onPray = voices::pray
+        engine.onSnap = voices::snap
         engine.menuOpen = dockOpen
         engine.onCloseMenu = { dockOpen = false }
         engine.world.mode = mode

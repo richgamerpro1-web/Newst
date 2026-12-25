@@ -66,7 +66,7 @@ object HeroStageMath {
         ID_HAWKEYE -> "Kami jaga keluargamu."
         ID_SCARLET_WITCH -> "Damailah di sana."
         ID_CAPTAIN_AMERICA -> "Jasamu takkan kami lupa."
-        ID_THOR -> "Semoga langit menyambutmu."
+        ID_THOR -> "Sampai jumpa di Valhalla."
         ID_HULK -> "Hulk\u2026 sedih."
         ID_BLACK_WIDOW -> "Kamu sudah cukup berjuang."
         ID_BLACK_PANTHER -> "Leluhur menyambutmu."

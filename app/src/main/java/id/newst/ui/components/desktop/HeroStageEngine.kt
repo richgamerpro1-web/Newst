@@ -110,6 +110,9 @@ internal class HeroStageEngine(
 
     /** Hero (id) mulai berdoa untuk Iron Man. */
     var onPray: (heroId: Int, asked: Boolean) -> Unit = { _, _ -> }
+
+    /** Iron Man menjentikkan jarinya. */
+    var onSnap: (asked: Boolean) -> Unit = {}
     var menuOpen = false
     var onCloseMenu: () -> Unit = {}
 
@@ -272,6 +275,7 @@ internal class HeroStageEngine(
     private fun shock(i: Int, x: Float, power: Int) {
         val b = world.bodies[i]
         if (b.order?.asked == true) onShock(power)
+        if (power == 3 && heroes[i] == HeroStageMath.ID_IRON_MAN && b.act?.kind == ActKind.SCENE) onSnap(b.order?.asked == true)
         if (power <= 0 || b.aloft) return
         repeat(4 + 4 * power) { n ->
             val p = particles.pool.acquire() ?: return

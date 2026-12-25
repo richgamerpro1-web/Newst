@@ -6,6 +6,7 @@ import id.newst.ui.components.desktop.ActKind
 import id.newst.ui.components.desktop.ActOrder
 import id.newst.ui.components.desktop.DesktopHeroWorld
 import id.newst.ui.components.desktop.DesktopMode
+import id.newst.ui.components.desktop.HeroActData
 import id.newst.ui.components.desktop.HeroVoiceMath
 import id.newst.ui.components.desktop.MournData
 import org.junit.Assert.assertEquals
@@ -89,6 +90,22 @@ class HeroVigilTest : HeroWorldTestBase() {
     }
 
     @Test
+    fun thorPromisesValhalla() = assertTrue("Valhalla" in HeroStageMath.prayerOf(HeroStageMath.ID_THOR))
+
+    /** Urutannya: kalimatnya, jentikan, tumbang, lalu menyala lagi; bagian yang diulang seluruhnya di antara tumbang dan menyala. */
+    @Test
+    fun theSacrificeHappensInOrder() {
+        val act = HeroActData.of(HeroStageMath.ID_IRON_MAN).getValue(ActKind.SCENE)
+        val (line, snap, fall, light) = act.marks
+        assertTrue(line.talks && snap.quake == 3 && fall.quake == 1)
+        assertEquals(DesktopHeroWorld.FALLS_AT, fall.frame)
+        assertEquals(DesktopHeroWorld.RELIGHT_AT, light.frame)
+        assertTrue(listOf(line, snap, fall, light).zipWithNext().all { (a, b) -> a.frame < b.frame })
+        assertTrue(DesktopHeroWorld.FALLEN.first > fall.frame && DesktopHeroWorld.FALLEN.last < light.frame)
+        assertTrue("tiap gambar yang diulang tampil satu tick", DesktopHeroWorld.FALLEN.all { act.hold[it] == 1 })
+    }
+
+    @Test
     fun theyRiseOnlyAfterHisChestLightsUp() {
         val world = stage(6)
         world.sacrifice()
@@ -123,13 +140,15 @@ class HeroVigilTest : HeroWorldTestBase() {
 
     @Test
     fun inRestModeTheyKneelWhereTheyStand() {
-        val world = stage(6)
-        world.mode = DesktopMode.REST
-        val walkersHere = world.others().filter { it in walkers }
-        world.sacrifice()
-        val at = walkersHere.associateWith { world.bodies[it].x }
-        assertTrue(world.runUntil(16_000) { world.others().all(world::weeping) } > 0)
-        for (i in walkersHere) assertTrue(world.name(i), abs(world.bodies[i].x - at.getValue(i)) < dp(90f))
+        for (crowd in listOf(6, everyone)) for (seed in 1..8) {
+            val world = stage(crowd, seed)
+            world.mode = DesktopMode.REST
+            val walkersHere = world.others().filter { it in walkers }
+            world.sacrifice()
+            val at = walkersHere.associateWith { world.bodies[it].x }
+            assertTrue("$crowd hero, benih $seed", world.runUntil(16_000) { world.others().all(world::weeping) } > 0)
+            for (i in walkersHere) assertTrue(world.name(i), abs(world.bodies[i].x - at.getValue(i)) < dp(90f))
+        }
     }
 
     @Test
@@ -139,7 +158,7 @@ class HeroVigilTest : HeroWorldTestBase() {
         solo.run(600)
         solo.perform(0, ActOrder(AnimType.ULTIMATE, asked = true, kind = ActKind.SCENE))
         assertTrue(solo.runUntil(3_000) { solo.kind(0) == ActKind.SCENE } > 0)
-        assertTrue(solo.runUntil(9_000) { solo.kind(0) == null } in 6_500..8_500)
+        assertTrue(solo.runUntil(9_000) { solo.kind(0) == null } in 7_500..9_500)
         assertNull(world.kind(iron))
     }
 
@@ -168,5 +187,7 @@ class HeroVigilTest : HeroWorldTestBase() {
             assertTrue((1 until wave.size).maxOf { abs(wave[it] - wave[it - 1]) } < 9_000)
         }
         assertEquals(waves.size, waves.map { it.contentHashCode() }.toSet().size)
+        val snap = HeroVoiceMath.snap()
+        assertTrue(snap.maxOf { abs(it.toInt()) } in 12_000..20_000 && abs(snap.first().toInt()) < 60 && abs(snap.last().toInt()) < 60)
     }
 }

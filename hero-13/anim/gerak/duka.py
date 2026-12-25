@@ -6,13 +6,14 @@ python3 duka.py            membungkus <hero>_duka.png dan .txt, lalu menulis Mou
 import glob,os,heapq,re
 import numpy as np
 from PIL import Image
+from scipy import ndimage
 from kotlin import rentang,ulang,pecah,APP
 from paket_aksi import rak,OUT
 NAMES=['war_machine','falcon','doctor_strange','spider_man','vision','hawkeye','scarlet_witch','captain_america','thor','hulk','iron_man','black_widow','black_panther','shang_chi']
 # hero: (pose berlutut, gambar lain selama terisak, turun berapa px, mata tempat air matanya keluar terhadap titik pijak)
 POSE={1:(('jurus',68),[],5,(9,-20)),2:(('serang',5),[],8,(3,-21)),3:(('gerak',176),[],10,(3,-23)),4:(('gaya',22),[],0,(-2,-21)),5:(('gerak',168),[],8,(3,-23)),
       6:(('gerak',130),[],0,(3,-17)),7:(('gerak',150),[149,150,151,150],2,(1,-20)),8:(('gerak',119),[],7,(2,-18)),9:(('pamungkas',13),[],0,(10,-26)),10:(('gerak',171),[],0,(5,-33)),
-      12:(('gerak',112),[],2,(1,-19)),13:(('gerak',130),[],0,(3,-20)),14:(('pamungkas',22),[20,21,22,23,24,23,22,21],10,(3,-20))}
+      12:(('gerak',112),[],2,(1,-19)),13:(('gerak',130),[],0,(3,-20)),14:(('sujud',91),list(range(910,918)),2,(6,-28))}
 TURUN,BANGKIT=20,18              # tick 1/30 detik
 CW,CH,OX,OY=150,120,70,100      # kanvas pembanding dan titik pijaknya
 def semua(h):
@@ -25,7 +26,19 @@ def semua(h):
         im=np.asarray(Image.open(f[:-3]+'png').convert('RGBA'))
         for i,l in enumerate(open(f).read().split('\n')):
             if l.strip(): x,y,a,b,ox,oy=map(int,l.split()); c[(s,i)]=(im[y:y+b,x:x+a],ox,oy)
+    if h==14: c.update(sujud_shang(c))
     return c,('gerak',diam)
+def sujud_shang(c):
+    """Shang-Chi hanya menghadap ke samping sambil menekuk lutut di gerakan mendaratnya, saat cincin apinya sedang terlempar.
+    Badannya diambil apa adanya dari sana (tanpa debu dan potongan cincin yang jauh); cincin apinya digambar lagi di belakangnya."""
+    import shang; o={}
+    for i,n in [(i,i) for i in range(88,101)]+[(91,910+j) for j in range(8)]:      # 910..917: pose berlututnya, dengan apinya yang terus menyala
+        g,ox,oy=c[('pamungkas',i)]; a=ndimage.label(g[...,3]==255)[0]; b=np.where((a==np.bincount(a[:,max(0,-ox-10):-ox+10].ravel())[1:].argmax()+1)[...,None],g,0); ys,xs=np.where(b[...,3]>0); g=b[ys.min():ys.max()+1,xs.min():xs.max()+1]; ox+=xs.min(); oy+=ys.min(); kepala=np.where(g[:9,:,3].any(0))[0]; ox=2-int(round((kepala[0]+kepala[-1])/2))
+        f=np.zeros((80,90,4),np.uint8); y=-oy-44
+        for (X,Y),w in shang.api(2*(n-910) if n>900 else i-91,1,-y,utuh=1).items():
+            if 0<=X-54+45<90 and 0<=Y-74+75<75: f[Y-74+75,X-54+45]=w
+        z=f[75+oy:75+oy+g.shape[0],45+ox:45+ox+g.shape[1]]; z[g[...,3]>0]=g[g[...,3]>0]; o[('sujud',n)]=(f,-45,-75)
+    return o
 def kanvas(q):
     g,ox,oy=q; o=np.zeros((CH+20,CW,4),np.int16); H,W=g.shape[:2]; x0=max(0,-(OX+ox)); y0=max(0,-(OY+oy)); g=g[y0:,x0:][:CH+20-max(0,OY+oy),:CW-max(0,OX+ox)]; o[max(0,OY+oy):max(0,OY+oy)+g.shape[0],max(0,OX+ox):max(0,OX+ox)+g.shape[1]]=g
     a=o[...,3]; w=o[...,0]*2+o[...,1]*5+o[...,2]; return np.stack([a,(w//8)*a//255],-1)

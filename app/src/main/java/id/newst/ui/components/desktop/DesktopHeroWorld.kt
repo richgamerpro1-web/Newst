@@ -1306,7 +1306,8 @@ class DesktopHeroWorld(
      */
     fun perform(i: Int, order: ActOrder) {
         if (i !in roster || i == held) return
-        if (order.kind != ActKind.MOURN) vigil?.spots?.remove(i)
+        // Yang diminta pengguna didahulukan; gaya yang ia pilih sendiri sebelum Iron Man tumbang tidak membatalkan dukanya.
+        if (order.asked) vigil?.spots?.remove(i)
         val b = bodies[i]
         if (b.act != null) {
             b.clearGoal()
@@ -1718,17 +1719,27 @@ class DesktopHeroWorld(
         val room = max(1f, roomLeft + roomRight)
         val left = (others.size * roomLeft / room).roundToInt()
         val spots = HashMap<Int, Float>()
-        others.forEachIndexed { n, j ->
-            val onLeft = n < left
-            val count = if (onLeft) left else others.size - left
-            val rank = if (onLeft) left - 1 - n else n - left // 0 = paling dekat dengan Iron Man
-            val step = min(VIGIL_STEP * unit, (if (onLeft) roomLeft else roomRight) / max(1, count - 1))
-            val x = if (onLeft) at - gap - rank * step else at + gap + rank * step
-            spots[j] = x.coerceIn(restLeft, restRight)
+        /** Berjajar menjauh dari Iron Man mulai dari yang terdekat; yang badannya lebar mendapat jarak lebih besar. */
+        fun line(side: List<Int>, sign: Float, room: Float) {
+            var end = 0f
+            val far = side.mapIndexed { n, j -> if (n > 0) end += (breadth(heroes[side[n - 1]]) + breadth(heroes[j])) / 2f * unit; end }
+            val fit = if (end > room) room / end else 1f
+            side.forEachIndexed { n, j -> spots[j] = (at + sign * (gap + far[n] * fit)).coerceIn(restLeft, restRight) }
+        }
+        line(others.take(left).asReversed(), -1f, roomLeft)
+        line(others.drop(left), 1f, roomRight)
+        for (j in spots.keys) {
             bodies[j].acts[ActKind.MOURN]?.let(library::request)
             bodies[j].waitMs = min(bodies[j].waitMs, 700f * rnd.nextFloat())
         }
         vigil = Vigil(i, asked, spots)
+    }
+
+    /** Lebar tempat berlututnya (px sprite), termasuk lingkaran api dan jubah. */
+    private fun breadth(heroId: Int): Float = when (heroId) {
+        HeroStageMath.ID_HULK, HeroStageMath.ID_SHANG_CHI -> 36f
+        HeroStageMath.ID_THOR, HeroStageMath.ID_DOCTOR_STRANGE, HeroStageMath.ID_SCARLET_WITCH -> 30f
+        else -> 25f
     }
 
     /** Bagian aksi yang harus terus diulang sekarang: Iron Man tergeletak sampai semua selesai berdoa, dan yang berduka tetap berlutut. */
@@ -2385,14 +2396,14 @@ class DesktopHeroWorld(
         const val FIRST_SCENE_MS = 9_000f
         const val SCENE_GAP_MS = 34_000f
 
-        /** Di adegan Iron Man: gambar saat ia jatuh berlutut, bagian saat ia padam, dan gambar saat dadanya menyala lagi. */
-        const val FALLS_AT = 130
-        val FALLEN = 160..182
-        const val RELIGHT_AT = 186
+        /** Di adegan Iron Man: gambar saat ia jatuh berlutut, saat dadanya menyala lagi, dan bagian berulang (24 gambar) selama ia padam. */
+        private val SACRIFICE = HeroActData.of(HeroStageMath.ID_IRON_MAN).getValue(ActKind.SCENE).marks
+        val FALLS_AT = SACRIFICE.first { it.quake == 1 }.frame
+        val RELIGHT_AT = SACRIFICE.last().frame
+        val FALLEN = RELIGHT_AT - 25..RELIGHT_AT - 2
 
-        /** Tempat hero yang berduka: jarak yang terdekat dari Iron Man, jarak antarhero, dan selisih yang dibiarkan (px sprite). */
+        /** Tempat hero yang berduka: jarak yang terdekat dari Iron Man, dan selisih yang dibiarkan (px sprite). */
         const val VIGIL_GAP = 40f
-        const val VIGIL_STEP = 27f
         const val VIGIL_SLACK = 5f
 
         /** Paling lama sekian yang berduka berdiri diam sebelum bergerak lagi. */

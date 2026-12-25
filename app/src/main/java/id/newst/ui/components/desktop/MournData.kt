@@ -129,15 +129,15 @@ internal object MournData {
             ),
             eyeX = 3, eyeY = -20,
         ),
-        // shang_chi_duka: 20 gambar
+        // shang_chi_duka: 17 gambar
         Mourning(
             HeroAct(
-                heroId = 14, sheet = "aksi/shang_chi_duka", width = 280, height = 212, front = 24, back = 22, top = -58, bottom = 0,
-                "duka|0*2 1-15 13 16 17 16 13 15 14 15 13 16 17 16 13 15 13 12 18 10 9 8 7 6 5 4 3 19 1 0*2|1 3 2 1*10 2 3 4*16 " +
-                    "3 1*12 3 2|0*46|0*46|",
-                loop = 15..30,
+                heroId = 14, sheet = "aksi/shang_chi_duka", width = 904, height = 58, front = 23, back = 20, top = -58, bottom = 0,
+                "duka|0*2 1-15 15 14-16 15 16 15 14 15 14-16 15 16 15 14 15 14 13 12 10 9 8 7 6 5 3 2 1 0*2|1 3 1*14 3 4*16 3 " +
+                    "1*12 3 2|0*48|0*48|",
+                loop = 17..32,
             ),
-            eyeX = 3, eyeY = -20,
+            eyeX = 6, eyeY = -28,
         ),
     ).associateBy { it.act.heroId }
 

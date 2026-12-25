@@ -27,11 +27,13 @@ class HeroVoicesTest {
         val job = SupervisorJob()
         val voices = HeroVoices(context, CoroutineScope(job + CoroutineExceptionHandler { _, e -> synchronized(failures) { failures += e } }))
         voices.pray(9, asked = false)
+        voices.snap(asked = false)
         assertEquals("tidak diminta: diam", 0, job.children.count())
         audio.ringerMode = AudioManager.RINGER_MODE_SILENT
         voices.pray(9, asked = true)
         assertEquals("HP senyap: diam", 0, job.children.count())
         audio.ringerMode = AudioManager.RINGER_MODE_NORMAL
+        voices.snap(asked = true)
         for (id in 1..14) voices.pray(id, asked = true)
         voices.stop()
         voices.pray(10, asked = true)

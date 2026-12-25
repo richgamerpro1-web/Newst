@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -65,6 +66,22 @@ internal object HeroVoiceMath {
         return ShortArray(out.size) { (out[it] / top * PEAK * Short.MAX_VALUE).toInt().toShort() }
     }
 
+    /** Jentikan jari: gesekan singkat, lalu "ctek" yang cepat hilang. */
+    fun snap(): ShortArray {
+        val rnd = Random(11)
+        val out = FloatArray((RATE * 0.2f).toInt())
+        breath(out, 0f, 0.03f, 0.2f, rnd)
+        val hit = (RATE * 0.022f).toInt()
+        for (k in hit until out.size) {
+            val s = (k - hit) / RATE.toFloat()
+            fun ring(hz: Float, fade: Float) = exp(-s / fade) * sin(2f * PI.toFloat() * hz * s)
+            val click = (rnd.nextFloat() * 2f - 1f) * exp(-s / 0.0025f) * min(1f, s * RATE / 6f)
+            out[k] += 0.7f * click + 0.8f * ring(1_850f, 0.010f) + 0.45f * ring(3_050f, 0.006f) + 0.4f * ring(820f, 0.014f)
+        }
+        val top = out.maxOf { abs(it) }.coerceAtLeast(1e-6f)
+        return ShortArray(out.size) { (out[it] / top * PEAK * Short.MAX_VALUE).toInt().toShort() }
+    }
+
     private const val SOB_S = 0.23f
     private const val HUM_S = 0.62f
 
@@ -110,7 +127,7 @@ internal object HeroVoiceMath {
 }
 
 /**
- * Memutar doa hero satu per satu. Hanya untuk adegan yang diminta pengguna, dan ikut volume notifikasi: HP yang senyap atau
+ * Memutar doa hero satu per satu dan jentikan jari Iron Man. Hanya untuk adegan yang diminta pengguna, dan ikut volume notifikasi: HP yang senyap atau
  * bergetar, dan yang sedang memutar musik, tidak bersuara.
  */
 internal class HeroVoices(context: Context, private val scope: CoroutineScope) {
@@ -120,11 +137,15 @@ internal class HeroVoices(context: Context, private val scope: CoroutineScope) {
     /** Suara yang sedang terdengar. Ekornya boleh bertumpuk dengan hero berikutnya: giliran doanya lebih pendek dari suaranya. */
     private val playing = mutableListOf<Job>()
 
-    fun pray(heroId: Int, asked: Boolean) {
+    fun pray(heroId: Int, asked: Boolean) = play(heroId, asked) { HeroVoiceMath.prayer(heroId) }
+
+    fun snap(asked: Boolean) = play(SNAP, asked, HeroVoiceMath::snap)
+
+    private fun play(key: Int, asked: Boolean, make: () -> ShortArray) {
         if (!asked || !allowed()) return
         playing.removeAll { it.isCompleted }
         playing += scope.launch(Dispatchers.Default) {
-            val wave = known.getOrPut(heroId) { HeroVoiceMath.prayer(heroId) }
+            val wave = known.getOrPut(key, make)
             val track = runCatching { track(wave) }.getOrNull() ?: return@launch
             try {
                 // Sistem suara HP bisa menolak kapan saja: doanya lalu hanya terbaca, tidak terdengar.
@@ -161,4 +182,9 @@ internal class HeroVoices(context: Context, private val scope: CoroutineScope) {
         .setTransferMode(AudioTrack.MODE_STATIC)
         .build()
         .also { it.write(wave, 0, wave.size) }
+
+    private companion object {
+        /** Kunci bunyi jentikan; id hero mulai dari 1. */
+        const val SNAP = 0
+    }
 }

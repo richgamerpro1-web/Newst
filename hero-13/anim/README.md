@@ -21,7 +21,7 @@ Hasil idle kaku yang lama sudah dihapus dari repo; skripnya (`idle.py`) tetap di
 
 ![](doctor-strange/out/aksi/doctor_strange_scene.gif)
 
-**Adegan, jurus, dan gaya santai** (bagian dari 55 aksi, 4.165 gambar berbeda, 30 gambar per detik; lihat [Jurus, gaya santai, dan adegan](#jurus-gaya-santai-dan-adegan)). GIF ini 15 gambar per detik:
+**Adegan, jurus, dan gaya santai** (bagian dari 55 aksi, 4.185 gambar berbeda, 30 gambar per detik; lihat [Jurus, gaya santai, dan adegan](#jurus-gaya-santai-dan-adegan)). GIF ini 15 gambar per detik:
 
 ![Doctor Strange melihat masa depan, Iron Man menjentikkan jari, dan Thor berganti senjata](preview/hero_adegan.gif)
 
@@ -29,7 +29,11 @@ Hasil idle kaku yang lama sudah dihapus dari repo; skripnya (`idle.py`) tetap di
 
 ![Hero lain mendekat, berlutut, menangis, dan berdoa bergiliran](preview/iron_man_duka.gif)
 
-[Sprite sheet rombongannya](preview/iron_man_duka_rombongan.png): 120 gambar bening ukuran asli, 4 kolom, 500 × 112 px per gambar. Gambar 1-60 mendekat dan berlutut (10 per detik), 61-80 terisak (10 per detik), 81-120 bangkit (15 per detik).
+[Sprite sheet rombongannya](preview/iron_man_duka_rombongan.png): 177 gambar bening ukuran asli, 6 kolom, 500 × 112 px per gambar. Gambar 1-79 batu menyala, jentikan jari, dan tumbang (15 per detik), 80-127 yang lain mendekat dan berlutut (10 per detik), 128-147 terisak (10 per detik), 148-177 bangkit (15 per detik).
+
+**Jentikan jarinya dari dekat** (4 kali ukuran asli):
+
+![Lima batu menyala, Iron Man berdiri, menjentikkan jari, lalu tumbang](preview/iron_man_jentikan.gif)
 
 ![Jurus dua belas hero](preview/hero_jurus.gif)
 
@@ -145,7 +149,7 @@ Angka di tabel = jumlah gambar berbeda.
 | Captain America | 60: terjang perisai | 57: lempar-tangkap perisai sambil hormat | |
 | Thor | | 59: memutar pedang | 221: pedang ke punggung, palu petir, lalu kapak |
 | Hulk | 76: tepuk guntur, lalu menghantam lantai | 59: memukul dada dan meraung | |
-| Iron Man | 112: bola daya dihantamkan ke lantai | 51: layar cahaya di lengan | 226: jentikan jari, "I am Iron Man." |
+| Iron Man | 112: bola daya dihantamkan ke lantai | 51: layar cahaya di lengan | 246: batu menyala, jentikan jari, "I am Iron Man.", tumbang |
 | Black Widow | 73: rentetan tongkat listrik, tendangan putar, sengatan lantai | 64: memutar tongkat, mengibas rambut | |
 | Black Panther | 73: tiga cakaran, lalu ledakan energi | 70: meregang seperti kucing | |
 | Shang-Chi | 123: sepuluh cincin, lima di tiap lengan | 95: memutar cincin | |
@@ -153,7 +157,8 @@ Angka di tabel = jumlah gambar berbeda.
 - **Menyambung tanpa loncatan.** Gambar pertama dan terakhir tiap aksi sama persis dengan gambar pertama pose diamnya, dan badannya kembali ke titik berangkat. `HeroActSheetsTest` memeriksanya dari piksel sheet.
 - **Bukan salinan adegan film.** Gerakan dan urutan adegannya disusun sendiri.
 - **Yang dirancang baru:** efek cahaya, batu, kartu harga, dan palu Thor. Kapak Thor dari lembar gerakan pemilik repo. Badan Doctor Strange di adegannya memakai 80 pose lembar pemilik repo dengan urutan yang sama.
-- **Berduka** (`<nama>_duka.png`, semua hero kecuali Iron Man, 237 gambar). Dirangkai `gerak/duka.py` dari gambar yang sudah ada, tanpa menggambar badan baru: dicari urutan yang beda antargambarnya paling kecil, dari pose diam sampai pose berlutut. Enam hero tidak punya gambar berlutut satu kaki (War Machine, Falcon, Doctor Strange, Vision, Captain America, Shang-Chi); badan mereka diturunkan, dan yang di bawah lantai dipotong. Air matanya partikel, bukan bagian gambarnya.
+- **Adegan Iron Man** dirangkai `gerak/jentik.py`: badannya dari `sources/ironman_stones_sheet.jpg` (frame 101–172), `sources/ironman_land_dust_sheet.webp` (frame 175–214, jentikannya di 197–199), dan gerakan berlutut di sheet geraknya. Yang digambar hanya efeknya: batu, kilat, gelombang, bara, dan zirah yang padam.
+- **Berduka** (`<nama>_duka.png`, semua hero kecuali Iron Man, 234 gambar). Dirangkai `gerak/duka.py` dari gambar yang sudah ada, tanpa menggambar badan baru: dicari urutan yang beda antargambarnya paling kecil, dari pose diam sampai pose berlutut. Lima hero tidak punya gambar berlutut satu kaki (War Machine, Falcon, Doctor Strange, Vision, Captain America); badan mereka diturunkan, dan yang di bawah lantai dipotong. Shang-Chi memakai gambar mendaratnya yang menyamping, dengan cincin api di belakangnya. Air matanya partikel, bukan bagian gambarnya.
 - **Data waktunya** (`HeroActData.kt`) ditulis `gerak/paket_aksi.py`; jangan diubah dengan tangan.
 
 Membuat ulang (hanya butuh Python 3, Pillow, dan numpy):
