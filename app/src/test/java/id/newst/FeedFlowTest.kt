@@ -98,7 +98,9 @@ class FeedFlowTest {
     /** Kartu teratas yang tampil dan letaknya: dipakai untuk membuktikan posisi gulir tidak berubah. */
     private fun topCard(): Pair<String, Float> = state.visibleFeed
         // Daftar juga menyiapkan kartu yang belum terlihat; yang dihitung hanya yang benar-benar tampak.
-        .first { exists("promo_card_${it.id}") && bounds("promo_card_${it.id}").height > 40f }
+        .filter { exists("promo_card_${it.id}") && bounds("promo_card_${it.id}").height > 40f }
+        // Kartu filter sebelumnya yang didaur ulang bisa tersisa di bawah layar, jadi dipilih menurut letak, bukan urutan feed.
+        .minBy { bounds("promo_card_${it.id}").top }
         .let { it.id to compose.onNodeWithTag("promo_card_${it.id}", useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y }
 
     private fun items(): List<PromoItem> {
