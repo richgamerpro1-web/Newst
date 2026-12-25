@@ -154,11 +154,24 @@ class HeroActSheetsTest {
             // Spesial dan pamungkas memakai gambar serangan yang dilukis pengguna: lebih sedikit, jadi tiap gambar tampil lebih lama.
             val drawn = act.kind == ActKind.SPECIAL || act.kind == ActKind.FINALE
             val quick = act.kind == ActKind.QUICK || act.kind == ActKind.AIR
-            assertTrue("$name ${act.ticks / 30f} detik", act.ticks in if (quick) 30..60 else if (drawn) 30..130 else 50..260)
+            assertTrue("$name ${act.ticks / 30f} detik", act.ticks in if (quick) 30..60 else if (drawn) 30..130 else if (act.kind == ActKind.SCENE) 50..310 else 50..260)
             if (drawn) continue
             assertTrue("$name: satu gambar tampil paling lama ${act.hold.max()} tick", act.hold.max() <= 5)
             assertTrue("$name: ${act.size} gambar untuk ${act.ticks} tick", act.size * 10 >= act.ticks * 7)
         }
+    }
+
+    /** Sesudah jentikannya badan Iron Man benar-benar habis jadi partikel, lalu utuh lagi di akhir. */
+    @Test
+    fun ironManTurnsIntoParticlesAndBack() {
+        val act = HeroActData.of(HeroStageMath.ID_IRON_MAN).getValue(ActKind.SCENE)
+        val sheet = sheet(act)
+        val armour = { frame: Int -> sheet.pixels(act.cells[frame]).values.count { p -> (p ushr 24) == 255 && ((p shr 16) and 255) > ((p shr 8) and 255) + 40 } }
+        val whole = armour(0)
+        assertTrue("utuh: $whole", whole > 250)
+        val left = DesktopHeroWorld.GONE.maxOf(armour)
+        assertTrue("sisa $left dari $whole piksel zirah", left * 6 < whole)
+        assertTrue(armour(act.size - 1) == whole)
     }
 
     // ------------------------------------------------------------------ di panggung

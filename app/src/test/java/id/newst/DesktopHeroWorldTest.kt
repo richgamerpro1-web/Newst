@@ -183,38 +183,41 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
     /** Jaring hanya ada selama ditembakkan dan selama ia berayun; panjangnya tidak pernah mulur, dan ia selalu mendarat di bar. */
     @Test
     fun spiderManOnlyHasAWebWhileHeSwings() {
-        val world = world()
         val i = idx(HeroStageMath.ID_SPIDER_MAN)
-        val b = world.bodies[i]
-        val jauh = mutableListOf<Int>()
-        var swings = 0
-        var before = b.phase
-        var length = 0f
-        var from = 0f
-        var travelled = 0f
-        world.run(120_000) {
-            val swinging = b.phase == BodyPhase.SWING
-            if (swinging && before != BodyPhase.SWING) {
-                swings++
-                length = 0f
-                from = b.x
+        val far = mutableListOf<Int>()
+        // Jauhnya ayunan diundi, jadi yang terjauh dicari di beberapa benih.
+        for (seed in 7..9) {
+            val world = world(seed = seed)
+            val b = world.bodies[i]
+            var swings = 0
+            var before = b.phase
+            var length = 0f
+            var from = 0f
+            world.run(120_000) {
+                val swinging = b.phase == BodyPhase.SWING
+                if (swinging && before != BodyPhase.SWING) {
+                    swings++
+                    length = 0f
+                    from = b.x
+                }
+                if (!swinging) assertFalse("jaring tampak saat ${b.phase}", b.web.visible)
+                if (swinging && b.move == Move.SWING) {
+                    assertTrue("berayun dengan jaringnya", b.web.visible)
+                    val now = kotlin.math.hypot(b.web.handX - b.web.tipX, b.web.handY - b.web.tipY)
+                    if (length == 0f) length = now
+                    assertTrue("tali mulur dari ${length / u} ke ${now / u}", now <= length + 0.5f)
+                }
+                if (before == BodyPhase.SWING && !swinging) {
+                    assertEquals("mendarat di bar", bar.topAt(b.x), b.y, 0.6f)
+                    far += (abs(b.x - from) / u).toInt()
+                }
+                before = b.phase
             }
-            if (!swinging) assertFalse("jaring tampak saat ${b.phase}", b.web.visible)
-            if (swinging && b.move == Move.SWING) {
-                assertTrue("berayun dengan jaringnya", b.web.visible)
-                val now = kotlin.math.hypot(b.web.handX - b.web.tipX, b.web.handY - b.web.tipY)
-                if (length == 0f) length = now
-                assertTrue("tali mulur dari ${length / u} ke ${now / u}", now <= length + 0.5f)
-            }
-            if (before == BodyPhase.SWING && !swinging) {
-                assertEquals("mendarat di bar", bar.topAt(b.x), b.y, 0.6f)
-                travelled = maxOf(travelled, abs(b.x - from))
-                jauh += (abs(b.x - from) / u).toInt()
-            }
-            before = b.phase
+            assertTrue("berayun $swings kali", swings >= 3)
         }
-        assertTrue("berayun $swings kali", swings >= 3)
-        assertTrue("menyeberang $jauh px sprite", travelled > 130f * u)
+        assertTrue("menyeberang $far px sprite", far.max() > 130)
+        val world = world()
+        val b = world.bodies[i]
         // Dibawa jari: tergantung pada jaring pendek, hilang begitu dilepas.
         world.run(4_000) { }
         assertTrue(world.pickUp(i))

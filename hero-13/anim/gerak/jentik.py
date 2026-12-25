@@ -1,16 +1,17 @@
-"""Adegan pengorbanan Iron Man: berlutut, lima batu menyala, berdiri, menjentikkan jari, tangannya hangus, lalu tumbang.
+"""Adegan pengorbanan Iron Man: berlutut, lima batu menyala, berdiri, menjentikkan jari, tangannya hangus, lalu ia hancur jadi partikel.
+Sesudah didoakan, partikelnya berkumpul lagi menjadi badannya.
 
 Badannya seluruhnya dari gambar yang sudah ada, tanpa pose baru:
   sheet gerak aplikasi (berlutut dan bangkit), sources/ironman_stones_sheet.jpg (frame 101-172, batu menyala),
-  sources/ironman_land_dust_sheet.webp (frame 175-214: berdiri, tangan naik, jentikan di 197-199, ledakan, tangan hangus).
-Yang ditambahkan hanya efek: cahaya batu, kilat, gelombang, bara, dan padamnya zirah.
+  sources/ironman_land_dust_sheet.webp (frame 175-232: berdiri, tangan naik, jentikan di 197-199, ledakan, tangan hangus, hancur di 215-231).
+Yang ditambahkan hanya efek: cahaya batu, kilat, gelombang, bara, dan tiap piksel badannya yang terbang sebagai partikel.
 """
 import os,re,sys
 import numpy as np
 from PIL import Image
 from scipy import ndimage
 AN=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/'; APP=AN+'../../app/src/main/'
-_land=np.asarray(Image.open(AN+'sources/ironman_land_dust_sheet.webp').convert('RGBA')).astype(float); _batu=np.asarray(Image.open(AN+'sources/ironman_stones_sheet.jpg').convert('RGB')).astype(float)
+_land=np.pad(np.asarray(Image.open(AN+'sources/ironman_land_dust_sheet.webp').convert('RGBA')).astype(float),((0,12),(0,0),(0,0))); _batu=np.asarray(Image.open(AN+'sources/ironman_stones_sheet.jpg').convert('RGB')).astype(float)
 BARIS={14:56,15:225,16:394,17:564,18:733}
 def rapat(f,ax,ay): ys,xs=np.where(f[...,3]>0); return f[ys.min():ys.max()+1,xs.min():xs.max()+1],ax-int(xs.min()),ay-int(ys.min())
 def G(i,_c={}):
@@ -45,15 +46,23 @@ def geser(f,acuan,dx=3,dy=1):
         o=np.zeros((60,90,4)); g,a,b=q; X,Y=45-a+x,52-b+y; o[Y:Y+g.shape[0],X:X+g.shape[1]]=g; return o[34:60]
     A_=tempat(acuan,0,0); b=lantai(f); q=(f,*b); n=lambda c:np.abs(np.where(c[...,3:]>200,c,0)-np.where(A_[...,3:]>200,A_,0)).sum()
     x,y=min(((x,y) for x in range(-dx,dx+1) for y in range(-dy,dy+1)),key=lambda z:(n(tempat(q,*z)),abs(z[0])+abs(z[1]))); return f,b[0]-x,b[1]-y
-def redup(q,k):
-    """zirah tanpa daya: gambar yang sama, lebih gelap dan pucat"""
-    f,x,y=q; o=f.astype(float); abu=o[...,:3].mean(-1,keepdims=True); o[...,:3]=(o[...,:3]*(1-.45*k)+abu*.45*k)*(1-.42*k); return np.round(o).astype(np.uint8),x,y
+def serpih(n):
+    """frame 215..232: titik partikelnya lebih kecil dari satu px gambar, jadi warnanya diambil dari titik yang paling pekat di petaknya"""
+    f=U(n); r,c=divmod(n-173,12); a=_land[BARIS[14+r]:BARIS[14+r]+118,c*125:c*125+125]; H,W=f.shape[:2]; q=a[:H*3,:W*3].reshape(H,3,W,3,4).transpose(0,2,1,3,4).reshape(H,W,9,4)
+    i=np.argsort(-q[...,3],-1)[...,:3]; z=np.take_along_axis(q,i[...,None],2); al=z[...,3].mean(-1); w=(z[...,:3]*z[...,3:]).sum(2)/np.maximum(z[...,3].sum(-1),1)[...,None]
+    o=np.dstack([w,np.where(al>=135,255,np.where(al>=70,190,np.where(al>=40,80,0)))]); o[(o[...,:3].min(-1)>200)&(np.arange(H)[:,None]<3)]=0
+    utuh=f[...,3]>200; o[utuh]=f[utuh]; return np.clip(o,0,255).astype(np.uint8)
+def cocok(f,q,d=2):
+    """titik pijak [f] yang membuat sisa badannya paling pas di atas gambar [q]"""
+    g,x,y=q; P=np.pad(g.astype(float),((d+2,d+2),(d+2,d+2),(0,0))); m=f[...,3]>200
+    def beda(a,b): z=P[d+2-b:d+2-b+f.shape[0],d+2-a:d+2-a+f.shape[1]]; return (np.abs(z[...,:3]-f[...,:3]).sum(-1)*m).sum()+255*3*(m&(z[...,3]<200)).sum()
+    a,b=min(((a,b) for a in range(-d,d+1) for b in range(-d,d+1)),key=lambda z:(beda(*z),abs(z[0])+abs(z[1]))) if m.sum()>60 else (0,0); return f,x+a,y+b
 def adegan(S):
     from aksi import fx,A,kilat,lingkar,ease,DEBU,rnd,math,stage; import iron as m
     WARNA=[((150,70,220),(214,160,255)),((40,120,230),(150,216,255)),((214,40,44),(255,150,130)),((40,170,80),(160,244,170)),((232,140,30),(255,220,130))]; PUTIH=(255,255,255)
     KRISTAL=["..o..",".oao.","oaabo","oabbo","oabbo",".obo.","..o.."]; CX=rnd(m.CX); L0=74
     dasar=U(184); dasar=(dasar,*lantai(dasar)); batu=B(101); batu=(batu,*lantai(batu))
-    u={n:geser(U(n),dasar) for n in range(177,215)}; u[175],u[176]=(lambda a,b:((a,*lantai(a)),(b,*lantai(b))))(U(175),U(176)); b={n:geser(B(n),batu) for n in range(101,173)}
+    u={n:geser(U(n),dasar) for n in range(177,215)}; u.update({n:cocok(serpih(n),u[214]) for n in range(215,232)}); u[175],u[176]=(lambda a,b:((a,*lantai(a)),(b,*lantai(b))))(U(175),U(176)); b={n:geser(B(n),batu) for n in range(101,173)}
     F=[]; T={}; DIAM=59      # gambar pertama pose diamnya, dan yang pertama dari gerakan bangkitnya nanti berakhir di sana
     def tambah(daftar,lama,nama=None):
         if nama: T[nama]=len(F)
@@ -62,11 +71,30 @@ def adegan(S):
     tambah([b[n] for n in range(107,113)],4,'nyala1'); [tambah([b[n] for n in range(113+12*k,125+12*k)],8,'batu%d'%k) for k in range(5)]
     tambah([u[n] for n in range(175,185)],15,'berdiri'); tambah([u[n] for n in range(185,190)],10,'tangan'); tambah([u[n] for n in range(190,197)],25,'daya'); tambah([u[197]],7,'jepit')
     tambah([u[198]],3,'jentik'); tambah([u[199]],3,'kilat'); tambah([u[n] for n in range(200,207)],20,'ledak'); tambah([u[n] for n in range(207,215)],16,'hangus')
-    tambah([u[n] for n in range(183,174,-1)],14,'tumbang'); T['jatuh']=len(F)-2; tambah([G(116)],2,'padam'); tambah([G(117)],42); T['nyala']=len(F); tambah([G(117)],12); tambah([G(i) for i in range(117,136)],19,'bangkit'); tambah([G(DIAM)],2)
-    T['ucap']=T['jentik']-44; T['tahan']=T['nyala']-25; PUTARAN=24      # bagian yang diulang aplikasi selama ia didoakan: FALLEN di DesktopHeroWorld.kt
+    tambah([u[n] for n in range(215,232)],51,'urai'); T['hilang']=T['urai']+21; tambah([None],32,'kosong'); tambah([None],26,'nyala'); tambah([G(117)],5,'utuh'); tambah([G(i) for i in range(117,136)],19,'bangkit'); tambah([G(DIAM)],2)
+    T['ucap']=T['jentik']-44; T['tahan']=T['nyala']-25; PUTARAN=24      # bagian yang diulang aplikasi selama ia didoakan: GONE di DesktopHeroWorld.kt
     HX,HY=CX+12,L0-25; KX,KY=CX+12,L0-19      # tangan saat berdiri, dan saat berlutut
     asalX=[-26,25,-15,36,-35]; ts=T['kilat']; R=np.random.default_rng(4); bara=[(R.uniform(0,6.28),R.uniform(.45,1),int(R.integers(5)),R.uniform(30,72),R.uniform(0,6.28)) for _ in range(56)]
-    debu=fx.Puffs([(T['jatuh'],CX-8,72,-1.9,.3,2.4,16),(T['jatuh'],CX+9,72,1.9,.3,2.4,16),(ts,CX-10,72,-2.0,.3,2.2,14),(ts,CX+12,72,2.0,.3,2.2,14)],DEBU); asap=fx.Puffs([(T['tumbang']+i*7,CX+13,L0-22+i,.16,.7,1.5,15) for i in range(3)],DEBU)
+    debu=fx.Puffs([(ts,CX-10,72,-2.0,.3,2.2,14),(ts,CX+12,72,2.0,.3,2.2,14)],DEBU); asap=fx.Puffs([(T['hangus']+4+i*6,CX+13,L0-22+i,.16,.7,1.5,15) for i in range(2)],DEBU)
+    # Tiap piksel badannya terbang pada saat piksel itu hilang dari lembarnya: sebagian melayang, sebagian jatuh dan tinggal di lantai.
+    def titik(q): f,x,y=q; return {(CX-x+int(i),L0-y+int(j)):tuple(int(v) for v in f[j,i,:3]) for j,i in zip(*np.where(f[...,3]>200)) if L0-y+int(j)<L0}
+    tinggal=[titik(u[n]) for n in range(214,222)]; R=np.random.default_rng(9); terbang=[]; lantai_=[]
+    for (x,y),c in tinggal[0].items():
+        n=next((k for k,p in enumerate(tinggal) if k and (x,y) not in p),8); t0=T['urai']+3*(n-1)+R.uniform(0,3.5 if n<8 else 7); terang=c if sum(c)>150 else tuple(min(255,v+50) for v in c)
+        if R.random()<.075: lantai_.append((t0,x,y,R.uniform(-.8,.95),R.uniform(-.9,.1),terang,72+int(R.integers(2))))
+        elif R.random()<.74: terbang.append((t0,x,y,R.uniform(.15,1.25),R.uniform(-.95,-.15),R.uniform(15,31),R.uniform(0,6.28),terang,WARNA[int(R.integers(5))]))
+    def jatuh_(p,t):
+        t0,x,y,vx,vy,c,dasar_=p; q=t-t0; X=x+vx*(1-.95**q)/.05; Y=y+vy*q+.085*q*q; return X,min(Y,dasar_),Y>=dasar_
+    tumpuk={}      # tempat berhentinya di lantai
+    for p in lantai_:
+        q=next(k for k in range(200) if jatuh_(p,p[0]+k)[2]); tumpuk[(rnd(jatuh_(p,p[0]+q)[0]),p[6])]=(p[0]+q,p[5])
+    # Kembalinya: partikel dari lantai dan sekitarnya menyusun gambar berlututnya, dari kaki ke kepala.
+    pulang=[]; asal=[k for k in tumpuk]
+    for (x,y),c in titik(G(117)).items():
+        t1=T['nyala']+7+(72-y)/30*13+R.uniform(0,5.5); a=R.uniform(0,6.28); v=R.uniform(16,34)
+        if R.random()<.25: X,Y=asal[int(R.integers(len(asal)))]
+        else: X,Y=CX+math.cos(a)*v*1.2,min(72,L0-16+math.sin(a)*v*.8)
+        pulang.append((min(t1,T['utuh']-.5),x,y,X,Y,R.uniform(7,11),c,WARNA[int(R.integers(5))][1],R.uniform(-6,6)))
     def kristal(o,un,x,y,i,t,k):
         g,c=WARNA[i]; q=.5+.5*math.sin(t*.4+i); fx.disc(un,x,y,5.4+1.2*q,A(g,(56+30*q)*k)); fx.disc(un,x,y,3.8,A(c,70*k)); w=dict(o=tuple(int(v*.45) for v in g),a=c,b=g)
         for j,row in enumerate(KRISTAL):
@@ -105,12 +133,33 @@ def adegan(S):
             if not 0<=q<=L: continue
             k=1-math.exp(-q/7); x=HX+math.cos(a)*v*56*k+2.2*math.sin(q*.09+f); y=HY+math.sin(a)*v*32*k+.10*q+1.2*math.sin(q*.13+f)
             if y<=72: ov.setdefault((rnd(x),rnd(y)),A(WARNA[i][int(q*.25+f)%2],255*min(1,(L-q)/(L*.45))))
-        if T['jatuh']+8<=t<T['nyala']:      # abu hangat naik dari zirah yang padam; polanya berulang tiap PUTARAN tick
-            masuk=min(1,(t-T['jatuh']-7)/10)
-            for j in range(9): q=((t+j*8)%PUTARAN)/PUTARAN; ov.setdefault((CX-13+j*3+(j*5)%4+rnd(1.6*math.sin(2*math.pi*q+j)),rnd(L0-12-(j*7)%13-19*q)),A(WARNA[4][j%2],215*math.sin(math.pi*q)*masuk))
-        if T['nyala']<=t<T['nyala']+14:
-            q=t-T['nyala']; v=q/14; x,y=CX+3,L0-17
-            if q<4: kilat(ov,x,y,[4,6,4,2][q],WARNA[1][1])
+        if T['urai']<=t<T['nyala']+30:
+            for t0,x,y,vx,vy,L,f,c,w in terbang:
+                q=t-t0
+                if not 0<=q<L: continue
+                X=x+vx*q*.8+1.5*math.sin(q*.2+f); Y=y+vy*q+.7*math.sin(q*.16+f)
+                if Y<=72: ov.setdefault((rnd(X),rnd(Y)),A(c if q<L*.4 else w[1] if int(q*.3+f)%2 else w[0],255*min(1,(L-q)/(L*.4))))
+            for p in lantai_:
+                if p[0]<=t: X,Y,z=jatuh_(p,t); z or ov.setdefault((rnd(X),rnd(Y)),A(p[5]))
+            for (x,y),(t0,c) in tumpuk.items():
+                if t0<=t: ov.setdefault((x,y),A(c,255*(1 if t<T['nyala'] else max(0,1-(t-T['nyala'])/12))))
+        if T['kosong']+4<=t<T['nyala']+3:      # yang tersisa di tempatnya: cahaya kecil dan partikel yang melayang; polanya berulang tiap PUTARAN tick
+            m_=min(1,(t-T['kosong']-3)/5) if t<T['nyala'] else 1-(t-T['nyala']+1)/4; d=2*math.pi*t/PUTARAN; x,y=CX+3,L0-19+1.4*math.sin(d); b_=.5+.5*math.sin(d*2)
+            for r,al in ((6.4+b_,34),(4.4+b_*.6,70),(2.6,150)): fx.disc(un,x,y,r,A(WARNA[1][1],al*m_))
+            for a_,b2 in ((0,0),(1,0),(-1,0),(0,1),(0,-1)): ov[(rnd(x)+a_,rnd(y)+b2)]=A(PUTIH if not(a_ or b2) or b_>.5 else WARNA[1][1],255*m_)
+            for j in range(16):
+                q=((t+j*7)%PUTARAN)/PUTARAN; ov.setdefault((CX-17+j*2+(j*5)%5+rnd(1.8*math.sin(2*math.pi*q+j)),rnd(L0-3-(j*11)%22-15*q)),A(WARNA[j%5][j%2],235*math.sin(math.pi*q)*m_))
+        if T['nyala']<=t<T['bangkit']:
+            q=t-T['nyala']; x,y=CX+3,L0-17
+            if q<4: kilat(ov,CX+3,L0-19,[4,6,4,2][q],WARNA[1][1])
+            for t1,X,Y,x0,y0,L,c,w,l in pulang:
+                if t>=t1: ov[(X,Y)]=A(PUTIH if t-t1<1.5 else c)
+                elif t1-L<=t:
+                    z=ease((t-t1+L)/L); a_,b2=x0+(X-x0)*z,y0+(Y-y0)*z-l*math.sin(math.pi*z)
+                    if b2<=73: ov.setdefault((rnd(a_),rnd(b2)),A(w if z<.6 else c,255*min(1,z*3+.25)))
+        if T['utuh']-2<=t<T['utuh']+12:
+            q=t-T['utuh']+2; v=q/14; x,y=CX+3,L0-17
+            if q<4: kilat(ov,x,y,[5,7,5,2][q],WARNA[1][1])
             lingkar(ov,x,y,2+24*(1-(1-v)**2),A(WARNA[1][1],235*(1-v)),2 if v<.3 else 1); lingkar(ov,x,y,1+13*(1-(1-v)**2),A(WARNA[4][1],210*(1-v)))
         if T['bangkit']-6<=t<T['bangkit']+14:
             for j in range(8): q=((t+j*5)%16)/16; ov.setdefault((CX-11+j*3+(j*5)%3,rnd(72-40*q)),A(WARNA[1][1],200*(1-q)*min(1,(T['bangkit']+14-t)/6)))
@@ -118,11 +167,12 @@ def adegan(S):
             for z,c in s_.at(t).items(): un.setdefault(z,c)
     fr=[]
     for t,q in enumerate(F):
-        p=ease((t-T['tumbang'])/12) if t<T['nyala'] else max(0,1-(t-T['nyala'])/8) if t-T['nyala'] not in (1,4) else .25
-        f,x,y=redup(q,p) if 0<p and t>=T['tumbang'] else q; bd=np.zeros((86,120,4),np.uint8); X,Y=CX-x,L0-y; bd[Y:Y+f.shape[0],X:X+f.shape[1]]=f; bd[L0:]=0; un={}; ov={}; efek(t,un,ov); fr.append(stage(bd,un,ov))
-    S.add('adegan',fr,saat={k:T[k] for k in ('ucap','jentik','jatuh','nyala')}); print('adegan',len(F),'tick',T); return S
+        bd=np.zeros((86,120,4),np.uint8)
+        if q: f,x,y=q; X,Y=CX-x,L0-y; bd[Y:Y+f.shape[0],X:X+f.shape[1]]=f; bd[L0:]=0
+        un={}; ov={}; efek(t,un,ov); fr.append(stage(bd,un,ov))
+    S.add('adegan',fr,saat={k:T[k] for k in ('ucap','jentik','hilang','nyala')}); print('adegan',len(F),'tick',T); return S
 if __name__=='__main__':
-    from aksi import Aksi; S=adegan(Aksi('iron')); v=S.seq['adegan']; I=[f for f,h in zip(v['frames'],v['hold']) for _ in range(h)]; P=list(range(0,len(I),4)); k=2; W,H=150,92; o=Image.new('RGB',(8*W*k,-(-len(P)//8)*H*k),(221,243,233)); from PIL import ImageDraw; d=ImageDraw.Draw(o)
+    from aksi import Aksi; S=adegan(Aksi('iron')); v=S.seq['adegan']; I=[f for f,h in zip(v['frames'],v['hold']) for _ in range(h)]; a,b,l=map(int,sys.argv[2:5]) if len(sys.argv)>4 else (0,999,4); P=list(range(a,min(b,len(I)),l)); k=3 if l<4 else 2; W,H=150,92; o=Image.new('RGB',(8*W*k,-(-len(P)//8)*H*k),(221,243,233)); from PIL import ImageDraw; d=ImageDraw.Draw(o)
     for n,t in enumerate(P):
         q=Image.new('RGBA',(W,H),(221,243,233,255)); q.alpha_composite(Image.fromarray(I[t]).crop((55,60,205,152))); o.paste(q.convert('RGB').resize((W*k,H*k),Image.NEAREST),(n%8*W*k,n//8*H*k)); d.text((n%8*W*k+3,n//8*H*k+2),str(t),fill=(0,0,0))
     o.save(sys.argv[1]); print(o.size)
