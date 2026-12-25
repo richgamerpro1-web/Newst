@@ -17,8 +17,11 @@ import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
+import id.newst.pixelengine.engine.AnimType
 import id.newst.ui.components.HeroStageController
 import id.newst.ui.components.HeroStageMath
+import id.newst.ui.components.desktop.ActKind
+import id.newst.ui.components.desktop.ActOrder
 import id.newst.ui.components.desktop.BodyPhase
 import id.newst.ui.components.desktop.DesktopHeroLooks
 import id.newst.ui.components.desktop.DesktopHeroStage
@@ -146,6 +149,20 @@ class HeroSceneTapTest {
         assertTrue(script.durationMs < 11_500f)
         step(50)
         assertTrue(!playing())
+    }
+
+    @Test
+    fun aLongStoryOnTheStageIsNotCutShort() {
+        val iron = HeroStageMath.ID_IRON_MAN - 1
+        val cap = HeroStageMath.ID_CAPTAIN_AMERICA - 1
+        place(cap)
+        engine.world.perform(iron, ActOrder(AnimType.ULTIMATE, asked = true, kind = ActKind.SCENE))
+        until("adegan Iron Man berjalan") { engine.world.bodies[iron].act?.kind == ActKind.SCENE }
+        val b = engine.world.bodies[cap]
+        tap(Offset(b.x, if (b.aloft) b.y else b.y - 24f * engine.world.unit))
+        assertEquals("ketukannya kena hero, bukan feed", 0, feedClicks)
+        assertNull(controller.scene)
+        assertEquals(ActKind.SCENE, engine.world.bodies[iron].act?.kind)
     }
 
     @Test

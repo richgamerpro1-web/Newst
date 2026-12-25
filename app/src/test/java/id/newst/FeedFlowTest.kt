@@ -73,6 +73,8 @@ class FeedFlowTest {
 
     private fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 
+    private fun placed(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().layoutInfo.isPlaced
+
     private fun tap(tag: String) {
         val b = bounds(tag)
         compose.onRoot().performTouchInput { click(b.center) }
@@ -97,10 +99,8 @@ class FeedFlowTest {
 
     /** Kartu teratas yang tampil dan letaknya: dipakai untuk membuktikan posisi gulir tidak berubah. */
     private fun topCard(): Pair<String, Float> = state.visibleFeed
-        // Daftar juga menyiapkan kartu yang belum terlihat; yang dihitung hanya yang benar-benar tampak.
-        .filter { exists("promo_card_${it.id}") && bounds("promo_card_${it.id}").height > 40f }
-        // Kartu filter sebelumnya yang didaur ulang bisa tersisa di bawah layar, jadi dipilih menurut letak, bukan urutan feed.
-        .minBy { bounds("promo_card_${it.id}").top }
+        // Daftar juga menyimpan kartu yang belum atau tidak lagi dipasang di layar; yang dihitung hanya yang benar-benar tampak.
+        .first { exists("promo_card_${it.id}") && placed("promo_card_${it.id}") && bounds("promo_card_${it.id}").height > 40f }
         .let { it.id to compose.onNodeWithTag("promo_card_${it.id}", useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y }
 
     private fun items(): List<PromoItem> {
@@ -118,6 +118,7 @@ class FeedFlowTest {
     fun filtersPagingRegionAndCardMenu() {
         compose.mainClock.autoAdvance = false
         runBlocking { AppDatabase.getInstance(compose.activity).promoDao().upsertAll(items().map { it.toEntity() }) }
+        compose.onNodeWithTag("newst_intro").performTouchInput { click() }     // lewati intro pembuka
         until("feed tidak terisi") { state.filteredFeed.size == 46 }
         until("kartu tidak tampil") { exists("category_strip") && exists("promo_card_${state.visibleFeed.first().id}") }
 
