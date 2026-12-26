@@ -56,7 +56,7 @@ class HeroActsWorldTest : HeroWorldTestBase() {
             val ms = world.runUntil(45_000) { b.act == null }
             // Tanpa Iron Man yang gugur tidak ada yang ditunggu: bagian berlututnya langsung dilewati.
             val ticks = act.ticks - (act.loop?.sumOf { act.hold[it] } ?: 0)
-            // Iron Man tergeletak sampai yang lain selesai mendoakannya (lamanya di HeroVigilTest).
+            // Iron Man tetap jadi partikel sampai yang lain selesai mendoakannya (lamanya di HeroVigilTest).
             if (i == iron && act.kind == ActKind.SCENE) assertTrue("$name: $ms ms", ms > ticks * 1000f / 30f)
             else assertEquals("$name lamanya", ticks * 1000f / 30f, ms.toFloat(), 120f)
             if (!b.aloft) {
@@ -446,7 +446,7 @@ class HeroActsWorldTest : HeroWorldTestBase() {
             for (i in walkers) assertTrue("$mode $seed: ${world.name(i)} berdiri di depannya ${inTheWay[i]} ms", inTheWay[i] < 1_000)
             assertTrue("$mode $seed: ada yang menonton: $audience", audience.size >= 3)
             for (i in walkers.filter(::watching)) assertEquals("$mode $seed ${world.name(i)}", world.bodies[iron].x < world.bodies[i].x, world.bodies[i].facingLeft)
-            // Sesudah ia jatuh mereka mendekat dan berlutut (HeroVigilTest), tetap di belakangnya.
+            // Sesudah ia hilang mereka mendekat dan berlutut (HeroVigilTest), tetap di belakangnya.
             world.run(8_000) {
                 assertEquals(ActKind.SCENE, world.kind(iron))
                 assertEquals("tidak tertutup hero lain", iron, world.drawOrder().last())

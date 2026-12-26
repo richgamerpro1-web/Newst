@@ -465,10 +465,10 @@ internal object HeroActData {
                 heroId = 11, sheet = "aksi/iron_man_gaya", width = 760, height = 86, front = 26, back = 10, top = -44, bottom = 0,
                 "gaya|0-48 46 49 50 0|2 1 2 1*49 2|0*53|0*53|",
             ),
-            // iron_man_adegan: 246 gambar
+            // iron_man_adegan: 290 gambar
             HeroAct(
-                heroId = 11, sheet = "aksi/iron_man_adegan", width = 1000, height = 810, front = 64, back = 37, top = -96, bottom = 4,
-                "adegan|0-245 2 1 0|1*67 2 1 2 1 2 1 2 1 2 1 2 2 1*169 2|0*249|0*249|75:B 117:G3 171:G1 217:K",
+                heroId = 11, sheet = "aksi/iron_man_adegan", width = 720, height = 1306, front = 64, back = 37, top = -96, bottom = 4,
+                "adegan|0-289 2 1 0|1*67 2 1 2 1 2 1 2 1 2 1 2 2 1*213 2|0*293|0*293|75:B 117:G3 180:K 242:K",
             ),
             // iron_man_tendang: 33 gambar
             HeroAct(

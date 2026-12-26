@@ -51,8 +51,8 @@ class HeroVigilTest : HeroWorldTestBase() {
                 assertFalse("${world.name(i)} di lantai", b.aloft)
             }
             assertTrue("ada yang berjalan mendekat", world.others().any { world.bodies[it].walked > before.getValue(it) + 20f })
-            assertEquals("Iron Man masih tergeletak", ActKind.SCENE, world.kind(iron))
-            assertTrue(world.bodies[iron].actFrame in DesktopHeroWorld.FALLS_AT..DesktopHeroWorld.FALLEN.last)
+            assertEquals("Iron Man belum kembali", ActKind.SCENE, world.kind(iron))
+            assertTrue(world.bodies[iron].actFrame in DesktopHeroWorld.VANISHES_AT..DesktopHeroWorld.GONE.last)
         }
     }
 
@@ -72,10 +72,10 @@ class HeroVigilTest : HeroWorldTestBase() {
     }
 
     @Test
-    fun nobodyKneelsBeforeHeFalls() {
+    fun nobodyKneelsBeforeHeIsGone() {
         val world = stage()
         world.sacrifice()
-        while (world.bodies[iron].actFrame < DesktopHeroWorld.FALLS_AT) {
+        while (world.bodies[iron].actFrame < DesktopHeroWorld.VANISHES_AT) {
             assertTrue(world.others().none { world.kind(it) == ActKind.MOURN })
             world.run(33)
         }
@@ -108,26 +108,26 @@ class HeroVigilTest : HeroWorldTestBase() {
     @Test
     fun thorPromisesValhalla() = assertTrue("Valhalla" in HeroStageMath.prayerOf(HeroStageMath.ID_THOR))
 
-    /** Urutannya: kalimatnya, jentikan, tumbang, lalu menyala lagi; bagian yang diulang seluruhnya di antara tumbang dan menyala. */
+    /** Urutannya: kalimatnya, jentikan, hancur jadi partikel, lalu tersusun lagi; bagian yang diulang seluruhnya di antara hancur dan tersusun. */
     @Test
     fun theSacrificeHappensInOrder() {
         val act = HeroActData.of(HeroStageMath.ID_IRON_MAN).getValue(ActKind.SCENE)
-        val (line, snap, fall, light) = act.marks
-        assertTrue(line.talks && snap.quake == 3 && fall.quake == 1)
-        assertEquals(DesktopHeroWorld.FALLS_AT, fall.frame)
-        assertEquals(DesktopHeroWorld.RELIGHT_AT, light.frame)
-        assertTrue(listOf(line, snap, fall, light).zipWithNext().all { (a, b) -> a.frame < b.frame })
-        assertTrue(DesktopHeroWorld.FALLEN.first > fall.frame && DesktopHeroWorld.FALLEN.last < light.frame)
-        assertTrue("tiap gambar yang diulang tampil satu tick", DesktopHeroWorld.FALLEN.all { act.hold[it] == 1 })
+        val (line, snap, vanish, back) = act.marks
+        assertTrue(line.talks && snap.quake == 3 && vanish.quake == 0 && !vanish.talks)
+        assertEquals(DesktopHeroWorld.VANISHES_AT, vanish.frame)
+        assertEquals(DesktopHeroWorld.RETURNS_AT, back.frame)
+        assertTrue(listOf(line, snap, vanish, back).zipWithNext().all { (a, b) -> a.frame < b.frame })
+        assertTrue(DesktopHeroWorld.GONE.first > vanish.frame && DesktopHeroWorld.GONE.last < back.frame)
+        assertTrue("tiap gambar yang diulang tampil satu tick", DesktopHeroWorld.GONE.all { act.hold[it] == 1 })
     }
 
     @Test
-    fun theyRiseOnlyAfterHisChestLightsUp() {
+    fun theyRiseOnlyWhenHeComesBack() {
         val world = stage(6)
         world.sacrifice()
         assertTrue(world.runUntil(16_000) { world.others().all(world::weeping) } > 0)
         assertTrue(world.runUntil(30_000) { world.others().any { !world.weeping(it) } } > 0)
-        assertTrue("gambar ${world.bodies[iron].actFrame}", world.bodies[iron].actFrame >= DesktopHeroWorld.RELIGHT_AT)
+        assertTrue("gambar ${world.bodies[iron].actFrame}", world.bodies[iron].actFrame >= DesktopHeroWorld.RETURNS_AT)
     }
 
     @Test
@@ -168,13 +168,13 @@ class HeroVigilTest : HeroWorldTestBase() {
     }
 
     @Test
-    fun aloneHeFallsAndRisesAsBefore() {
+    fun aloneHeVanishesAndReturns() {
         val world = stage(6)
         val solo = DesktopHeroWorld(listOf(HeroStageMath.ID_IRON_MAN), 0, 7).also { it.updateWorld(w, h, u, dp(120f), normal) }
         solo.run(600)
         solo.perform(0, ActOrder(AnimType.ULTIMATE, asked = true, kind = ActKind.SCENE))
         assertTrue(solo.runUntil(3_000) { solo.kind(0) == ActKind.SCENE } > 0)
-        assertTrue(solo.runUntil(9_000) { solo.kind(0) == null } in 7_500..9_500)
+        assertTrue(solo.runUntil(12_000) { solo.kind(0) == null } in 9_000..11_000)
         assertNull(world.kind(iron))
     }
 

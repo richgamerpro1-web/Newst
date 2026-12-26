@@ -167,7 +167,7 @@ class DesktopHeroWorld(
     /** Semua hero sedang berkumpul di hadapan Iron Man, termasuk yang biasanya terbang. */
     val mourning: Boolean get() = vigil != null
 
-    /** Gambar ke berapa ([frameNo]) Iron Man menyala lagi; yang berduka bangkit bergiliran sejak itu. */
+    /** Gambar ke berapa ([frameNo]) Iron Man mulai tersusun lagi; yang berduka bangkit bergiliran sejak itu. */
     private var riseFrame = 0
 
     /** Hero tamu: tidak dipilih di toolbar, tampil hanya selama adegan refresh. */
@@ -1327,7 +1327,7 @@ class DesktopHeroWorld(
      */
     fun perform(i: Int, order: ActOrder) {
         if (i !in roster || i == held) return
-        // Yang diminta pengguna didahulukan; gaya yang ia pilih sendiri sebelum Iron Man tumbang tidak membatalkan dukanya.
+        // Yang diminta pengguna didahulukan; gaya yang ia pilih sendiri sebelum Iron Man hilang tidak membatalkan dukanya.
         if (order.asked) vigil?.spots?.remove(i)
         val b = bodies[i]
         if (b.act != null) {
@@ -1716,12 +1716,12 @@ class DesktopHeroWorld(
 
     // ------------------------------------------------------------------ berduka untuk Iron Man
 
-    /** [fallen] = Iron Man, [spots] = tempat berlutut tiap hero yang ikut, [asked] = adegannya diminta pengguna. */
-    private class Vigil(val fallen: Int, val asked: Boolean, val spots: MutableMap<Int, Float>) {
-        /** Iron Man sudah jatuh berlutut: ruang di sekitarnya aman didatangi. */
-        var fell = false
+    /** [star] = Iron Man, [spots] = tempat berlutut tiap hero yang ikut, [asked] = adegannya diminta pengguna. */
+    private class Vigil(val star: Int, val asked: Boolean, val spots: MutableMap<Int, Float>) {
+        /** Iron Man sudah hancur jadi partikel: ruang di sekitarnya aman didatangi. */
+        var gone = false
 
-        /** Semuanya sudah berdoa: Iron Man boleh menyala lagi. */
+        /** Semuanya sudah berdoa: Iron Man boleh kembali. */
         var over = false
 
         /** Paling lambat doanya dimulai, lalu kapan giliran doa berikutnya. */
@@ -1768,11 +1768,11 @@ class DesktopHeroWorld(
         else -> 25f
     }
 
-    /** Bagian aksi yang harus terus diulang sekarang: Iron Man tergeletak sampai semua selesai berdoa, dan yang berduka tetap berlutut. */
+    /** Bagian aksi yang harus terus diulang sekarang: partikel Iron Man melayang sampai semua selesai berdoa, dan yang berduka tetap berlutut. */
     private fun holdOn(i: Int): IntRange? {
         val v = vigil ?: return null
         return when {
-            i == v.fallen -> if (v.fell && !v.over) FALLEN else null
+            i == v.star -> if (v.gone && !v.over) GONE else null
             i in v.spots -> bodies[i].act?.loop
             else -> null
         }
@@ -1790,13 +1790,13 @@ class DesktopHeroWorld(
         val v = vigil ?: return false
         val spot = v.spots[i] ?: return false
         val b = bodies[i]
-        if (!v.fell && mode == DesktopMode.REST) return false
+        if (!v.gone && mode == DesktopMode.REST) return false
         if (i == held || busy(i) || b.moving || b.hasGoal || b.queued != null || b.glideMs > 0f) return true
         if (b.phase != BodyPhase.STAND && b.phase != BodyPhase.FLY || b.phase == BodyPhase.STAND && b.move != Move.STAND) return true
-        val at = bodies[v.fallen].x
-        // Sebelum Iron Man jatuh, yang tempatnya di dekatnya menunggu di luar cahaya jentikannya.
+        val at = bodies[v.star].x
+        // Sebelum Iron Man hilang, yang tempatnya di dekatnya menunggu di luar cahaya jentikannya.
         val near = abs(spot - at) < FLOOR_STAGE * unit
-        val goal = if (v.fell || !near) spot else at + (if (spot < at) -1f else 1f) * (FLOOR_STAGE + 8f + i % 3 * 9f) * unit
+        val goal = if (v.gone || !near) spot else at + (if (spot < at) -1f else 1f) * (FLOOR_STAGE + 8f + i % 3 * 9f) * unit
         if (goal !in restLeft..restRight && goal != spot) return false
         val far = abs(goal - b.x)
         // Selama berdiri, matanya selalu ke Iron Man.
@@ -1815,21 +1815,21 @@ class DesktopHeroWorld(
         }
         if (far > VIGIL_SLACK * unit && walkTo(i, goal, restLeft, restRight, run = far > HURRY_FROM * unit)) return true
         b.facingLeft = if (b.x == at) i % 2 == 0 else at < b.x
-        if (v.fell && !v.over) perform(i, ActOrder(AnimType.SPECIAL, aim = false, short = true, kind = ActKind.MOURN)) else b.waitMs = 300f
+        if (v.gone && !v.over) perform(i, ActOrder(AnimType.SPECIAL, aim = false, short = true, kind = ActKind.MOURN)) else b.waitMs = 300f
         return true
     }
 
-    /** Menunggu semuanya berlutut, lalu mendoakan bergiliran dari yang paling dekat; sesudahnya Iron Man menyala lagi dan mereka bangkit. */
+    /** Menunggu semuanya berlutut, lalu mendoakan bergiliran dari yang paling dekat; sesudahnya Iron Man tersusun lagi dan mereka bangkit. */
     private fun directVigil() {
         val v = vigil ?: return
-        val star = bodies[v.fallen]
-        if (v.fallen !in roster || v.fallen == held || star.act?.kind != ActKind.SCENE || star.queued != null || star.hasGoal) {
+        val star = bodies[v.star]
+        if (v.star !in roster || v.star == held || star.act?.kind != ActKind.SCENE || star.queued != null || star.hasGoal) {
             endVigil()
             return
         }
-        if (!v.fell) {
-            if (star.actFrame < FALLS_AT) return
-            v.fell = true
+        if (!v.gone) {
+            if (star.actFrame < VANISHES_AT) return
+            v.gone = true
             v.nextMs = nowMs + GATHER_MS
             for (j in v.spots.keys.toList()) {
                 val b = bodies[j]
@@ -1839,7 +1839,7 @@ class DesktopHeroWorld(
             return
         }
         if (v.over) {
-            if (star.actFrame >= RELIGHT_AT) endVigil()
+            if (star.actFrame >= RETURNS_AT) endVigil()
             return
         }
         val here = v.spots.keys.filter(::weeping)
@@ -2498,11 +2498,11 @@ class DesktopHeroWorld(
         const val FIRST_SCENE_MS = 9_000f
         const val SCENE_GAP_MS = 34_000f
 
-        /** Di adegan Iron Man: gambar saat ia jatuh berlutut, saat dadanya menyala lagi, dan bagian berulang (24 gambar) selama ia padam. */
+        /** Di adegan Iron Man: gambar saat badannya sudah jadi partikel, saat ia mulai tersusun lagi, dan bagian berulang (24 gambar) di antaranya. */
         private val SACRIFICE = HeroActData.of(HeroStageMath.ID_IRON_MAN).getValue(ActKind.SCENE).marks
-        val FALLS_AT = SACRIFICE.first { it.quake == 1 }.frame
-        val RELIGHT_AT = SACRIFICE.last().frame
-        val FALLEN = RELIGHT_AT - 25..RELIGHT_AT - 2
+        val VANISHES_AT = SACRIFICE.first { !it.talks && it.quake == 0 }.frame
+        val RETURNS_AT = SACRIFICE.last().frame
+        val GONE = RETURNS_AT - 25..RETURNS_AT - 2
 
         /** Tempat hero yang berduka: jarak yang terdekat dari Iron Man, dan selisih yang dibiarkan (px sprite). */
         const val VIGIL_GAP = 40f
