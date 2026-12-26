@@ -99,25 +99,39 @@ class HeroVigilTest : HeroWorldTestBase() {
         assertTrue(prayers.all { it.second })
         assertEquals(world.others().toSet(), lines.keys)
         assertEquals("doanya berbeda-beda", lines.size, lines.values.toSet().size)
-        for ((i, line) in lines) assertEquals(HeroStageMath.prayerOf(world.heroes[i]), line)
+        for ((i, line) in lines) assertEquals(HeroStageMath.prayersOf(world.heroes[i]).first(), line)
         assertTrue("semua bangkit lagi", world.runUntil(3_000) { world.others().none { world.kind(it) == ActKind.MOURN } } > 0)
         // Hidup berjalan lagi: ada yang berjalan atau terbang.
         assertTrue(world.runUntil(6_000) { world.others().any { world.bodies[it].moving } } > 0)
     }
 
     @Test
-    fun thorPromisesValhalla() = assertTrue("Valhalla" in HeroStageMath.prayerOf(HeroStageMath.ID_THOR))
+    fun thorPromisesValhalla() = assertTrue("Valhalla" in HeroStageMath.prayersOf(HeroStageMath.ID_THOR).single())
 
-    /** Kalimat Spider-Man panjang: balonnya tampil cukup lama untuk dibaca. */
+    /** Sesudah jentikan, Spider-Man bicara paling dulu: dua balon pendek dengan jeda, masing-masing cukup lama untuk dibaca. */
     @Test
-    fun spiderMansLongPrayerStaysReadable() {
+    fun spiderManSpeaksFirstAfterTheSnapInTwoShortBubbles() {
         val spider = idx(HeroStageMath.ID_SPIDER_MAN)
-        for (crowd in listOf(6, everyone)) {
-            val world = stage(crowd)
+        for (crowd in listOf(6, everyone)) for (seed in listOf(7, 21)) {
+            val world = stage(crowd, seed)
             world.sacrifice()
-            assertTrue(world.runUntil(30_000) { world.speaker == spider } > 0)
-            assertTrue("Tuhan" in world.saying)
-            assertTrue(world.runUntil(6_000) { world.speaker != spider } in 3_000..4_500)
+            val said = mutableListOf<Triple<Int, String, Int>>()
+            world.runUntil(40_000) {
+                val now = if (world.speaker in world.others()) world.speaker to world.saying else null
+                if (now != null) {
+                    assertTrue("sesudah Iron Man hilang", world.bodies[iron].actFrame >= DesktopHeroWorld.VANISHES_AT || world.kind(iron) == null)
+                    if (said.lastOrNull()?.let { it.first to it.second } != now) said += Triple(now.first, now.second, 0)
+                    said[said.lastIndex] = said.last().copy(third = said.last().third + 33)
+                }
+                world.kind(iron) == null
+            }
+            assertEquals("yang pertama bicara", listOf(spider, spider), said.take(2).map { it.first })
+            assertEquals(HeroStageMath.prayersOf(HeroStageMath.ID_SPIDER_MAN), said.take(2).map { it.second })
+            assertEquals("tidak bicara lagi sesudahnya", 2, said.count { it.first == spider })
+            for ((_, line, long) in said.take(2)) {
+                assertTrue(line, line.length < 40)
+                assertTrue("$line tampil $long ms", long in 1_400..3_500)
+            }
         }
     }
 

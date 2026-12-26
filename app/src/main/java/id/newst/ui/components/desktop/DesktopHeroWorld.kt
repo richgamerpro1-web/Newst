@@ -1728,6 +1728,10 @@ class DesktopHeroWorld(
         var nextMs = 0f
         var praying = false
         val prayed = HashSet<Int>()
+
+        /** Yang sedang mendapat giliran, dan sisa kalimatnya untuk balon berikutnya. */
+        var turn = -1
+        var rest = emptyList<String>()
         val turnMs = (PRAYERS_MS / spots.size.coerceAtLeast(1)).coerceIn(MIN_PRAYER_MS, MAX_PRAYER_MS)
     }
 
@@ -1819,7 +1823,7 @@ class DesktopHeroWorld(
         return true
     }
 
-    /** Menunggu semuanya berlutut, lalu mendoakan bergiliran dari yang paling dekat; sesudahnya Iron Man tersusun lagi dan mereka bangkit. */
+    /** Menunggu semuanya berlutut, lalu mendoakan bergiliran: Spider-Man dulu, kemudian dari yang paling dekat; sesudahnya Iron Man tersusun lagi dan mereka bangkit. */
     private fun directVigil() {
         val v = vigil ?: return
         val star = bodies[v.star]
@@ -1849,20 +1853,33 @@ class DesktopHeroWorld(
             v.nextMs = nowMs + SILENCE_MS
         }
         if (nowMs < v.nextMs) return
-        val next = here.filter { it !in v.prayed }.minByOrNull { abs(bodies[it].x - star.x) }
+        if (v.rest.isNotEmpty() && v.turn in here) {
+            say(v)
+            return
+        }
+        val next = here.filter { it !in v.prayed }.minByOrNull { if (heroes[it] == HeroStageMath.ID_SPIDER_MAN) -1f else abs(bodies[it].x - star.x) }
         if (next == null) {
             v.over = true
             return
         }
         v.prayed += next
-        val line = HeroStageMath.prayerOf(heroes[next])
-        v.nextMs = nowMs + v.turnMs + max(0, line.length - SHORT_PRAYER) * LETTER_MS
-        if (seer < 0) {
-            speaker = next
-            saying = line
-            speechEndsMs = v.nextMs
-        }
+        v.turn = next
+        v.rest = HeroStageMath.prayersOf(heroes[next])
+        say(v)
         onPray(next, v.asked)
+    }
+
+    /** Balon berikutnya dari yang sedang mendapat giliran; di antara dua balonnya ada jeda sebentar. */
+    private fun say(v: Vigil) {
+        val line = v.rest.first()
+        val split = HeroStageMath.prayersOf(heroes[v.turn]).size > 1
+        v.rest = v.rest.drop(1)
+        val long = (if (split) max(v.turnMs, SPLIT_PRAYER_MS) else v.turnMs) + max(0, line.length - SHORT_PRAYER) * LETTER_MS
+        v.nextMs = nowMs + long + if (v.rest.isEmpty()) 0f else BREATH_MS
+        if (seer >= 0) return
+        speaker = v.turn
+        saying = line
+        speechEndsMs = nowMs + long
     }
 
     private fun endVigil() {
@@ -2525,6 +2542,10 @@ class DesktopHeroWorld(
         /** Doa yang lebih panjang dari ini (huruf) mendapat tambahan waktu baca tiap hurufnya. */
         const val SHORT_PRAYER = 26
         const val LETTER_MS = 70f
+
+        /** Doa yang dibagi beberapa balon: lama tiap balonnya paling sedikit, dan jeda di antaranya. */
+        const val SPLIT_PRAYER_MS = 1_500f
+        const val BREATH_MS = 300f
 
         /** Mereka bangkit tidak serentak: tersebar selama sekian tick. */
         const val RISE_SPREAD = 14
