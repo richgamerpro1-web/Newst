@@ -19,13 +19,16 @@ object AiHeadlines {
     /** Yang terbit sejak [freshFromMillis] dulu, lalu yang paling penting, lalu yang paling baru. */
     fun importantFirst(items: List<PromoItem>, freshFromMillis: Long): List<PromoItem> = items.sortedWith(
         compareBy<PromoItem> { it.eventTimestampMillis < freshFromMillis }
-            .thenBy { AiNewsJudge.headlineRank(it.namaEvent) }
+            .thenBy(::rank)
             .thenByDescending { it.eventTimestampMillis }
     )
+
+    private fun rank(item: PromoItem): Int = AiNewsJudge.headlineRank(item.namaEvent, item.authorHandle)
 
     /** Beberapa kejadian yang berbeda, bukan satu peluncuran dari tiga media. Kosong bila tidak ada yang baru. */
     fun forSummary(feed: List<PromoItem>, nowMillis: Long): List<PromoItem> {
         val recent = feed.filter { it.sourceChannel == NewsFeed.CHANNEL && it.cachedSection == "AI" && nowMillis - it.eventTimestampMillis <= MAX_AGE_DAYS * MallHuntConstants.MILLIS_PER_DAY }
+            .filter { rank(it) < AiNewsJudge.SIDE_STORY }
         val picked = mutableListOf<PromoItem>()
         for (item in importantFirst(recent, freshFromMillis = nowMillis - MallHuntConstants.MILLIS_PER_DAY)) {
             if (picked.size == IN_SUMMARY) break

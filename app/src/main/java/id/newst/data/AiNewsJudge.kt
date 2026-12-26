@@ -42,6 +42,12 @@ object AiNewsJudge {
     private val TO_SOMEONE = Regex("^[^\\n]{0,60}(?<![a-z])(?:mas|mbak|kak|bang|om|bro)\\s*[,.!\\n]")
     /** "Comment “AI” for prompt", "ketik 'mau' nanti aku kirim": pancingan komentar, isinya tidak ada. */
     private val BAIT = Regex("(?<![a-z])(?:comment|komen|ketik|type|reply)\\s+[\"“”'‘’][^\"“”'‘’\\n]{1,30}[\"“”'‘’]")
+    /** "Mau?" atau "komen mau" di ujung: skill atau prompt-nya baru dikirim sesudah berkomentar. */
+    private val ASKS_FOR_COMMENT = Regex(
+        "(?<![a-z])(?:comment|komen|ketik|type|reply) (?:aja |ya )?mau(?![a-z])|(?:^|[.!?\\n])\\s*(?:pada )?mau(?: ikut(?:an)?| gabung| link(?:nya)?| file(?:nya)?| prompt(?:nya)?)?\\s*\\?[^\\p{L}\\p{N}]*$"
+    )
+    /** "Ready lagi Claude Team, harga miring": orang menjual akun, bukan kabar AI. "Daftar lewat DM" saja belum tentu jualan. */
+    private val ACCOUNT_SELLER = words("ready+ (?:lagi|kembali|stock|stok)|harga miring|(?:jual|sewa|sharing) (?:akun|seat)|akun (?:sharing|private)")
     private val ENDS_ASKING = Regex("\\?[^\\p{L}\\p{N}]*$")
 
     private const val SHORT_CHARS = 60
@@ -51,6 +57,12 @@ object AiNewsJudge {
 
     private fun plain(text: String): String =
         PlainText.withoutLinks(PlainText.unstyle(text)).lowercase(Locale.ROOT).replace(Regex("[ \\t]+"), " ").trim()
+
+    private fun isBait(plainText: String): Boolean =
+        BAIT.containsMatchIn(plainText) || ASKS_FOR_COMMENT.containsMatchIn(plainText) || ACCOUNT_SELLER.containsMatchIn(plainText)
+
+    /** Pancingan komentar atau jualan akun AI. Kata "gratis" di dalamnya tidak menjadikannya gratisan. */
+    fun isBaitOrSale(text: String): Boolean = isBait(plain(text)) && ClaudeReferral.links(text).isEmpty()
 
     fun score(text: String, isVerified: Boolean = false): Int {
         val t = plain(text)
@@ -71,7 +83,7 @@ object AiNewsJudge {
         if (ENDS_ASKING.containsMatchIn(t) || ('?' in t && t.length < BRIEF_CHARS && !isHowTo)) score -= if (t.length < ESSAY_CHARS) 3 else 1
         if (!isHowTo && t.count { it == '?' } >= 2) score -= 1
         if (REPLY_OPENING.containsMatchIn(t) || TO_SOMEONE.containsMatchIn(t)) score -= 2
-        if (BAIT.containsMatchIn(t)) score -= 5
+        if (isBait(t)) score -= 5
         // Cerita kantor yang di ujungnya menyebut "dapat akun AI" bukan kabar AI.
         if (!isHowTo && t.length >= LONG_CHARS && !MallHuntConstants.isAiTopicText(t.take(t.length * 3 / 5))) score -= 4
         if (firstPerson > 0) score -= if (firstPerson <= 2) 1 else 2
@@ -94,12 +106,33 @@ object AiNewsJudge {
     /** Kabar tentang sesuatu yang baru, bukan tips atau contoh prompt. */
     fun isAnnouncement(text: String): Boolean = plain(text).let { ANNOUNCEMENT.containsMatchIn(it) && !HOW_TO.containsMatchIn(it) }
 
-    /** Urutan judul berita, yang kecil dulu: peluncuran produk AI, kabar lain tentang produknya, lalu tips dan AI secara umum. */
-    fun headlineRank(title: String): Int = when {
-        HOW_TO.containsMatchIn(plain(title)) || !PostJudge.namesAiProduct(title) -> 2
-        isAnnouncement(title) -> 0
-        else -> 1
+    private val COMING_OR_ADDED = words("siapkan|menyiapkan|bakal hadir|akan hadir|menambahkan|memperkenalkan|perkenalkan|kenalkan")
+    /** Kejadian yang cuma menyebut nama produknya: tersangka yang memakai ChatGPT, harga kripto yang dipuji Claude. */
+    private val INCIDENT = words(
+        "tersangka|terdakwa|penembakan|pembunuhan|pelaku|polisi|hakim|dipenjara|penjara|viral|ramal(?:an)?|kripto|crypto|bitcoin|zcash|saham"
+    )
+    /** Kegiatan sekolah dan dinas: "Peserta Gemini Academy Diimbau Aktifkan Verifikasi" dari situs madrasah. */
+    private val INSTITUTION = words("man|mtsn?|sman?|smkn?|smpn?|sdn?|madrasah|kemenag|dinas|pemkab|pemkot|peserta|pelatihan|bimtek")
+
+    /**
+     * Urutan judul berita, yang kecil dulu: peluncuran produk AI, kabar lain tentang produknya, tips dan AI secara umum,
+     * lalu [SIDE_STORY]: kejadian atau kegiatan yang cuma menyebut nama produknya.
+     */
+    fun headlineRank(title: String, publisher: String = ""): Int {
+        val t = plain(title)
+        val howTo = HOW_TO.find(t)?.range?.first
+        val product = PRODUCTS.mapNotNull { (_, pattern) -> pattern.find(t)?.range?.first }.minOrNull()
+        return when {
+            INCIDENT.containsMatchIn(t) || INSTITUTION.containsMatchIn("$t ${plain(publisher)}") -> SIDE_STORY
+            !PostJudge.namesAiProduct(title) -> 2
+            // "5 cara pakai ChatGPT" itu tips; "Claude 3D Builds, cara membuat ..." mengabarkan produknya.
+            howTo != null -> if (product != null && product < howTo) 1 else 2
+            ANNOUNCEMENT.containsMatchIn(t) || COMING_OR_ADDED.containsMatchIn(t) -> 0
+            else -> 1
+        }
     }
+
+    const val SIDE_STORY = 3
 
     /** Link referral resmi Claude selalu layak: punya tempatnya sendiri di tab AI. */
     fun isWorthReading(text: String, isVerified: Boolean = false): Boolean =

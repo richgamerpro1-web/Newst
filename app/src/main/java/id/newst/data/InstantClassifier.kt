@@ -54,7 +54,8 @@ object InstantClassifier {
         val isPromo = PROMO.containsMatchIn(lower)
         val mentionsDeal = isGiveaway || isEvent || isFreebie || isPromo
         // Berita acara kota sudah disaring NewsFeed, dan sering menyebut pemkot atau gubernur yang bukan soal politik.
-        val isOffer = forcePromo || isCatalog || isCityEvent || (mentionsDeal && offer >= PostJudge.OFFER_THRESHOLD)
+        val isAiBait = !isAi && !isOfficialVoice(post) && PostJudge.isAboutAi(text) && AiNewsJudge.isBaitOrSale(text)
+        val isOffer = forcePromo || isCatalog || isCityEvent || (mentionsDeal && !isAiBait && offer >= PostJudge.OFFER_THRESHOLD)
 
         val caps = buildList {
             if (isAi) add("AI_TERDETEKSI")

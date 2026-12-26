@@ -858,10 +858,11 @@ class FreeAiRouter(
 
     /** Kalimat keuntungannya. Yang tidak tertulis tidak dikarang: kartu tidak pernah mengaku "gratis" tanpa dasar. */
     private fun extractBenefitLocally(raw: RawThreadPost, kategori: KategoriPromo): String {
+        val today = MallHuntConstants.currentWibDateIso(clock())
         when (raw.sourceChannel) {
             PromoCatalog.CHANNEL -> PlainText.excerptAtClause(PromoCatalog.benefitOf(raw.text), MAX_BENEFIT_CHARS)
             NewsFeed.CHANNEL -> PostJudge.headlineBenefit(raw.text)?.let { PlainText.excerpt(it, MAX_BENEFIT_CHARS) }
-            else -> PostJudge.offerSentence(raw.text)?.let { PostJudge.shortBenefit(it, MAX_BENEFIT_CHARS) }
+            else -> PostJudge.offerSentence(raw.text, isOver = { PromoPeriod.endDateIso(it, raw.takenAtMillis)?.let { end -> end < today } == true })?.let { PostJudge.shortBenefit(it, MAX_BENEFIT_CHARS) }
         }?.let { return it }
         return when (kategori) {
             KategoriPromo.EVENT -> SEE_SCHEDULE

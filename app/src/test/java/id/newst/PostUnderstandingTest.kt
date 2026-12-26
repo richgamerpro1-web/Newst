@@ -27,6 +27,8 @@ class PostUnderstandingTest {
             "Yang kayak gini lagi promo di toko sebelah, buruan sebelum besok",
             "Kami lagi ada promo beli 2 gratis 1, bisa buat hampers juga. Info lebih lanjut bisa DM atau WA ya",
             "Harga jual 100rb jadi 50rb sampai 31 Desember di semua gerai",
+            "Bayar pakai ShopeePay di gerai kami, cashback 100% sampai 31 Desember",
+            "Kasir: diskon 50% khusus hari ini di semua gerai, buruan kak",
             "Voucher Tahun Baru jam 09.00 WIB, diskon 50% s/d 20rb. Klaim di s.shopee.co.id/abc123"
         )
         offers.forEach { assertTrue(it, PostJudge.isRealOffer(it, isOfficial = false)) }
@@ -52,7 +54,13 @@ class PostUnderstandingTest {
             "Singa agung kok malah dibikin kayak katalog warna toko cat yang lagi promo cuci gudang akhir tahun",
             "Jawabnya sambil senyum seolah sedang promo serial terbarunya di toko",
             "BAGI-BAGI KADO DI MALL‼️😆",
-            "BAGI BAGI BUAT YANG ULTAH BULAN INI, absen!!!"
+            "BAGI BAGI BUAT YANG ULTAH BULAN INI, absen!!!",
+            "Klaim Voucher 100% milikmu di sini, khusus hari ini!",
+            "kakk udah pake shopee vip blm? nih adaa gratiss 3bln. langsung klaim voucher 50rb",
+            "Yuk kak yang belum klaim voucher 50rb gercep, bebas buat belanja apa aja",
+            "Hari ini aku mau bagi-bagi voucher diskon 40% untuk SEMUA produk di etalaseku",
+            "Aku: Bu, sabunnya yang ini lagi promo jadi 17.900\nCust: Emang yang ini berapa?\nAku: 14.900 bu",
+            "Kali ini serius! Yuk UMKM silahkan promo jualan sebebas-bebasnya di sini, toko online dimulai hari ini"
         )
         chatter.forEach { assertFalse(it, PostJudge.isRealOffer(it, isOfficial = false)) }
         // Akun bercentang pun tidak menolong bila apa, di mana, dan kapannya cuma ada di foto.
@@ -139,6 +147,10 @@ class PostUnderstandingTest {
         assertNull("deretan tagar bukan kalimat", PostJudge.offerSentence("Lihat ini\n#promo #gratis #bandung"))
         assertEquals("Gratis 1 lusin donat J.CO tiap beli 2 lusin", PostJudge.offerSentence("Halo semua! Gratis 1 lusin donat J.CO tiap beli 2 lusin. Buruan"))
         assertEquals("Es krim ukuran besar diskon sampai 31 Des", PostJudge.offerSentence("PROMO NATAL GA ADA MIN? Ada dong!\nEs krim ukuran besar diskon sampai 31 Des"))
+        val list = "PROMO HARI INI\n- SEPATU DISC 70% (17-19 Des)\n- KOPI DISC 50% (17-31 Des)"
+        assertEquals("yang masih berlaku dulu", "KOPI DISC 50% (17-31 Des)", PostJudge.offerSentence(list) { "17-19" in it })
+        assertEquals("tidak diganti baris yang tidak jelas", "Voucher 50% hadir 18 Desember", PostJudge.offerSentence("Voucher 50% hadir 18 Desember. Jajan hemat awal bulan") { "18" in it })
+        assertEquals("semuanya lewat: tetap ada isinya", "SEPATU DISC 70% (17-19 Des)", PostJudge.offerSentence(list) { true })
         assertEquals("Mau diskon 50%", PostJudge.offerSentence("Mau diskon 50%? Belanja di toko kami, ada promo"))
         // Kalimat panjang: yang terpotong ceritanya, bukan promonya.
         val story = "Nemuin bakso yang baru buka di Surabaya, uratnya melimpah, dan ada promo beli 1 gratis 1 sampai 31 Desember"
@@ -148,6 +160,8 @@ class PostUnderstandingTest {
 
         fun benefitOf(p: id.newst.data.scraper.RawThreadPost) = FreeAiRouter(clock = { TUESDAY_NOON }).extractOfflineInstant(p, InstantClassifier.classify(p)).freeItem
         val fair = post("Bazaar akhir tahun 26-28 Desember di Kota Kasablanka, mulai jam 10.00, yuk datang")
+        val old = post("PROMO MINGGU INI\n- SEPATU DISC 70% (17-19 Des)\n- KOPI DISC 50% (17-31 Des)").copy(takenAtMillis = TUESDAY_NOON - 5L * 86_400_000)
+        assertEquals("KOPI DISC 50% (17-31 Des)", benefitOf(old))
         assertEquals("acara mall belum tentu gratis", "Cek jadwal dan tempatnya di sumber", benefitOf(fair))
         assertEquals("AI Muncul 12:00:00 WIB · ChatGPT", benefitOf(post("OpenAI merilis fitur baru di ChatGPT, kini tersedia untuk semua pengguna").copy(text = "ChatGPT kini tersedia dengan fitur baru untuk semua pengguna")))
         assertEquals("AI Muncul 12:00:00 WIB", benefitOf(post("Cara memakai AI untuk merangkum rapat: 3 langkah dan contoh promptnya")))
@@ -229,6 +243,7 @@ class PostUnderstandingTest {
         assertTrue("yang dicari pengguna tetap tampil", belongs(tip, searched = true))
         // Akun pantauan dan milik sendiri selalu masuk; berita hanya bila memang soal promo, acara, atau AI.
         listOf("CURATED", "PERSONAL_FEED").forEach { assertTrue(it, belongs(post("Halo semua, apa kabar hari ini?", channel = it))) }
+        assertEquals("SOSIAL", InstantClassifier.classify(post("Claude gratis! Aku bagi-bagi skill gratis buat bikin video, dapat 5 paket gratis hari ini. Mau ikut?")).category)
         assertTrue(belongs(post("Promo Alfamart 16-31 Desember 2026: Potongan Harga hingga Cashback", channel = NewsFeed.CHANNEL)))
         assertFalse(belongs(post("Pelayanan adminduk 100 persen gratis untuk warga kabupaten", channel = NewsFeed.CHANNEL)))
     }

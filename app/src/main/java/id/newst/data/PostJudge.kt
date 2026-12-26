@@ -67,6 +67,14 @@ object PostJudge {
     /** "Klik langsung ya, bisa dapat voucher" dengan tautan afiliasi: isinya cuma pancingan, promonya tidak disebut. */
     private val AFFILIATE_LINK = Regex("(?<![a-z0-9])(?:shp\\.ee|s\\.shopee|shope\\.ee|tokopedia\\.link|vt\\.tokopedia|[cs]\\.lazada|lzd\\.co|invol\\.co|atid\\.me)")
     private const val TEASER_LETTERS = 70
+    /** "Klaim Voucher 100% milikmu", "udah pakai Shopee VIP belum?": naskah ajakan afiliasi yang disalin ratusan akun. */
+    private val VOUCHER_BAIT = Regex(
+        "(?<![a-z])(?:100 ?% milik(?:mu|kamu| kamu| kalian)|(?:apk|aplikasi) shopee[^.]{0,80}(?:coba|gratis) (?:gratis )?3 ?(?:bulan|bln|bl)|" +
+            "shopee ?vip[^.]{0,60}(?:grati+s+|free|3 ?(?:bulan|bln|bl))|(?:yang|yg) (?:belum|blm) (?:klaim|claim) voucher|(?:di )?etalase ?(?:ku|aku|saya|gue|gw))(?![a-z])"
+    )
+    /** "Aku: Bu, yang ini lagi promo / Cust: berapa?": percakapan lucu, bukan promo. */
+    private val SPEAKER_LINE = Regex("(?m)^\\W*(?:aku|gue|gw|saya|me|cust(?:omer)?|kasir|pembeli|penjual|temen|teman|mama|ibu|bapak|suami|istri|anak|bos|dia|orang)\\s*:")
+    private val JOKE = Regex("(?<![a-z])(?:asbun|(?:draft|rencana|ide) promo|promo (?:khayalan|imajinasi|bohongan))(?![a-z])")
 
     /** Iklan rumah, tanah, dan kendaraan sering memakai kata "promo", tetapi bukan yang dicari pembaca Newst. */
     private val PROPERTY = Regex(
@@ -79,7 +87,8 @@ object PostJudge {
             "(?:cari|mencari|nyari|need|butuh|dicari|dibutuhkan|membutuhkan)(?: nih)? (?:\\d+ )?(?:orang )?(?:tenants?|talent|reseller|customer|spg|spb|usher|crew|kru|mc|host|kasir|barista|waiter|" +
             "waitress|karyawan(?:ti)?|staff?|penjaga|vendor)|open (?:tenant|booth|stand|reseller|volunteer|part[- ]?time)|event crew|jaga(?:in)? (?:booth|stand|stan|tenant)|" +
             "(?:tenant|booth|stand|stan) (?:masih )?(?:tersedia|available|kosong|terbatas)|sewa (?:tenant|booth|stand|stan)|owner (?:brand|umkm)|slot tenant|(?:calling|looking)(?: for| all| local)* (?:tenant|brand)s?|(?:buat|khusus|para) (?:\\d+ )?tenants?|buka+ tenant|" +
-            "business owners?|(?:drop|isi|kirim|komen|tulis) (?:nama )?brand|join tenan[a-z]*|(?:mau|buat|untuk) brand (?:kamu|kalian|anda)|(?:kamu|kalian) punya brand|(?:dapat|dapet|ada) tenant|tenant fee)(?![a-z])"
+            "business owners?|(?:drop|isi|kirim|komen|tulis) (?:nama )?brand|join tenan[a-z]*|(?:mau|buat|untuk) brand (?:kamu|kalian|anda)|(?:kamu|kalian) punya brand|(?:dapat|dapet|ada) tenant|tenant fee|" +
+            "(?:silah?kan|bebas|boleh) promo(?:kan|in|sikan)? (?:jualan|usaha|dagangan|produk|toko)|promo(?:kan|in|sikan) (?:jualan|usaha|dagangan|produk|toko)|drop link)(?![a-z])"
     )
     /** Bantuan sosial dan layanan pemerintah memang gratis, tetapi penerimanya sudah ditentukan. */
     private val SOCIAL_AID = Regex(
@@ -158,6 +167,8 @@ object PostJudge {
         if (isOfficial) score += 2
 
         if (PRIVATE_SALE.containsMatchIn(t)) score -= 4
+        if (!isOfficial && VOUCHER_BAIT.containsMatchIn(t)) score -= 6
+        if (SPEAKER_LINE.findAll(t).take(2).count() == 2 || JOKE.containsMatchIn(t)) score -= 6
         val isTeaser = PlainText.withoutLinks(t).count(Char::isLetter) < TEASER_LETTERS
         if (!hasWhen && isTeaser && AFFILIATE_LINK.containsMatchIn(t)) score -= 4
         // "BAGI-BAGI KADO DI MALL!!": apa, di mana, dan sampai kapan cuma ada di fotonya. Judul berita dan akun toko memang singkat.
@@ -242,17 +253,23 @@ object PostJudge {
     /** "Promo", "diskon", "gratis", dan sejenisnya tertulis di teksnya. */
     fun namesDeal(text: String): Boolean = DEAL_WORD.containsMatchIn(PlainText.unstyle(text).lowercase(Locale.ROOT))
 
-    /** Kalimat yang paling jelas menyebut keuntungannya, untuk ditampilkan di kartu. null bila tidak ada. */
-    fun offerSentence(text: String): String? = PlainText.withoutLinks(PlainText.unstyle(text)).replace("?", "$ASKED?").split(SENTENCE_BREAK)
+    /**
+     * Kalimat yang paling jelas menyebut keuntungannya, untuk ditampilkan di kartu. null bila tidak ada. Dalam daftar promo,
+     * baris yang [isOver] mengalah pada baris yang masih berlaku dan sama-sama menyebut angkanya.
+     */
+    fun offerSentence(text: String, isOver: (String) -> Boolean = { false }): String? = PlainText.withoutLinks(PlainText.unstyle(text)).replace("?", "$ASKED?").split(SENTENCE_BREAK)
         .map { it.trim().trimStart('-', '*', ' ') }
         // Deretan tagar ("#promo #gratis #bandung") bukan kalimat.
         .filter { lettersIn(it) >= 6 }
         // "Promo Natal ga ada min?" lalu "Diskon es krim sampai 31 Des": jawabannya yang berisi, bukan pertanyaannya.
         .map { it.removeSuffix(ASKED) to clarity(it) * 2 - (if (it.endsWith(ASKED)) 1 else 0) }
         .filter { it.second > 0 }
+        .let { found -> found.filter { it.second >= NAMES_AMOUNT && !isOver(it.first) }.ifEmpty { found } }
         .maxByOrNull { it.second }?.first
 
     private const val ASKED = "\u0001"
+    /** [clarity] kalimat yang menyebut potongan, harga, atau beli 1 gratis 1, dikali dua. */
+    private const val NAMES_AMOUNT = 8
     private val PART_START = Regex(",\\s+(?=\\p{L})|\\s+(?=(?:dan|jadi|trus|terus|tapi) )|\\s[-–—]\\s")
 
     /**
