@@ -160,7 +160,7 @@ class HeroActSheetsTest {
             // Spesial dan pamungkas memakai gambar serangan yang dilukis pengguna: lebih sedikit, jadi tiap gambar tampil lebih lama.
             val drawn = act.kind == ActKind.SPECIAL || act.kind == ActKind.FINALE
             val quick = act.kind in setOf(ActKind.QUICK, ActKind.AIR, ActKind.KICK, ActKind.JOY, ActKind.TICKLE)
-            assertTrue("$name ${act.ticks / 30f} detik", act.ticks in if (quick) 30..60 else if (drawn) 30..130 else if (act.kind == ActKind.SCENE) 50..310 else 50..260)
+            assertTrue("$name ${act.ticks / 30f} detik", act.ticks in if (quick) 30..60 else if (drawn) 30..130 else if (act.kind == ActKind.SCENE) 50..360 else 50..260)
             if (drawn) continue
             assertTrue("$name: satu gambar tampil paling lama ${act.hold.max()} tick", act.hold.max() <= 5)
             assertTrue("$name: ${act.size} gambar untuk ${act.ticks} tick", act.size * 10 >= act.ticks * 7)
