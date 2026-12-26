@@ -54,6 +54,8 @@ import id.newst.ui.components.heroSpot
 import id.newst.ui.motion.LocalAmbientPaused
 import id.newst.ui.glasmio.LocalGlassAppearance
 import id.newst.ui.motion.rememberReduceMotion
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -112,7 +114,8 @@ fun DesktopHeroStage(
     // Gambar aksi dimuat saat dibutuhkan; yang sedang tampil tidak pernah dilepas.
     val acts = remember(engine) {
         HeroActSheets(
-            scope = scope,
+            // Daftar gambarnya hanya disentuh dari thread utama, di mana pun pemuatannya selesai.
+            scope = CoroutineScope(scope.coroutineContext + Dispatchers.Main.immediate),
             inUse = { engine.world.bodies.mapNotNullTo(HashSet()) { (it.act ?: it.next)?.sheet } },
             load = { HeroActSheets.load(context.applicationContext, it) },
         ).also { engine.world.library = it }
@@ -213,6 +216,7 @@ fun DesktopHeroStage(
                 @Suppress("UNUSED_EXPRESSION")
                 engine.skyTick
                 drawHeroes(engine, images, acts, sky = true)
+                drawPlay(engine.world)
                 drawWidowScan(engine, controller)
             }
             HeroSpeechBubble(engine.speech)
@@ -227,6 +231,14 @@ fun DesktopHeroStage(
                 },
                 mode = mode,
                 crowd = crowd,
+                game = engine.game,
+                gameLeft = { engine.gameLeft },
+                onGame = { game ->
+                    dockOpen = false
+                    engine.play(game)
+                    // Panggungnya sedang kosong: hero dipanggil dulu, permainannya mulai begitu mereka datang.
+                    if (crowd == 0) scope.launch { store.setCrowd(GAME_CROWD) }
+                },
                 onMode = { scope.launch { store.setMode(mode.next()) } },
                 onCrowd = {
                     val sizes = DesktopHeroWorld.CROWDS
@@ -246,9 +258,14 @@ fun DesktopHeroStage(
             modifier = Modifier.align(Alignment.BottomStart).padding(dockPadding),
             buttonModifier = Modifier.heroSpot(controller, HeroSpot.TOOLS),
             menuModifier = Modifier.heroSpot(controller, HeroSpot.MENU),
+            hintModifier = Modifier.heroSpot(controller, HeroSpot.GAME_HINT),
+            still = reduceMotion,
         )
     }
 }
+
+/** Banyaknya hero yang dipanggil bila permainan dipilih selagi semuanya disembunyikan. */
+private const val GAME_CROWD = 6
 
 /** Getaran HP untuk hantaman sekuat [power]: ketukan halus sampai hentakan. */
 internal fun buzzOf(power: Int): Int = when {

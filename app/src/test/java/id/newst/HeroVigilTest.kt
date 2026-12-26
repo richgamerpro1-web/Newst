@@ -7,6 +7,7 @@ import id.newst.ui.components.desktop.ActOrder
 import id.newst.ui.components.desktop.DesktopHeroWorld
 import id.newst.ui.components.desktop.DesktopMode
 import id.newst.ui.components.desktop.HeroActData
+import id.newst.ui.components.desktop.HeroGame
 import id.newst.ui.components.desktop.HeroVoiceMath
 import id.newst.ui.components.desktop.MournData
 import org.junit.Assert.assertEquals
@@ -53,6 +54,21 @@ class HeroVigilTest : HeroWorldTestBase() {
             assertEquals("Iron Man belum kembali", ActKind.SCENE, world.kind(iron))
             assertTrue(world.bodies[iron].actFrame in DesktopHeroWorld.VANISHES_AT..DesktopHeroWorld.GONE.last)
         }
+    }
+
+    @Test
+    fun startingAGameEndsTheMourningAndNobodyMournsDuringOne() {
+        val world = stage()
+        world.sacrifice()
+        assertTrue(world.runUntil(16_000) { world.others().all(world::weeping) } > 0)
+        assertTrue(world.play.start(HeroGame.BALL))
+        assertFalse(world.mourning)
+        assertTrue("semua bangkit dan ikut bermain", world.runUntil(8_000) { world.others().none { world.kind(it) == ActKind.MOURN } } > 0)
+        assertEquals(HeroGame.BALL, world.play.game)
+
+        world.perform(iron, ActOrder(AnimType.ULTIMATE, asked = true, kind = ActKind.SCENE))
+        assertTrue(world.runUntil(6_000) { world.kind(iron) == ActKind.SCENE } > 0)
+        assertFalse("permainannya tidak dihentikan duka", world.mourning)
     }
 
     @Test

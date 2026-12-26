@@ -39,6 +39,10 @@ Hasil idle kaku yang lama sudah dihapus dari repo; skripnya (`idle.py`) tetap di
 
 ![Gaya santai tiga belas hero](preview/hero_gaya.gif)
 
+**Main bareng: kipas aksi dan delapan permainan** (tampilan aplikasi yang dirender di komputer):
+
+![Kipas aksi, lalu bola, cahaya, bintang, balon, balapan, joget, ola, dan bulan](preview/hero_main_bareng.gif)
+
 **Hero berjalan di atas ikon aplikasi** (tampilan aplikasi yang dirender di komputer; lihat [README utama](../../README.md#hero-berjalan-di-atas-ikon-aplikasi)):
 
 ![Hero berjalan di atas navigasi bawah](preview/hero_desktop_jalan.gif)
@@ -153,6 +157,10 @@ Angka di tabel = jumlah gambar berbeda.
 | Black Widow | 73: rentetan tongkat listrik, tendangan putar, sengatan lantai | 64: memutar tongkat, mengibas rambut | |
 | Black Panther | 73: tiga cakaran, lalu ledakan energi | 70: meregang seperti kucing | |
 | Shang-Chi | 123: sepuluh cincin, lima di tiap lengan | 95: memutar cincin | |
+
+**Gerakan bermain** (`_tendang`, `_joget`, `_sorak`, `_geli`; 14 hero × 4 = 56 sheet) dibuat `gerak/aksi_main.py` dengan rig yang
+sama, jadi wajah, kostum, dan senjatanya tidak berubah: menendang bola (36 gambar), joget empat ketukan (73, jeda antarketukan
+15 gambar), bersorak dengan dua loncatan (48), dan kegelian saat diusap (44). Dipakai [permainan di aplikasi](../../README.md#hero-berjalan-di-atas-ikon-aplikasi).
 
 - **Menyambung tanpa loncatan.** Gambar pertama dan terakhir tiap aksi sama persis dengan gambar pertama pose diamnya, dan badannya kembali ke titik berangkat. `HeroActSheetsTest` memeriksanya dari piksel sheet.
 - **Bukan salinan adegan film.** Gerakan dan urutan adegannya disusun sendiri.

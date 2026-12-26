@@ -117,6 +117,8 @@ Ke-13 hero berjalan di layar aplikasi seperti *desktop pet*: berpindah tempat su
 tombol `+`, tombol chat, dan pemutar musik. Hero terbang berkeliling di atasnya, dan bergantian turun lalu ikut
 berjalan. Tidak ada kotak atau latar gelap di belakang mereka.
 
+![Kipas aksi, lalu bola, cahaya, bintang, balon, balapan, joget, ola, dan bulan](hero-13/anim/preview/hero_main_bareng.gif)
+
 ![Hero berjalan di atas navigasi bawah, pindah tab, lalu Kumpul!](hero-13/anim/preview/hero_desktop_jalan.gif)
 
 ![Hulk diangkat, dibawa, lalu dijatuhkan ke tombol chat](hero-13/anim/preview/hero_desktop_angkat.gif)
@@ -140,6 +142,7 @@ berjalan. Tidak ada kotak atau latar gelap di belakang mereka.
 | Tap hero cepat beruntun | Bergiliran: jurus, gerak cepat, lalu gaya santai. 5 tap cepat memicu pamungkas, dan hero lain bersorak. Pamungkas Doctor Strange, Iron Man, dan Thor adalah adegan panjangnya, bergantian dengan jurus atau ultimate biasanya. Pamungkas Hulk mengguncang satu layar, lalu semua hero ikut menyerang. |
 | Hantaman keras | Hero di dekatnya terpental. Kalau aksinya diminta lewat tap, HP ikut bergetar. |
 | **Tahan hero lalu seret** | Hero terangkat dan mengikuti jari. Saat dilepas, hero terlempar: jatuh kena gravitasi, memantul, lalu mendarat di navigasi bawah, tombol, atau kartu di bawahnya. Spider-Man tergantung di jari pada jaring pendek dan ikut terayun. |
+| **Usap badan hero bolak-balik** | Hero kegelian, dan muncul hati kecil. Usapan sekali lewat tetap milik feed. |
 | **Jatuhkan hero di atas hero lain** | Keduanya berhadapan, lalu beraksi berdua. |
 | **Goyang HP** | Hero yang berpijak terlempar lalu mendarat lagi, dan yang terbang terombang-ambing. |
 | Charger dicolok | Thor memanggil petir, dan Iron Man memeriksa dayanya. |
@@ -153,11 +156,30 @@ berjalan. Tidak ada kotak atau latar gelap di belakang mereka.
 | Sesekali | Duet dua hero, dan ultimate dari **hero hari ini**. Ke-13 hero mendapat giliran dalam 13 hari. |
 | Malam (22.00–05.00), mode hemat daya, atau baterai ≤15% | Hero lebih santai, tanpa duet, ultimate, dan adegan otomatis. Tap dan refresh tetap bekerja. Saat hemat baterai, animasinya 15 fps dan goyangan HP tidak dibaca. |
 
-**Toolbar hero** ada di kiri bawah, bergambar wajah hero hari ini:
+**Kipas aksi** ada di kiri bawah, di tombol bergambar wajah hero hari ini. Ditekan, gelembung-gelembungnya memantul keluar
+melengkung di sekitar tombol. Gelembungnya bisa diketuk, atau tombolnya langsung digeser ke gelembung yang dimau lalu dilepas.
+Di layar pendek (HP dimiringkan) gelembungnya sebaris dan bisa digeser.
+
+| Permainan | Lama | Yang terjadi |
+|---|---|---|
+| **Bola** | 40 detik | Bola memantul di layar. Lempar bolanya, hero di dekatnya menendang balik. |
+| **Cahaya** | 30 detik | Setitik cahaya terbang ke sana kemari. Geser cahayanya, semua hero mengejar. |
+| **Bintang** | 24 detik | Bintang berjatuhan. Ketuk sebelum ditangkap hero. |
+| **Balon** | 30 detik | Beberapa hero naik terbawa balon. Ketuk balonnya sampai meletus, heronya jatuh lalu mendarat. |
+| **Balapan** | 22 detik | Sampai lima hero berbaris, hitung mundur, lalu lari ke bendera. Ketuk jagoanmu berkali-kali supaya ngebut. |
+| **Joget** | 13 detik | Lantai dansa menyala dan semua hero berjoget sesuai ketukan, masing-masing dengan gayanya. |
+| **Ola** | 18 detik | Hero meloncat bergiliran seperti ombak penonton. Ketuk hero mana saja untuk memulai ombak baru dari sana. |
+| **Bulan** | 26 detik | Gravitasinya ringan: loncatan dan lemparan melayang jauh. |
+
+Permainan hanya mulai kalau dipilih, satu per satu, dan selesai sendiri; cincin di sekeliling tombol menunjukkan sisa
+waktunya. Memilih permainan yang sama sekali lagi menghentikannya. Selama bermain, ketukan ke hero menjadi bagian dari
+permainannya, jadi adegan jurus layar penuh tidak terbuka.
+
+Gelembung lainnya:
+- **Kumpul!:** semua hero berkumpul lalu beraksi bersama.
 - **Gerak:** Otomatis, Jalan terus, atau Santai.
-- **Jumlah hero:** 13, 6, 3, atau 0 (sembunyikan semua).
-- **Kumpul!:** semua hero berkumpul.
-- **Pixel Worlds:** membuka layar Pixel Worlds.
+- **Jumlah hero:** semua, 6, 3, atau sembunyi.
+- **Worlds:** membuka layar Pixel Worlds.
 
 Pilihan gerak dan jumlah hero tersimpan di HP.
 
@@ -165,7 +187,7 @@ Keterangan:
 - **Feed tetap berfungsi.** Scroll dan tap kartu tetap jalan di sela-sela hero. Yang diambil hero hanya tap yang tepat mengenai badannya, dan geseran saat ia sedang dipegang.
 - **Saat feed tertutup** layar lain (baca artikel, musik, radar), hero berhenti digambar supaya tidak membebani HP.
 - **"Hapus animasi" aktif:** gerak awalnya Santai, dan reaksi otomatis mati.
-- **Gerak 30 gambar per detik.** Jalan, berhenti, meloncat, turun, lepas landas, jurus, gaya santai, dan adegan digambar per frame dari sprite tiap hero ([cara kerjanya](hero-13/anim/README.md#gerak-di-panggung-aplikasi-gerak)). Serangan, jurus, gaya, dan adegan berisi 4.229 gambar berbeda dalam 55 aksi. Badan hanya berpindah bersama gambarnya, jadi telapak kaki tidak meluncur di lantai.
+- **Gerak 30 gambar per detik.** Jalan, berhenti, meloncat, turun, lepas landas, jurus, gaya santai, dan adegan digambar per frame dari sprite tiap hero ([cara kerjanya](hero-13/anim/README.md#gerak-di-panggung-aplikasi-gerak)). Serangan, jurus, gaya, dan adegan berisi 4.229 gambar berbeda dalam 55 aksi, ditambah 56 gerakan bermain (tendang, joget, sorak, dan geli untuk tiap hero). Badan hanya berpindah bersama gambarnya, jadi telapak kaki tidak meluncur di lantai.
 - **Jaring Spider-Man** hanya tampak selama ditembakkan dan selama ia berayun atau tergantung di jari. Ayunannya bandul sungguhan: tali tidak mulur, lalu ia lepas dan jatuh mengikuti gravitasi.
 - **File gambar hero tidak diubah.** Kepala, badan, dan senjata hero memakai piksel sprite aslinya. Lengan dan kaki yang menekuk, efek cahaya, serta palu Thor digambar per piksel di [`hero-13/anim/gerak/`](hero-13/anim/README.md#gerak-di-panggung-aplikasi-gerak). Semuanya diperbesar dengan kelipatan bulat tanpa penghalusan.
 - **Serangan Captain America, Iron Man, dan Thor.** Serangan, spesial, dan ultimate singkat ketiganya memakai 111 frame dari gambar gerakan pemilik repo (`assets/atlas/aksi/`): perisai terlempar lalu kembali, sinar dan misil Iron Man, kapak dan petir Thor. Efeknya menjangkau jauh, jadi di dekat tepi layar hero berbalik ke sisi yang lapang.
@@ -176,7 +198,7 @@ Keterangan:
 - **Adegan Thor** (221 gambar, 7,4 detik). Pedangnya disarungkan ke punggung, palu datang bersama petir, lalu ia menebas dengan kapak dan mencabut pedangnya lagi. Kapaknya dari lembar gerakan pemilik repo; palunya rancangan baru.
 - **Memori.** Gambar jurus dan adegan dimuat saat dibutuhkan (paling banyak kira-kira 24 MB) dan dilepas saat layarnya tertutup atau Android meminta memori.
 - **GIF di atas** bukan rekaman HP. Yang menampilkan layar aplikasi direkam dari tampilan yang dirender di komputer (Robolectric). GIF adegan, jurus, dan gaya santai dirender dari gambar dan waktu yang sama dengan aplikasi (`gerak/pratinjau_aksi.py`).
-- **Kode:** `ui/components/desktop/` (gerak di `DesktopHeroWorld.kt`, `HeroBody.kt`, dan `WebSwing.kt`, jurus dan adegan di `HeroActs.kt` dan `HeroActSheets.kt`, goyangan dan charger di `HeroPhoneEvents.kt`, gambar di `DesktopHeroStage.kt`, toolbar di `HeroDock.kt`) dan `ui/components/HeroStageInteraction.kt`. Tesnya `DesktopHeroWorldTest`, `HeroActsWorldTest`, `HeroVigilTest` (berduka untuk Iron Man dan suaranya), `HeroWorldChaosTest` (sentuhan dan kejadian HP dalam urutan acak), `HeroActSheetsTest`, `HeroMovesTest`, `HeroStageTouchTest`, `HeroSpeechBubbleTest`, `ShakeDetectorTest` (goyangan HP), dan `DesktopHeroStageUiTest`.
+- **Kode:** `ui/components/desktop/` (gerak di `DesktopHeroWorld.kt`, `HeroBody.kt`, dan `WebSwing.kt`, jurus dan adegan di `HeroActs.kt` dan `HeroActSheets.kt`, goyangan dan charger di `HeroPhoneEvents.kt`, gambar di `DesktopHeroStage.kt`, kipas aksi di `HeroDock.kt`, permainan di `HeroPlay.kt` dan `HeroPlayArt.kt`) dan `ui/components/HeroStageInteraction.kt`. Tesnya `DesktopHeroWorldTest`, `HeroPlayTest` (permainannya), `HeroActsWorldTest`, `HeroVigilTest` (berduka untuk Iron Man dan suaranya), `HeroWorldChaosTest` (sentuhan dan kejadian HP dalam urutan acak), `HeroActSheetsTest`, `HeroMovesTest`, `HeroStageTouchTest`, `HeroSpeechBubbleTest`, `ShakeDetectorTest` (goyangan HP), dan `DesktopHeroStageUiTest`.
 
 ## Rust
 
