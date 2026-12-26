@@ -108,8 +108,9 @@ class HeroPlayScreenshotTest {
                 }
             }
         }
-        repeat(400) {
-            if (controller.touch != null && engine.world.placed && engine.world.roster.isNotEmpty()) return@repeat
+        // Gambar hero dibaca di utas lain: di mesin yang sibuk bisa lebih dari beberapa detik, jadi yang dibatasi waktu nyatanya.
+        val limit = System.nanoTime() + 60_000_000_000
+        while (!(controller.touch != null && engine.world.placed && engine.world.roster.isNotEmpty()) && System.nanoTime() < limit) {
             step(33)
             Thread.sleep(5)
         }

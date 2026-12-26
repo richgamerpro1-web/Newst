@@ -116,10 +116,10 @@ internal object HeroActData {
                 heroId = 3, sheet = "aksi/doctor_strange_gaya", width = 768, height = 321, front = 23, back = 33, top = -58, bottom = 0,
                 "gaya|0-115 0|2 1*116|0*117|0*117|",
             ),
-            // doctor_strange_adegan: 235 gambar
+            // doctor_strange_adegan: 355 gambar
             HeroAct(
-                heroId = 3, sheet = "aksi/doctor_strange_adegan", width = 1152, height = 1724, front = 83, back = 85, top = -85, bottom = 18,
-                "adegan|0-234 0|1*236|0*236|0*236|172:B",
+                heroId = 3, sheet = "aksi/doctor_strange_adegan", width = 1960, height = 1507, front = 83, back = 85, top = -85, bottom = 18,
+                "adegan|0-354 0|1*356|0*356|0*356|292:B",
             ),
             // doctor_strange_tendang: 35 gambar
             HeroAct(
