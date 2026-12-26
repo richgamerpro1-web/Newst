@@ -525,7 +525,7 @@ class HeroActsWorldTest : HeroWorldTestBase() {
             var sceneEnd = -1
             var x = 0f
             var y = 0f
-            world.run(14_000) {
+            world.run(18_000) {
                 t += 33
                 if (world.speaker == strange) {
                     if (from < 0) {
@@ -540,8 +540,8 @@ class HeroActsWorldTest : HeroWorldTestBase() {
                 }
                 if (sceneEnd < 0 && world.kind(strange) != ActKind.SCENE) sceneEnd = t
             }
-            assertTrue("$mode mulai bicara di $from ms", from in 5_400..6_200)
-            assertTrue("$mode adegan selesai di $sceneEnd ms", sceneEnd in 7_600..8_400)
+            assertTrue("$mode mulai bicara di $from ms", from in 9_400..10_200)
+            assertTrue("$mode adegan selesai di $sceneEnd ms", sceneEnd in 11_600..12_400)
             assertTrue("$mode bicara sampai $until ms", until - sceneEnd in 2_500..3_100)
             assertEquals(-1, world.speaker)
         }
@@ -552,15 +552,15 @@ class HeroActsWorldTest : HeroWorldTestBase() {
         val world = calm()
         world.run(1_000)
         world.perform(strange, ActOrder(AnimType.ULTIMATE, kind = ActKind.SCENE))
-        world.run(11_000) { assertEquals(-1, world.speaker) }
+        world.run(15_000) { assertEquals(-1, world.speaker) }
         assertTrue("ditap: melaporkan hasilnya", run {
             world.perform(strange, ActOrder(AnimType.ULTIMATE, asked = true, kind = ActKind.SCENE))
-            world.runUntil(9_000) { world.speaker == strange } > 0
+            world.runUntil(13_000) { world.speaker == strange } > 0
         })
         world.run(9_000)
         // Feed di-refresh saat ia sudah hampir selesai melihat masa depan: langsung melaporkan.
         world.perform(strange, ActOrder(AnimType.ULTIMATE, kind = ActKind.SCENE))
-        world.runUntil(9_000) { world.bodies[strange].let { b -> b.act != null && b.actFrame > 200 } }
+        world.runUntil(13_000) { world.bodies[strange].let { b -> b.act != null && b.actFrame > 320 } }
         world.foresee()
         assertEquals(strange, world.speaker)
         world.run(9_000)
@@ -574,12 +574,12 @@ class HeroActsWorldTest : HeroWorldTestBase() {
         tapped.foresee()
         tapped.run(1_500)
         tapped.act(strange, AnimType.ATTACK)
-        tapped.run(8_000) { assertEquals(-1, tapped.speaker) }
+        tapped.run(12_000) { assertEquals(-1, tapped.speaker) }
 
         val carried = world()
         carried.run(2_000)
         carried.foresee()
-        assertTrue(carried.runUntil(9_000) { carried.speaker == strange } > 0)
+        assertTrue(carried.runUntil(13_000) { carried.speaker == strange } > 0)
         assertTrue(carried.pickUp(strange))
         carried.run(100)
         assertEquals("diangkat saat bicara", -1, carried.speaker)
@@ -597,7 +597,7 @@ class HeroActsWorldTest : HeroWorldTestBase() {
             world.run(3_000)
             world.foresee()
             var spoke = false
-            world.run(10_000) {
+            world.run(14_000) {
                 world.setRoster(count) // dipanggil lagi setiap kali layar disusun ulang
                 assertTrue("tampil selama adegannya", strange in world.roster)
                 val b = world.bodies[strange]

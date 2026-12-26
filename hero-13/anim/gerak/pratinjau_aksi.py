@@ -54,4 +54,4 @@ if __name__=='__main__':
     simpan('hero_adegan.gif',(916,H),[
         (s,174,H-76,k,'Doctor Strange melihat masa depan',(8,6),None),
         (i,436,H-40,k,'"I am Iron Man."',(364,6),(356,590)),
-        (t,680,H-40,k,'Pedang ke punggung, palu, lalu kapak',(604,6),(598,912))],240)
+        (t,680,H-40,k,'Pedang ke punggung, palu, lalu kapak',(604,6),(598,912))],360)
