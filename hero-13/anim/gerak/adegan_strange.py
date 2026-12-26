@@ -1,7 +1,8 @@
 """Doctor Strange MELIHAT MASA DEPAN. Badannya 80 pose dari lembar pemilik repo (urutannya tetap); cincin emas lembar itu dipisah supaya
-bisa berputar halus, lalu ditambah bayangan dirinya sendiri dan kartu kemungkinan harga yang gugur satu per satu sampai tersisa satu."""
+bisa berputar halus, lalu ditambah babak trans (trans_strange.py), bayangan dirinya sendiri dan kartu kemungkinan harga yang gugur satu per satu sampai tersisa satu."""
 from aksi import *
 import strange as m
+import trans_strange as tr
 from PIL import Image
 import os
 LW,LH=66,60; CXF,CYF=34,28                    # sel lembar dan pusat cincinnya
@@ -67,7 +68,7 @@ N_=9; TG=[104,112,119,125,130,134,138,141]           # saat tiap kartu gugur; ka
 TA,TB_,TC,TD,TE,TF_=30,66,124,156,206,236            # batas babak
 def indeks(t):
     f=alur([(0,0,None),(TA,15,lin),(TB_,33,lin),(TC,57,lin),(TD,72,lin),(TD+16,79,lin),(TE,79,lin),(TF_-1,0,ease)]); return max(0,min(79,rnd(f(t))))
-LEBUR=9
+LEBUR=9; SISIP=TB_                                 # babak trans disisipkan sebelum gambar ini; gambar lama tidak berubah
 def melayang(S):
     """gambar pertama pose melayang di aplikasi (layang.py), diletakkan di kanvas besar"""
     import layang; from kotlin import LAYANG
@@ -88,20 +89,21 @@ def adegan(S):
     def kp(i,t):
         """posisi kartu ke-i pada orbit miring; -> (x,y,kedalaman)"""
         th=2*math.pi*i/N_+.9+.028*(t-66)+.00052*max(0,t-66)**2; k=ease((t-66-i*1.3)/14); return CX_+math.cos(th)*76*k,CY_-3+math.sin(th)*19*k-4*(1-k),math.sin(th)
-    for t in range(T):
-        o=big(BW,BH); i=indeks(t); dy=apung(t); un={}; ov={}
-        kuat=1+.35*pud(t,TA,TB_,TC,TD)+.10*math.sin(t*.25)*pud(t,6,16,T-16,T-6); taruh(o,cincin(K,C,putaran(t),kuat),OX,OY+dy)
-        # jam sihir hijau: 12 garis dan dua jarum, membuka saat mata ketiga terbuka; jarumnya mundur saat waktu diputar balik
-        a=pud(t,TA+6,TB_-6,TE-4,T-6); 
+    def jam(un,t,dy,a,put,w0=0,jarum=0,laju=0):
+        """jam sihir hijau: 12 garis dan dua jarum"""
         if a>0:
-            r=33+7*ease((t-TA)/40)-9*ease((t-TE)/26); w=-putaran(t)*.55
+            r=33+7*ease((t-TA)/40)-9*ease((t-TE)/26); w=-put*.55+w0
             for j in range(12):
                 if j/12>ease((t-TA-6)/30): continue
                 th=math.radians(j*30+w); L=5 if j%3==0 else 3
                 for q in range(L): un[(rnd(CX_+math.cos(th)*(r-q)),rnd(CY_+dy+math.sin(th)*(r-q)))]=A(HT if q==0 else HJ,(225 if j%3==0 else 170)*a)
-            fx.ring(un,CX_,CY_+dy,r+2,r+2,A(HJ,120*a),gap=lambda d:(d*2+t*7)%90<24)
+            fx.ring(un,CX_,CY_+dy,r+2,r+2,A(HJ,120*a),gap=lambda d:(d*2+t*7+laju)%90<24)
             for pj,la in ((r-8,3.2),(r-15,.55)):
-                th=math.radians(-90+putaran(t)*la); [un.setdefault((rnd(CX_+math.cos(th)*q),rnd(CY_+dy+math.sin(th)*q)),A(HJ,150*a)) for q in range(12,int(pj))]
+                th=math.radians(-90+put*la+jarum); [un.setdefault((rnd(CX_+math.cos(th)*q),rnd(CY_+dy+math.sin(th)*q)),A(HJ,150*a)) for q in range(12,int(pj))]
+    for t in range(T):
+        o=big(BW,BH); i=indeks(t); dy=apung(t); un={}; ov={}
+        kuat=1+.35*pud(t,TA,TB_,TC,TD)+.10*math.sin(t*.25)*pud(t,6,16,T-16,T-6); taruh(o,cincin(K,C,putaran(t),kuat),OX,OY+dy)
+        jam(un,t,dy,pud(t,TA+6,TB_-6,TE-4,T-6),putaran(t))
         kd=[]
         if 66<=t<TD+30:
             for c in range(N_):
@@ -150,7 +152,11 @@ def adegan(S):
         light(o,ov); fr.append(o)
     H0=melayang(S)
     for t in range(LEBUR): u=ease(t/LEBUR); fr[t]=lebur(H0,fr[t],u); fr[T-1-t]=lebur(H0,fr[T-1-t],u)
-    S.add('adegan',fr,saat=dict(mata=40,ramalan=72,pilih=TC,satu=TD+16,balik=TE)); return S
+    # babak trans: cincin dan jarum jam berputar genap, jadi sebelum dan sesudahnya menyambung tepat dengan gambar lama
+    def latar(o,q,dy):
+        u=q/tr.N; v=u+.10*math.sin(2*math.pi*u)/math.pi; un={}; taruh(o,cincin(K,C,putaran(TB_)+720*v,1.10+.12*math.sin(math.pi*u)),OX,OY+dy); jam(un,TB_,dy,1.0,putaran(TB_),-360*v,1440*v,rnd(720*v)); light(o,un)
+    n=tr.N; fr[SISIP:SISIP]=tr.babak(tr.bahan(B),K,apung(TB_),(OX,OY),latar)
+    S.add('adegan',fr,saat=dict(mata=40,trans=SISIP+4,sadar=SISIP+tr.SADAR,ramalan=72+n,pilih=TC+n,satu=TD+16+n,balik=TE+n)); return S
 if __name__=='__main__':
     S=Aksi('strange'); adegan(S); a=S.seq['adegan']['frames']
     F=muat(); z=a[0][OY:OY+LH,OX:OX+LW]; print('pose awal vs lembar: beda pixel badan',int((np.abs(z.astype(int)-F[0].astype(int)).max(-1)>40).sum()),'beda awal-akhir',int((a[0]!=a[-1]).any(-1).sum()))

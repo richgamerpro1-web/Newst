@@ -145,7 +145,7 @@ Angka di tabel = jumlah gambar berbeda.
 |---|---|---|---|
 | War Machine | 114: rentetan meriam bahu, tembakan pergelangan, roket kecil | 63: memeriksa senjata | |
 | Falcon | 127: tebasan sayap, hantaman angin, drone menembak | 130: meregangkan sayap, drone hinggap di lengan | |
-| Doctor Strange | 120: perisai mandala, lalu pukulan lewat dua gerbang | 116: jubahnya usil menepuk pipinya | 235: melihat masa depan |
+| Doctor Strange | 120: perisai mandala, lalu pukulan lewat dua gerbang | 116: jubahnya usil menepuk pipinya | 355: melihat masa depan, dengan babak trans di tengahnya (`gerak/trans_strange.py`) |
 | Spider-Man | 125: sapuan kaki, *handspring*, pukulan naik, salto mundur | 127: jongkok, firasat bahaya, garuk kepala | |
 | Vision | 132: sinar dari dahi, lalu memadat dan jatuh menghantam | 135: menembus lantai dan muncul lagi | |
 | Hawkeye | 104: panah biasa, listrik, dan peledak | 76: memutar dan melempar-tangkap panah | |

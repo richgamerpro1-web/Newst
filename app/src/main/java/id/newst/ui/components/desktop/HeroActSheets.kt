@@ -98,7 +98,7 @@ internal class HeroActSheets(
     }
 
     companion object {
-        /** Cukup untuk adegan terbesar (8 MB) bersama beberapa jurus. */
+        /** Cukup untuk adegan terbesar (12 MB) bersama beberapa jurus. */
         const val BUDGET = 24 * 1024 * 1024
 
         /** Gambar di assets dengan piksel 1:1, tanpa diskalakan menurut kerapatan layar. */
