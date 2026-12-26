@@ -13,6 +13,9 @@
 - `.claude/skills/last30days` (MIT, dari `mvanhorn/last30days-skill`): riset 30 hari terakhir.
   Pakai hanya sumber gratis tanpa kunci; jangan menyimpan API key berbayar. Lihat `.claude/skills/last30days/NEWST.md`.
 
+- `.claude/skills/gambar-pixel` (buatan sendiri, gratis & offline): gambar/animasi pixel art, jalan kiri-kanan, mendarat,
+  kain/rambut, rapikan spritesheet. Baca dulu `SKILL.md`-nya sebelum bikin alat baru.
+
 ## Build & tes
 
 - `./gradlew testDebugUnitTest` (UI screenshot: `UI_SHOTS=true`), `./gradlew assembleDebug`.
