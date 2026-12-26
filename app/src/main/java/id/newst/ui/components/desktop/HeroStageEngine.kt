@@ -480,7 +480,7 @@ internal class HeroStageEngine(
     }
 
     /** Adegan panjang di panggung (juga saat yang lain berduka untuk Iron Man) tidak dipotong adegan jurus. */
-    private val storyPlaying: Boolean get() = world.mourning || world.roster.any { world.bodies[it].act?.kind == ActKind.SCENE }
+    private val storyPlaying: Boolean get() = world.mourning || world.roster.any { i -> world.bodies[i].act?.kind.let { it == ActKind.SCENE || it == ActKind.GATE || it == ActKind.CLOAK } }
 
     /** Tengah badan hero di layar (koordinat root). */
     private fun middleOf(i: Int): Offset {

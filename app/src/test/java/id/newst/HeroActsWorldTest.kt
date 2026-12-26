@@ -190,6 +190,41 @@ class HeroActsWorldTest : HeroWorldTestBase() {
         assertEquals(List(4) { ActKind.FINALE }, ultimates(cap))
     }
 
+    /** Tiga adegan Doctor Strange bergiliran, diselingi jurusnya; adegan lamanya tetap yang pertama. */
+    @Test
+    fun strangePlaysHisThreeShowsInTurn() {
+        val world = calm()
+        val b = world.bodies[strange]
+        val seen = List(8) {
+            world.stand(strange, w / 2)
+            world.act(strange, AnimType.ULTIMATE)
+            assertTrue(world.runUntil(4_000) { b.act != null } > 0)
+            world.kind(strange).also { world.runUntil(15_000) { b.act == null } }
+        }
+        assertEquals(
+            listOf(ActKind.SCENE, ActKind.SKILL, ActKind.GATE, ActKind.SKILL, ActKind.CLOAK, ActKind.SKILL, ActKind.SCENE, ActKind.SKILL), seen,
+        )
+    }
+
+    /** Gerbang dan jubahnya dimainkan di lantai, dan seluruh gambarnya tetap di dalam layar dari mana pun ia berdiri. */
+    @Test
+    fun strangesFloorShowsStayOnTheScreen() {
+        val world = calm()
+        val b = world.bodies[strange]
+        for (kind in listOf(ActKind.GATE, ActKind.CLOAK)) for (left in listOf(true, false)) for (step in 1..9) {
+            world.stand(strange, w * step / 10, facingLeft = left)
+            world.perform(strange, ActOrder(AnimType.ULTIMATE, asked = true, kind = kind))
+            assertTrue(world.runUntil(4_000) { world.kind(strange) == kind } > 0)
+            val act = b.act!!
+            val name = "$kind di $step/10, hadap ${if (left) "kiri" else "kanan"}"
+            assertFalse("$name di lantai", b.aloft)
+            val behind = (if (b.facingLeft) w - b.x else b.x) / world.unit
+            val ahead = w / world.unit - behind
+            if (kind == ActKind.CLOAK) assertTrue("$name: $behind di belakangnya", behind >= act.back)
+            assertTrue("$name: $ahead di depannya", ahead >= minOf(act.front.toFloat(), w / world.unit / 2f))
+        }
+    }
+
     /** Hero terbang yang sedang di udara menyerang di udara; di lantai ia menyerang dengan kedua kaki menapak. */
     @Test
     fun flyersAttackWithoutComingDown() {

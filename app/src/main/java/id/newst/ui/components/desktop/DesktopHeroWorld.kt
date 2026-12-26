@@ -1415,7 +1415,7 @@ class DesktopHeroWorld(
             order.kind == ActKind.SCENE || order.kind == ActKind.ARMS -> show
             order.kind != null -> b.acts[order.kind]
             order.short -> quick(b, type)
-            type == AnimType.ULTIMATE && b.sceneNext && show != null -> show
+            type == AnimType.ULTIMATE && b.sceneNext && show != null -> b.nextShow?.let(b.acts::get)
             b.webbed && type != AnimType.SPECIAL -> null // berayun ke seberang
             type == AnimType.ULTIMATE -> b.acts[ActKind.FINALE] ?: skill
             type == AnimType.ATTACK -> quick(b, type)
@@ -1523,9 +1523,12 @@ class DesktopHeroWorld(
         if (order.aim && (!b.aloft || act.kind == ActKind.AIR)) {
             val ahead = (if (b.facingLeft) b.x else width - b.x) / unit
             if (ahead < act.front && ahead < width / unit / 2f) b.facingLeft = !b.facingLeft
+            // Adegan jubahnya diawali berjalan menjauh ke belakang: jangan sampai keluar layar.
+            else if (act.kind == ActKind.CLOAK && width / unit - ahead < act.back) b.facingLeft = !b.facingLeft
         }
         if (act.isShow) {
             b.sceneNext = false
+            b.lastShow = act.kind
             nextSceneMs = nowMs + SCENE_GAP_MS
         } else if (order.type == AnimType.ULTIMATE) {
             b.sceneNext = true
@@ -1956,7 +1959,7 @@ class DesktopHeroWorld(
         }
     }
 
-    /** Adegan panjang bergiliran: Doctor Strange, Iron Man, lalu Thor. */
+    /** Adegan panjang bergiliran: Doctor Strange, Iron Man, lalu Thor; Doctor Strange memainkan adegannya sendiri-sendiri bergantian. */
     private fun startShow(): Boolean {
         val stars = HeroStageMath.SHOW_IDS.map(heroes::indexOf).filter { it in roster }
         if (stars.isEmpty()) {
@@ -1967,7 +1970,7 @@ class DesktopHeroWorld(
         if (!ready(i) || !stageFree()) return false
         showTurn++
         nextSceneMs = nowMs + SCENE_GAP_MS
-        perform(i, ActOrder(AnimType.ULTIMATE, kind = ActKind.SCENE))
+        perform(i, ActOrder(AnimType.ULTIMATE, kind = bodies[i].nextShow))
         return true
     }
 

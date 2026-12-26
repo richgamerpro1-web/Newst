@@ -121,6 +121,19 @@ internal object HeroActData {
                 heroId = 3, sheet = "aksi/doctor_strange_adegan", width = 1960, height = 1507, front = 83, back = 85, top = -85, bottom = 18,
                 "adegan|0-354 0|1*356|0*356|0*356|292:B",
             ),
+            // doctor_strange_gerbang: 186 gambar
+            HeroAct(
+                heroId = 3, sheet = "aksi/doctor_strange_gerbang", width = 1496, height = 1231, front = 121, back = 46, top = -88, bottom = 2,
+                "gerbang|0-185 0|1*186 2|0*187|0*187|62:G1",
+            ),
+            // doctor_strange_jubah: 194 gambar
+            HeroAct(
+                heroId = 3, sheet = "aksi/doctor_strange_jubah", width = 488, height = 872, front = 26, back = 50, top = -74, bottom = 0,
+                "jubah|0-193 0|1*194 2|0 0 -1*3 -2*3 -3 -3 -4 -4 -5 -6 -6 -7 -7 -8 -9 -9 -10 -11 -12 -13 -14 -15 -16 -16 -17 -18 " +
+                    "-19 -19 -20 -21 -22 -23 -24 -25 -26 -26 -27 -27 -28 -29 -29 -30 -30 -31 -32 -32 -33*3 -34 -34 -35*3 -36*26 " +
+                    "-35*3 -34*3 -33 -33 -32 -32 -31 -30 -30 -29 -29 -28 -27 -27 -26 -25 -24 -23 -22 -21 -20 -20 -19 -18 -17 -17 -16 " +
+                    "-15 -14 -13 -12 -11 -10 -10 -9 -9 -8 -7 -7 -6 -6 -5 -4 -4 -3*3 -2 -2 -1*3 0*55|0*195|",
+            ),
             // doctor_strange_tendang: 35 gambar
             HeroAct(
                 heroId = 3, sheet = "aksi/doctor_strange_tendang", width = 1144, height = 52, front = 21, back = 17, top = -52, bottom = 0,
