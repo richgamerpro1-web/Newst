@@ -26,6 +26,10 @@ enum class ActKind(val key: String) {
     /** Adegan: Doctor Strange melihat masa depan (melayang), Iron Man menjentikkan jari. */
     SCENE("adegan"),
 
+    /** Doctor Strange, di lantai: membuka gerbang api dengan tangannya, dan syal yang ia tarik menjadi jubahnya. */
+    GATE("gerbang"),
+    CLOAK("jubah"),
+
     /** Main bareng ([HeroPlay]): menendang bola, joget empat ketukan, bersorak dengan dua loncatan, dan kegelian saat diusap. */
     KICK("tendang"),
     DANCE("joget"),
@@ -38,8 +42,11 @@ enum class ActKind(val key: String) {
     /** Gerakan khusus Mode Swipe; tidak pernah dimainkan di panggung. */
     SWIPE("geser");
 
+    /** Adegan panjang: hero lain berhenti dan menonton. Hero yang punya lebih dari satu memainkannya bergiliran ([HeroBody.nextShow]). */
+    val isShow: Boolean get() = this == SCENE || this == ARMS || this == GATE || this == CLOAK
+
     /** Butuh panggung sendiri di lantai (atau di udara): hero lain menyingkir, dan hanya satu yang tampil sendiri dalam satu waktu. */
-    val ownsStage: Boolean get() = this == SKILL || this == FINALE || this == ARMS || this == SCENE
+    val ownsStage: Boolean get() = this == SKILL || this == FINALE || isShow
 }
 
 /**
@@ -103,7 +110,7 @@ class HeroAct(
     val bytes: Int get() = width * height * 4
 
     /** Aksi yang membuat hero lain berhenti dan menonton. */
-    val isShow: Boolean get() = kind == ActKind.SCENE || kind == ActKind.ARMS
+    val isShow: Boolean get() = kind.isShow
 }
 
 /** Letak potongan gambar di satu sheet aksi: x, y, lebar, tinggi, lalu pojok kiri atasnya terhadap titik pijak. */
