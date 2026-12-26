@@ -2,6 +2,7 @@ package id.newst
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Looper
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -35,13 +36,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 
 /** Gambar semua aksi hero: lengkap, menyambung tepat dengan pose diamnya, dan hemat memori. */
@@ -228,6 +233,20 @@ class HeroActSheetsTest {
         assertEquals(ActState.READY, sheets.request(act))
         assertNotNull(sheets[act])
         assertEquals(1, loads)
+    }
+
+    /** Panggung membaca daftar gambar di main thread setiap kali menggambar, jadi thread pemuat tidak boleh ikut menyentuhnya. */
+    @Test
+    fun aPictureFinishedOnAnotherThreadIsStoredOnTheMainThread() {
+        val gate = CompletableDeferred<ActSheet?>()
+        val storedOn = AtomicReference<Thread>()
+        val sheets = loader(budget = 0, inUse = { storedOn.set(Thread.currentThread()); emptySet() }) { gate.await() }
+        val act = all.first().second
+        sheets.request(act)
+        thread { gate.complete(blank) }.join()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertSame(Looper.getMainLooper().thread, storedOn.get())
+        assertEquals(ActState.READY, sheets.request(act))
     }
 
     @Test
