@@ -1829,10 +1829,11 @@ class DesktopHeroWorld(
             return
         }
         v.prayed += next
-        v.nextMs = nowMs + v.turnMs
+        val line = HeroStageMath.prayerOf(heroes[next])
+        v.nextMs = nowMs + v.turnMs + max(0, line.length - SHORT_PRAYER) * LETTER_MS
         if (seer < 0) {
             speaker = next
-            saying = HeroStageMath.prayerOf(heroes[next])
+            saying = line
             speechEndsMs = v.nextMs
         }
         onPray(next, v.asked)
@@ -2418,6 +2419,10 @@ class DesktopHeroWorld(
         const val PRAYERS_MS = 10_000f
         const val MIN_PRAYER_MS = 1_200f
         const val MAX_PRAYER_MS = 2_000f
+
+        /** Doa yang lebih panjang dari ini (huruf) mendapat tambahan waktu baca tiap hurufnya. */
+        const val SHORT_PRAYER = 26
+        const val LETTER_MS = 70f
 
         /** Mereka bangkit tidak serentak: tersebar selama sekian tick. */
         const val RISE_SPREAD = 14

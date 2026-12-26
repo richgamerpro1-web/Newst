@@ -56,12 +56,12 @@ object HeroStageMath {
     /** Kalimat hero [heroId] di tengah adegannya. */
     fun lineOf(heroId: Int): String = if (heroId == ID_IRON_MAN) SNAP_LINE else FORESEE_LINE
 
-    /** Doa hero [heroId] untuk Iron Man yang gugur; pendek, supaya terbaca selama gilirannya. */
+    /** Doa hero [heroId] untuk Iron Man yang gugur; yang panjang mendapat giliran lebih lama, supaya terbaca. */
     fun prayerOf(heroId: Int): String = when (heroId) {
         ID_WAR_MACHINE -> "Istirahatlah, sahabatku."
         ID_FALCON -> "Terbanglah dengan tenang."
         ID_DOCTOR_STRANGE -> "Semoga jalanmu terang."
-        ID_SPIDER_MAN -> "Jangan pergi\u2026 hiks."
+        ID_SPIDER_MAN -> "Mengapa Kau mengambil hal yang berharga lagi dariku, Tuhan?"
         ID_VISION -> "Terima kasih, Pencipta."
         ID_HAWKEYE -> "Kami jaga keluargamu."
         ID_SCARLET_WITCH -> "Damailah di sana."

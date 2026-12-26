@@ -92,6 +92,19 @@ class HeroVigilTest : HeroWorldTestBase() {
     @Test
     fun thorPromisesValhalla() = assertTrue("Valhalla" in HeroStageMath.prayerOf(HeroStageMath.ID_THOR))
 
+    /** Kalimat Spider-Man panjang: balonnya tampil cukup lama untuk dibaca. */
+    @Test
+    fun spiderMansLongPrayerStaysReadable() {
+        val spider = idx(HeroStageMath.ID_SPIDER_MAN)
+        for (crowd in listOf(6, everyone)) {
+            val world = stage(crowd)
+            world.sacrifice()
+            assertTrue(world.runUntil(30_000) { world.speaker == spider } > 0)
+            assertTrue("Tuhan" in world.saying)
+            assertTrue(world.runUntil(6_000) { world.speaker != spider } in 3_000..4_500)
+        }
+    }
+
     /** Urutannya: kalimatnya, jentikan, hancur jadi partikel, lalu tersusun lagi; bagian yang diulang seluruhnya di antara hancur dan tersusun. */
     @Test
     fun theSacrificeHappensInOrder() {
