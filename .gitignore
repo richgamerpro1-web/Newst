@@ -31,3 +31,9 @@ intro-portal/*.gif
 # Hasil sampingan Python
 __pycache__/
 *.pyc
+
+# Graphify: hanya graph.html, graph.json, dan GRAPH_REPORT.md yang disimpan di repo
+/graphify-out/*
+!/graphify-out/graph.html
+!/graphify-out/graph.json
+!/graphify-out/GRAPH_REPORT.md
