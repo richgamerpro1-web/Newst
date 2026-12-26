@@ -84,6 +84,8 @@ import androidx.compose.ui.unit.dp
 import id.newst.ui.glasmio.GlasmioTheme
 import id.newst.ui.icons.MhIcons
 import id.newst.ui.theme.LocalMallHuntColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
@@ -143,7 +145,8 @@ internal fun HeroDock(
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val face by produceState<ImageBitmap?>(null, state.heroId) {
-        value = DesktopHeroLooks.face(context, state.heroId, DOCK_SIZE.value.toInt())
+        val loaded = DesktopHeroLooks.face(context, state.heroId, DOCK_SIZE.value.toInt())
+        withContext(Dispatchers.Main.immediate) { value = loaded }
     }
     val bubbles = bubblesOf(state)
     val latest by rememberUpdatedState(bubbles)

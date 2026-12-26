@@ -59,6 +59,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.TimeZone
 import kotlin.math.abs
@@ -101,7 +102,7 @@ fun DesktopHeroStage(
     val reduceMotion = rememberReduceMotion()
     val liteMode = LocalGlassAppearance.current.liteMode
     val store = remember(context) { HeroDesktopStore(context.applicationContext) }
-    val prefs by store.prefs.collectAsStateWithLifecycle(initialValue = null)
+    val prefs by store.prefs.collectAsStateWithLifecycle(initialValue = null, context = Dispatchers.Main.immediate)
     val mode = prefs?.mode ?: if (reduceMotion) DesktopMode.REST else DesktopMode.AUTO
     val crowd = prefs?.crowd ?: 0
     val visible = active && !LocalAmbientPaused.current
@@ -129,7 +130,8 @@ fun DesktopHeroStage(
         val wanted = heroesToLoad(crowd)
         val moves = sprites.filterKeys { it in wanted }.toMutableMap()
         for (id in wanted - moves.keys) moves[id] = HeroMoveSheets.load(context, id)
-        sprites = moves
+        // Sesudah pemuatan di latar, coroutine ini belum tentu lanjut di main thread; perubahan layar harus dari sana supaya tidak terlewat.
+        withContext(Dispatchers.Main.immediate) { sprites = moves }
     }
     LaunchedEffect(Unit) {
         while (isActive) {
