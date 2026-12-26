@@ -222,13 +222,15 @@ internal fun HeroDock(
                 }
             }
         }
-        GameHint(state, visible = !open, still = still, hairline = hairline, modifier = hintModifier)
+        // Di layar pendek tidak ada tempat di atas hero: ajakannya di samping tombol.
+        val hintAt = if (maxHeight >= HINT_RISE + CAPTION_ROOM * 2) Modifier.padding(bottom = HINT_RISE) else Modifier.padding(start = DOCK_SIZE + 10.dp)
+        GameHint(state, visible = !open, still = still, hairline = hairline, place = hintAt, modifier = hintModifier)
     }
 }
 
-/** Ajakan singkat di samping tombol saat permainan baru mulai; hilang sendiri. */
+/** Ajakan singkat di atas hero saat permainan baru mulai; hilang sendiri. */
 @Composable
-private fun GameHint(state: HeroDockState, visible: Boolean, still: Boolean, hairline: BorderStroke, modifier: Modifier) {
+private fun GameHint(state: HeroDockState, visible: Boolean, still: Boolean, hairline: BorderStroke, place: Modifier, modifier: Modifier) {
     val game = state.game
     var shown by remember { mutableStateOf<HeroGame?>(null) }
     LaunchedEffect(game) {
@@ -242,7 +244,7 @@ private fun GameHint(state: HeroDockState, visible: Boolean, still: Boolean, hai
         visible = visible && shown != null && game != null,
         enter = if (still) fadeIn(snap()) else fadeIn() + expandHorizontally(spring(dampingRatio = 0.7f, stiffness = 420f)),
         exit = if (still) fadeOut(snap()) else fadeOut() + shrinkHorizontally(),
-        modifier = Modifier.padding(start = DOCK_SIZE + 10.dp),
+        modifier = place,
     ) {
         Surface(
             shape = RoundedCornerShape(22.dp),
@@ -250,7 +252,7 @@ private fun GameHint(state: HeroDockState, visible: Boolean, still: Boolean, hai
             contentColor = GlasmioTheme.colors.content,
             border = hairline,
             shadowElevation = 4.dp,
-            modifier = modifier.widthIn(max = 208.dp).testTag("hero_game_hint"),
+            modifier = modifier.widthIn(max = 280.dp).testTag("hero_game_hint"),
         ) {
             Text(
                 text = last.hint,
@@ -330,8 +332,8 @@ private fun Fan(
                 val s = spread()
                 val center = Offset(DOCK_SIZE.toPx() / 2f, size.height - DOCK_SIZE.toPx() / 2f)
                 val full = FAN_RADIUS.toPx() * s
-                // Sampai ke tepi kiri layar, dan berhenti sedikit di bawah tombolnya supaya bar tidak tertutup.
-                clipRect(left = -EDGE.toPx(), bottom = size.height + 6.dp.toPx(), right = size.width + EDGE.toPx(), top = -EDGE.toPx()) {
+                // Sampai ke tepi kiri layar dan ke lantai tempat hero berdiri; barnya tidak tertutup.
+                clipRect(left = -EDGE.toPx(), bottom = size.height + FLOOR_GAP.toPx(), right = size.width + EDGE.toPx(), top = -EDGE.toPx()) {
                     drawCircle(colors.elevatedBackground, full, center, alpha = 0.97f)
                     drawCircle(line, full, center, style = Stroke(1.dp.toPx()))
                     for (r in listOf(RING_1 + 35.dp, RING_2 + 35.dp)) {
@@ -492,7 +494,7 @@ private fun BubbleView(
                     drawCircle(bubble.color)
                     if (bubble.art != null) {
                         // Kilau di kiri atas, seperti gelembung.
-                        drawCircle(Color.White.copy(alpha = 0.20f), this.size.minDimension * 0.36f, Offset(this.size.width * 0.40f, this.size.height * 0.34f))
+                        drawCircle(Color.White.copy(alpha = 0.20f), this.size.minDimension * 0.30f, Offset(this.size.width * 0.38f, this.size.height * 0.36f))
                     }
                     if (bubble.active || aimed) drawCircle(colors.accent, this.size.minDimension / 2f + 3.dp.toPx(), style = Stroke(2.5.dp.toPx()))
                 },
@@ -560,6 +562,12 @@ private val CELL_H = 70.dp
 /** Jarak jari dari pusat gelembung yang masih dianggap memilihnya. */
 private val AIM = 34.dp
 private val EDGE = 16.dp
+
+/** Dari bawah tombol sampai lantai hero (tepi atas bar). */
+private val FLOOR_GAP = 12.dp
+
+/** Ajakan bermain tampil setinggi ini di atas tombol, supaya hero di lantai tidak tertutup. */
+private val HINT_RISE = 148.dp
 private val FAN_SIZE = 286.dp
 private val CAPTION_ROOM = 34.dp
 

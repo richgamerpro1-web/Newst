@@ -52,6 +52,7 @@ import id.newst.ui.components.HeroStageEvent
 import id.newst.ui.components.HeroStageMath
 import id.newst.ui.components.heroSpot
 import id.newst.ui.motion.LocalAmbientPaused
+import id.newst.ui.glasmio.LocalGlassAppearance
 import id.newst.ui.motion.rememberReduceMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -98,6 +99,7 @@ fun DesktopHeroStage(
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val reduceMotion = rememberReduceMotion()
+    val liteMode = LocalGlassAppearance.current.liteMode
     val store = remember(context) { HeroDesktopStore(context.applicationContext) }
     val prefs by store.prefs.collectAsStateWithLifecycle(initialValue = null)
     val mode = prefs?.mode ?: if (reduceMotion) DesktopMode.REST else DesktopMode.AUTO
@@ -118,6 +120,7 @@ fun DesktopHeroStage(
             load = { HeroActSheets.load(context.applicationContext, it) },
         ).also { engine.world.library = it }
     }
+    val voices = remember(context) { HeroVoices(context.applicationContext, scope) }
     var sprites by remember { mutableStateOf<HeroSprites>(emptyMap()) }
     var phone by remember { mutableStateOf(PhoneCondition()) }
     var dockOpen by rememberSaveable { mutableStateOf(false) }
@@ -139,7 +142,10 @@ fun DesktopHeroStage(
         engine.hasBottomBar = hasBottomBar
         engine.onPickedUp = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
         engine.onShock = { power -> view.performHapticFeedback(buzzOf(power)) }
+        engine.onPray = voices::pray
+        engine.onSnap = voices::snap
         engine.menuOpen = dockOpen
+        engine.scenes = !reduceMotion && !phone.saver && !liteMode
         engine.onCloseMenu = { dockOpen = false }
         engine.world.mode = mode
         engine.world.quiet = phone.night || phone.saver
@@ -159,7 +165,11 @@ fun DesktopHeroStage(
             engine.world.charge()
         }
     }
-    LaunchedEffect(acts, visible, crowd) { if (!visible || crowd == 0) acts.trim(0) }
+    LaunchedEffect(acts, visible, crowd) {
+        if (visible && crowd > 0) return@LaunchedEffect
+        acts.trim(0)
+        voices.stop()
+    }
     OnMemoryNeeded { acts.trim(0) }
     if (visible) {
         DisposableEffect(controller, engine) {
@@ -258,7 +268,7 @@ fun DesktopHeroStage(
 private const val GAME_CROWD = 6
 
 /** Getaran HP untuk hantaman sekuat [power]: ketukan halus sampai hentakan. */
-private fun buzzOf(power: Int): Int = when {
+internal fun buzzOf(power: Int): Int = when {
     power <= 0 -> HapticFeedbackConstants.CLOCK_TICK
     power == 1 -> HapticFeedbackConstants.KEYBOARD_TAP
     power == 2 -> HapticFeedbackConstants.VIRTUAL_KEY

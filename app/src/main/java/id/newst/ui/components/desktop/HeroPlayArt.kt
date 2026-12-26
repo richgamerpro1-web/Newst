@@ -89,8 +89,8 @@ internal object PlayArt {
     )
     val wave = art(
         listOf(
-            "....kkkk......", "..kkwwwwkk....", ".kwwaaaawwk...", ".kwakkkkaawk..", "kwak....kaawk.", "kaak..kk.kaak.", "kaabk.kwkkaabk",
-            "kaaabkkakaaabk", "kaaaabbaaaaabk", "kbaaaaaaaaabbk", ".kbbbbbbbbbbk.", "..kkkkkkkkkk..",
+            "......kkkkk.....", "....kkwwwwwkk...", "...kwwaaaaawwk..", "..kwaaaakkkaawk.", "..kwaaak...kkak.", ".kwaaaak.....k..",
+            ".kwaaaabk.......", "kwaaaaaabkk...kk", "kwaaaaaaabbkkkbk", "kaaawwaaaaabbbbk", "kaawaawaawwaabbk", ".kbbbbbbbbbbbbk.", "..kkkkkkkkkkkk..",
         ),
         'a' to Color(0xFF4FB3FF), 'b' to Color(0xFF2373CC), 'w' to PAPER,
     )

@@ -65,11 +65,13 @@ class DesktopHeroWorld(
     private val onLand: (hero: Int) -> Unit = {},
     /** Hantaman di titik x (px layar); kekuatannya 0 (benturan biasa) sampai 4 (mengguncang satu layar). */
     private val onThump: (hero: Int, x: Float, power: Int) -> Unit = { _, _, _ -> },
+    /** Hero mulai berdoa untuk Iron Man; [asked] = adegannya diminta pengguna, bukan tampil sendiri. */
+    private val onPray: (hero: Int, asked: Boolean) -> Unit = { _, _ -> },
 ) {
     internal val rnd = Random(seed)
     val bodies: List<HeroBody> = heroes.map { id ->
         val moves = HeroMoveData.of(id)
-        HeroBody(flyer = Move.HOVER in moves, moves = moves, flySpeed = flySpeedOf(id), acts = HeroActData.of(id))
+        HeroBody(flyer = Move.HOVER in moves, moves = moves, flySpeed = flySpeedOf(id), acts = HeroActData.of(id) + MournData.actOf(id))
     }
 
     /** Main bareng yang dimulai dari kipas aksi. */
@@ -159,6 +161,15 @@ class DesktopHeroWorld(
         private set
     private var speechEndsMs = 0f
 
+    /** Hero-hero yang berduka untuk Iron Man; null bila tidak ada. */
+    private var vigil: Vigil? = null
+
+    /** Semua hero sedang berkumpul di hadapan Iron Man, termasuk yang biasanya terbang. */
+    val mourning: Boolean get() = vigil != null
+
+    /** Gambar ke berapa ([frameNo]) Iron Man menyala lagi; yang berduka bangkit bergiliran sejak itu. */
+    private var riseFrame = 0
+
     /** Hero tamu: tidak dipilih di toolbar, tampil hanya selama adegan refresh. */
     private var guest = -1
 
@@ -242,6 +253,7 @@ class DesktopHeroWorld(
         duet = null
         tag = null
         if (next.isEmpty()) play.stop()
+        vigil = null
         if (!placed) return
         for (i in added) {
             val b = bodies[i]
@@ -267,6 +279,7 @@ class DesktopHeroWorld(
         held = -1
         duet = null
         tag = null
+        vigil = null
         assembleUntilMs = 0f
         walkers.forEachIndexed { n, i ->
             val b = bodies[i]
@@ -1099,6 +1112,7 @@ class DesktopHeroWorld(
 
     private fun think(i: Int) {
         val b = bodies[i]
+        if (mourn(i)) return
         // Berdiri di tengah aksi panjang hero lain: tidak menunggu istirahatnya selesai untuk menyingkir.
         if (b.waitMs > REACTION_MS && i != seer && i != speaker && !busy(i) && onStage(i, b.x)) b.waitMs = REACTION_MS * rnd.nextFloat()
         if (b.waitMs > 0f || busy(i) || b.hasGoal || b.moving || play.controls(i)) return
@@ -1313,6 +1327,8 @@ class DesktopHeroWorld(
      */
     fun perform(i: Int, order: ActOrder) {
         if (i !in roster || i == held) return
+        // Yang diminta pengguna didahulukan; gaya yang ia pilih sendiri sebelum Iron Man tumbang tidak membatalkan dukanya.
+        if (order.asked) vigil?.spots?.remove(i)
         val b = bodies[i]
         if (b.act != null) {
             b.clearGoal()
@@ -1518,6 +1534,8 @@ class DesktopHeroWorld(
         if (act.kind == ActKind.SPECIAL) b.skillNext = true
         b.begin()
         if (act.kind != ActKind.STYLE) onAct(i, order.type)
+        // Selama bermain bersama, yang lain tidak dipanggil berduka.
+        if (act.kind == ActKind.SCENE && heroes[i] == HeroStageMath.ID_IRON_MAN && play.game == null) callMourners(i, order.asked)
     }
 
     /** Satu tick aksi. Bila ada yang menunggu, atau gayanya menghalangi yang sedang tampil, sisanya dipercepat, bukan dipotong. */
@@ -1526,7 +1544,9 @@ class DesktopHeroWorld(
         val hurry = b.queued != null || b.hasGoal || (b.act?.kind == ActKind.STYLE && onStage(i, b.x))
         var ticks = if (hurry) ACT_RUSH else 1
         while (ticks-- > 0) {
-            if (!b.stepAct()) continue
+            val loop = if (hurry) null else holdOn(i)
+            if (loop == null && b.act?.kind == ActKind.MOURN && (hurry || frameNo >= riseFrame + i * 5 % RISE_SPREAD)) b.leaveLoop()
+            if (!b.stepAct(loop)) continue
             val act = b.act
             if (act == null) {
                 finish(i)
@@ -1554,6 +1574,8 @@ class DesktopHeroWorld(
         if (waiting != null) {
             b.queued = null
             perform(i, waiting)
+        } else if (done?.kind == ActKind.MOURN && b.flyer && landed() > MAX_LANDED) {
+            takeOff(i) // selesai berduka, yang terbang kembali ke langit
         }
     }
 
@@ -1692,6 +1714,161 @@ class DesktopHeroWorld(
         if (!swung) startHop(i, b.ledge, at = b.x, flip = true) else b.swingAgain = type == AnimType.ULTIMATE
     }
 
+    // ------------------------------------------------------------------ berduka untuk Iron Man
+
+    /** [fallen] = Iron Man, [spots] = tempat berlutut tiap hero yang ikut, [asked] = adegannya diminta pengguna. */
+    private class Vigil(val fallen: Int, val asked: Boolean, val spots: MutableMap<Int, Float>) {
+        /** Iron Man sudah jatuh berlutut: ruang di sekitarnya aman didatangi. */
+        var fell = false
+
+        /** Semuanya sudah berdoa: Iron Man boleh menyala lagi. */
+        var over = false
+
+        /** Paling lambat doanya dimulai, lalu kapan giliran doa berikutnya. */
+        var nextMs = 0f
+        var praying = false
+        val prayed = HashSet<Int>()
+        val turnMs = (PRAYERS_MS / spots.size.coerceAtLeast(1)).coerceIn(MIN_PRAYER_MS, MAX_PRAYER_MS)
+    }
+
+    /**
+     * Adegan pengorbanan dimulai: tiap hero mendapat tempat di kiri atau kanan Iron Man, sebanyak ruang di sisi itu, dan
+     * tidak perlu saling melewati. Mode Santai: mereka menyingkir dan menonton seperti biasa, lalu berlutut di tempatnya.
+     */
+    private fun callMourners(i: Int, asked: Boolean) {
+        val at = bodies[i].x
+        val others = roster.filter { it != i && it != held && it != seer && it != guest && ActKind.MOURN in bodies[it].acts }.sortedBy { bodies[it].x }
+        if (others.isEmpty()) return
+        val gap = VIGIL_GAP * unit
+        val roomLeft = max(0f, at - gap - restLeft)
+        val roomRight = max(0f, restRight - at - gap)
+        val room = max(1f, roomLeft + roomRight)
+        val left = (others.size * roomLeft / room).roundToInt()
+        val spots = HashMap<Int, Float>()
+        /** Berjajar menjauh dari Iron Man mulai dari yang terdekat; yang badannya lebar mendapat jarak lebih besar. */
+        fun line(side: List<Int>, sign: Float, room: Float) {
+            var end = 0f
+            val far = side.mapIndexed { n, j -> if (n > 0) end += (breadth(heroes[side[n - 1]]) + breadth(heroes[j])) / 2f * unit; end }
+            val fit = if (end > room) room / end else 1f
+            side.forEachIndexed { n, j -> spots[j] = (at + sign * (gap + far[n] * fit)).coerceIn(restLeft, restRight) }
+        }
+        line(others.take(left).asReversed(), -1f, roomLeft)
+        line(others.drop(left), 1f, roomRight)
+        for (j in spots.keys) {
+            bodies[j].acts[ActKind.MOURN]?.let(library::request)
+            bodies[j].waitMs = min(bodies[j].waitMs, 700f * rnd.nextFloat())
+        }
+        vigil = Vigil(i, asked, spots)
+    }
+
+    /** Lebar tempat berlututnya (px sprite), termasuk lingkaran api dan jubah. */
+    private fun breadth(heroId: Int): Float = when (heroId) {
+        HeroStageMath.ID_HULK, HeroStageMath.ID_SHANG_CHI -> 36f
+        HeroStageMath.ID_THOR, HeroStageMath.ID_DOCTOR_STRANGE, HeroStageMath.ID_SCARLET_WITCH -> 30f
+        else -> 25f
+    }
+
+    /** Bagian aksi yang harus terus diulang sekarang: Iron Man tergeletak sampai semua selesai berdoa, dan yang berduka tetap berlutut. */
+    private fun holdOn(i: Int): IntRange? {
+        val v = vigil ?: return null
+        return when {
+            i == v.fallen -> if (v.fell && !v.over) FALLEN else null
+            i in v.spots -> bodies[i].act?.loop
+            else -> null
+        }
+    }
+
+    /** Sedang berlutut dan terisak. */
+    fun weeping(i: Int): Boolean {
+        val b = bodies[i]
+        val act = b.act ?: return false
+        return act.kind == ActKind.MOURN && act.loop?.contains(b.actFrame) == true
+    }
+
+    /** Langkah berikutnya hero yang berduka: turun ke lantai, berjalan ke tempatnya, menghadap Iron Man, lalu berlutut. false = tidak ikut. */
+    private fun mourn(i: Int): Boolean {
+        val v = vigil ?: return false
+        val spot = v.spots[i] ?: return false
+        val b = bodies[i]
+        if (!v.fell && mode == DesktopMode.REST) return false
+        if (i == held || busy(i) || b.moving || b.hasGoal || b.queued != null || b.glideMs > 0f) return true
+        if (b.phase != BodyPhase.STAND && b.phase != BodyPhase.FLY || b.phase == BodyPhase.STAND && b.move != Move.STAND) return true
+        val at = bodies[v.fallen].x
+        // Sebelum Iron Man jatuh, yang tempatnya di dekatnya menunggu di luar cahaya jentikannya.
+        val near = abs(spot - at) < FLOOR_STAGE * unit
+        val goal = if (v.fell || !near) spot else at + (if (spot < at) -1f else 1f) * (FLOOR_STAGE + 8f + i % 3 * 9f) * unit
+        if (goal !in restLeft..restRight && goal != spot) return false
+        val far = abs(goal - b.x)
+        // Selama berdiri, matanya selalu ke Iron Man.
+        if (!b.aloft) b.facingLeft = if (b.x == at) i % 2 == 0 else at < b.x
+        b.waitMs = min(b.waitMs, VIGIL_PAUSE_MS)
+        if (b.waitMs > 0f) return true
+        if (b.aloft) {
+            approach(i, goal, hurry = true)
+            return true
+        }
+        when (ledge(b.ledge)?.kind) {
+            LedgeKind.FLOOR -> Unit
+            LedgeKind.CARD -> { jumpDown(b); return true }
+            LedgeKind.BUTTON -> { startHop(i, floor.id); return true }
+            null -> return true
+        }
+        if (far > VIGIL_SLACK * unit && walkTo(i, goal, restLeft, restRight, run = far > HURRY_FROM * unit)) return true
+        b.facingLeft = if (b.x == at) i % 2 == 0 else at < b.x
+        if (v.fell && !v.over) perform(i, ActOrder(AnimType.SPECIAL, aim = false, short = true, kind = ActKind.MOURN)) else b.waitMs = 300f
+        return true
+    }
+
+    /** Menunggu semuanya berlutut, lalu mendoakan bergiliran dari yang paling dekat; sesudahnya Iron Man menyala lagi dan mereka bangkit. */
+    private fun directVigil() {
+        val v = vigil ?: return
+        val star = bodies[v.fallen]
+        if (v.fallen !in roster || v.fallen == held || star.act?.kind != ActKind.SCENE || star.queued != null || star.hasGoal) {
+            endVigil()
+            return
+        }
+        if (!v.fell) {
+            if (star.actFrame < FALLS_AT) return
+            v.fell = true
+            v.nextMs = nowMs + GATHER_MS
+            for (j in v.spots.keys.toList()) {
+                val b = bodies[j]
+                b.waitMs = min(b.waitMs, 200f + 600f * rnd.nextFloat())
+                if (mode == DesktopMode.REST) v.spots[j] = clampOn(floor, b.x)
+            }
+            return
+        }
+        if (v.over) {
+            if (star.actFrame >= RELIGHT_AT) endVigil()
+            return
+        }
+        val here = v.spots.keys.filter(::weeping)
+        if (!v.praying) {
+            if (here.size < v.spots.size && nowMs < v.nextMs) return
+            v.praying = true
+            v.nextMs = nowMs + SILENCE_MS
+        }
+        if (nowMs < v.nextMs) return
+        val next = here.filter { it !in v.prayed }.minByOrNull { abs(bodies[it].x - star.x) }
+        if (next == null) {
+            v.over = true
+            return
+        }
+        v.prayed += next
+        v.nextMs = nowMs + v.turnMs
+        if (seer < 0) {
+            speaker = next
+            saying = HeroStageMath.prayerOf(heroes[next])
+            speechEndsMs = v.nextMs
+        }
+        onPray(next, v.asked)
+    }
+
+    private fun endVigil() {
+        riseFrame = frameNo
+        vigil = null
+    }
+
     // ------------------------------------------------------------------ sutradara: ultimate, duet, kumpul
 
     private fun inDuet(i: Int): Boolean = duet?.let { heroes[i] == it.lead.heroId || heroes[i] == it.partner.heroId } ?: false
@@ -1723,6 +1900,10 @@ class DesktopHeroWorld(
         if (play.game != null) return
         if (duet != null) {
             directDuet()
+            return
+        }
+        if (vigil != null) {
+            directVigil()
             return
         }
         val pair = tag
@@ -1848,6 +2029,7 @@ class DesktopHeroWorld(
 
     internal fun goTo(i: Int, x: Float, act: AnimType?, slack: Float = GOAL_SLACK) {
         val b = bodies[i]
+        vigil?.spots?.remove(i)
         if (b.act == null) b.stopAct() // yang sedang berlangsung diselesaikan dulu (dipercepat)
         b.queued = null
         b.hopNext = null
@@ -1866,6 +2048,7 @@ class DesktopHeroWorld(
     fun assemble() {
         if (!placed) return
         play.stop()
+        vigil = null
         duet = null
         tag = null
         val walkers = roster.filter { !bodies[it].flyer && it != held }.sortedBy { bodies[it].x }
@@ -2012,6 +2195,7 @@ class DesktopHeroWorld(
         play.shaken()
         duet = null
         tag = null
+        vigil = null
         assembleUntilMs = 0f
         for (i in roster) {
             val b = bodies[i]
@@ -2046,6 +2230,7 @@ class DesktopHeroWorld(
         touched()
         duet = null
         tag = null
+        vigil = null
         assembleUntilMs = 0f
         for (i in roster) bodies[i].let { if (it.hasGoal) it.clearGoal() }
     }
@@ -2152,6 +2337,7 @@ class DesktopHeroWorld(
     fun pickUp(i: Int): Boolean {
         if (held >= 0 || i !in roster) return false
         val b = bodies[i]
+        vigil?.spots?.remove(i)
         if (inDuet(i)) duet = null
         if (tag?.let { it.first == i || it.second == i } == true) tag = null
         val wasAloft = b.aloft
@@ -2311,6 +2497,32 @@ class DesktopHeroWorld(
         /** Adegan panjang tampil sendiri: pertama kali tidak lama setelah aplikasi dibuka, lalu sesekali. */
         const val FIRST_SCENE_MS = 9_000f
         const val SCENE_GAP_MS = 34_000f
+
+        /** Di adegan Iron Man: gambar saat ia jatuh berlutut, saat dadanya menyala lagi, dan bagian berulang (24 gambar) selama ia padam. */
+        private val SACRIFICE = HeroActData.of(HeroStageMath.ID_IRON_MAN).getValue(ActKind.SCENE).marks
+        val FALLS_AT = SACRIFICE.first { it.quake == 1 }.frame
+        val RELIGHT_AT = SACRIFICE.last().frame
+        val FALLEN = RELIGHT_AT - 25..RELIGHT_AT - 2
+
+        /** Tempat hero yang berduka: jarak yang terdekat dari Iron Man, dan selisih yang dibiarkan (px sprite). */
+        const val VIGIL_GAP = 40f
+        const val VIGIL_SLACK = 5f
+
+        /** Paling lama sekian yang berduka berdiri diam sebelum bergerak lagi. */
+        const val VIGIL_PAUSE_MS = 800f
+
+        /** Lebih jauh dari ini (px sprite) hero yang berduka berlari dulu. */
+        const val HURRY_FROM = 60f
+
+        /** Paling lama menunggu semuanya berlutut, hening sebelum doa pertama, lalu lama doanya: semua, dan tiap hero. */
+        const val GATHER_MS = 8_000f
+        const val SILENCE_MS = 700f
+        const val PRAYERS_MS = 10_000f
+        const val MIN_PRAYER_MS = 1_200f
+        const val MAX_PRAYER_MS = 2_000f
+
+        /** Mereka bangkit tidak serentak: tersebar selama sekian tick. */
+        const val RISE_SPREAD = 14
 
         /** Lama balon ucapan tampil setelah adegan masa depan, dan untuk satu kalimat pendek di tengah adegan. */
         const val SPEECH_MS = 2_800f

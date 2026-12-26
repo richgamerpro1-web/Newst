@@ -1,6 +1,9 @@
 package id.newst.ui.components
 
 import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -70,6 +73,9 @@ class FeedCardRegistry {
 /** Denyut Widow's Bite di atas kartu yang sedang dipindai. */
 data class HeroScan(val rect: Rect, val startedAtMs: Long)
 
+/** Adegan jurus layar penuh hero [heroId], dibuka dari badannya di [at] (koordinat root). [onTapAgain] = hero diketuk lagi saat adegan baru membuka. */
+class HeroSceneRequest(val heroId: Int, val at: Offset, val onTapAgain: () -> Unit)
+
 /** Elemen UI asli yang dikenal panggung hero: tempat berpijak, atau sekadar bagian yang sentuhannya selalu diutamakan. */
 enum class HeroSpot { BAR, ADD, CHAT, PLAYER, HEADER, RAIL, TOOLS, MENU, GAME_HINT, SNACKBAR, MALL_ROW }
 
@@ -92,6 +98,19 @@ class HeroStageController {
 
     var touch: HeroStageTouchHandler? = null
     var scan: HeroScan? = null
+
+    /** Adegan jurus yang sedang tampil; null bila tidak ada. */
+    var scene: HeroSceneRequest? by mutableStateOf(null)
+
+    /** Diisi [id.newst.ui.components.desktop.scene.HeroSceneHost] selama terpasang. */
+    var hasSceneHost = false
+
+    /** Membuka adegan jurus hero [heroId]. False bila tidak ada tempat menampilkannya. */
+    fun openScene(heroId: Int, at: Offset, onTapAgain: () -> Unit): Boolean {
+        if (!hasSceneHost || scene != null) return false
+        scene = HeroSceneRequest(heroId, at, onTapAgain)
+        return true
+    }
 
     private val _scanRequests = MutableSharedFlow<String>(
         extraBufferCapacity = 4,

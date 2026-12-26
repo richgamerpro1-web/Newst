@@ -58,7 +58,8 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
                 } else if (!from[i].isNaN()) {
                     walks++
                     if (b.phase == BodyPhase.STAND) {
-                        assertEquals("menghadap arah jalan", b.x < from[i], b.facingLeft)
+                        // Yang mendatangi Iron Man yang gugur langsung menoleh kepadanya begitu berhenti.
+                        if (!world.mourning) assertEquals("menghadap arah jalan", b.x < from[i], b.facingLeft)
                         assertTrue("melangkah ${abs(b.x - from[i]) / u} px sprite", abs(b.x - from[i]) > 8f * u)
                     }
                     from[i] = Float.NaN
@@ -121,8 +122,11 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
         val phase = Array(everyone) { world.bodies[it].phase }
         val far = FloatArray(everyone) { world.bodies[it].walked }
         var together = 0
+        var gathered = 0
         world.run(240_000) {
             var down = 0
+            // Di hadapan Iron Man yang gugur semuanya turun; sesudahnya mereka naik lagi.
+            gathered = if (world.mourning) 6_000 else gathered - 33
             for (i in flyers) {
                 val b = world.bodies[i]
                 if (b.phase == BodyPhase.DESCEND && phase[i] != BodyPhase.DESCEND) landed[i]++
@@ -135,7 +139,7 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
                 far[i] = b.walked
                 phase[i] = b.phase
             }
-            together = maxOf(together, down)
+            if (gathered <= 0) together = maxOf(together, down)
         }
         for (i in flyers) {
             val name = world.name(i)

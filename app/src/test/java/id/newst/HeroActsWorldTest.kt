@@ -53,8 +53,12 @@ class HeroActsWorldTest : HeroWorldTestBase() {
             assertEquals("$name mulai dari gambar pertamanya", 0, b.actFrame)
             assertTrue("$name menyambung dari napasnya (gambar $frame)", frame == 0 || frame >= b.clip.size - 6)
             val (x, y) = b.x to b.y
-            val ms = world.runUntil(12_000) { b.act == null }
-            assertEquals("$name lamanya", act.ticks * 1000f / 30f, ms.toFloat(), 120f)
+            val ms = world.runUntil(45_000) { b.act == null }
+            // Tanpa Iron Man yang gugur tidak ada yang ditunggu: bagian berlututnya langsung dilewati.
+            val ticks = act.ticks - (act.loop?.sumOf { act.hold[it] } ?: 0)
+            // Iron Man tergeletak sampai yang lain selesai mendoakannya (lamanya di HeroVigilTest).
+            if (i == iron && act.kind == ActKind.SCENE) assertTrue("$name: $ms ms", ms > ticks * 1000f / 30f)
+            else assertEquals("$name lamanya", ticks * 1000f / 30f, ms.toFloat(), 120f)
             if (!b.aloft) {
                 assertEquals("$name tetap di tempat", x, b.x, 0.01f)
                 assertEquals("$name tetap di tempat", y, b.y, 0.6f)
@@ -429,18 +433,24 @@ class HeroActsWorldTest : HeroWorldTestBase() {
             world.runUntil(3_000) { world.kind(iron) == ActKind.SCENE }
             world.run(3_000)
             fun distance(i: Int) = abs(world.bodies[i].x - dp(180f)) / u
+            fun watching(i: Int) = i != iron && distance(i) < 85f &&
+                world.bodies[i].let { it.phase == BodyPhase.STAND && it.move == Move.STAND && it.act == null && it.bumpMs < 0f }
             val inTheWay = IntArray(everyone)
-            world.run(3_500) {
+            val audience = HashSet<Int>()
+            world.run(1_200) {
                 assertEquals(ActKind.SCENE, world.kind(iron))
                 assertEquals("tidak tertutup hero lain", iron, world.drawOrder().last())
                 for (i in walkers) if (i != iron && world.bodies[i].phase == BodyPhase.STAND && distance(i) < 39f) inTheWay[i] += 33
+                audience += walkers.filter(::watching)
             }
             for (i in walkers) assertTrue("$mode $seed: ${world.name(i)} berdiri di depannya ${inTheWay[i]} ms", inTheWay[i] < 1_000)
-            val audience = walkers.filter { i ->
-                i != iron && distance(i) < 85f && world.bodies[i].let { it.phase == BodyPhase.STAND && it.act == null && it.bumpMs < 0f }
+            assertTrue("$mode $seed: ada yang menonton: $audience", audience.size >= 3)
+            for (i in walkers.filter(::watching)) assertEquals("$mode $seed ${world.name(i)}", world.bodies[iron].x < world.bodies[i].x, world.bodies[i].facingLeft)
+            // Sesudah ia jatuh mereka mendekat dan berlutut (HeroVigilTest), tetap di belakangnya.
+            world.run(8_000) {
+                assertEquals(ActKind.SCENE, world.kind(iron))
+                assertEquals("tidak tertutup hero lain", iron, world.drawOrder().last())
             }
-            assertTrue("$mode $seed: ada yang menonton", audience.size >= 3)
-            for (i in audience) assertEquals("$mode $seed ${world.name(i)}", world.bodies[iron].x < world.bodies[i].x, world.bodies[i].facingLeft)
         }
     }
 
@@ -497,7 +507,7 @@ class HeroActsWorldTest : HeroWorldTestBase() {
             if (snap < 0 && thumps.any { it.third >= 3 }) snap = t
         }
         assertTrue("bicara $from..$until ms, jentikan di $snap ms", from in 1..snap && until in snap - 200..snap + 900)
-        assertEquals(-1, world.speaker)
+        assertTrue("sesudah itu giliran yang mendoakannya", world.speaker != iron)
     }
 
     @Test

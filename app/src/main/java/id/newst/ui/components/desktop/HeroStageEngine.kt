@@ -79,7 +79,7 @@ internal class HeroStageEngine(
 ) : HeroStageTouchHandler {
     private val heroes: List<Int> = HeroStageMath.HERO_IDS
     val particles = ParticleSystem(ParticlePool(128))
-    val world = DesktopHeroWorld(heroes, heroOfDay, seed, onAct = ::sparkle, onLand = ::dust, onThump = ::shock)
+    val world = DesktopHeroWorld(heroes, heroOfDay, seed, onAct = ::sparkle, onLand = ::dust, onThump = ::shock, onPray = { i, asked -> onPray(heroes[i], asked) })
     val poses: List<HeroPose> = heroes.map { HeroPose() }
 
     var order: List<Int> = emptyList()
@@ -108,7 +108,16 @@ internal class HeroStageEngine(
 
     /** Benturan dari aksi yang diminta pengguna; kekuatannya 0 (ringan) sampai 4. */
     var onShock: (power: Int) -> Unit = {}
+
+    /** Hero (id) mulai berdoa untuk Iron Man. */
+    var onPray: (heroId: Int, asked: Boolean) -> Unit = { _, _ -> }
+
+    /** Iron Man menjentikkan jarinya. */
+    var onSnap: (asked: Boolean) -> Unit = {}
     var menuOpen = false
+
+    /** Ketukan membuka adegan jurus layar penuh; false = semua gerakan dimainkan di panggung. */
+    var scenes = false
     var onCloseMenu: () -> Unit = {}
 
     private var laneHash = 0
@@ -152,6 +161,10 @@ internal class HeroStageEngine(
         if (gameLeft != left) gameLeft = left
     }
 
+    /** Kapan air mata berikutnya jatuh (waktu dunia, ms). */
+    private val nextTear = FloatArray(heroes.size)
+    private var tears = 0
+
     // ------------------------------------------------------------------ tick
 
     fun tick(dtMs: Float) {
@@ -166,6 +179,7 @@ internal class HeroStageEngine(
             HeroSpeech((b.x + b.actX * world.unit).roundToInt(), middle.roundToInt(), world.saying)
         }
         kickUpDust()
+        weep()
         controller.scan?.let { if (SystemClock.uptimeMillis() - it.startedAtMs > HeroStageMath.SCAN_PULSE_MS) controller.scan = null }
         pose()
     }
@@ -299,6 +313,7 @@ internal class HeroStageEngine(
     private fun shock(i: Int, x: Float, power: Int) {
         val b = world.bodies[i]
         if (b.order?.asked == true) onShock(power)
+        if (power == 3 && heroes[i] == HeroStageMath.ID_IRON_MAN && b.act?.kind == ActKind.SCENE) onSnap(b.order?.asked == true)
         if (power <= 0 || b.aloft) return
         repeat(4 + 4 * power) { n ->
             val p = particles.pool.acquire() ?: return
@@ -324,6 +339,31 @@ internal class HeroStageEngine(
                 lastStep[i] = b.steps
                 if (b.phase == BodyPhase.WALK && b.running) puff(i, 2)
             }
+        }
+    }
+
+    /** Hero yang berduka menitikkan air mata satu per satu; tetesnya jatuh dari matanya dan hilang di lantai. */
+    private fun weep() {
+        val u = world.unit
+        for (i in world.roster) {
+            if (!world.weeping(i) || world.nowMs < nextTear[i]) continue
+            nextTear[i] = world.nowMs + 380f + (tears++ * 137) % 420
+            val eye = MournData.all[heroes[i]] ?: continue
+            val b = world.bodies[i]
+            val p = particles.pool.acquire() ?: return
+            p.x = b.x / u + if (b.facingLeft) -eye.eyeX else eye.eyeX
+            p.y = b.y / u + eye.eyeY
+            p.vx = 0f
+            p.vy = 0.12f
+            p.ax = 0f
+            p.ay = 0.035f
+            p.size = if (tears % 3 == 0) 1 else 2
+            p.color = if (tears % 2 == 0) TEAR else TEAR_LIGHT
+            p.lifeMs = TEAR_MS
+            p.ageMs = -TEAR_MS // tetap pekat sampai menyentuh lantai
+        }
+        particles.pool.forEachActive { p ->
+            if ((p.color == TEAR || p.color == TEAR_LIGHT) && p.y >= world.floor.topAt(p.x * u) / u - p.size) particles.pool.release(p)
         }
     }
 
@@ -418,14 +458,34 @@ internal class HeroStageEngine(
     override fun tap(position: Offset): Boolean {
         val i = touched
         if (i < 0) return false
+        hit(i)
+        return true
+    }
+
+    /**
+     * Satu ketukan membuka adegan jurus; ketukan berikutnya yang cepat menyusul (juga yang mengenai adegan yang baru
+     * membuka) memainkan gerakan di panggung, sampai pamungkas pada ketukan kelima.
+     */
+    private fun hit(i: Int) {
         val now = SystemClock.uptimeMillis()
         if (now - comboAt[i] > HeroStageMath.TAP_COMBO_WINDOW_MS) comboCount[i] = 0
         comboCount[i]++
         comboAt[i] = now
+        // Selama bermain, ketukan ke hero adalah bagian dari permainannya.
+        val playing = world.play.game != null || world.bodies[i].phase == BodyPhase.FLOAT
+        if (scenes && !playing && !storyPlaying && comboCount[i] == 1 && controller.openScene(heroes[i], middleOf(i)) { hit(i) }) return
         val move = HeroStageMath.tapMove(comboCount[i], tapTurn[i])
         if (move == HeroStageMath.TapMove.FINALE) comboCount[i] = 0 else tapTurn[i]++
         world.tapped(i, move)
-        return true
+    }
+
+    /** Adegan panjang di panggung (juga saat yang lain berduka untuk Iron Man) tidak dipotong adegan jurus. */
+    private val storyPlaying: Boolean get() = world.mourning || world.roster.any { world.bodies[it].act?.kind == ActKind.SCENE }
+
+    /** Tengah badan hero di layar (koordinat root). */
+    private fun middleOf(i: Int): Offset {
+        val b = world.bodies[i]
+        return root + Offset(b.x, if (b.aloft) b.y else b.y - BODY_MIDDLE * world.unit)
     }
 
     override fun pickUp(position: Offset): Boolean {
@@ -487,5 +547,8 @@ internal class HeroStageEngine(
         private const val RUB_WIDE = 38f
         private const val RUB_TALL = 40f
         private const val DUST = 0xFFA9AEBD.toInt()
+        const val TEAR = 0xFF2F9BFF.toInt()
+        const val TEAR_LIGHT = 0xFF7CC8FF.toInt()
+        private const val TEAR_MS = 1_500
     }
 }
