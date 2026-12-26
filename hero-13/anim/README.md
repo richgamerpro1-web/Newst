@@ -156,12 +156,13 @@ Angka di tabel = jumlah gambar berbeda.
 | Iron Man | 112: bola daya dihantamkan ke lantai | 51: layar cahaya di lengan | 290: batu menyala, jentikan jari, "I am Iron Man.", hancur jadi partikel, tersusun lagi |
 | Black Widow | 73: rentetan tongkat listrik, tendangan putar, sengatan lantai | 64: memutar tongkat, mengibas rambut | |
 | Black Panther | 73: tiga cakaran, lalu ledakan energi | 70: meregang seperti kucing | |
-| Shang-Chi | 123: sepuluh cincin, lima di tiap lengan | 95: memutar cincin | |
+| Shang-Chi | 123: sepuluh cincin, lima di tiap lengan | 95: memutar cincin | 305: sepuluh cincin raksasa mengikuti tangan dan kakinya (`gerak/cincin_shang.py`, cincinnya dari `sinema/gelang.py`) |
 
 **Gerakan bermain** (`_tendang`, `_joget`, `_sorak`, `_geli`; 14 hero × 4 = 56 sheet) dibuat `gerak/aksi_main.py` dengan rig yang
 sama, jadi wajah, kostum, dan senjatanya tidak berubah: menendang bola (36 gambar), joget empat ketukan (73, jeda antarketukan
 15 gambar), bersorak dengan dua loncatan (48), dan kegelian saat diusap (44). Dipakai [permainan di aplikasi](../../README.md#hero-berjalan-di-atas-ikon-aplikasi).
 
+- **Gerak Shang-Chi mengalir.** `gerak/luwes.py` menyambung pose kuncinya dengan kurva yang tidak berhenti di tiap kunci; lengan bawah, kepala, dan condong badan menyusul seperti digantung pegas. Gelangnya yang lepas digambar `gerak/logam.py` sebagai cincin tiga dimensi, bukan keping.
 - **Menyambung tanpa loncatan.** Gambar pertama dan terakhir tiap aksi sama persis dengan gambar pertama pose diamnya, dan badannya kembali ke titik berangkat. `HeroActSheetsTest` memeriksanya dari piksel sheet.
 - **Bukan salinan adegan film.** Gerakan dan urutan adegannya disusun sendiri.
 - **Yang dirancang baru:** efek cahaya, batu, kartu harga, dan palu Thor. Kapak Thor dari lembar gerakan pemilik repo. Badan Doctor Strange di adegannya memakai 80 pose lembar pemilik repo dengan urutan yang sama.

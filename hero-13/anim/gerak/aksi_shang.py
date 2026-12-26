@@ -3,30 +3,19 @@
 serang    = satu pukulan; lima gelang lengan depan melesat beruntun dan pulang satu per satu
 jurus     = sepuluh gelang mengitarinya, ditembakkan lewat lima pukulan, berjajar jadi terowongan api, lalu pulang 5-5
 gaya      = lima gelang menari di atas telapaknya, dilempar, lalu ditangkap di lengan
-pamungkas = ia melayang di dalam cincin api yang membesar, cincin itu menggelinding sebagai roda api, dan gelangnya menyusul"""
+pamungkas = ia melayang di dalam cincin api yang membesar, cincin itu menggelinding sebagai roda api, dan gelangnya menyusul
+cincin    = adegan panjangnya: pukulan, tendangan, dan lompatannya menggerakkan sepuluh cincin raksasa (cincin_shang.py)"""
 from aksi import *
 import shang as m
+from luwes import Luwes
+from logam import elips
 MERAH,JINGGA,TUA,KUNING,PIJAR,EMAS=m.MERAH,m.JINGGA,m.TUA,m.KUNING,m.PIJAR,m.EMAS
 GELAP=(120,30,40); GT,GP,GS,GR,GA=(255,247,200),(250,200,88),(206,130,46),(122,66,32),(30,4,20)
 API4=(GELAP,MERAH,JINGGA,PIJAR)
 # ------------------------------------------------------------------ gelang yang terbang
-def gelang(o,x,y,r=3.4,k=.34,rot=0.0,panas=0.0,a=1.0,tepi=True,bagian=0):
-    """satu gelang: elips yang diputar rot derajat, pipihnya k. panas 0..1 = membara. bagian: 0 utuh, 1 separuh depan, -1 separuh belakang"""
-    c,s=math.cos(math.radians(rot)),math.sin(math.radians(rot)); n=int(2*math.pi*r*1.6)+10; z={}
-    for w in ((0,) if r<4.6 else (0,1)):
-        for j in range(n):
-            f=2*math.pi*j/n
-            if bagian and (math.sin(f)>=0)!=(bagian>0): continue
-            u,v=(r-w)*math.cos(f),max(.35,(r-w)*k)*math.sin(f); X,Y=x+u*c-v*s,y+u*s+v*c; t=math.cos(f+math.radians(rot)-math.radians(235))
-            q=GT if t>.62 else GP if t>.05 else GS if t>-.6 else GR
-            if panas: q=tuple(rnd(e+(g-e)*panas*(.85 if t>0 else .6)) for e,g in zip(q,PIJAR if t>0 else JINGGA))
-            z[(rnd(X),rnd(Y))]=A(q,255*a)
-    if tepi:
-        for (X,Y) in list(z):
-            for d in ((1,0),(-1,0),(0,1),(0,-1)):
-                q=(X+d[0],Y+d[1])
-                if q not in z and (q not in o or o[q][3]<200): o[q]=A(GA,235*a)
-    o.update(z); return o
+def gelang(o,x,y,r=3.4,k=.34,rot=0.0,panas=0.0,a=1.0,tepi=True,bagian=0,h=None):
+    """satu gelang yang lepas dari lengan: cincin tembaga berukir, sedikit lebih besar daripada saat melingkari lengan supaya lubangnya terbaca"""
+    return elips(o,x,y,r*1.32 if r<4.2 else r+.9,k,rot,max(.35,panas),a,bagian,.004*x+.07*r,h or max(.6,.13*r))
 def ekor(o,P,t,n,a=190,tebal=1):
     """jejak panas di belakang gelang: P(t) -> (x,y)"""
     pita(o,P,t,n,[(0,KUNING)] if tebal<1 else [(-1,MERAH),(1,JINGGA),(0,KUNING)] if tebal==1 else [(-2,MERAH),(2,MERAH),(-1,JINGGA),(1,JINGGA),(0,PIJAR)],a,.5); return o
@@ -51,10 +40,15 @@ def semburan(ov,x0,y0,x1,w,t,a=1.0):
         for i in range(n+1):
             z=math.sin(.24*i-1.25*t+s); y=y0+z*(w+2.4)*min(1,i/10)
             if math.cos(.24*i-1.25*t+s)>-.25: ov[(rnd(x0+i),rnd(y))]=A(KUNING if z*z<.5 else JINGGA,235*a); ov.setdefault((rnd(x0+i),rnd(y)+1),A(MERAH,170*a))
+def napas(T):
+    """napas dan ayunan lengan yang sangat kecil: tanpa ini ia mematung di antara dua pose kunci"""
+    h=lambda f,p,a:(lambda z:a*np.sin(z*f+p)*np.clip((z-3)/8,0,1)*np.clip((T-11-z)/8,0,1)); return dict(b=h(.21,0,.3),bh=h(.21,-.7,.35),aN0=h(.17,.4,1.8),aN1=h(.17,-.5,3.6),aF0=h(.17,2.2,1.8),aF1=h(.17,1.3,3.6))
 class Lakon:
     """satu aksi: K = pose kunci, T = jumlah gambar, dx/dy = perpindahan badan. Gelang 0-4 = lengan dekat, 5-9 = lengan jauh (0 dan 5 = dekat siku)"""
-    def __init__(s,S,nama,K,T,dx=None,dy=None): s.S,s.nama,s.K,s.T=S,nama,K,T; s.dx=dx or (lambda t:0.0); s.dy=dy or (lambda t:0.0); s.al=fase(0,(T-1)*S.k)
-    def P(s,t): return track(s.K,max(0,min(s.T-1,t)))
+    def __init__(s,S,nama,K,T,dx=None,dy=None): s.S,s.nama,s.K,s.T=S,nama,K,T; s.L=Luwes(K,T,1.0,napas(T)); s.dx=dx or (lambda t:0.0); s.dy=dy or (lambda t:0.0); s.al=fase(0,(T-1)*S.k)
+    def P(s,t):
+        """badan mengalir dan lengannya menyusul; telapak kakinya tetap menurut pose kuncinya"""
+        a=track(s.K,max(0,min(s.T-1,t))); a.update(s.L(t)); return a
     def di(s,i,t,geser=0.0):
         """titik gelang ke-i di lengannya pada saat t; geser = sudah meluncur sekian gelang ke arah tangan"""
         P=s.P(t); sN,sF=m.bahu(P); x,y=m.letak(sN,*P['aN'],i+geser) if i<5 else m.letak(sF,*P['aF'],i-5+geser); return x+s.dx(t),y+s.dy(t)
@@ -76,7 +70,7 @@ class Lakon:
             if efek: efek(t,P,un,ov,X,Y,G)
             for i,g in sorted(G.items(),key=lambda q:q[1].get('z',0)):
                 q=(g['x'],g['y'],g.get('r',3.4),g.get('k',.34),g.get('rot',0),g.get('panas',0),g.get('a',1))
-                if g.get('belah'): gelang(un,*q,True,-1); gelang(ov,*q,True,1)
+                if g.get('belah'): gelang(un,*q,True,-1,.5); gelang(ov,*q,True,1,.5)          # terowongannya tipis supaya apinya terlihat di dalam
                 else: gelang(ov if g.get('depan',1) else un,*q)
             fr.append(stage(f,un,ov,X,Y))
         S.add(s.nama,fr,**k)
@@ -155,7 +149,7 @@ def jurus(S):
         if t<tp+4.4: p=L.tangan(n,tp); q=lengkung(p,s,cepat((t-tp)/4.4),-2+4*dua); return q[0],q[1],3.3,.34,90,.85,1
         if t<TT[i]: q=t-tp-4.4; r=4.5+2.5*min(1,q/6); a=i*2.4+.5*q; return s[0]-6*min(1,q/5)+r*math.cos(a),s[1]+r*.9*math.sin(a),3.4,.3+.6*abs(math.sin(.55*t+i)),90+50*math.sin(.4*t+i),.4,1
         if t<TR[i]:
-            s2=titik(i,TT[i]-.01); u=ease((t-TT[i])/6); g=terowong(i,t); q=lengkung(s2[:2],g,u,8-4*(i%3)); besar=5.0+.75*i+(1.2*math.sin(1.3*t+i) if 93<=t<105 else 0); return q[0],q[1],3.4+(besar-3.4)*u,.36+.02*i,90,.4+.55*ease((t-86)/6),2
+            s2=titik(i,TT[i]-.01); u=ease((t-TT[i])/6); g=terowong(i,t); q=lengkung(s2[:2],g,u,8-4*(i%3)); besar=5.0+.75*i+(1.2*math.sin(1.3*t+i) if 93<=t<105 else 0); return q[0],q[1],3.4+(besar-3.4)*u,.36+.10*u+.010*i,90,.4+.55*ease((t-86)/6),2
         u=ease((t-TR[i])/8); g=terowong(i,TR[i]); q=lengkung(g,L.di(i,t),u,16-3*(i%5) if i>=5 else 6+14*(i%2),0); return q[0],q[1],max(3.4,(5+.75*i)*(1-u*1.4)+3.4*u*1.4),.36+.4*math.sin(math.pi*u),90+(L.sudut(i,t)-90)*ease(u*1.3-.3),.7*(1-u)+.2,0 if i<5 and 45<q[0]<78 else 1
     def gl(i,t):
         if not TL[i]<=t<TB[i]: return None
@@ -327,7 +321,9 @@ def pamungkas(S):
         if 12<=t<28: g=.7*math.sin(2.6*t)*(t-12)/16
         return pose(P,aN=(P['aN'][0]+5*k,P['aN'][1]+8*k+6*g),aF=(P['aF'][0]-5*k,P['aF'][1]-8*k-6*g),b=P['b']+.5*k) if k or g else P
     L.main(gl,efek,ubah,saat=dict(lepas=29,hempas=79,mendarat=88,ledak=TK))
-def buat(): S=Aksi('shang'); serang(S); jurus(S); gaya(S); pamungkas(S); return S
+def buat():
+    from cincin_shang import cincin
+    S=Aksi('shang'); serang(S); jurus(S); gaya(S); pamungkas(S); cincin(S); return S
 if __name__=='__main__':
     import sys
     S=Aksi('shang')

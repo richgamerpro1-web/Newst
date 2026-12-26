@@ -1410,12 +1410,13 @@ class DesktopHeroWorld(
         val type = order.type
         if (type == AnimType.MOVEMENT) return null
         val show = b.acts[ActKind.SCENE] ?: b.acts[ActKind.ARMS]
+        val next = b.nextShow?.let(b.acts::get)
         val skill = b.acts[ActKind.SKILL]
         return when {
             order.kind == ActKind.SCENE || order.kind == ActKind.ARMS -> show
             order.kind != null -> b.acts[order.kind]
             order.short -> quick(b, type)
-            type == AnimType.ULTIMATE && b.sceneNext && show != null -> b.nextShow?.let(b.acts::get)
+            type == AnimType.ULTIMATE && b.sceneNext && next != null -> next
             b.webbed && type != AnimType.SPECIAL -> null // berayun ke seberang
             type == AnimType.ULTIMATE -> b.acts[ActKind.FINALE] ?: skill
             type == AnimType.ATTACK -> quick(b, type)
@@ -1959,7 +1960,7 @@ class DesktopHeroWorld(
         }
     }
 
-    /** Adegan panjang bergiliran: Doctor Strange, Iron Man, lalu Thor; Doctor Strange memainkan adegannya sendiri-sendiri bergantian. */
+    /** Adegan panjang bergiliran: Doctor Strange, Iron Man, Thor, lalu Shang-Chi; Doctor Strange memainkan adegannya sendiri-sendiri bergantian. */
     private fun startShow(): Boolean {
         val stars = HeroStageMath.SHOW_IDS.map(heroes::indexOf).filter { it in roster }
         if (stars.isEmpty()) {

@@ -51,7 +51,7 @@ object HeroStageMath {
         if (tapsInCombo >= ULTIMATE_TAPS) TapMove.FINALE else TAP_TURNS[turn.mod(TAP_TURNS.size)]
 
     /** Hero yang punya adegan panjang, menurut giliran tampilnya. */
-    val SHOW_IDS: List<Int> get() = listOf(ID_DOCTOR_STRANGE, ID_IRON_MAN, ID_THOR)
+    val SHOW_IDS: List<Int> get() = listOf(ID_DOCTOR_STRANGE, ID_IRON_MAN, ID_THOR, ID_SHANG_CHI)
 
     /** Kalimat hero [heroId] di tengah adegannya. */
     fun lineOf(heroId: Int): String = if (heroId == ID_IRON_MAN) SNAP_LINE else FORESEE_LINE

@@ -30,6 +30,9 @@ enum class ActKind(val key: String) {
     GATE("gerbang"),
     CLOAK("jubah"),
 
+    /** Shang-Chi, di lantai: pukulan, tendangan, dan lompatannya menggerakkan sepuluh cincin raksasa. */
+    RINGS("cincin"),
+
     /** Main bareng ([HeroPlay]): menendang bola, joget empat ketukan, bersorak dengan dua loncatan, dan kegelian saat diusap. */
     KICK("tendang"),
     DANCE("joget"),
@@ -43,7 +46,7 @@ enum class ActKind(val key: String) {
     SWIPE("geser");
 
     /** Adegan panjang: hero lain berhenti dan menonton. Hero yang punya lebih dari satu memainkannya bergiliran ([HeroBody.nextShow]). */
-    val isShow: Boolean get() = this == SCENE || this == ARMS || this == GATE || this == CLOAK
+    val isShow: Boolean get() = this == SCENE || this == ARMS || this == GATE || this == CLOAK || this == RINGS
 
     /** Butuh panggung sendiri di lantai (atau di udara): hero lain menyingkir, dan hanya satu yang tampil sendiri dalam satu waktu. */
     val ownsStage: Boolean get() = this == SKILL || this == FINALE || isShow
