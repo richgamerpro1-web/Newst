@@ -1,4 +1,4 @@
-"""Bungkus serangan, jurus, gaya santai, dan adegan: satu sheet per aksi (tiap gambar dipotong pas) + letak potongannya, lalu waktunya sebagai Kotlin.
+"""Bungkus serangan, jurus, gaya santai, adegan, dan gerakan main bareng (aksi_main.py): satu sheet per aksi (tiap gambar dipotong pas) + letak potongannya, lalu waktunya sebagai Kotlin.
 
 python3 paket_aksi.py cap thor ...   menggambar dan membungkus hero itu (bisa dijalankan bersamaan)
 python3 paket_aksi.py geser          menggambar dan membungkus gerakan khusus Mode Swipe (aksi_geser.py)
@@ -10,7 +10,7 @@ from PIL import Image
 from kotlin import rentang,ulang,pecah,P,APP
 ORDER=['war','falcon','strange','spider','vision','hawk','scarlet','cap','thor','hulk','iron','widow','panther','shang']
 NAMES={'war':'war_machine','falcon':'falcon','strange':'doctor_strange','spider':'spider_man','vision':'vision','hawk':'hawkeye','scarlet':'scarlet_witch','cap':'captain_america','thor':'thor','hulk':'hulk','iron':'iron_man','widow':'black_widow','panther':'black_panther','shang':'shang_chi'}
-JENIS=['serang','udara','spesial','jurus','pamungkas','gaya','senjata','adegan']; OUT=APP+'assets/atlas/aksi/'
+JENIS=['serang','udara','spesial','jurus','pamungkas','gaya','senjata','adegan','tendang','joget','sorak','geli']; OUT=APP+'assets/atlas/aksi/'
 # kejadian yang dirasakan dunia: G = lantai bergetar (1 ringan .. 3 dahsyat), K = benturan, B = mulai bicara
 SAAT={('cap','jurus'):dict(kena='K',hantam='G2'),('thor','senjata'):dict(palu='G1',hantam='G3',kapak='K',tebas='G2'),('hulk','jurus'):dict(tepuk='G1',hantam='G3'),('hulk','gaya'):dict(raung='G1'),
       ('widow','jurus'):dict(kena='K',tendang='K',hantam='G1'),('panther','jurus'):dict(kena='K',ledak='G2'),('hawk','jurus'):dict(lepas1='K',lepas2='K',lepas3='K',ledak='G1'),('scarlet','jurus'):dict(lepas='K',ledak='G2'),
@@ -21,6 +21,7 @@ SAAT={('cap','jurus'):dict(kena='K',hantam='G2'),('thor','senjata'):dict(palu='G
       ('cap','serang'):dict(kena='K',tangkap='K'),('cap','spesial'):dict(dorong='K'),('cap','pamungkas'):dict(hantam='G2'),('thor','serang'):dict(sambar='K',hantam='G2'),('thor','spesial'):dict(sambar='K',hentak='G1'),('thor','pamungkas'):dict(hantam='G3'),
       ('shang','serang'):dict(kena='K'),('shang','jurus'):dict(lepas='K',pukul1='K',pukul2='K',pukul3='K',pukul4='K',pukul5='K',sembur='K',ledak='G2'),('shang','pamungkas'):dict(lepas='G1',hempas='K',mendarat='G1',ledak='G3'),
       ('iron','serang'):dict(tembak='K'),('iron','spesial'):dict(sinar='K'),('iron','pamungkas'):dict(misil='K',sinar='K',mendarat='G1')}
+for _q in ORDER: SAAT[(_q,'tendang')]=dict(kena='K')
 def rak(uk,W):
     """susun potongan di rak, dari yang tertinggi; -> letak dan tinggi sheet"""
     x=y=t=0; o=[None]*len(uk)
@@ -64,7 +65,7 @@ def cocok(mod,S,BX,BY,LAYANG):
         print('   %s %s: beda dari pose diam di awal %d px, di akhir %d px'%(mod,k,*beda),flush=True)
 def hero(mod):
     from gerak import LETAK,BX,BY; from engine import rnd; from kotlin import LAYANG
-    os.makedirs(OUT,exist_ok=True); S=importlib.import_module('aksi_'+mod).buat(); json.dump([bungkus(mod,k,S.seq[k],S.m,BX,BY,LETAK,rnd) for k in JENIS if k in S.seq],open(P+'aksi_'+mod+'.json','w')); cocok(mod,S,BX,BY,LAYANG.get(NAMES[mod]))
+    os.makedirs(OUT,exist_ok=True); S=importlib.import_module('aksi_'+mod).buat(); importlib.import_module('aksi_main').tambah(S); json.dump([bungkus(mod,k,S.seq[k],S.m,BX,BY,LETAK,rnd) for k in JENIS if k in S.seq],open(P+'aksi_'+mod+'.json','w')); cocok(mod,S,BX,BY,LAYANG.get(NAMES[mod]))
 # gerakan khusus Mode Swipe: (hero, nama, tetapan Kotlin, keterangan)
 GESER=[('cap','lempar','CAP_THROW','Melompat masuk, melempar perisai, menunggu, menangkapnya, lalu melompat keluar. Titiknya = pusat perisai di tangannya.'),('cap','perisai','SHIELD','Perisai yang terbang: 3 gambar memipih, lalu 12 gambar berputar. Titik pijaknya = pusat perisai.'),
        ('spider','tarik','SPIDER_PULL','Mendarat, menembakkan jaring, menyentaknya dua kali, lalu melompat keluar. Titiknya = tangan yang memegang jaring.'),('thor','petir','THOR_STRIKE','Datang di dalam kilat, mengacungkan pedang ke kartu, lalu lenyap di dalam kilat. Titiknya = ujung pedang.'),('war','dorong','WAR_PUSH','Terbang masuk, menahan kartu, lalu mendorongnya. Titiknya = telapak yang menekan kartu.')]

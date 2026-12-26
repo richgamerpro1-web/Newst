@@ -17,6 +17,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
@@ -26,11 +28,14 @@ import id.newst.ui.components.HeroStageMath
 import id.newst.ui.components.desktop.ActKind
 import id.newst.ui.components.desktop.BodyPhase
 import id.newst.ui.components.desktop.DesktopHeroStage
+import id.newst.ui.components.desktop.HeroGame
 import id.newst.ui.components.desktop.HeroStageEngine
+import id.newst.ui.components.desktop.SPOTS
 import id.newst.ui.components.heroSpot
 import id.newst.ui.components.heroStageTouch
 import id.newst.ui.theme.MallHuntTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -242,5 +247,119 @@ class HeroStageTouchTest {
         compose.onRoot().performTouchInput { click(at) }
         step(50)
         assertEquals(1, cardClicks)
+    }
+
+    // ------------------------------------------------------------------ main bareng
+
+    @Test
+    fun theBallIsGrabbedAtOnceWhileTheRestOfTheScreenStillScrolls() {
+        aloneAt(400f)
+        engine.play(HeroGame.BALL)
+        step(200)
+        val play = engine.world.play
+        val start = scrolled()
+        val clicks = cardClicks
+        compose.onRoot().performTouchInput {
+            down(Offset(play.ballX, play.ballY))
+            repeat(8) { moveBy(Offset(-10f, 20f)) }
+        }
+        step(25)
+        assertTrue("bolanya di jari", play.grabbed)
+        assertEquals("feed tidak ikut tergulir", start, scrolled())
+        compose.onRoot().performTouchInput { up() }
+        step(25)
+        assertFalse(play.grabbed)
+        assertEquals(clicks, cardClicks)
+
+        // Di mana pun selain bolanya, feed tetap milik jari.
+        val y = if (play.ballY < 700f) 1_000f else 600f
+        compose.onRoot().performTouchInput {
+            down(Offset(120f, y))
+            repeat(10) { moveBy(Offset(0f, -30f)) }
+            up()
+        }
+        step(400)
+        assertTrue("feed tergulir selama bermain", scrolled() > start)
+        engine.stopGame()
+        assertNull(engine.game)
+    }
+
+    @Test
+    fun rubbingAHeroSidewaysTicklesItButSwipingPastDoesNot() {
+        aloneAt(400f)
+        compose.onRoot().performTouchInput {
+            down(chest())
+            repeat(8) { moveBy(Offset(12f, 0f)) }
+            up()
+        }
+        step(50)
+        assertNull("sekali geser bukan usapan", planned())
+        aloneAt(400f)
+        val clicks = cardClicks
+        compose.onRoot().performTouchInput {
+            down(chest())
+            for (side in listOf(1, -1, 1, -1)) repeat(4) { moveBy(Offset(side * 10f, 0f)) }
+        }
+        step(25)
+        assertEquals(ActKind.TICKLE, planned())
+        assertEquals("tidak terangkat", -1, engine.world.held)
+        val start = scrolled()
+        compose.onRoot().performTouchInput {
+            repeat(6) { moveBy(Offset(0f, -30f)) }
+            up()
+        }
+        step(200)
+        assertEquals("sisa usapannya tidak menggulir feed", start, scrolled())
+        assertEquals("dan tidak membuka kartu", clicks, cardClicks)
+    }
+
+    // ------------------------------------------------------------------ kipas aksi
+
+    private fun there(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun aGameStartsFromTheFanAndStopsFromIt() {
+        compose.onNodeWithTag("hero_dock_toggle").performTouchInput { click() }
+        step(900)
+        for (game in HeroGame.entries) assertTrue("$game ada di kipas", there("hero_game_${game.name.lowercase()}"))
+        for (tag in listOf("hero_dock_mode", "hero_dock_crowd", "btn_open_pixel_worlds", "hero_dock_assemble")) assertTrue(tag, there(tag))
+        compose.onNodeWithTag("hero_game_moon").performTouchInput { click() }
+        step(500)
+        assertEquals(HeroGame.MOON, engine.game)
+        assertFalse("kipasnya tertutup", there("hero_dock_menu"))
+        assertTrue("ajakannya tampil", there("hero_game_hint"))
+        step(6_000)
+        assertFalse("ajakannya hilang sendiri", there("hero_game_hint"))
+        assertTrue("cincinnya berkurang", engine.gameLeft in 1 until HeroStageEngine.GAME_STEPS)
+        compose.onNodeWithTag("hero_dock_toggle").performTouchInput { click() }
+        step(900)
+        compose.onNodeWithTag("hero_game_moon").performTouchInput { click() }
+        step(300)
+        assertNull("diketuk lagi = berhenti", engine.game)
+    }
+
+    @Test
+    fun slidingFromTheButtonToABubbleStartsIt() {
+        val button = controller.spots.getValue(HeroSpot.TOOLS).center
+        val ball = SPOTS[3] // gelembung pertama setelah tiga setelan
+        compose.onRoot().performTouchInput {
+            down(button)
+            repeat(10) { moveBy(Offset(ball.x.toPx() / 10f, ball.y.toPx() / 10f)) }
+        }
+        step(400)
+        assertTrue("kipasnya terbuka selama digeser", there("hero_dock_menu"))
+        assertNull(engine.game)
+        compose.onRoot().performTouchInput { up() }
+        step(300)
+        assertEquals(HeroGame.BALL, engine.game)
+    }
+
+    @Test
+    fun theBubblesNeverOverlapEachOther() {
+        for ((n, a) in SPOTS.withIndex()) for (b in SPOTS.drop(n + 1)) {
+            val apart = kotlin.math.hypot((a.x - b.x).value, (a.y - b.y).value)
+            assertTrue("jarak $apart", apart >= 56f)
+        }
+        assertEquals("setelan, permainan, dan Kumpul!", 3 + HeroGame.entries.size + 1, SPOTS.size)
     }
 }

@@ -26,6 +26,12 @@ enum class ActKind(val key: String) {
     /** Adegan: Doctor Strange melihat masa depan (melayang), Iron Man menjentikkan jari. */
     SCENE("adegan"),
 
+    /** Main bareng ([HeroPlay]): menendang bola, joget empat ketukan, bersorak dengan dua loncatan, dan kegelian saat diusap. */
+    KICK("tendang"),
+    DANCE("joget"),
+    JOY("sorak"),
+    TICKLE("geli"),
+
     /** Gerakan khusus Mode Swipe; tidak pernah dimainkan di panggung. */
     SWIPE("geser");
 

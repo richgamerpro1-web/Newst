@@ -7,6 +7,7 @@ import id.newst.ui.components.desktop.ActState
 import id.newst.ui.components.desktop.BodyPhase
 import id.newst.ui.components.desktop.DesktopHeroWorld
 import id.newst.ui.components.desktop.DesktopMode
+import id.newst.ui.components.desktop.HeroGame
 import id.newst.ui.components.desktop.Ledge
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -68,7 +69,7 @@ class HeroWorldChaosTest : HeroWorldTestBase() {
             if (now < nextEvent) continue
             nextEvent = now + 60 + rnd.nextInt(if (rnd.nextBoolean()) 500 else 2_600)
             val i = rnd.nextInt(world.bodies.size)
-            val event = rnd.nextInt(24)
+            val event = rnd.nextInt(32)
             log += "$now ms: kejadian $event, ${world.name(i)} ${world.bodies[i].phase} ${world.bodies[i].move}"
             when (event) {
                 0, 1, 2, 3, 4 -> {
@@ -97,6 +98,22 @@ class HeroWorldChaosTest : HeroWorldTestBase() {
                     turnedAt = now
                 }
                 23 -> loadedAt = now + rnd.nextInt(3_000)
+                24, 25, 26 -> world.play.start(HeroGame.entries.random(rnd))
+                27 -> world.play.stop()
+                28, 29 -> {
+                    // Mainannya disentuh tepat di tempatnya, digeser, lalu dilempar.
+                    val p = world.play
+                    val at = p.balloons.randomOrNull(rnd)?.let { it.x to it.y } ?: p.stars.randomOrNull(rnd)?.let { it.x to it.y }
+                        ?: when (p.game) {
+                            HeroGame.BALL -> p.ballX to p.ballY
+                            HeroGame.LIGHT -> p.lightX to p.lightY
+                            else -> p.moonX to p.moonY
+                        }
+                    p.grab(at.first, at.second)
+                    p.drag(rnd.nextFloat() * screen.width, rnd.nextFloat() * screen.height)
+                    p.release((rnd.nextFloat() - 0.5f) * 6_000f, (rnd.nextFloat() - 0.5f) * 6_000f)
+                }
+                30, 31 -> world.tickle(i)
             }
         }
     }
@@ -105,6 +122,11 @@ class HeroWorldChaosTest : HeroWorldTestBase() {
     private fun check(world: DesktopHeroWorld, screen: Screen, waiting: Array<Wait>, step: Int, settled: Boolean) {
         assertTrue("yang bicara ada di layar", world.speaker < 0 || world.speaker in world.roster)
         assertTrue("yang dipegang ada di layar", world.held < 0 || world.held in world.roster)
+        val play = world.play
+        assertTrue("sisa waktu ${play.left}", play.left in 0f..1f && (play.game != null || play.left == 0f))
+        if (settled && play.game == HeroGame.BALL) {
+            assertTrue("bola di ${play.ballX}, ${play.ballY}", play.ballX in 0f..screen.width && play.ballY in 0f..world.floor.top + 40f * u)
+        }
         for (i in world.bodies.indices) {
             val b = world.bodies[i]
             val w = waiting[i]

@@ -71,7 +71,7 @@ class FeedCardRegistry {
 data class HeroScan(val rect: Rect, val startedAtMs: Long)
 
 /** Elemen UI asli yang dikenal panggung hero: tempat berpijak, atau sekadar bagian yang sentuhannya selalu diutamakan. */
-enum class HeroSpot { BAR, ADD, CHAT, PLAYER, HEADER, RAIL, TOOLS, MENU, SNACKBAR, MALL_ROW }
+enum class HeroSpot { BAR, ADD, CHAT, PLAYER, HEADER, RAIL, TOOLS, MENU, GAME_HINT, SNACKBAR, MALL_ROW }
 
 /**
  * Penghubung feed -> panggung hero. Feed mengirim event lewat [emit]; [scrollConnection] dipasang sebagai
@@ -148,6 +148,12 @@ interface HeroStageTouchHandler {
     /** Jari baru menyentuh layar. Kembalikan true bila sentuhan ini hanya untuk menutup menu toolbar. */
     fun press(position: Offset): Boolean
 
+    /** Jari turun tepat di atas mainan. Kembalikan true bila langsung terpegang; selanjutnya [drag] dan [release]. */
+    fun grab(position: Offset): Boolean = false
+
+    /** Jari bergeser setelah menyentuh hero. Kembalikan true bila itu mengusap; sejak itu feed tidak ikut tergulir. */
+    fun rub(position: Offset): Boolean = false
+
     /** Tap singkat. Kembalikan true bila mengenai hero (kartu di bawahnya tidak ikut terbuka). */
     fun tap(position: Offset): Boolean
 
@@ -185,6 +191,7 @@ private class HeroTouchNode(var controller: HeroStageController) :
     private var moved = false
     private var holding = false
     private var swallowing = false
+    private var rubbing = false
     private var holdTimer: Job? = null
     private var lastPos = Offset.Zero
     private var lastTime = 0L
@@ -205,6 +212,7 @@ private class HeroTouchNode(var controller: HeroStageController) :
         val at = change.position + origin
         if (holding || swallowing) pointerEvent.changes.forEach { it.consume() }
         if (swallowing) {
+            if (rubbing && change.pressed) handler?.rub(at)
             if (!change.pressed) finish()
             return
         }
@@ -219,6 +227,12 @@ private class HeroTouchNode(var controller: HeroStageController) :
                 // Menggeser atau memakai dua jari = urusan feed.
                 moved = (at - downPos).getDistance() > SLOP_DP * requireDensity().density || pointerEvent.changes.size > 1
                 if (moved) holdTimer?.cancel()
+            }
+            if (!holding && pointerEvent.changes.size == 1 && handler?.rub(at) == true) {
+                holdTimer?.cancel()
+                rubbing = true
+                swallowing = true
+                pointerEvent.changes.forEach { it.consume() }
             }
             return
         }
@@ -249,6 +263,11 @@ private class HeroTouchNode(var controller: HeroStageController) :
             down.consume()
             return
         }
+        if (target.grab(downPos)) {
+            holding = true
+            down.consume()
+            return
+        }
         // Hero terangkat setelah ditahan sebentar, tanpa perlu menggeser jari dulu.
         holdTimer = coroutineScope.launch {
             delay(HeroStageMath.LONG_PRESS_MS)
@@ -262,6 +281,7 @@ private class HeroTouchNode(var controller: HeroStageController) :
         if (holding) handler?.release(Offset.Zero)
         holding = false
         swallowing = false
+        rubbing = false
         handler = null
         downId = null
     }
