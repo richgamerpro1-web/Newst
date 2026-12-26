@@ -112,7 +112,8 @@ private fun HeroScene(heroId: Int, at: Offset, onFinished: () -> Unit, onTapAgai
         try {
             val ready = HeroSceneStage.load(context, heroId, screen)
             ready.paintNow(0)
-            stage = ready
+            // Sesudah pekerjaan latar, coroutine ini belum tentu lanjut di main thread; perubahan layar harus dari sana supaya tidak terlewat.
+            withContext(Dispatchers.Main.immediate) { stage = ready }
             // Lingkup sendiri, supaya kegagalan melukis tertangkap di bawah dan tidak menjatuhkan aplikasi.
             coroutineScope {
                 val painter = launch { ready.paintLoop() }
@@ -134,7 +135,7 @@ private fun HeroScene(heroId: Int, at: Offset, onFinished: () -> Unit, onTapAgai
             // Gambar gagal dibuka atau memori penuh: adegan dilewati, aplikasi tetap jalan.
             Log.w("HeroScene", "Adegan hero $heroId dilewati", e)
         }
-        finish()
+        withContext(Dispatchers.Main.immediate) { finish() }
     }
     BackHandler { finish() }
 
