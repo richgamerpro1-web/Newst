@@ -17,8 +17,9 @@ Skill ini **tidak** ikut masuk ke APK dan tidak memengaruhi build Gradle.
 | `pixel-art-motion` | [AmeerBashaK/claude-skills](https://github.com/AmeerBashaK/claude-skills) commit `17150bd` (tanpa `assets`) | MIT atau GPL-3.0; di sini dipakai MIT (`pixel-art-motion/LICENSE`) |
 | `gamedev-2d-art-animation-frames` | [claude-dev-suite/claude-dev-suite](https://github.com/claude-dev-suite/claude-dev-suite) commit `522d405` (`skills/gamedev/2d-art/animation-frames`) | MIT (`gamedev-2d-art-animation-frames/LICENSE`) |
 | `codixel` | [mankidev/codixel](https://github.com/mankidev/codixel) commit `604a9dc` (tanpa `images`) | MIT (`codixel/LICENSE`) |
+| `gambar-pixel` | Dibuat untuk repo ini (Python 3, Pillow, numpy; offline) | Milik repo ini |
 
-Selain `pixel-hero`, semua skill disalin apa adanya dari upstream, tanpa diubah.
+Selain `pixel-hero` dan `gambar-pixel`, semua skill disalin apa adanya dari upstream, tanpa diubah.
 
 ## Yang perlu disiapkan
 
