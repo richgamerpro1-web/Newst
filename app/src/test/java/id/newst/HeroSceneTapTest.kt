@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -33,6 +34,7 @@ import id.newst.ui.theme.MallHuntTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -43,6 +45,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.util.concurrent.atomic.AtomicReference
 
 /** Mengetuk hero membuka adegan jurusnya, untuk ke-14 hero, lalu aplikasi kembali seperti semula. */
 @RunWith(RobolectricTestRunner::class)
@@ -144,8 +147,13 @@ class HeroSceneTapTest {
         tap(place(id - 1))
         assertNotNull(controller.scene)
         val script = HeroSceneScript(id)
+        // Ditutup dari thread lain, layarnya kadang tidak ikut hilang.
+        val closedOn = AtomicReference<Thread>()
+        val writes = Snapshot.registerGlobalWriteObserver { if (controller.scene == null) closedOn.compareAndSet(null, Thread.currentThread()) }
         repeat(20) { step(25); Thread.sleep(20) }
         until("selesai sendiri") { controller.scene == null }
+        writes.dispose()
+        assertSame(Looper.getMainLooper().thread, closedOn.get())
         assertTrue(script.durationMs < 11_500f)
         step(50)
         assertTrue(!playing())
