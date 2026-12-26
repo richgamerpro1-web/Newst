@@ -19,6 +19,7 @@ Folder hasil bisa dipindah dengan `SINEMA_HASIL=/folder/lain`.
 | `tokoh.py` | pose hero; semua pikselnya dari rig `../gerak` |
 | `cetak.py` | lembar adegan, lembar pose, video, dan pemeriksa |
 | `lakon.py` | adegan yang sama sebagai aksi hero: hero dan efeknya saja, tanpa langit |
+| `gelang.py` | cincin sebagai benda tiga dimensi: pita logam berukir, sisi dalam gelap, bisa terbenam di tanah |
 | `naskah_warna.json` | warna rata-rata kasar 12x6 per shot |
 | `palet.json` | 60 warna per shot; hitung ulang dengan `sinema.py palet` |
 | `hasil/lakon_lembar.png` | **sprite sheet utama**: 146 kotak, 8 kolom, tiap 3 gambar, hero ada di semua kotak |
@@ -35,3 +36,5 @@ Folder hasil bisa dipindah dengan `SINEMA_HASIL=/folder/lain`.
 - Larut antar-shot memakai pola titik, bukan bening, supaya badan hero tidak pernah setengah transparan.
 - Di shot terakhir hero diperbesar bulat 8x karena lewat dekat kamera; di shot lain satu piksel hero = 2 piksel kisi.
 - Di `lakon.py` separuh depan cincin memang lewat di muka badan. Piksel hero yang tidak tertutup efek dicek sama persis dengan rig tiap kali skripnya dijalankan.
+- Di `lakon.py` cincin selalu punya asal. Yang kecil meluncur di sepanjang lengan bawah lalu lepas lewat telapak (`lepas`), sepuluh yang raksasa menembus lantai sesudah hantaman (`raksasa`) dan pulang ke lengannya.
+- Gerak hero di `lakon.py` satu daftar pose (`GERAK`) dengan kurva mulus. Telapak kaki yang menapak diam; kalau harus pindah, ia melangkah.

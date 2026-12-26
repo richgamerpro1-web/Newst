@@ -68,12 +68,14 @@ internal class HeroActSheets(
         if (ready[key] != null) return ActState.READY
         if (key in missing) return ActState.MISSING
         if (loading.add(key)) {
-            // Selalu kembali ke main thread, apa pun dispatcher [scope]: daftar di atas tidak aman dipakai dari dua thread.
-            scope.launch(Dispatchers.Main.immediate) {
+            scope.launch {
                 val sheet = load(act)
-                loading -= key
-                if (sheet == null) missing += key else ready[key] = Loaded(sheet, act.bytes)
-                trim(budget, keep = key)
+                // Scope pemanggil belum tentu melanjutkan di main thread, padahal daftar ini dibaca di sana setiap kali menggambar.
+                withContext(Dispatchers.Main.immediate) {
+                    loading -= key
+                    if (sheet == null) missing += key else ready[key] = Loaded(sheet, act.bytes)
+                    trim(budget, keep = key)
+                }
             }
         }
         return ActState.LOADING

@@ -12,6 +12,8 @@ import tokoh as tk
 from alat_langit import *
 from aksi import fx, A, kilat, lingkar, pita as jejak_ayun, tanah, ease
 from cetak import nomor, LATAR, O
+from scipy.interpolate import PchipInterpolator
+import gelang as gl
 
 m = tk.m; K = Kisi(128); PX, PY = np.meshgrid(np.arange(K.L) + 0., np.arange(K.T) + 0.); SX, SY = 74, 39          # rig (54,73) -> kisi (128,112)
 KIRI, LEBAR, TINGGI, N = 32, 192, 128, 438; TEPI = np.clip(np.minimum(np.minimum(PX - KIRI, KIRI + LEBAR - 1 - PX) / 20, np.minimum(PY + 2, K.T - 1 - PY) / 8), 0, 1)          # efek memudar sebelum tepi sel, tidak terpotong
@@ -77,17 +79,6 @@ def selubung(un, x, y, a, b, rot, p, f, R=DINGIN, k=1):
         for e in range(5): t = math.radians(f * (4.2 - j) - 130 * j - 40 * k - 6 - 9 * e); s2 = 1 + .05 * e; un.px(x + (A_ * co * math.cos(t) - B_ * si * math.sin(t)) * s2, y + (A_ * si * math.cos(t) + B_ * co * math.sin(t)) * s2, R[3 - e // 2], p * (.95 - .15 * e))
 
 
-def berkas(L, P, w=1., p=1., R=KREM, tepi=DINGIN, akhir=1., f=0, k=0, serat=True, tumbuh=1.):
-    """seberkas cahaya sepanjang titik-titik P (kisi): inti pucat, serat halus melilit di luarnya, denyut terang yang mengalir ke ujung"""
-    if p <= .03: return
-    d, t = goresan(K, [(x / K.T, y / K.T) for x, y in P]); rc = np.clip((tumbuh - t) / .22, 0, 1) if tumbuh < 1 else 1.; d = np.where(t > tumbuh, 99., d + 2.6 * (1 - rc) ** 2); a = p * (1 - (1 - akhir) * t); dn = np.exp(-((((t * 2.6 - f * .055 + k * .37) % 1) - .5) / .075) ** 2); ww = w * (1 - .45 * t) + .75 * dn * min(1, w); L.tumpuk(tepi[0], .55 * a * np.exp(-np.maximum(d - ww, 0) / 2.4) * (d < 8))
-    if serat: h = ww + 1.5 + 1.0 * np.sin(t * 21 - f * .33 + k); L.tumpuk(tepi[2], (np.abs(d - h) < .5) * a * .62 * (vn(t * 13 + k, t * 0 + f * .05, 3) > .40))
-    L.tumpuk(tepi[1], (d < ww + .9) * a * .85); L.tumpuk(tepi[2] * .35 + R[2] * .65, (d < ww * .85 + .15) * a); L.tumpuk(R[3], (d < ww * .45 + .5 * dn) * a)
-    if len(P) > 2 and akhir < 1 and tumbuh >= 1:
-        ex, ey = P[-1]
-        for z in acak(k * 13 + 1, 5, 3): u = (f / (10 + 8 * z[0]) + z[1]) % 1; L.px(ex + (z[2] - .5) * 7, ey + 15 * u * u + 1, (R if z[2] > .5 else tepi)[3 - int(2.9 * u)], p * (1 - u) * .95)
-
-
 def percik_(L, x0, y0, x1, y1, p=1.):
     n = int(max(abs(x1 - x0), abs(y1 - y0))) + 1; z = {}
     for j in range(n + 1): u = j / n; z[(int(round(x0 + (x1 - x0) * u)) - SX, int(round(y0 + (y1 - y0) * u)) - SY)] = A((m.PIJAR if u > .8 else m.KUNING if u > .5 else m.JINGGA if u > .22 else m.MERAH), 255 * p * (.35 + .65 * u))
@@ -149,37 +140,52 @@ def debu_(L, f, f0, x=54, n=12, k=1.1):
 # ------------------------------------------------------------------ pose sepanjang adegan
 ps = tk.ps; W = ps(hd=0., ut=1., li=.9, lN=(-5.4, 71, 'flat'), lF=(5.4, 71, 'flat'), b=1.6, bh=1.6, pN=1, pF=1); track = tk.track
 def _w(**k): q = dict(W); q.update(k); return q
-berat = lambda u: u ** 2.2
-LB_ = dict(lN=(-7.4, 71, 'flat'), lF=(6.6, 71, 'flat')); JK = dict(lN=(-6.4, 71, 'flat'), lF=(6.4, 71, 'flat')); RP = dict(lN=(-4.4, 71, 'flat'), lF=(4.4, 71, 'flat'))
-A_K = [(0, tk.ST0, None), (5, _w(b=2.4, bh=2.8, aN=(16, 130), aF=(-16, -130)), ease), (7, _w(b=2.8, bh=3.2, aN=(18, 136), aF=(-18, -136)), ease), (10, _w(b=1.4, bh=1.2, aN=(-72, -92), aF=(72, 92)), berat), (15, _w(b=2.0, bh=1.8, aN=(-80, -102), aF=(80, 102)), ease),
-       (22, _w(b=1.0, bh=.8, aN=(-112, -150), aF=(64, 84), ln=-.8), ease), (29, _w(b=1.8, bh=1.6, aN=(-64, -78), aF=(114, 152), ln=.8), ease), (36, _w(b=2.4, bh=2.4, aN=(-34, 52), aF=(34, -52)), ease), (42, _w(b=2.8, bh=3.0, aN=(-28, 74), aF=(28, -74)), ease), (47, _w(b=.6, bh=.2, aN=(-116, -158), aF=(116, 158), **RP), berat), (53, _w(b=1.4, bh=1.2, aN=(-98, -132), aF=(98, 132)), ease),
-       (60, _w(b=1.8, bh=1.8, aN=(-58, -28), aF=(110, 158), ln=1.2), ease), (67, _w(b=1.2, bh=1.0, aN=(-108, -156), aF=(60, 34), ln=-1.2), ease), (74, _w(b=1.8, bh=1.6, aN=(-74, -118), aF=(100, 66), ln=.4, hd=.4), ease), (81, _w(b=1.0, bh=.8, aN=(-120, -166), aF=(118, 150)), ease), (88, _w(b=2.0, bh=1.8, aN=(-90, -96), aF=(92, 98), **JK), ease),
-       (95, _w(b=2.6, bh=2.6, aN=(-44, 6), aF=(74, 126), hd=.5, ln=.8, lN=(-8, 70, 'up1'), lF=(6, 71, 'flat')), ease), (103, _w(b=3.8, bh=3.8, aN=(20, 52), aF=(80, 148), hd=.9, ln=1.6, lN=(-11, 70.6, 'up1'), lF=(6, 71, 'flat')), ease), (112, tk.KUDA, ease)]
-D_K = [(248, _w(b=2.6, bh=2.8, aN=(-86, -92), aF=(36, -20), ln=-1.6), None), (253, _w(b=1.8, bh=1.6, aN=(-60, -24), aF=(66, 96), ln=-.6), ease), (258, _w(b=.6, bh=.4, aN=(-108, -152), aF=(104, 148), **RP), ease), (264, _w(b=1.6, bh=1.6, aN=(-84, -72), aF=(112, 164), ln=1.0), ease), (270, _w(b=2.2, bh=2.2, aN=(-50, -8), aF=(104, 144), ln=1.4, hd=.4), ease), (277, _w(b=1.8, bh=1.8, aN=(-10, 62), aF=(96, 108), ln=1.6, hd=.8, **LB_), ease),
-       (284, _w(b=2.8, bh=2.8, aN=(34, 116), aF=(82, 74), ln=2.0, hd=1., **LB_), ease), (291, _w(b=2.0, bh=2.0, aN=(-30, 20), aF=(48, 10), ln=.4, hd=.5, **LB_), ease), (298, _w(b=2.6, bh=2.6, aN=(-88, -70), aF=(12, -70), ln=-2.0, hd=.2, **LB_), ease), (305, _w(b=1.6, bh=1.4, aN=(-104, -128), aF=(52, 82), ln=-1.0), ease), (312, _w(b=.2, bh=-.2, aN=(-124, -164), aF=(124, 164), **RP), ease), (318, _w(b=1.4, bh=1.2, aN=(-104, -134), aF=(104, 134)), ease), (324, _w(b=2.4, bh=2.4, aN=(-92, -96), aF=(92, 96), **JK), ease), (330, _w(b=1.6, bh=1.4, aN=(-70, -82), aF=(70, 128), hd=.2), ease), (336, tk.E_KUNCI[1][1], ease)]
-F_K = [(342, tk.E_KUNCI[2][1], None), (346, _w(b=4.0, bh=4.6, aN=(28, 60), aF=(-22, 18), hd=.3, ln=.8, **JK), berat), (348, _w(b=4.4, bh=5.0, aN=(30, 64), aF=(-24, 20), hd=.3, ln=1.0, **JK), ease), (353, _w(b=.4, bh=0., aN=(-116, -160), aF=(116, 160)), ease), (359, _w(b=1.0, bh=.8, aN=(-104, -140), aF=(106, 138)), ease), (366, _w(b=1.4, bh=1.2, aN=(-94, -126), aF=(100, 112), hd=.5, ln=.8), ease), (373, _w(b=2.0, bh=2.0, aN=(-84, -116), aF=(88, 104), hd=.8, ln=1.4, **LB_), ease),
-       (380, _w(b=2.6, bh=2.6, aN=(-66, -96), aF=(84, 90), hd=1., ln=2.0, **LB_), ease), (388, _w(b=2.0, bh=2.0, aN=(-20, 60), aF=(76, 104), hd=1., ln=.8, **LB_), ease), (396, _w(b=2.2, bh=2.2, aN=(40, 122), aF=(70, 116), hd=.9, ln=-.6), ease), (402, _w(b=1.4, bh=1.4, aN=(4, 50), aF=(92, 122), hd=.6, ln=.2), ease), (408, _w(b=1.0, bh=1.0, aN=(-30, -12), aF=(98, 98), hd=.3), ease), (414, tk.F_KUNCI[0][1], ease)]
-G_K = [(429, tk.F_KUNCI[-1][1], None), (434, ps(aN=(-40, -30), aF=(34, 40), b=.8, bh=.8, ut=.6, ra=0.), ease), (438, dict(tk.ST0, ra=0.), ease)]
+LB_ = dict(lN=(-7.4, 71, 'flat'), lF=(6.6, 71, 'flat')); JK = dict(lN=(-6.8, 71, 'flat'), lF=(6.8, 71, 'flat'))
+# Satu alur 438 gambar: kumpulkan, lepas, angkat, kuda-kuda, sapu, kendalikan, hantam, tarik dari tanah, panggil pulang, pecah.
+GERAK = [(0, tk.ST0), (6, _w(b=2.6, bh=3.0, aN=(-28, 74), aF=(28, -74))), (9, _w(b=3.2, bh=3.6, aN=(-24, 80), aF=(24, -80))), (14, _w(b=1.2, bh=.8, aN=(-78, -92), aF=(78, 92))), (19, _w(b=2.0, bh=1.8, aN=(-86, -100), aF=(86, 100))), (40, _w(b=1.6, bh=1.5, aN=(-88, -104), aF=(88, 104))),
+         (62, _w(b=1.0, bh=.7, aN=(-107, -140), aF=(107, 140))), (84, _w(b=1.5, bh=1.2, aN=(-112, -149), aF=(112, 149))), (94, _w(b=1.8, bh=1.6, aN=(-98, -112), aF=(110, 154), hd=.2, ln=.4)), (104, _w(b=3.6, bh=3.6, aN=(-16, 6), aF=(92, 159), hd=.8, ln=1.5, lN=(-10, 71, 'up1'), lF=(6, 71, 'flat'))), (113, tk.KUDA)]
+GERAK += [(i - 8, P) for i, P, _ in tk.B_KUNCI if i - 8 >= 120]
+GERAK += [(211, _w(b=4.6, bh=4.8, ln=1.4, hd=.8, aN=(16, 78), aF=(84, 98), lN=(-6.0, 71, 'flat'), lF=(8.0, 71, 'flat'))), (222, _w(b=5.0, bh=5.2, ln=.2, hd=.3, aN=(-24, 6), aF=(44, 30), **LB_)), (232, _w(b=4.4, bh=4.6, ln=-1.6, aN=(-74, -84), aF=(-2, -56), **LB_)), (240, _w(b=2.6, bh=2.6, ln=-1.4, aN=(-94, -116), aF=(26, -34), **LB_)),
+          (251, _w(b=1.6, bh=1.4, aN=(-92, -112), aF=(88, 104), **JK)), (264, _w(b=1.0, bh=.8, aN=(-108, -143), aF=(108, 143), **JK)), (281, _w(b=2.6, bh=2.6, ln=1.8, hd=.6, aN=(-34, 40), aF=(88, 104), **LB_)), (300, _w(b=2.6, bh=2.6, ln=-1.8, aN=(-88, -104), aF=(34, -40), **LB_)), (316, _w(b=.6, bh=.2, aN=(-111, -148), aF=(111, 148), **JK)),
+          (327, _w(b=1.6, bh=1.5, aN=(-86, -116), aF=(80, 152), hd=.3, **JK)), (336, {**tk.E_KUNCI[1][1], **JK}), (341, {**tk.E_KUNCI[2][1], **JK}), (346, _w(b=5.0, bh=5.6, aN=(-16, 14), aF=(16, -14), **JK)), (350, _w(b=5.2, bh=5.8, aN=(-17, 12), aF=(17, -12), **JK)),
+          (364, _w(b=2.6, bh=2.6, aN=(-60, -92), aF=(60, 92), **JK)), (376, _w(b=1.2, bh=1.0, aN=(-94, -130), aF=(94, 130), **JK)), (396, _w(b=1.7, bh=1.5, aN=(-99, -136), aF=(99, 136), **JK)), (406, _w(b=2.0, bh=2.0, aN=(-62, -66), aF=(86, 104))), (414, tk.F_KUNCI[0][1])]
+GERAK += [(i - 8, P) for i, P, _ in tk.F_KUNCI[1:5]] + [(431, ps(aN=(-72, -84), aF=(50, 60), b=1.0, bh=.9, ut=.7, ra=0.)), (438, dict(tk.ST0, ra=0.))]
+_T = np.array([f for f, _ in GERAK], float); _S = {k: PchipInterpolator(_T, [float(P[k]) for _, P in GERAK]) for k, v in tk.ST0.items() if isinstance(v, (int, float))}; _L = {k: PchipInterpolator(_T, np.array([P[k] for _, P in GERAK], float)) for k in ('aN', 'aF')}
 _u = lambda sh, a: (sh[0] + m.LA * math.sin(math.radians(a[0])) + (m.LB + 3) * math.sin(math.radians(a[1])), sh[1] + m.LA * math.cos(math.radians(a[0])) + (m.LB + 3) * math.cos(math.radians(a[1])))
 
 
+def _kaki(f, k):
+    """telapak yang menapak diam; kalau harus pindah ia diangkat dan melangkah, kaki dekat lebih dulu"""
+    j = int(np.clip(np.searchsorted(_T, f, 'right') - 1, 0, len(_T) - 2)); a, b = GERAK[j][1][k], GERAK[j + 1][1][k]; u = (f - _T[j]) / (_T[j + 1] - _T[j])
+    if a == b: return a
+    w = max(0., min(1., (u - (.05 if k == 'lN' else .45)) / .5)); e = ease(w)
+    if w <= 0 or w >= 1: return a if w <= 0 else b
+    return (a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e - 2.6 * math.sin(math.pi * w) * min(1, abs(b[0] - a[0]) / 2.5), 'down' if w < .5 else 'up1' if w < .85 else b[2])
+
+
 def pose_(f):
-    i = f + 8
-    if 205 <= f < 248: return track(tk.C_KUNCI, i)
-    T, q = (A_K, f) if f < 112 else (tk.B_KUNCI, i) if f < 205 else (D_K, f) if f < 336 else (tk.E_KUNCI, i) if f < 342 else (F_K, f) if f < 414 else (tk.F_KUNCI, i) if f < 429 else (G_K, f)
-    return tanah(m, track(T, q))
+    """kurva mulus lewat semua pose kunci; lengan bawah menyusul lengan atas sedikit"""
+    f = max(0., min(float(N), float(f))); P = {k: float(c(f)) for k, c in _S.items()}; q = f - 1.3 * min(1, f / 6, (N - f) / 6)
+    for k, c in _L.items(): P[k] = (float(c(f)[0]), float(c(q)[1]))
+    B = track(tk.B_KUNCI, f + 8) if 113 <= f <= 204 else None
+    for k in ('lN', 'lF'): P[k] = B[k] if B else _kaki(f, k)
+    return tanah(m, P)
 
 
 def tangan(f):
     """titik telapak dekat dan jauh (koordinat rig) pada waktu f, boleh pecahan"""
-    f = max(0, min(N, f)); P = pose_(f)
-    if 205 <= f < 248: X, Y, l_ = round(P['x']), round(P['y']), P['ln'] * .6; return _u((46.6 + X + l_, 48 + Y), P['aN']), _u((61.4 + X + l_, 48 + Y), P['aF'])
-    sN, sF = m.bahu(P); return _u(sN, P['aN']), _u(sF, P['aF'])
+    P = pose_(f); sN, sF = m.bahu(P); return _u(sN, P['aN']), _u(sF, P['aF'])
+
+
+def lengan_(f):
+    """-> ((siku, telapak) dekat, (siku, telapak) jauh) dalam kisi"""
+    P = pose_(f); H = []
+    for sh, a in zip(m.bahu(P), (P['aN'], P['aF'])): H.append((np.array(G((sh[0] + m.LA * math.sin(math.radians(a[0])), sh[1] + m.LA * math.cos(math.radians(a[0]))))), np.array(G(_u(sh, a)))))
+    return H
 
 
 def badan(f):
     """-> (RGBA rig, cahaya cincin api) pada gambar f"""
-    if 205 <= f < 248: return tk.atas(f + 8)
     al = f * FASE % 16; P = pose_(f); F, c = m.lapis(P, al); u = ease((f - 426) / 11)
     if f >= 427:          # cincin api menyala lagi dari puncaknya, ujungnya berkepala bara
         c = {**c, **m.api(al, P['rx'], P['ry'], utuh=1 - u * .999 if u > .9 else 1, mulai=u, liar=.8 * (1 - u), inti=1 - u)}
@@ -194,7 +200,7 @@ def ayunan(L, f, a, b, warna, n=7, kuat=1.):
     """jejak kedua telapak selama n gambar terakhir, tidak menyeberang potongan babak; makin cepat makin tebal"""
     for t in (0, 1):
         h = lambda q: tangan(max(a, min(b, q)))[t]; v = math.dist(h(f), h(f - 1.5)) / 1.5
-        if v > .45: z = {}; jejak_ayun(z, h, f, n, [(-2, warna[0]), (2, warna[0]), (-1, warna[1]), (1, warna[1]), (0, warna[2])] if v > 2.2 else [(-1, warna[0]), (1, warna[1]), (0, warna[2])], min(235, 90 + 62 * v) * kuat, .5); L.titik(z)
+        if v > 1.5: z = {}; jejak_ayun(z, h, f, n, [(-2, warna[0]), (2, warna[0]), (-1, warna[1]), (1, warna[1]), (0, warna[2])] if v > 2.2 else [(-1, warna[0]), (1, warna[1]), (0, warna[2])], min(235, 60 + 50 * v) * kuat, .5); L.titik(z)
 API3 = (m.MERAH, m.JINGGA, m.KUNING); AIR3 = ((36, 84, 214), (58, 146, 246), (150, 226, 255))
 def telapak(L, f, p, R=PANAS):
     """nyala kecil di kedua telapak"""
@@ -203,7 +209,25 @@ def telapak(L, f, p, R=PANAS):
         for z in acak(40 + j, 6, 3): u = (f / (8 + 7 * z[0]) + z[1]) % 1; L.px(x + (z[2] - .5) * 8 * (1 - .4 * u), y - 2 - 11 * u, R[3 - int(3 * u)], p * (1.1 - u))
 
 
+tebal = lambda R: dict(h=float(np.clip(.85 + .055 * R, 1.0, 3.2)), t=float(np.clip(.42 + .035 * R, .5, 1.5)))
+def lepas(f, t, t0, tuju, nt, lama=26, R0=4.3):
+    """cincin yang tadinya melingkari lengan bawah: meluncur melewati telapak pada gambar t0, lalu terbang berputar ke tuju. -> dict cincin atau None"""
+    q = f - t0
+    if q < -5: return None
+    sk, tg = lengan_(min(f, t0))[t]; d = (tg - sk) / max(1e-6, np.linalg.norm(tg - sk)); nf = gl.arah((d[0], d[1], .55))
+    if q <= 0: la = .22 + 1.0 * ((q + 5) / 5) ** 1.5; c = sk + (tg - sk) * la; return dict(pusat=np.array([*c, 0.]), n=nf, R=R0 * (.80 + .20 * min(1, la)), put=f * .11, p=ease((q + 5.6) / 1.6), depan='tangan', **tebal(R0))
+    e = 1 - (1 - min(1, q / lama)) ** 2.4; p0 = sk + (tg - sk) * 1.22; p1 = p0 + d * 30; tuju = np.asarray(tuju, float); c = (1 - e) ** 2 * p0 + 2 * e * (1 - e) * p1 + e * e * tuju
+    w = .60 * q; ax = gl.arah(np.cross(nf, (0, 0, 1))); rot = nf * math.cos(w) + np.cross(ax, nf) * math.sin(w); rot = rot if rot[2] >= 0 else -rot; b = ease((q - lama * .75) / (lama * .4)); return dict(pusat=np.array([*c, 0.]), n=gl.arah(rot * (1 - b) + np.asarray(nt) * b + 1e-4), R=R0 + .8 * e, put=f * .11, p=1., depan='tangan' if q < 3 else None, e=e, **tebal(R0))
+def ekor(un, f, t, t0, tuju, nt, lama=26, p=1.):
+    """jejak panas di belakang cincin yang terbang"""
+    a, b = lepas(f, t, t0, tuju, nt, lama), lepas(max(t0 + .1, f - 3.2), t, t0, tuju, nt, lama)
+    if f > t0 and a is not None and math.dist(a['pusat'][:2], b['pusat'][:2]) > 1.5:
+        A0, B0 = b['pusat'], a['pusat']; d = B0 - A0; g = np.array([-d[1], d[0]]) / np.linalg.norm(d[:2]) * 3
+        for j in (-1, 0, 1): percik_(un, A0[0] + g[0] * j, A0[1] + g[1] * j, B0[0] + g[0] * j, B0[1] + g[1] * j, p * (.8 if j == 0 else .5))
+
+
 # ------------------------------------------------------------------ efek tiap babak
+LEPAS = {4: (0, 15), 1: (0, 18), 5: (0, 21), 3: (1, 15), 2: (1, 18), 6: (1, 21)}          # cincin langit: (lengan, gambar saat lewat telapak)
 def babak1(f, un, ov, tN, tF):
     """percik terlempar dari kedua tangan, berhenti, lalu mekar jadi enam cincin dengan pusaran biru dan tirai cahaya"""
     i = f + 8; bl = kun([(8, 0), (36, .1), (56, .6), (84, .9), (124, 1)], i); pud = 1 - ease((f - 110) / 10); tr = ease((f - 58) / 34) * pud
@@ -218,30 +242,25 @@ def babak1(f, un, ov, tN, tF):
     k = kun([(8, 0), (14, .7), (24, 1.05), (40, .95), (56, .45), (76, 0)], i); x, y = p1((kun([(8, 190), (32, 222), (56, 222), (124, 205)], i) / 480, kun([(8, 128), (32, 126), (56, 112), (124, 118)], i) / 480, 0, 0, 0, 0))[:2]; gumpal(un, x, y, 15, 7.5, k, f, 4, TOSKA_, .35)
     ayunan(un, f, 0, 112, API3 if f < 47 else AIR3)
     if f > 6: telapak(un, f, ease((f - 6) / 5) * (1 - ease((f - 100) / 10)), PANAS if f < 47 else DINGIN)
-    C_ = {n: p1(s._c480(P, i)) for n, P in s.A_CINCIN.items()}
+    L = []
     for n, P in s.A_CINCIN.items():
-        c = C_[n]; t0 = 10 + n * .6; sp = 1 - ease((i - 50) / 9); t = (0 if n in (1, 4, 5) else 1); tuju = p1((*[v / 480 for v in kunci([(w[0], w[1], w[2]) for w in P[:4]], 54)[:2]], 0, 0, 0, 0))[:2]
-        if f >= t0 and sp > 0:
-            asal = G(tangan(t0)[t]); h = lambda q: tuple(a + (b - a) * (1 - (1 - max(0, min(1, (q - t0) / 24))) ** 2.6) for a, b in zip(asal, tuju)); a, b = h(f - 4), h(f); L = ov if f < t0 + 4 else un
-            if math.dist(a, b) > 1.2: percik_(L, a[0] + 1, a[1] + 1, b[0], b[1] + 1, sp * .6); percik_(L, *a, *b, sp)
-            for z in acak(n * 9, 7, 4): u = ((f - t0) / 14 - z[0] * 1.2); X = h(t0 + z[0] * 17); un.px(X[0] + (z[1] - .5) * 7 * u, X[1] + 9 * u * u + (z[2] - .5) * 3, PANAS[int(3.9 * (1 - min(1, max(0, u))))], sp * (1 - u)) if 0 < u < 1 else None
-            if f > t0 + 13:
-                r = 2 + (f // 2 + n) % 3; z = {}; kilat(z, b[0] - SX, b[1] - SY, r, m.KUNING); un.tumpuk(PANAS[0], .7 * sp * np.exp(-np.hypot(PX - b[0], PY - b[1]) / 3.2)); un.titik({q: (*v[:3], int(v[3] * sp)) for q, v in z.items()})
-                if (f + n * 3) % 7 < 3: petir(un, G(tangan(f)[t]), b, f, n * 5, PANAS, .75 * sp, 4)
-    if 60 < f < 108:          # listrik yang menyambung cincin ke cincin
-        for z, (a, b) in enumerate(((4, 1), (1, 2), (2, 3), (3, 6), (5, 4))):
-            if (f // 2 + z * 3) % 8 < 3: petir(un, C_[a][:2], C_[b][:2], f, z * 11, DINGIN, .8 * bl * pud, 5)
-    for n, P in s.A_CINCIN.items():
-        c = C_[n]
-        if i > 50 and c[5] * pud > .03:
-            selubung(un, c[0], c[1], max(c[2], 2), max(c[3], 1.5), c[4], c[5] * bl * pud, f, k=n); fs = {1: 200, 2: 170, 3: 210, 4: 60, 5: 20, 6: 200}[n] + (i - 60) * 1.6
-            for j in (3, 2, 1): e = p1(s._c480(P, i - 3 * j)); cincin_(un, ov, *e[:5], p=e[5] * .5 / j * pud, fase=fs, utas=True)
-            cincin_(un, ov, *c[:5], p=c[5] * pud, fase=fs, isi=.95, f=f, k=n)
+        c = p1(s._c480(P, i)); t, t0 = LEPAS[n]; tuju = p1((*[v / 480 for v in kunci([(w[0], w[1], w[2]) for w in P[:4]], 54)[:2]], 0, 0, 0, 0))[:2]; nt = gl.dari_elips(max(c[2], 1), max(c[3], .5), c[4]); g = lepas(f, t, t0, tuju, nt); mk = ease((i - 50) / 8)
+        if g is None: continue
+        ekor(un, f, t, t0, tuju, nt)
+        for z in acak(n * 9, 9, 4):          # bara yang tercecer dari cincinnya
+            t1 = t0 + z[0] * 22; u = (f - t1) / 13
+            if 0 < u < 1: X = lepas(t1, t, t0, tuju, nt)['pusat']; un.px(X[0] + (z[1] - .5) * 8 * u, X[1] + 9 * u * u + (z[2] - .5) * 4, PANAS[int(3.9 * (1 - u))], 1.1 - u)
+        if mk > 0:
+            fs = {1: 200, 2: 170, 3: 210, 4: 60, 5: 20, 6: 200}[n] + (i - 60) * 1.6; pe = ease((c[2] - 3) / 5) * pud; selubung(un, c[0], c[1], max(c[2], 3), max(c[3], 2), c[4], bl * pe, f, k=n)
+            for j in (3, 2, 1): e = p1(s._c480(P, i - 3 * j)); cincin_(un, ov, *e[:5], p=.5 / j * pe, fase=fs, utas=True)
+            cincin_(un, ov, *c[:5], p=pe, fase=fs, isi=.95, f=f, k=n); a_ = max(g['R'], c[2]); g.update(pusat=np.array([*(np.array(g['pusat'][:2]) * (1 - mk) + np.array(c[:2]) * mk), 0.]), R=a_, put=f * .05 * (1 if n % 2 else -1), p=pud, **tebal(a_)); g['n'] = gl.arah(g['n'] * (1 - mk) + nt * mk)
+        g['aura'] = PANAS if mk < .5 else DINGIN; L.append(g)
+    gl.lukis(un, ov, L, f, lidah=.35 if f < 50 else .7, cahaya=.8)
 
 
 def babak2(f, un, ov, tN, tF):
     """cincin raksasa mendatar mengitari kuda-kudanya; lembar biru terbuka dari tangan depan, serpih bara terseret di atas"""
-    i = f + 8; msk = ease((f - 108) / 8) * (1 - ease((f - 202) / 6)); hx = kun([(118, 262), (130, 268), (158, 280), (180, 296), (206, 306), (212, 308)], i); pt = lambda c: (128 + (c[0] * 480 - hx) * .19, LANT + 8 - (372 - c[1] * 480) * .19, c[2] * 480 * .19, c[3] * 480 * .26, c[4] * .6); pan = float(kunci([(118, 0), (146, .22), (170, .52), (190, .80), (212, 1.02)], i)[0])
+    i = f + 8; msk = ease((f - 108) / 8) * (1 - ease((f - 202) / 6)); hx = kun([(118, 262), (130, 268), (158, 280), (180, 296), (206, 306), (212, 308)], i); pt = lambda c: (128 + (c[0] * 480 - hx) * .19, LANT + 13 - (372 - c[1] * 480) * .19, c[2] * 480 * .19, c[3] * 480 * .26, c[4] * .6); pan = float(kunci([(118, 0), (146, .22), (170, .52), (190, .80), (212, 1.02)], i)[0])
     kolam(un, 126, LANT, 60, 8, .5 * msk, f); bk = ease((f - 122) / 34) * msk; x, y = G(tF)
     # serpih bara: remah awan terbakar yang ikut bergeser dengan kamera
     w = (slice(0, 50), slice(None)); U_, V_ = (PX[w] + pan * 120 + f * .15) * .062, PY[w] * .13; n1 = fbm(U_, V_, 9, 4); n2 = fbm(U_ * 3.1, V_ * 3.1, 4, 3); wl = smooth(46 - PY[w], 0, 22) * smooth(PY[w], 1, 7); ma = wl * msk * smooth(n1, .545, .60); un.tumpuk(PANAS[0] * .55, ma * .85, w); un.tumpuk(tangga(PANAS, np.clip(.05 + 1.9 * (n2 - .34), 0, .8)), ma * (n1 > .565) * (n2 > .40), w)
@@ -250,37 +269,41 @@ def babak2(f, un, ov, tN, tF):
     for t, j, a_ in ((.16, 0, .55), (.36, 1, .62), (.55, 2, .75), (.72, 3, .85)): un.tumpuk(DINGIN[j], (v > t) * a_ * bk)
     for z in acak(17, 16, 4): u = (f / (12 + 10 * z[0]) + z[1]) % 1; t = math.radians(4 + 44 * z[2]); un.px(x + math.cos(t) * 84 * u, y - math.sin(t) * 84 * u, DINGIN[3 - int(2 * u)], bk * (1.1 - u)); un.px(x + math.cos(t) * (84 * u - 1.5), y - math.sin(t) * (84 * u - 1.5), DINGIN[1], bk * (1 - u))
     ayunan(un, f, 112, 204.9, API3, 8)
+    L = []
     for z, P in enumerate(s.B_RAKSASA):
         c = s._c480(P, i); p = c[5] * msk; q = pt(c)
         if p < .04 or not KIRI - q[2] < q[0] < KIRI + LEBAR + q[2]: continue
         for j in (3, 2, 1): e = pt(s._c480(P, i - 2.5 * j)); cincin_(un, ov, *e, p=p * .45 / j, fase=90, utas=True)
         cincin_(un, ov, q[0], q[1] - 3, q[2] * 1.20, q[3] * 1.65, q[4], p=p * .8 * max(.35, bk), fase=-70 + f * 2, R1=DINGIN, R2=TOSKA_, lidah=.8, bara=.5, f=f, k=z + 9)
-        cincin_(un, ov, *q, p=p, fase=90 + 25 * math.sin(f * .08 + z), belah=True, isi=.8, f=f, R2=MADU, k=z); cincin_(un, ov, q[0], q[1], q[2] * .74, q[3] * .70, q[4], p=p * .85, fase=90 - f * 2, belah=True, R2=MADU, lidah=0, bara=0, f=-f, k=z + 4)
-        t = math.radians(f * 7 + 90 * z); hx_, hy_ = q[0] + q[2] * math.cos(t), q[1] + q[3] * math.sin(t)          # kepala bara yang berlari di cincinnya
-        for j in range(9): t2 = t - j * .055; (ov if math.sin(t2) > 0 else un).px(q[0] + q[2] * math.cos(t2), q[1] + q[3] * math.sin(t2), PANAS[3 - j // 3], p * (1 - j / 10))
-    if 150 < f < 204 and f % 9 < 3: petir(un, (x, y), (x + 40, y - 6), f, 3, DINGIN, bk, 5)
+        cincin_(un, ov, *q, p=p, fase=90 + 25 * math.sin(f * .08 + z), isi=.8, f=f, R2=MADU, k=z)
+        for g, (sk_, dk) in enumerate(((1., 1), (.70, -1))): L.append(dict(pusat=np.array([q[0], q[1] - 2 * g, -g * 2.]), n=gl.dari_elips(q[2], q[3], q[4], -1), R=q[2] * sk_, put=dk * f * .07, p=min(1, p * 1.1), depan='tangan', aura=PANAS if g == 0 else DINGIN, h=2.3 - .5 * g, t=1.0))
+    gl.lukis(un, ov, L, f, lidah=.7, cahaya=.7)
     melayang(un, f, msk * .95, 7, 20); debu_(un, f, 172, x=50, n=8, k=.8); debu_(un, f, 192, x=60, n=8, k=.8)
 
 
 def babak3(f, un, ov, tN, tF):
     """sapuan tangan dan kaki mengaduk udara jadi pusaran air dan awan"""
-    ms = ease((f - 204) / 5); k = ease((f - 210) / 14) * (1 - ease((f - 245) / 6)); cx, cy = 126., 96.; X, Y = (PX - cx) / 58, (PY - cy) / 25; r = np.hypot(X, Y) + 1e-6; th = np.arctan2(Y, X); ph = 2.6 * np.log(r + .16) - (f - 205) * .17; n = fbm(np.cos(th + ph) * r * 3.3 + 5, np.sin(th + ph) * r * 3.3 + 5, 6, 4); n2 = fbm(np.cos(th + ph) * r * 9, np.sin(th + ph) * r * 9, 3, 2); tp = smooth(1.02 - r - (n - .5) * .55, 0, .16) * smooth(r, .10, .26); v = .30 + 1.9 * (n - .42) + .55 * (n2 - .5) - .12 * Y
+    ms = ease((f - 204) / 5); k = ease((f - 210) / 14) * (1 - ease((f - 245) / 6)); cx, cy = 128., LANT - 1.; X, Y = (PX - cx) / 62, (PY - cy) / 15; r = np.hypot(X, Y) + 1e-6; th = np.arctan2(Y, X); ph = 2.6 * np.log(r + .16) - (f - 205) * .17; n = fbm(np.cos(th + ph) * r * 3.3 + 5, np.sin(th + ph) * r * 3.3 + 5, 6, 4); n2 = fbm(np.cos(th + ph) * r * 9, np.sin(th + ph) * r * 9, 3, 2); tp = smooth(1.02 - r - (n - .5) * .55, 0, .16) * smooth(r, .10, .26); v = .30 + 1.9 * (n - .42) + .55 * (n2 - .5) - .12 * Y
     un.tumpuk(DINGIN[0] * .55, tp * k * .75); un.tumpuk(tangga(np.stack([DINGIN[0], TOSKA_[1], DINGIN[2], DINGIN[3]]), np.clip(v, 0, .99)), tp * k * np.clip(.35 + v, 0, 1) * (v > .12))
-    for j, (e, w_) in enumerate(((1.02, 1.), (.72, .8), (.45, .7))): cincin_(un, ov, cx, cy, 58 * e * (.55 + .45 * k), 25 * e * (.55 + .45 * k), -3, p=k * w_, fase=f * (8 - 2 * j) + 120 * j, R1=DINGIN, R2=TOSKA_, lidah=1.2 if j == 0 else .4, bara=.7, f=f * 2, k=j)
-    z = {}; tN_ = tangan(f)[0]
-    if 214 <= f < 246: u = (f - 214) / 31; a1 = 60 + 135 * ease(u); fx.slash(z, 54, 54, 31, a1 - 74, a1, [(232, 250, 255), (122, 214, 255), (58, 146, 246)], 4, 20); un.titik({q: (*c[:3], int(c[3] * k)) for q, c in z.items()})
-    ayunan(un, f, 205, 247.9, API3, 9)
+    for j, (e, w_) in enumerate(((1.0, 1.), (.68, .8))): cincin_(un, ov, cx, cy, 60 * e * (.55 + .45 * k), 14 * e * (.55 + .45 * k), 0, p=k * w_, fase=f * (8 - 2 * j) + 120 * j, R1=DINGIN, R2=TOSKA_, lidah=1.0 if j == 0 else .4, bara=.7, f=f * 2, k=j)
+    nk = ease((f - 212) / 12) * (1 - ease((f - 242) / 7)); gl.lukis(un, ov, [dict(pusat=np.array([128., LANT - y0 - 3 * math.sin(f * .16 + j), 0.]), n=gl.dari_elips(1, .25, 5 * math.sin(f * .13 + j * 2), -1), R=(R_ + 6 * math.sin(f * .1 + j)) * (.4 + .6 * nk), put=f * (.16 if j else -.12), p=nk, depan='tangan', aura=DINGIN if j else PANAS, **tebal(R_ * .8)) for j, (R_, y0) in enumerate(((52, 5), (35, 15)))], f, lidah=.8)
+    ayunan(un, f, 205, 247.9, AIR3, 9)
     for z in acak(5, 34, 5):          # titik air terlempar dari tepi pusaran
-        u = (f / (13 + 12 * z[0]) + z[1]) % 1; t = z[2] * 6.28 + f * .06; e = 1 + .5 * u; X0, Y0 = cx + math.cos(t) * 56 * e * (.6 + .4 * z[3]), cy + math.sin(t) * 23 * e * (.6 + .4 * z[3]) - (26 * u - 30 * u * u) * z[4]; un.px(X0, Y0, DINGIN[3 - int(2.5 * u)], k * (1.1 - u)); un.px(X0, Y0 + 1, DINGIN[1], k * (.7 - u))
-    kolam(un, 128, 92, 34, 15, .4 * ms * (1 - k), f); melayang(un, f, (1 - k) * ms * .9, 8, 16)
+        u = (f / (13 + 12 * z[0]) + z[1]) % 1; t = z[2] * 6.28 + f * .06; e = 1 + .5 * u; X0, Y0 = cx + math.cos(t) * 60 * e * (.6 + .4 * z[3]), cy + math.sin(t) * 14 * e * (.6 + .4 * z[3]) - (34 * u - 30 * u * u) * z[4]; un.px(X0, Y0, DINGIN[3 - int(2.5 * u)], k * (1.1 - u)); un.px(X0, Y0 + 1, DINGIN[1], k * (.7 - u))
+    kolam(un, 128, LANT, 44, 8, .4 * ms * (1 - k), f); melayang(un, f, (1 - k) * ms * .9, 8, 16)
     for z in acak(23, 12, 4):          # goresan angin sebelum pusarannya jadi
         u = (f / 15 + z[0]) % 1; t = z[1] * 6.28 + 2.4 * u; q = (1 - ease((f - 224) / 10)) * ms * math.sin(math.pi * u)
-        for j in range(7): un.px(cx + math.cos(t - j * .05) * (30 + 30 * z[2]), cy + math.sin(t - j * .05) * (13 + 12 * z[2]), DINGIN[2 - j // 3], q * (1 - j / 8))
+        for j in range(7): un.px(cx + math.cos(t - j * .05) * (30 + 32 * z[2]), cy + math.sin(t - j * .05) * (8 + 7 * z[2]), DINGIN[2 - j // 3], q * (1 - j / 8))
+
+
+def utuh(x, y, a, b, rot, atas=5.):
+    """mengecilkan elips yang menembus tepi atas sel; titik terbawahnya tidak berpindah"""
+    t = math.radians(rot); e = math.hypot(a * math.sin(t), b * math.cos(t)); q = min(1., (y + e - atas) / max(1e-6, 2 * e)); return x, y + e * (1 - q), a * q, b * q, rot
 
 
 def babak4(f, un, ov, tN, tF):
-    """tujuh cincin menari di atasnya mengikuti tangannya; tali cahaya dari telapak, listrik di titik temunya"""
-    i = f + 8; pud = ease((f - 245) / 7) * (1 - ease((f - 329) / 7)); pt = lambda c: (128 + (c[0] * 480 - 490) * .17, 7 + c[1] * 480 * .2, c[2] * 480 * .17, c[3] * 480 * .19, c[4]); ff = dict(a=250, b=260, c=230, d=60, e=200, f=300, g=200); kolam(un, 128, LANT, 48, 8, .5 * pud, f, DINGIN if f < 285 else PANAS); H = {}
+    """tujuh cincin menari di atasnya mengikuti tangannya; cincin kecil terus lepas dari kedua lengan dan menyatu dengan cincin di atas"""
+    i = f + 8; pud = ease((f - 245) / 7) * (1 - ease((f - 329) / 7)); pt = lambda c: utuh(128 + (c[0] * 480 - 490) * .17, 7 + c[1] * 480 * .2, c[2] * 480 * .17, c[3] * 480 * .19, c[4]); ff = dict(a=250, b=260, c=230, d=60, e=200, f=300, g=200); kolam(un, 128, LANT, 48, 8, .5 * pud, f, DINGIN if f < 285 else PANAS); H = {}
     for j, (x, w_, y1, R) in enumerate(((60, 15, 40, DINGIN), (128, 16, 30, TOSKA_), (196, 15, 40, DINGIN))): tirai2(un, x, w_, y1, .42 * pud, f, j + 2, R)
     for n, P in s.D_CINCIN.items():
         g = lambda q: s._c480(P, max(q, 252)); c = g(i); p = c[5] * pud
@@ -288,17 +311,16 @@ def babak4(f, un, ov, tN, tF):
         R1, R2 = (DINGIN, TOSKA_) if n == 'd' else (PANAS, DINGIN); H[n] = pt(c)
         for j in (5, 4, 3, 2, 1): e = g(i - 1.5 * j); cincin_(un, ov, *pt(e), p=p * .62 * .74 ** (j - 1), fase=ff[n] + f * 2, utas=True, R1=R1, R2=R2)
         cincin_(un, ov, *pt(c), p=p, fase=ff[n] + f * 2, isi=.75, f=f * 1.5, R1=R1, R2=R2, k=ord(n), lidah=1.1)
-    # tali cahaya: dari tiap telapak ke cincin terdekat di sisinya
-    for t, (hq, nn) in enumerate(((tN, 'da'), (tF, 'ce'))):
-        q = [H[n] for n in nn if n in H]
-        if q: e = q[0]; a = G(hq); b = (e[0], e[1] + e[3] * .8); g = 9 * math.sin(f * .19 + t * 2); berkas(un, [a, ((a[0] * 2 + b[0]) / 3 + g, (a[1] * 2 + b[1]) / 3), ((a[0] + 2 * b[0]) / 3 - g, (a[1] + 2 * b[1]) / 3), b], .55, .85 * pud, KREM, DINGIN if t == 0 else PANAS, .75, f, t)
+    L = [dict(pusat=np.array([H[n][0], H[n][1], -j]), n=gl.dari_elips(H[n][2], H[n][3], H[n][4]), R=max(3., H[n][2]), put=f * .05 * (1 if j % 2 else -1), p=min(1, s._c480(s.D_CINCIN[n], max(i, 252))[5] * pud * 1.2), aura=DINGIN if n in 'ad' else PANAS, **tebal(H[n][2])) for j, n in enumerate(H)]
+    for z, t0 in enumerate(range(256, 318, 7)):          # cincin kecil dari lengan, bergantian kiri dan kanan
+        t = z % 2; nn = [n for n in ('dab' if t == 0 else 'cef') if n in H]
+        if not nn or not t0 - 5 <= f < t0 + 19: continue
+        n = nn[z // 2 % len(nn)]; g = lepas(f, t, t0, H[n][:2], gl.dari_elips(*H[n][2:]), 17); g.update(R=g['R'] * (1 + 1.1 * ease((f - t0 - 9) / 9)), p=g['p'] * (1 - ease((f - t0 - 14) / 5)), aura=PANAS); ekor(un, f, t, t0, H[n][:2], gl.dari_elips(*H[n][2:]), 17, .8); L.append(g)
+    gl.lukis(un, ov, L, f, lidah=.5, cahaya=.6)
     for P, R in (([(252, 300, 190, 16, 5, .45), (300, 380, 190, 18, 5, .5), (314, 470, 190, 15, 7, .85), (324, 430, 200, 18, 9, .9), (344, 170, 215, 20, 9, .7)], DINGIN), ([(290, 640, 200, 5, 3, 0), (304, 660, 190, 10, 5, .7), (314, 690, 170, 10, 9, .85), (336, 648, 195, 10, 8, .95), (344, 560, 205, 16, 10, 1.)], KREM)):
         v = kunci(P, i); x, y = 128 + (v[0] - 490) * .17, 7 + v[1] * .2; gumpal(un, x, y, v[2], v[3], v[4] * pud, f, 7, R)
         if v[4] * pud > .5:
             for j in range(12): t = j * .5236 + f * .03; l_ = (7 + 9 * vn(np.array([j * 2.3]), np.array([f * .22]), 5)[0]) * v[4]; [un.px(x + math.cos(t) * (4 + e), y + math.sin(t) * (3 + e) * .8, R[3 - int(2.9 * e / l_)], pud * (1 - e / l_)) for e in range(int(l_))]
-    nm = [n for n in 'abcefg' if n in H]
-    for z, (a, b) in enumerate(zip(nm, nm[1:])):
-        if (f // 2 + z * 2) % 7 < 3: petir(un, H[a][:2], H[b][:2], f, z * 7, KREM if z % 2 else DINGIN, .85 * pud, 5)
     ayunan(un, f, 248, 335.9, API3, 8); telapak(un, f, pud, PANAS); melayang(un, f, pud * .8, 9, 14, DINGIN)
 
 
@@ -315,8 +337,29 @@ def babak5(f, un, ov, tN, tF):
     ayunan(un, f, 336, 341.9, API3, 6)
 
 
+# sepuluh cincin raksasa yang ditarik dari tanah: sudut mengelilingi hero, jari-jari, tinggi pusat, jarak dari sumbu, condong, cahaya, gambar mulai, logam di ujungnya
+RAKSASA = [(98, 34, 34, 26, 0, DINGIN, 350, gl.PERSIK), (82, 27, 16, 26, 0, PANAS, 352, gl.PERSIK), (172, 36, 15, 3, 3, DINGIN, 346, gl.LAUT), (8, 36, 15, 3, -3, PANAS, 347, gl.PERSIK), (157, 43, 45, 3, -4, DINGIN, 348, gl.ES), (23, 43, 45, 3, 4, TOSKA_, 349, gl.PERSIK),
+           (127, 45, 49, 4, -5, DINGIN, 350, gl.ES), (53, 45, 49, 4, 5, TOSKA_, 351, gl.LAUT), (207, 16, 7, 15, 5, TOSKA_, 353, gl.LAUT), (-27, 16, 7, 15, -5, DINGIN, 354, gl.ES)]
+def raksasa(f):
+    """-> (daftar cincin, daftar titik tempat cincinnya menembus lantai) pada gambar f"""
+    L, T = [], []; tgn = lengan_(f)
+    for j, (ph, Rr, tg, jr, co, au, t0, uj) in enumerate(RAKSASA):
+        q = f - t0
+        if q < 0: continue
+        e = 1 - (1 - min(1, q / 12)) ** 2.2; bk = ease((q + 1) / 13); br = ease((q - 3) / 9) * (1 - ease((f - 402) / 8)); kr = ph > 90; ph0 = 90 + (ph - 90) * .55; a = ph0 + (ph - ph0) * bk + (3.5 * math.sin(f * .075 + j * 1.3) + (-1 if kr else 1) * .05 * (f - 365)) * bk * (j > 1); p = math.radians(a)
+        y = -(Rr + 5) + (tg + Rr + 5) * e + 4 * math.sin(math.pi * min(1, q / 17)) + 1.4 * math.sin(f * .10 + j * 1.7) * bk; r = Rr + jr; pus = gl.layar(r * math.cos(p), y, 7 + r * math.sin(p)); n = gl.tegak(a, co * bk); R_ = Rr; put = f * .055 * (1 if j % 2 else -1); w = ease((f - 401 - .6 * j) / 9.5); t = 0 if kr else 1
+        if w > 0:          # dipanggil pulang: mengecil dan masuk ke lengan
+            sk, tp = tgn[t]; d = gl.arah((*(tp - sk), .55)); tj = np.array([*(sk + (tp - sk) * (1.25 - .75 * ease((w - .75) / .25))), 0.]); pus = pus * (1 - w) + tj * w; R_ = Rr * (1 - w) + 4.0 * w; n = gl.arah(n * (1 - w) + (d if d @ n > 0 else -d) * w)
+        pl = 1 - ease((f - 410 - .5 * j) / 3)
+        if pl > .04: L.append(dict(pusat=pus, n=n, R=R_, put=put, p=pl, aura=au, tanah=w < .55, depan='lantai' if w < .5 else 'tangan', bodi=gl.EMAS * (1 - .8 * br) + gl.PERSIK * .8 * br, ujung=uj, bara=.95 * br, **{**tebal(R_), 'h': tebal(R_)['h'] * (1.15 if w < .5 else 1)}))
+        if w < .3 and abs(y) < Rr:
+            c0 = Rr * math.sqrt(1 - (y / Rr) ** 2)
+            for g in (-1, 1): X, Z = (r + g * c0) * math.cos(p), 7 + (r + g * c0) * math.sin(p); T.append((*gl.layar(X, 0, Z)[:2], q, j * 2 + (g > 0), au, 1 - w / .3))
+    return L, T
+
+
 def babak6(f, un, ov, tN, tF):
-    """tanah dihantam sampai retak, bunga cahaya merekah dari tubuhnya, lalu pilar api menyapu mendekat dan berubah jadi toska dan kuning"""
+    """tanah dihantam sampai retak, cincin-cincin raksasa menembus lantai dan merekah mengelilinginya, pilar api menyapu mendekat, lalu semua cincin dipanggil pulang ke lengannya"""
     i = f + 8; u = min(1.1, max(0, (f - 342) / 60)); k = ease((f - 345) / 2) * (1 - ease((f - 405) / 10)); tb = 1.5 - .6 * u; q = lambda x, y: (128 + x * .2, LANT - (410 - y) * .24); a = 24 * u; buka = ease((f - 346) / 9); lp = 1 - ease((f - 405) / 10)
     if 342 <= f < 347: melayang(un, f * 3, ease((f - 341) / 3), 3, 18); z = {}; fx.tarik(z, f, 54, 50, 6, 14, 3, 30, m.KUNING, 9); un.titik(z)
     if f >= 346:          # retakan lantai yang menyala lalu mendingin
@@ -324,7 +367,11 @@ def babak6(f, un, ov, tN, tF):
         for j, e in enumerate(acak(91, 11, 5)):
             t = (j + .5 * e[0]) / 11 * 6.283; X, Y = 128., LANT + 1.; n = int((10 + 17 * e[1]) * pr)
             for l_ in range(n): t2 = t + .75 * math.sin(l_ * .55 + 9 * e[2]) * (.4 + e[3]); X += 1.55 * math.cos(t2); Y += .40 * math.sin(t2); un.px(X, Y, PANAS[max(0, min(3, int(3.6 * dg * (1 - l_ / n) + .5)))], lp); un.px(X, Y + 1, BATUAN[0], lp * .8)
-        kolam(un, 128, LANT + 1, 62, 11, .75 * lp * (.6 + .4 * dg), f)
+        kolam(un, 128, LANT - 3, 92, 19, .85 * lp * (.6 + .4 * dg), f)
+        for j, (ph, Rr, tg, jr, co, au, t0, _) in enumerate(RAKSASA):          # retakan yang merambat dari titik hantam ke tempat cincinnya akan muncul
+            if j < 2 or j in (6, 7): continue
+            c0 = Rr * math.sqrt(1 - (tg / Rr) ** 2) if tg < Rr else 0; p_ = math.radians(ph); X1, Y1 = gl.layar((Rr + jr + c0) * math.cos(p_), 0, 7 + (Rr + jr + c0) * math.sin(p_))[:2]; pj = ease((f - 345) / max(1.5, t0 - 344)); nl = int(abs(X1 - 128) * pj)
+            for l_ in range(nl): u_ = l_ / max(1, abs(X1 - 128)); z_ = (abs((l_ + 4 * j) % 14 - 7) - 3.5) * .42 + (abs((l_ + j) % 5 - 2.5) - 1.2) * .35; X, Y = 128 + (X1 - 128) * u_, LANT + 1 + (Y1 - LANT) * u_ + z_; un.px(X, Y, PANAS[max(0, min(2, int(2.7 * dg * (1 - .55 * u_))))], lp); un.px(X, Y + 1, PANAS[0] * .45, lp * .9)
     if 346 <= f < 364:
         v = f - 346; e = 1 - (1 - v / 18) ** 2; z = {}; fx.shock(z, 54, 72, 10 + 74 * e, m.PIJAR, 240 * (1 - v / 18)); fx.shock(z, 54, 72, 7 + 60 * e, m.KUNING, 220 * (1 - v / 18)); fx.shock(z, 54, 72, 5 + 44 * e, m.JINGGA, 200 * (1 - v / 18)); un.titik(z)
         if v < 3: z = {}; kilat(z, 54, 68, [13, 9, 5][v], m.KUNING); un.titik(z)
@@ -333,17 +380,34 @@ def babak6(f, un, ov, tN, tF):
         kp = (1 - ease((f - 362) / 18)) * ease((f - 345) / 4)
         for z in acak(3, 60, 4):          # pancuran bintang di kiri atas
             v = (f / 24 * (.7 + .8 * z[0]) + z[1]) % 1; X, Y = 34 + 74 * z[2] + 15 * v, 2 + 78 * z[3] + 13 * v * v; [un.px(X - e, Y - e * .55, DINGIN[3 - e], kp * (.5 + .5 * z[0]) * (1 - v) * (1 - .28 * e) * 1.2) for e in range(3)]
-    for z, (P, w, p, T) in enumerate((([(-46, 158), (-90, 132), (-175, 128), (-270, 158 - .3 * a), (-345, 230), (-372, 318)], 1., 1., DINGIN), ([(-46, 176), (-90, 164), (-140, 190), (-178, 250), (-186, 340)], .8, .95, TOSKA_), ([(-40, 178), (-72, 130), (-125, 66), (-215 - 2 * a, 6), (-300 - 3 * a, -30)], 1.2, 1., DINGIN), ([(-14, 165), (-34, 80), (-62 - a, -20)], 1., .95, DINGIN), ([(0, 180), (1, 80), (2, -20)], .9, 1., DINGIN),
-            ([(28, 165), (52, 90), (100, 26), (140, -20)], 1., .9, PANAS), ([(40, 165), (96, 118), (190, 84), (320, 72), (430, 98)], 1., .95, DINGIN), ([(46, 172), (90, 148), (160, 144), (250, 176), (330, 250)], .9, .9, PANAS), ([(40, 180), (84, 196), (124, 250), (140, 330)], .8, .85, DINGIN), ([(-30, 170), (-60, 110), (-140, 92), (-235, 96), (-318, 150), (-342, 214)], .5, .7, PANAS), ([(34, 170), (70, 128), (128, 108), (206, 120), (262, 178), (280, 246)], .5, .7, TOSKA_))):
-        n = len(P); g = math.sin(f * .16 + z * 1.9) * 5; berkas(un, [q(x + g * j / len(P), y + 3 * math.sin(f * .11 + z + j)) for j, (x, y) in enumerate(P[:n])], w * tb * .75, p * k, KREM, T, .5, f, z, tumbuh=buka)
-    for z, x1 in enumerate((-190, -128, -66, -6, 40, 104, 170)): x0 = -45 + 15 * z; berkas(un, [q(x0 * .9, 150), q(x0 * .62, 230), q(x0 * .8 + (x1 - x0) * .16, 310), q(x1 * (1 - .25 * u), 410)], .6 * tb * .75, k * .85, KREM, PANAS if z % 2 else DINGIN, .6, f, z + 20, z % 2 == 0, buka)
-    if k > .05:          # simpul terang di pangkal kelopak
-        x, y = q(0, 165); gumpal(un, x, y, (9 + 1.2 * math.sin(f * .4)) * (.4 + .6 * buka), 6 * (.4 + .6 * buka), .85 * k, f, 5, KREM)
-        for j in range(14): t = j * .4488 + f * .025; l_ = (6 + 9 * vn(np.array([j * 1.9]), np.array([f * .25]), 5)[0]) * (.3 + .7 * buka); [un.px(x + math.cos(t) * (6 * buka + e), y + math.sin(t) * (4 + e * .8), KREM[3 - int(2.9 * e / l_)], k * (1 - e / l_)) for e in range(int(l_))]
+    Lr, Tt = raksasa(f)
+    ks = ease((f - 349) / 9) * (1 - ease((f - 400) / 9))
+    def sumbu(p):
+        """tiang cahaya tempat semua cincinnya bertemu: ramping di tengah, mekar di atas dan di lantai"""
+        w_ = jendela(128, 56, 34, 57); X, Y = PX[w_] - 128, PY[w_]; lb = 2.6 + 7.5 * np.clip(np.abs(Y - 60) / 52, 0, 1) ** 2.4; n = vn(PX[w_] * .85, Y * .06 + f * .42, 8); d = np.abs(X) / lb + (n - .5) * .9; h = smooth(Y, 2, 30) * (Y <= LANT + 1) * p
+        un.tumpuk(KREM[0], np.exp(-np.maximum(np.abs(X) - lb, 0) / 5) * h * .5, w_); [un.tumpuk(KREM[c_], (d < t_) * h * q_, w_) for c_, t_, q_ in ((1, 1.05, .6), (2, .70, .8), (3, .38, .95))]
+    if ks > .03: sumbu(ks)
+    def tembus(x, y, q_, z, au, p, depan):
+        """lubang menyala, retakan, dan gundukan tanah di tempat cincinnya menembus lantai"""
+        bs = math.exp(-q_ / 9)
+        if not depan: kolam(un, x, y, 15, 5.5, 1.1 * p, f, au); w_ = jendela(x, y, 9, 4); r_ = np.hypot((PX[w_] - x) / 6.5, (PY[w_] - y) / 2.3); un.tumpuk(au[1], (r_ < 1.35) * p * .9, w_); un.tumpuk(au[3], (r_ < .9) * p, w_)
+        if not depan:
+            for e in acak(300 + z, 12, 5): u_ = (f / (8 + 7 * e[0]) + e[1]) % 1; tg = (7 + 24 * bs) * (.4 + .6 * e[3]); un.px(x + (e[2] - .5) * (8 + 14 * u_), y - tg * (u_ * 2 - u_ * u_ * 1.3), (au if e[4] > .4 else PANAS)[3 - int(2.9 * u_)], p * (1.2 - u_) * (.6 + bs))
+            for j_ in range(4): X, Y, t_ = x, y + 1., [.25, 2.75, .9, 2.2][j_]; [(un.px(X + 1.5 * l_ * math.cos(t_), Y + .5 * l_ * math.sin(t_) + (l_ * 5 + z + j_) % 2, PANAS[max(0, 2 - l_ // 2)], p)) for l_ in range(3, 8)]
+            return
+        for e in acak(500 + z, 11, 3): X, Y = x + (e[0] - .5) * 13, y + 1.6 - 2.4 * e[1] * (1 - abs(e[0] - .5) * 1.6); [un.px(X + a_, Y + b_, BATUAN[max(0, min(3, 2 - a_ - b_ + (e[2] > .6)))], p) for a_ in (0, 1) for b_ in (0, 1)]
+        for l_ in range(9): un.px(x - 4 + l_, y + 2.6 - .10 * (l_ - 4) ** 2, au[2 if (l_ + f // 3) % 3 else 3], p * .9)
+        if q_ < 24: d_ = fx.Puffs([(0, x - SX + (h - 3) * 1.1, y - SY, (h - 3) * .20, .55 + .16 * (h % 3), 1.5 + .4 * (h % 3), 11 + 2 * (h % 5)) for h in range(7)], [(196, 160, 138), (138, 102, 96), (88, 62, 70)]); un.titik(d_.at(q_, None))
+    for t_ in Tt: tembus(*t_, False)
+    for z, t0 in enumerate((348, 351, 354)): puing(un, f, t0, 9, 60 + z, 1.9, 128 + (-34, 36, 0)[z], 70)
+    gl.lukis(un, ov, Lr, f, lidah=1.0, cahaya=.9)
+    if ks > .03: sumbu(ks * .55)          # logamnya memutih di sumbu
+    for t_ in Tt: tembus(*t_, True)
+    if 408 <= f < 414: z = {}; [kilat(z, *h, [3, 5, 6, 5, 4, 2][f - 408], m.KUNING) for h in (tN, tF)]; ov.titik(z)
     # pilar
-    pk = ease((f - 341) / 8) * (1 - ease((f - 406) / 10))
+    pq = ease((f - 341) / 8) * (1 - ease((f - 402) / 11)); pk = min(1, pq * 1.8)
     if pk > .03:
-        xa = kun([(348, 960), (355, 912), (362, 850), (370, 790), (380, 742), (392, 716), (404, 704), (420, 722)], i) - 505; xb = kun([(348, 800), (355, 770), (362, 706), (370, 640), (380, 622), (392, 612), (404, 622), (420, 662)], i) - 505; wd = kun([(348, 34), (355, 46), (362, 62), (374, 100), (390, 92), (404, 118), (420, 124)], i) * .10; vv = np.clip(PY / LANT, 0, 1.1); cx = 128 + 14 + (xa + (xb - xa) * vv ** .9) * .20; j_ = (slice(None), slice(120, 256)); X_, Y_, cx = PX[j_], PY[j_], cx[j_]; vv = vv[j_]
+        xa = kun([(348, 960), (355, 912), (362, 850), (370, 790), (380, 742), (392, 716), (404, 704), (420, 722)], i) - 505; xb = kun([(348, 800), (355, 770), (362, 706), (370, 640), (380, 622), (392, 612), (404, 622), (420, 662)], i) - 505; wd = kun([(348, 34), (355, 46), (362, 62), (374, 100), (390, 92), (404, 118), (420, 124)], i) * .10 * (.22 + .78 * pq); vv = np.clip(PY / LANT, 0, 1.1); cx = 128 + 14 + (xa + (xb - xa) * vv ** .9) * .20; j_ = (slice(None), slice(120, 256)); X_, Y_, cx = PX[j_], PY[j_], cx[j_]; vv = vv[j_]
         x = (X_ - cx) / (wd * (1.06 - .16 * vv)); t = f / 24; x = x + (fbm(X_ * .05, Y_ * .05 + t * 3, 4, 3) - .5) * .6; al = fbm(x * 2.2 + 9, Y_ * .035 + t * 5, 11, 3); a2 = fbm(x * 4.5, Y_ * .055 + t * 8, 6, 3); a3 = fbm(X_ * .30, Y_ * .085 + t * 9, 2, 2); mm = np.abs(x) + (al - .5) * 1.0 + (a2 - .5) * .4 - np.clip(a3 - .52, 0, 1) * 2.6; h = smooth(Y_, 0, 18) * (Y_ < LANT + 1.5 * np.cos(x * 1.4)) * pk; pu = ease((f - 348) / 22); lilit = np.sin(x * 1.5 + Y_ * .13 - f * .75); v = .10 + 1.0 * al * (1.15 - .5 * np.abs(x)) + .75 * (a2 - .45) + .22 * (lilit > .72) - .20 * (lilit < -.80)
         RP_ = PANAS if pu < .6 else MADU; tos = (-x + (al - .5) * 1.3 > .75 - .75 * ease((f - 374) / 14)) & (f > 358); wr = np.where(tos[..., None], tangga(TOSKA_, np.clip(v - .02, 0, .99)), tangga(RP_, np.clip(v + .04, 0, .99))); un.tumpuk(np.where(tos[..., None], TOSKA_[0], PANAS[0]), h * .62 * np.exp(-np.maximum(mm - 1, 0) * wd / 3.2), j_); un.tumpuk(np.where(tos[..., None], TOSKA_[0], PANAS[0]), h * (mm < 1.10), j_); un.tumpuk(wr, h * (mm < .97), j_)
         xk = 128 + 14 + xb * .20; z = {}
@@ -379,7 +443,7 @@ def babak7(f, un, ov, tN, tF):
     ayunan(un, f, 414, 437, API3, 8, .9)
 
 
-BABAK = [(0, 122, babak1), (108, 209, babak2), (205, 250, babak3), (245, 342, babak4), (331, 350, babak5), (341, 416, babak6), (414, 438, babak7)]
+BABAK = [(0, 122, babak1), (108, 209, babak2), (205, 250, babak3), (245, 342, babak4), (331, 350, babak5), (341, 418, babak6), (414, 438, babak7)]
 NAMA = [('percik', 0), ('kuda_kuda', 112), ('sapuan', 205), ('menari', 248), ('tiang', 336), ('bunga', 342), ('pecah', 414)]
 
 

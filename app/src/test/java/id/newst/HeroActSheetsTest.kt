@@ -32,11 +32,11 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,8 +45,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 
 /** Gambar semua aksi hero: lengkap, menyambung tepat dengan pose diamnya, dan hemat memori. */
@@ -248,24 +248,17 @@ class HeroActSheetsTest {
         assertEquals(1, loads)
     }
 
-    /** Dimuat di latar, tetapi disimpan di main thread: panggung sedang membaca daftar yang sama. */
+    /** Panggung membaca daftar gambar di main thread setiap kali menggambar, jadi thread pemuat tidak boleh ikut menyentuhnya. */
     @Test
-    fun picturesLoadedInTheBackgroundAreStoredOnTheMainThread() {
-        val main = Looper.getMainLooper()
-        val finished = CountDownLatch(1)
-        var storedOn: Thread? = null
-        val sheets = loader(budget = 0, inUse = { storedOn = Thread.currentThread(); emptySet() }) {
-            withContext(Dispatchers.IO) { Thread.sleep(50); blank }.also { finished.countDown() }
-        }
+    fun aPictureFinishedOnAnotherThreadIsStoredOnTheMainThread() {
+        val gate = CompletableDeferred<ActSheet?>()
+        val storedOn = AtomicReference<Thread>()
+        val sheets = loader(budget = 0, inUse = { storedOn.set(Thread.currentThread()); emptySet() }) { gate.await() }
         val act = all.first().second
-        assertEquals(ActState.LOADING, sheets.request(act))
-        for (n in 1..200) {
-            shadowOf(main).idle()
-            if (storedOn != null) break
-            finished.await(10, TimeUnit.MILLISECONDS)
-            Thread.sleep(5)
-        }
-        assertEquals(main.thread, storedOn)
+        sheets.request(act)
+        thread { gate.complete(blank) }.join()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertSame(Looper.getMainLooper().thread, storedOn.get())
         assertEquals(ActState.READY, sheets.request(act))
     }
 
