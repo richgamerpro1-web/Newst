@@ -2,6 +2,7 @@ package id.newst
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Looper
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -31,6 +32,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -40,8 +42,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 /** Gambar semua aksi hero: lengkap, menyambung tepat dengan pose diamnya, dan hemat memori. */
@@ -241,6 +246,27 @@ class HeroActSheetsTest {
         assertEquals(ActState.READY, sheets.request(act))
         assertNotNull(sheets[act])
         assertEquals(1, loads)
+    }
+
+    /** Dimuat di latar, tetapi disimpan di main thread: panggung sedang membaca daftar yang sama. */
+    @Test
+    fun picturesLoadedInTheBackgroundAreStoredOnTheMainThread() {
+        val main = Looper.getMainLooper()
+        val finished = CountDownLatch(1)
+        var storedOn: Thread? = null
+        val sheets = loader(budget = 0, inUse = { storedOn = Thread.currentThread(); emptySet() }) {
+            withContext(Dispatchers.IO) { Thread.sleep(50); blank }.also { finished.countDown() }
+        }
+        val act = all.first().second
+        assertEquals(ActState.LOADING, sheets.request(act))
+        for (n in 1..200) {
+            shadowOf(main).idle()
+            if (storedOn != null) break
+            finished.await(10, TimeUnit.MILLISECONDS)
+            Thread.sleep(5)
+        }
+        assertEquals(main.thread, storedOn)
+        assertEquals(ActState.READY, sheets.request(act))
     }
 
     @Test
