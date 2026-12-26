@@ -133,7 +133,7 @@ class DesktopHeroStageUiTest {
         tap("hero_dock_mode")
         waitForText("Jalan terus")
         tap("hero_dock_crowd")
-        waitForText("6")
+        waitForText("6 hero")
         compose.onRoot().performTouchInput { click(Offset(width * 0.5f, height * 0.4f)) }
         repeat(40) { if (exists("hero_dock_menu")) step(50) }
         assertFalse("menu tertutup saat menyentuh tempat lain", exists("hero_dock_menu"))

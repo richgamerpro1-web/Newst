@@ -5,9 +5,9 @@ import kotlin.math.max
 
 /**
  * Yang sedang dilakukan badan hero. [DESCEND] dan [ASCEND] = hero terbang turun ke lantai dan lepas landas,
- * [SWING] = Spider-Man berayun dengan jaringnya.
+ * [SWING] = Spider-Man berayun dengan jaringnya, [FLOAT] = tergantung pada balon ([HeroPlay]).
  */
-enum class BodyPhase { STAND, WALK, HOP, FLY, HELD, AIR, DESCEND, ASCEND, SWING }
+enum class BodyPhase { STAND, WALK, HOP, FLY, HELD, AIR, DESCEND, ASCEND, SWING, FLOAT }
 
 /**
  * Tubuh satu hero. x,y = titik pijak, atau pusat badan selama hero terbang [aloft]; dalam px layar.
@@ -166,6 +166,10 @@ class HeroBody(
 
     /** Berhenti secepatnya karena ada aksi yang menunggu. */
     var rush = false
+
+    /** Balapan: gambar jalan per tick, boleh pecahan (0 = biasa); pecahannya ditabung di [paceLeft]. */
+    var pace = 0f
+    var paceLeft = 0f
 
     /**
      * Satu tick berjalan: jarak badan maju pada tick ini (px sprite). Badan hanya berpindah bersama gambarnya, jadi
@@ -339,6 +343,7 @@ class HeroBody(
         vy = 0f
         running = false
         rush = false
+        pace = 0f
         hopNext = null
         tumbleMs = 0f
         queued = null

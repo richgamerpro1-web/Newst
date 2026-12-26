@@ -17,6 +17,7 @@ import id.newst.ui.components.HeroSpot
 import id.newst.ui.components.HeroStageController
 import id.newst.ui.components.HeroStageMath
 import id.newst.ui.components.HeroStageTouchHandler
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Potongan gambar satu hero pada satu tick dan letaknya di layar: dari sheet geraknya, atau dari sheet aksinya ([act]). */
@@ -129,6 +130,37 @@ internal class HeroStageEngine(
     private val lastStep = IntArray(heroes.size)
     private var ledges: List<Ledge> = emptyList()
 
+    /** Permainan yang sedang berjalan; hanya berubah saat dimulai dan selesai. */
+    var game by mutableStateOf<HeroGame?>(null)
+        private set
+
+    /** Sisa waktu permainannya dalam langkah kasar (0..[GAME_STEPS]), untuk cincin di tombol toolbar. */
+    var gameLeft by mutableIntStateOf(0)
+        private set
+
+    /** Permainan yang dipilih selagi panggung masih kosong: dimulai begitu heronya datang. */
+    private var waiting: HeroGame? = null
+
+    /** Memulai [next], atau menghentikannya bila sedang berjalan. */
+    fun play(next: HeroGame) {
+        waiting = null
+        if (world.play.game == next) world.play.stop() else if (!world.play.start(next)) waiting = next
+        showGame()
+    }
+
+    fun stopGame() {
+        waiting = null
+        world.play.stop()
+        showGame()
+    }
+
+    private fun showGame() {
+        val now = world.play.game
+        if (game != now) game = now
+        val left = (world.play.left * GAME_STEPS).roundToInt()
+        if (gameLeft != left) gameLeft = left
+    }
+
     /** Kapan air mata berikutnya jatuh (waktu dunia, ms). */
     private val nextTear = FloatArray(heroes.size)
     private var tears = 0
@@ -139,7 +171,9 @@ internal class HeroStageEngine(
         readWorld()
         if (!world.placed) return
         if (particles.pool.active > 0) particles.tick(dtMs.roundToInt().coerceIn(1, 50))
+        waiting?.let { if (world.play.start(it)) waiting = null }
         world.tick(dtMs)
+        showGame()
         speech = world.bodies.getOrNull(world.speaker)?.let { b ->
             val middle = if (b.aloft) b.y else b.y - BODY_MIDDLE * world.unit
             HeroSpeech((b.x + b.actX * world.unit).roundToInt(), middle.roundToInt(), world.saying)
@@ -214,6 +248,7 @@ internal class HeroStageEngine(
             val h = p.x.roundToInt() * 31 + p.y.roundToInt() + p.ageMs
             if (inBand(p.y * u)) lane = lane * 31 + h else sky = sky * 31 + h
         }
+        sky = sky * 31 + world.play.signature()
         if (finger != null || controller.scan != null) sky = sky * 31 + world.nowMs.toInt()
         if (lane != laneHash) {
             laneHash = lane
@@ -362,12 +397,62 @@ internal class HeroStageEngine(
 
     override fun press(position: Offset): Boolean {
         touched = heroUnder(position)
+        toy = false
+        rubFrom = position.x - root.x
+        rubSide = 0
+        rubTurns = 0
         world.touched()
         if (touched >= 0) world.getReady(touched)
         if (!menuOpen) return false
         if (listOf(HeroSpot.MENU, HeroSpot.TOOLS).any { controller.spots[it]?.contains(position) == true }) return false
         onCloseMenu()
         return true
+    }
+
+    /** Mainan (bola, cahaya, balon, ...) langsung terpegang tanpa ditahan dulu; ikon dan tombol tetap menang. */
+    override fun grab(position: Offset): Boolean {
+        for (rect in controller.spots.values) if (rect.contains(position)) return false
+        toy = world.play.grab(position.x - root.x, position.y - root.y)
+        if (toy) touched = -1
+        return toy
+    }
+
+    private var toy = false
+    private var rubFrom = 0f
+    private var rubSide = 0
+    private var rubTurns = 0
+
+    /**
+     * Jari menggosok hero ke kiri dan ke kanan tanpa meninggalkan badannya: ia kegelian. Dihitung dari baliknya arah jari,
+     * jadi menggulir feed atau menggeser baris melintasi hero tidak pernah dianggap mengusap.
+     */
+    override fun rub(position: Offset): Boolean {
+        val i = touched
+        if (i < 0 || i !in world.roster) return false
+        val b = world.bodies[i]
+        val u = world.unit
+        val x = position.x - root.x
+        val y = position.y - root.y
+        val middle = if (b.aloft) b.y else b.y - BODY_MIDDLE * u
+        if (abs(x - b.x) > RUB_WIDE * u || abs(y - middle) > RUB_TALL * u) {
+            touched = -1
+            return false
+        }
+        val moved = x - rubFrom
+        if (rubSide == 0 || moved * rubSide > 0f) {
+            // Masih searah: titik terjauhnya ikut maju.
+            if (rubSide != 0 || abs(moved) > RUB_STEP * u) {
+                rubSide = if (moved > 0f) 1 else -1
+                rubFrom = x
+            }
+            return false
+        }
+        if (abs(moved) < RUB_STEP * u) return false
+        rubSide = -rubSide
+        rubFrom = x
+        if (++rubTurns < RUB_TURNS) return false
+        rubTurns = 0
+        return world.tickle(i)
     }
 
     override fun tap(position: Offset): Boolean {
@@ -386,7 +471,9 @@ internal class HeroStageEngine(
         if (now - comboAt[i] > HeroStageMath.TAP_COMBO_WINDOW_MS) comboCount[i] = 0
         comboCount[i]++
         comboAt[i] = now
-        if (scenes && !storyPlaying && comboCount[i] == 1 && controller.openScene(heroes[i], middleOf(i)) { hit(i) }) return
+        // Selama bermain, ketukan ke hero adalah bagian dari permainannya.
+        val playing = world.play.game != null || world.bodies[i].phase == BodyPhase.FLOAT
+        if (scenes && !playing && !storyPlaying && comboCount[i] == 1 && controller.openScene(heroes[i], middleOf(i)) { hit(i) }) return
         val move = HeroStageMath.tapMove(comboCount[i], tapTurn[i])
         if (move == HeroStageMath.TapMove.FINALE) comboCount[i] = 0 else tapTurn[i]++
         world.tapped(i, move)
@@ -411,6 +498,10 @@ internal class HeroStageEngine(
 
     /** Hero digambar sedikit di atas jari supaya tidak tertutup. */
     override fun drag(position: Offset) {
+        if (toy) {
+            world.play.drag(position.x - root.x, position.y - root.y)
+            return
+        }
         val body = world.bodies.getOrNull(world.held) ?: return
         val at = position - root
         finger = at
@@ -419,6 +510,11 @@ internal class HeroStageEngine(
     }
 
     override fun release(velocityPxPerMs: Offset) {
+        if (toy) {
+            toy = false
+            world.play.release(velocityPxPerMs.x * 1000f, velocityPxPerMs.y * 1000f)
+            return
+        }
         val i = world.held
         val at = finger?.plus(root)
         finger = null
@@ -442,6 +538,14 @@ internal class HeroStageEngine(
         /** Jalur bawah: setinggi jalur terbang di atas lantai, dan sedikit di bawahnya (px sprite). */
         const val BAND_ABOVE = 196
         const val BAND_BELOW = 20
+
+        const val GAME_STEPS = 60
+
+        /** Mengusap: sekian kali berbalik arah, tiap kali sejauh ini, tanpa keluar dari badannya (px sprite). */
+        private const val RUB_TURNS = 2
+        private const val RUB_STEP = 7f
+        private const val RUB_WIDE = 38f
+        private const val RUB_TALL = 40f
         private const val DUST = 0xFFA9AEBD.toInt()
         const val TEAR = 0xFF2F9BFF.toInt()
         const val TEAR_LIGHT = 0xFF7CC8FF.toInt()

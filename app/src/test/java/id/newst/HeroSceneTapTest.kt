@@ -26,6 +26,7 @@ import id.newst.ui.components.desktop.ActOrder
 import id.newst.ui.components.desktop.BodyPhase
 import id.newst.ui.components.desktop.DesktopHeroLooks
 import id.newst.ui.components.desktop.DesktopHeroStage
+import id.newst.ui.components.desktop.HeroGame
 import id.newst.ui.components.desktop.HeroStageEngine
 import id.newst.ui.components.desktop.scene.HeroSceneHost
 import id.newst.ui.components.desktop.scene.HeroSceneScript
@@ -110,6 +111,22 @@ class HeroSceneTapTest {
     private fun tap(at: Offset) {
         compose.onRoot().performTouchInput { click(at) }
         step(25)
+    }
+
+    @Test
+    fun tapsBelongToTheGameWhileOneIsRunning() {
+        until("mode hemat dan animasi sudah diketahui") { engine.scenes }
+        engine.play(HeroGame.WAVE)
+        tap(place(HeroStageMath.HERO_IDS.indexOf(HeroStageMath.ID_CAPTAIN_AMERICA)))
+        step(300)
+        assertNull("adegan layar penuh tidak menutupi permainannya", controller.scene)
+        assertEquals(0, feedClicks)
+
+        engine.stopGame()
+        step(1_000)
+        // Hero lain: ketukan cepat berikutnya ke hero yang sama dihitung beruntun, bukan ketukan pertama.
+        tap(place(HeroStageMath.HERO_IDS.indexOf(HeroStageMath.ID_THOR)))
+        until("sesudahnya ketukan membuka adegan lagi") { controller.scene != null }
     }
 
     private fun shot(name: String) {
