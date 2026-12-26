@@ -33,6 +33,9 @@ enum class ActKind(val key: String) {
     /** Shang-Chi, di lantai: pukulan, tendangan, dan lompatannya menggerakkan sepuluh cincin raksasa. */
     RINGS("cincin"),
 
+    /** Iron Man, di lantai: zirah nanonya terserap ke reaktor, lalu mengalir keluar lagi menutup seluruh badannya. */
+    SUIT("zirah"),
+
     /** Main bareng ([HeroPlay]): menendang bola, joget empat ketukan, bersorak dengan dua loncatan, dan kegelian saat diusap. */
     KICK("tendang"),
     DANCE("joget"),
@@ -46,7 +49,7 @@ enum class ActKind(val key: String) {
     SWIPE("geser");
 
     /** Adegan panjang: hero lain berhenti dan menonton. Hero yang punya lebih dari satu memainkannya bergiliran ([HeroBody.nextShow]). */
-    val isShow: Boolean get() = this == SCENE || this == ARMS || this == GATE || this == CLOAK || this == RINGS
+    val isShow: Boolean get() = this == SCENE || this == ARMS || this == GATE || this == CLOAK || this == RINGS || this == SUIT
 
     /** Butuh panggung sendiri di lantai (atau di udara): hero lain menyingkir, dan hanya satu yang tampil sendiri dalam satu waktu. */
     val ownsStage: Boolean get() = this == SKILL || this == FINALE || isShow
@@ -54,9 +57,9 @@ enum class ActKind(val key: String) {
 
 /**
  * Kejadian pada gambar ke-[frame]. [quake] = seberapa keras lantai dihantam (1 ringan .. 3 dahsyat, 0 = benturan biasa).
- * [talks] = hero mulai bicara.
+ * [talks] = hero mulai bicara. [x], [y] = yang bicara bukan dia, tetapi yang ada di sana (px sprite dari tengah badannya, menghadap kanan).
  */
-class ActMark(val frame: Int, val quake: Int, val talks: Boolean)
+class ActMark(val frame: Int, val quake: Int, val talks: Boolean, val x: Int = 0, val y: Int = 0)
 
 /**
  * Satu aksi. [cells] = potongan gambar di sheet (lihat [ActCells]), [hold] = lamanya (tick 1/30 detik).
@@ -97,10 +100,13 @@ class HeroAct(
         bodyY = MoveScript.repeats(part[4])
         marks = part[5].split(' ').filter { it.isNotEmpty() }.map { word ->
             val what = word.substringAfter(':')
+            val from = if (what[0] == 'B') what.drop(1).split(',').filter { it.isNotEmpty() }.map { it.toInt() } else emptyList()
             ActMark(
                 frame = word.substringBefore(':').toInt(),
                 quake = if (what[0] == 'G') what.drop(1).toInt() else 0,
-                talks = what == "B",
+                talks = what[0] == 'B',
+                x = from.getOrElse(0) { 0 },
+                y = from.getOrElse(1) { 0 },
             )
         }
         require(cells.size == hold.size && cells.size == bodyX.size && cells.size == bodyY.size) { sheet }

@@ -160,7 +160,14 @@ class HeroActSheetsTest {
             // Spesial dan pamungkas memakai gambar serangan yang dilukis pengguna: lebih sedikit, jadi tiap gambar tampil lebih lama.
             val drawn = act.kind == ActKind.SPECIAL || act.kind == ActKind.FINALE
             val quick = act.kind in setOf(ActKind.QUICK, ActKind.AIR, ActKind.KICK, ActKind.JOY, ActKind.TICKLE)
-            assertTrue("$name ${act.ticks / 30f} detik", act.ticks in if (quick) 30..60 else if (drawn) 30..130 else if (act.kind == ActKind.SCENE || act.kind == ActKind.RINGS) 50..360 else 50..260)
+            val range = when {
+                quick -> 30..60
+                drawn -> 30..130
+                hero == HeroStageMath.ID_IRON_MAN && act.kind == ActKind.SCENE -> 50..450 // armadanya datang dan bicara dulu
+                act.kind == ActKind.SCENE || act.kind == ActKind.RINGS || act.kind == ActKind.SUIT -> 50..360
+                else -> 50..260
+            }
+            assertTrue("$name ${act.ticks / 30f} detik", act.ticks in range)
             if (drawn) continue
             assertTrue("$name: satu gambar tampil paling lama ${act.hold.max()} tick", act.hold.max() <= 5)
             assertTrue("$name: ${act.size} gambar untuk ${act.ticks} tick", act.size * 10 >= act.ticks * 7)
@@ -178,6 +185,21 @@ class HeroActSheetsTest {
         val left = DesktopHeroWorld.GONE.maxOf(armour)
         assertTrue("sisa $left dari $whole piksel zirah", left * 6 < whole)
         assertTrue(armour(act.size - 1) == whole)
+    }
+
+    /** Zirahnya terserap sampai tinggal orangnya, lalu mengalir keluar lagi: warna zirahnya hampir habis, kemudian utuh sebelum ia lepas landas. */
+    @Test
+    fun ironManTakesHisSuitOffAndPutsItBackOn() {
+        val act = HeroActData.of(HeroStageMath.ID_IRON_MAN).getValue(ActKind.SUIT)
+        val sheet = sheet(act)
+        val red = { frame: Int -> sheet.pixels(act.cells[frame]).values.count { p -> (p ushr 24) == 255 && ((p shr 16) and 255) > ((p shr 8) and 255) + 40 && (p and 255) > ((p shr 8) and 255) } }
+        val (tap, flow, palm, landing) = act.marks
+        assertTrue(listOf(tap, flow, palm, landing).zipWithNext().all { (a, b) -> a.frame < b.frame } && landing.quake == 1)
+        val worn = red(landing.frame - 20)
+        assertTrue("utuh: $worn", worn > 200)
+        assertTrue("tinggal bajunya: ${red(tap.frame)} dari $worn", red(tap.frame) * 8 < worn)
+        assertTrue("mengalir dari dadanya: ${red(flow.frame + 25)}", red(flow.frame + 25) in worn / 12..worn * 3 / 4)
+        assertTrue("sudah lengkap: ${red(palm.frame + 40)}", red(palm.frame + 40) * 10 > worn * 7)
     }
 
     // ------------------------------------------------------------------ di panggung

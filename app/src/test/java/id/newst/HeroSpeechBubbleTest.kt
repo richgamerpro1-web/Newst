@@ -72,6 +72,8 @@ class HeroSpeechBubbleTest {
         // Hero lain, kalimat lain, di balon yang sama.
         say(HeroSpeech(360, 900, HeroStageMath.SNAP_LINE))
         compose.onNodeWithText("I am Iron Man.", useUnmergedTree = true).assertExists()
+        say(HeroSpeech(360, 700, HeroStageMath.FLEET_LINE))
+        compose.onNodeWithText("Jarvis always with you", useUnmergedTree = true).assertExists()
         say(null)
         assertTrue("balonnya hilang", !shown())
     }

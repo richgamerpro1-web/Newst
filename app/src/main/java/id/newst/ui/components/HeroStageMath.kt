@@ -15,6 +15,8 @@ object HeroStageMath {
     const val REACTION_COOLDOWN_MS = 1500L
     /** Kata Doctor Strange setelah feed di-refresh dan ia selesai melihat masa depan. Angkanya tidak boleh terpisah baris. */
     const val FORESEE_LINE = "Aku sudah melihat 19\u00A0juta kemungkinan"
+    /** Kata armada zirah yang mengelilingi Iron Man sebelum ia menjentikkan jarinya. */
+    const val FLEET_LINE = "Jarvis always with you"
     /** Kata Iron Man tepat sebelum menjentikkan jarinya. */
     const val SNAP_LINE = "I am Iron Man."
     /** Tahan sekian lama untuk mengangkat hero (menggeser lebih cepat = scroll feed biasa). */
@@ -53,8 +55,12 @@ object HeroStageMath {
     /** Hero yang punya adegan panjang, menurut giliran tampilnya. */
     val SHOW_IDS: List<Int> get() = listOf(ID_DOCTOR_STRANGE, ID_IRON_MAN, ID_THOR, ID_SHANG_CHI)
 
-    /** Kalimat hero [heroId] di tengah adegannya. */
-    fun lineOf(heroId: Int): String = if (heroId == ID_IRON_MAN) SNAP_LINE else FORESEE_LINE
+    /** Kalimat ke-[turn] di tengah adegan hero [heroId]: di adegan Iron Man armadanya bicara lebih dulu, baru ia sendiri. */
+    fun lineOf(heroId: Int, turn: Int = 0): String = when {
+        heroId != ID_IRON_MAN -> FORESEE_LINE
+        turn == 0 -> FLEET_LINE
+        else -> SNAP_LINE
+    }
 
     /** Doa hero [heroId] untuk Iron Man yang gugur, satu balon tiap barisnya; kalimat Spider-Man dibagi dua supaya balonnya pendek. */
     fun prayersOf(heroId: Int): List<String> = when (heroId) {

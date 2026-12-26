@@ -42,7 +42,7 @@ class HeroVigilTest : HeroWorldTestBase() {
             val world = stage(crowd, seed)
             world.sacrifice()
             val before = world.others().associateWith { world.bodies[it].walked }
-            assertTrue("$crowd hero, benih $seed", world.runUntil(16_000) { world.others().all(world::weeping) } > 0)
+            assertTrue("$crowd hero, benih $seed", world.runUntil(21_000) { world.others().all(world::weeping) } > 0)
             for (i in world.others()) {
                 val b = world.bodies[i]
                 assertEquals(world.name(i), ActKind.MOURN, world.kind(i))
@@ -60,7 +60,7 @@ class HeroVigilTest : HeroWorldTestBase() {
     fun startingAGameEndsTheMourningAndNobodyMournsDuringOne() {
         val world = stage()
         world.sacrifice()
-        assertTrue(world.runUntil(16_000) { world.others().all(world::weeping) } > 0)
+        assertTrue(world.runUntil(21_000) { world.others().all(world::weeping) } > 0)
         assertTrue(world.play.start(HeroGame.BALL))
         assertFalse(world.mourning)
         assertTrue("semua bangkit dan ikut bermain", world.runUntil(8_000) { world.others().none { world.kind(it) == ActKind.MOURN } } > 0)
@@ -86,7 +86,7 @@ class HeroVigilTest : HeroWorldTestBase() {
         val world = stage()
         world.sacrifice()
         val lines = LinkedHashMap<Int, String>()
-        val took = world.runUntil(40_000) {
+        val took = world.runUntil(45_000) {
             val i = world.speaker
             if (i >= 0 && i != iron) {
                 lines.putIfAbsent(i, world.saying)
@@ -94,7 +94,7 @@ class HeroVigilTest : HeroWorldTestBase() {
             }
             world.kind(iron) == null
         }
-        assertTrue("adegannya selesai: $took ms", took in 20_000..36_000)
+        assertTrue("adegannya selesai: $took ms", took in 24_000..41_000)
         assertEquals("semua berdoa tepat satu kali", world.others().sorted(), prayers.map { it.first }.sorted())
         assertTrue(prayers.all { it.second })
         assertEquals(world.others().toSet(), lines.keys)
@@ -116,7 +116,7 @@ class HeroVigilTest : HeroWorldTestBase() {
             val world = stage(crowd, seed)
             world.sacrifice()
             val said = mutableListOf<Triple<Int, String, Int>>()
-            world.runUntil(40_000) {
+            world.runUntil(45_000) {
                 val now = if (world.speaker in world.others()) world.speaker to world.saying else null
                 if (now != null) {
                     assertTrue("sesudah Iron Man hilang", world.bodies[iron].actFrame >= DesktopHeroWorld.VANISHES_AT || world.kind(iron) == null)
@@ -135,15 +135,16 @@ class HeroVigilTest : HeroWorldTestBase() {
         }
     }
 
-    /** Urutannya: kalimatnya, jentikan, hancur jadi partikel, lalu tersusun lagi; bagian yang diulang seluruhnya di antara hancur dan tersusun. */
+    /** Urutannya: kalimat armadanya, kalimatnya sendiri, jentikan, hancur jadi partikel, lalu tersusun lagi; bagian yang diulang seluruhnya di antara hancur dan tersusun. */
     @Test
     fun theSacrificeHappensInOrder() {
         val act = HeroActData.of(HeroStageMath.ID_IRON_MAN).getValue(ActKind.SCENE)
-        val (line, snap, vanish, back) = act.marks
-        assertTrue(line.talks && snap.quake == 3 && vanish.quake == 0 && !vanish.talks)
+        val (fleet, line, snap, vanish, back) = act.marks
+        assertTrue("armadanya bicara dari atasnya", fleet.talks && fleet.y < -40 && fleet.y > act.top)
+        assertTrue(line.talks && line.x == 0 && line.y == 0 && snap.quake == 3 && vanish.quake == 0 && !vanish.talks)
         assertEquals(DesktopHeroWorld.VANISHES_AT, vanish.frame)
         assertEquals(DesktopHeroWorld.RETURNS_AT, back.frame)
-        assertTrue(listOf(line, snap, vanish, back).zipWithNext().all { (a, b) -> a.frame < b.frame })
+        assertTrue(listOf(fleet, line, snap, vanish, back).zipWithNext().all { (a, b) -> a.frame < b.frame })
         assertTrue(DesktopHeroWorld.GONE.first > vanish.frame && DesktopHeroWorld.GONE.last < back.frame)
         assertTrue("tiap gambar yang diulang tampil satu tick", DesktopHeroWorld.GONE.all { act.hold[it] == 1 })
     }
@@ -152,7 +153,7 @@ class HeroVigilTest : HeroWorldTestBase() {
     fun theyRiseOnlyWhenHeComesBack() {
         val world = stage(6)
         world.sacrifice()
-        assertTrue(world.runUntil(16_000) { world.others().all(world::weeping) } > 0)
+        assertTrue(world.runUntil(21_000) { world.others().all(world::weeping) } > 0)
         assertTrue(world.runUntil(30_000) { world.others().any { !world.weeping(it) } } > 0)
         assertTrue("gambar ${world.bodies[iron].actFrame}", world.bodies[iron].actFrame >= DesktopHeroWorld.RETURNS_AT)
     }
@@ -161,7 +162,7 @@ class HeroVigilTest : HeroWorldTestBase() {
     fun touchingAMournerCallsOnlyHimAway() {
         val world = stage(6)
         world.sacrifice()
-        assertTrue(world.runUntil(16_000) { world.others().all(world::weeping) } > 0)
+        assertTrue(world.runUntil(21_000) { world.others().all(world::weeping) } > 0)
         val cap = idx(HeroStageMath.ID_CAPTAIN_AMERICA)
         world.tapped(cap, HeroStageMath.TapMove.QUICK)
         assertTrue(world.runUntil(1_500) { world.kind(cap) == ActKind.QUICK } > 0)
@@ -175,7 +176,7 @@ class HeroVigilTest : HeroWorldTestBase() {
         for (break_ in listOf<(DesktopHeroWorld) -> Unit>({ it.pickUp(iron) }, { it.shake() }, { it.assemble() }, { it.tapped(iron, HeroStageMath.TapMove.STYLE) }, { it.setRoster(3) })) {
             val world = stage(6)
             world.sacrifice()
-            assertTrue(world.runUntil(16_000) { world.others().all(world::weeping) } > 0)
+            assertTrue(world.runUntil(21_000) { world.others().all(world::weeping) } > 0)
             break_(world)
             assertTrue(world.runUntil(3_000) { world.others().none(world::weeping) } > 0)
         }
@@ -189,7 +190,7 @@ class HeroVigilTest : HeroWorldTestBase() {
             val walkersHere = world.others().filter { it in walkers }
             world.sacrifice()
             val at = walkersHere.associateWith { world.bodies[it].x }
-            assertTrue("$crowd hero, benih $seed", world.runUntil(16_000) { world.others().all(world::weeping) } > 0)
+            assertTrue("$crowd hero, benih $seed", world.runUntil(21_000) { world.others().all(world::weeping) } > 0)
             for (i in walkersHere) assertTrue(world.name(i), abs(world.bodies[i].x - at.getValue(i)) < dp(90f))
         }
     }
@@ -201,7 +202,7 @@ class HeroVigilTest : HeroWorldTestBase() {
         solo.run(600)
         solo.perform(0, ActOrder(AnimType.ULTIMATE, asked = true, kind = ActKind.SCENE))
         assertTrue(solo.runUntil(3_000) { solo.kind(0) == ActKind.SCENE } > 0)
-        assertTrue(solo.runUntil(12_000) { solo.kind(0) == null } in 9_000..11_000)
+        assertTrue(solo.runUntil(17_000) { solo.kind(0) == null } in 13_500..15_500)
         assertNull(world.kind(iron))
     }
 

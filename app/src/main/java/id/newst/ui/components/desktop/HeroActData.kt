@@ -478,10 +478,17 @@ internal object HeroActData {
                 heroId = 11, sheet = "aksi/iron_man_gaya", width = 760, height = 86, front = 26, back = 10, top = -44, bottom = 0,
                 "gaya|0-48 46 49 50 0|2 1 2 1*49 2|0*53|0*53|",
             ),
-            // iron_man_adegan: 290 gambar
+            // iron_man_adegan: 351 gambar
             HeroAct(
-                heroId = 11, sheet = "aksi/iron_man_adegan", width = 720, height = 1306, front = 64, back = 37, top = -96, bottom = 4,
-                "adegan|0-289 2 1 0|1*67 2 1 2 1 2 1 2 1 2 1 2 2 1*213 2|0*293|0*293|75:B 117:G3 180:K 242:K",
+                heroId = 11, sheet = "aksi/iron_man_adegan", width = 1584, height = 1918, front = 91, back = 90, top = -109, bottom = 4,
+                "adegan|0-145 134-145 134-139 146-350 2 1 0|1*67 2 1 2 1 2 1 2 1 2 1*55 2*36 1*10 2*5 1 1 2 1 1 2*4 1 1 2*3 " +
+                    "1*175 2|0*372|0*372|132:B0,-59 166:B 196:G3 259:K 321:K",
+            ),
+            // iron_man_zirah: 266 gambar
+            HeroAct(
+                heroId = 11, sheet = "aksi/iron_man_zirah", width = 960, height = 421, front = 24, back = 38, top = -59, bottom = 9,
+                "zirah|0-263 9 8 264 7 6 265 5 4 3 2 1 0|1 1 2 1*12 2 4 2 1 2 1 2 1 2 1 2 1 2 1*247 2|0*276|0*217 -1 -3 -5 -7 -9 " +
+                    "-12 -14 -16 -19 -20 -21 -21 -22*9 -21 -21 -20 -19 -16 -13 -10 -7 -4 0*29|87:K 94:K 142:K 247:G1",
             ),
             // iron_man_tendang: 33 gambar
             HeroAct(

@@ -51,7 +51,7 @@ if __name__=='__main__':
     kisi('hero_jurus.gif','jurus',4,204,126,64,140)
     kisi('hero_gaya.gif','gaya',7,116,104,46,144)
     s,i,t=Aksi('doctor_strange_adegan'),Aksi('iron_man_adegan'),Aksi('thor_senjata'); k=2; H=350
-    simpan('hero_adegan.gif',(916,H),[
+    simpan('hero_adegan.gif',(1062,H),[
         (s,174,H-76,k,'Doctor Strange melihat masa depan',(8,6),None),
-        (i,436,H-40,k,'"I am Iron Man."',(364,6),(356,590)),
-        (t,680,H-40,k,'Pedang ke punggung, palu, lalu kapak',(604,6),(598,912))],360)
+        (i,546,H-40,k,'"Jarvis always with you", lalu "I am Iron Man."',(364,6),(356,736)),
+        (t,826,H-40,k,'Pedang ke punggung, palu, lalu kapak',(750,6),(744,1058))],432)

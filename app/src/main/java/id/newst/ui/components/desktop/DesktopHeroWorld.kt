@@ -134,7 +134,8 @@ class DesktopHeroWorld(
     private var idleMs = 0f
     private var nextDuetMs = HeroStageMath.FIRST_DUET_MS.toFloat()
     private var duetCount = 0
-    private var duet: HeroStageMath.Duet? = null
+    internal var duet: HeroStageMath.Duet? = null
+        private set
     /** Keduanya sudah di tempatnya dan aksinya disiapkan. */
     private var duetOn = false
 
@@ -158,6 +159,12 @@ class DesktopHeroWorld(
     var speaker = -1
         private set
     var saying = ""
+        private set
+
+    /** Balonnya keluar dari sini, bukan dari badannya sendiri (px sprite dari tengah badannya, menghadap kanan): armada Iron Man bicara dari atasnya. */
+    var sayingX = 0
+        private set
+    var sayingY = 0
         private set
     private var speechEndsMs = 0f
 
@@ -827,8 +834,9 @@ class DesktopHeroWorld(
     }
 
     /**
-     * Adegan sambil melayang lebar sekali. Tempat terdekat yang membuat gambarnya tidak terpotong tepi layar, dan yang
-     * tetap di atas kepala hero yang berjalan; hero hanyut pelan ke sana selama adegannya.
+     * Adegan masa depan dan adegan jentikan lebar sekali. Tempat terdekat yang membuat gambarnya tidak terpotong tepi layar:
+     * Iron Man berjalan ke sana lebih dulu, yang melayang hanyut pelan ke sana selama adegannya dan tetap di atas kepala
+     * hero yang berjalan ([inViewY]).
      */
     private fun inViewX(b: HeroBody, act: HeroAct): Float {
         val left = (if (b.facingLeft) act.front else act.back) * unit
@@ -1370,6 +1378,15 @@ class DesktopHeroWorld(
             b.queued = order
             return
         }
+        // Armada Iron Man selebar separuh layar: dari tepi ia berjalan dulu ke tempat yang memuat semuanya.
+        if (act?.kind == ActKind.SCENE && !b.aloft && mode != DesktopMode.REST) {
+            val x = inViewX(b, act)
+            if (abs(x - b.x) > GOAL_SLACK * unit && walkTo(i, x, floor.left + MARGIN * unit, floor.right - MARGIN * unit, run = true)) {
+                b.clearGoal()
+                b.queued = order
+                return
+            }
+        }
         val vx = b.vx
         val vy = b.vy
         b.halt()
@@ -1502,8 +1519,9 @@ class DesktopHeroWorld(
         return true
     }
 
-    /** Tinggal mulai: gambarnya sudah dimuat dan napasnya di gambar pertama. */
-    private fun cued(b: HeroBody): Boolean = b.next?.let { b.frame == 0 && library.request(it) == ActState.READY } ?: true
+    /** Tinggal mulai: gambarnya sudah dimuat dan napasnya di gambar pertama. Yang masih melayang atau melangkah ([HeroBody.queued]) belum siap. */
+    private fun cued(b: HeroBody): Boolean =
+        b.queued == null && b.next?.let { b.frame == 0 && library.request(it) == ActState.READY } ?: true
 
     /** Dalam duet keduanya menunggu sampai sama-sama siap, lalu mulai dengan selisih tepat [HeroStageMath.Duet.delay] tick. */
     private fun waitsForPartner(i: Int): Boolean {
@@ -1557,7 +1575,7 @@ class DesktopHeroWorld(
                 return
             }
             for (mark in act.marks) if (mark.frame == b.actFrame) when {
-                mark.talks -> talk(i)
+                mark.talks -> talk(i, mark)
                 act.kind == ActKind.KICK -> play.kicked(i)
                 else -> thump(i, mark.quake)
             }
@@ -1802,9 +1820,7 @@ class DesktopHeroWorld(
         if (i == held || busy(i) || b.moving || b.hasGoal || b.queued != null || b.glideMs > 0f) return true
         if (b.phase != BodyPhase.STAND && b.phase != BodyPhase.FLY || b.phase == BodyPhase.STAND && b.move != Move.STAND) return true
         val at = bodies[v.star].x
-        // Sebelum Iron Man hilang, yang tempatnya di dekatnya menunggu di luar cahaya jentikannya.
-        val near = abs(spot - at) < FLOOR_STAGE * unit
-        val goal = if (v.gone || !near) spot else at + (if (spot < at) -1f else 1f) * (FLOOR_STAGE + 8f + i % 3 * 9f) * unit
+        val goal = if (v.gone) spot else besideFleet(spot, at)
         if (goal !in restLeft..restRight && goal != spot) return false
         val far = abs(goal - b.x)
         // Selama berdiri, matanya selalu ke Iron Man.
@@ -1825,6 +1841,16 @@ class DesktopHeroWorld(
         b.facingLeft = if (b.x == at) i % 2 == 0 else at < b.x
         if (v.gone && !v.over) perform(i, ActOrder(AnimType.SPECIAL, aim = false, short = true, kind = ActKind.MOURN)) else b.waitMs = 300f
         return true
+    }
+
+    /** Sebelum Iron Man hilang mereka menunggu di luar armadanya, dengan urutan yang sama seperti tempat berlututnya nanti ([spot]). */
+    private fun besideFleet(spot: Float, at: Float): Float {
+        val side = if (spot < at) -1f else 1f
+        val room = (if (spot < at) at - restLeft else restRight - at) / unit
+        val from = min(FLEET_STAGE, room - VIGIL_GAP / 2f)
+        if (from <= VIGIL_GAP) return spot
+        val far = ((abs(spot - at) / unit - VIGIL_GAP) / (room - VIGIL_GAP)).coerceIn(0f, 1f)
+        return at + side * (from + far * (room - from)) * unit
     }
 
     /** Menunggu semuanya berlutut, lalu mendoakan bergiliran: Spider-Man dulu, kemudian dari yang paling dekat; sesudahnya Iron Man tersusun lagi dan mereka bangkit. */
@@ -1881,8 +1907,7 @@ class DesktopHeroWorld(
         val long = (if (split) max(v.turnMs, SPLIT_PRAYER_MS) else v.turnMs) + max(0, line.length - SHORT_PRAYER) * LETTER_MS
         v.nextMs = nowMs + long + if (v.rest.isEmpty()) 0f else BREATH_MS
         if (seer >= 0) return
-        speaker = v.turn
-        saying = line
+        speak(v.turn, line)
         speechEndsMs = nowMs + long
     }
 
@@ -1960,7 +1985,7 @@ class DesktopHeroWorld(
         }
     }
 
-    /** Adegan panjang bergiliran: Doctor Strange, Iron Man, Thor, lalu Shang-Chi; Doctor Strange memainkan adegannya sendiri-sendiri bergantian. */
+    /** Adegan panjang bergiliran: Doctor Strange, Iron Man, Thor, lalu Shang-Chi; Doctor Strange dan Iron Man memainkan adegan-adegannya sendiri bergantian. */
     private fun startShow(): Boolean {
         val stars = HeroStageMath.SHOW_IDS.map(heroes::indexOf).filter { it in roster }
         if (stars.isEmpty()) {
@@ -2034,7 +2059,7 @@ class DesktopHeroWorld(
             if (nowMs < duetPartnerAtMs) return
             take(partner, d.partner)
             duet = null
-        } else if (b.next == null || nowMs > duetDeadlineMs) {
+        } else if (b.next == null && b.queued == null || nowMs > duetDeadlineMs) {
             duet = null
         }
     }
@@ -2136,25 +2161,36 @@ class DesktopHeroWorld(
     }
 
     /** Waktunya bicara di tengah adegan. Doctor Strange hanya melaporkan hasilnya bila ditanya: feed di-refresh atau ia ditap. */
-    private fun talk(i: Int) {
+    private fun talk(i: Int, mark: ActMark) {
         if (heroes[i] == HeroStageMath.ID_DOCTOR_STRANGE) {
             if (i != seer && bodies[i].order?.asked != true) return
             seer = i
         }
         say(i)
+        val lines = bodies[i].act?.marks.orEmpty().filter { it.talks }
+        saying = HeroStageMath.lineOf(heroes[i], lines.indexOf(mark))
+        sayingX = mark.x
+        sayingY = mark.y
+        if (mark.y != 0) speechEndsMs = nowMs + FLEET_SPEECH_MS
     }
 
     private fun say(i: Int) {
-        speaker = i
-        saying = HeroStageMath.lineOf(heroes[i])
+        speak(i, HeroStageMath.lineOf(heroes[i]))
         speechEndsMs = nowMs + if (i == seer) SPEECH_MS else SHORT_SPEECH_MS
+    }
+
+    /** Balonnya berpindah ke hero [i]. */
+    private fun speak(i: Int, line: String) {
+        speaker = i
+        saying = line
+        sayingX = 0
+        sayingY = 0
     }
 
     /** Hero [i] mengatakan [text] sebentar. */
     internal fun announce(i: Int, text: String) {
         if (seer >= 0) return
-        speaker = i
-        saying = text
+        speak(i, text)
         speechEndsMs = nowMs + SHORT_SPEECH_MS
     }
 
@@ -2558,11 +2594,17 @@ class DesktopHeroWorld(
         const val SPEECH_MS = 2_800f
         const val SHORT_SPEECH_MS = 1_700f
 
+        /** Kalimat armadanya dua baris; selesai tepat sebelum Iron Man bicara sendiri. */
+        const val FLEET_SPEECH_MS = 2_100f
+
         /** Hero sedekat ini dari yang sedang memainkan adegannya (px sprite) berhenti dan menonton. */
         const val AUDIENCE = 90f
 
         /** Ruang yang dikosongkan di kiri dan kanan hero yang memainkan jurus atau adegannya, di lantai dan di udara (px sprite). */
         const val FLOOR_STAGE = 42f
+
+        /** Armada zirahnya melayang rendah sampai sejauh ini di kanan kiri Iron Man, sebelum ia menjentikkan jarinya. */
+        const val FLEET_STAGE = 84f
         const val SKY_STAGE = 78f
 
         /** Selambat-lambatnya hero mulai menyingkir dari panggung itu. */

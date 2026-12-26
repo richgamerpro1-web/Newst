@@ -1,8 +1,9 @@
-"""Iron Man: serang = sinar repulsor yang mendorong badannya sendiri mundur; jurus = bola daya dihantamkan ke lantai; gaya = layar cahaya di lengan; adegan = jentikan terakhir (jentik.py, dari lembar pemilik repo)."""
+"""Iron Man: serang = sinar repulsor yang mendorong badannya sendiri mundur; jurus = bola daya dihantamkan ke lantai; gaya = layar cahaya di lengan; adegan = jentikan terakhir bersama armadanya (jentik.py, armada_iron.py); zirah = memakai zirah nanonya (pakai_zirah.py)."""
 from aksi import *
 import lembar
 import iron as m, iron_g as g
 from jentik import adegan
+from pakai_zirah import zirah
 CY,CW,CD=g.CY,g.CW,g.CD; EM=(246,176,82); ET=(255,236,176); EO=(214,120,40); BG=(18,58,98); EG=(112,56,20)
 def tangan(P):
     e,w=m.armF.joints((57.0+P['ln']+.5*P['tw'],46+rnd(P['b'])),*P['aF']); a=math.radians(P['aF'][1]); return (57.0+P['ln'],46+rnd(P['b'])),e,(w[0]+math.sin(a)*3.4,w[1]+math.cos(a)*3.4)
@@ -33,7 +34,7 @@ def serang(S):
             for z,c in s_.at(t).items(): ov.setdefault(z,c)
     rakit(S,'serang',K,T,lambda P,t:m.draw(P),efek,dx,saat=dict(tembak=TB+2))
 def buat():
-    S=Aksi('iron'); g.gaya(); g.hantam(); S.seq['jurus']=g.S.seq['jurus']; S.seq['gaya']=g.S.seq['gaya']; serang(S); adegan(S); lembar.semua(S); return S
+    S=Aksi('iron'); g.gaya(); g.hantam(); S.seq['jurus']=g.S.seq['jurus']; S.seq['gaya']=g.S.seq['gaya']; serang(S); adegan(S); zirah(S); lembar.semua(S); return S
 if __name__=='__main__':
     S=buat(); print({k:(len(v['frames']),v.get('saat')) for k,v in S.seq.items()})
     lihat(S,'adegan',list(range(0,240,6)),k=3,cols=8); lihat(S,'jurus',list(range(0,len(S.seq['jurus']['frames']),5)),k=3,cols=8)

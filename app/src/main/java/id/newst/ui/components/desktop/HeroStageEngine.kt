@@ -176,7 +176,8 @@ internal class HeroStageEngine(
         showGame()
         speech = world.bodies.getOrNull(world.speaker)?.let { b ->
             val middle = if (b.aloft) b.y else b.y - BODY_MIDDLE * world.unit
-            HeroSpeech((b.x + b.actX * world.unit).roundToInt(), middle.roundToInt(), world.saying)
+            val aside = if (b.facingLeft) -world.sayingX else world.sayingX
+            HeroSpeech((b.x + (b.actX + aside) * world.unit).roundToInt(), (middle + world.sayingY * world.unit).roundToInt(), world.saying)
         }
         kickUpDust()
         weep()
@@ -480,7 +481,7 @@ internal class HeroStageEngine(
     }
 
     /** Adegan panjang di panggung (juga saat yang lain berduka untuk Iron Man) tidak dipotong adegan jurus. */
-    private val storyPlaying: Boolean get() = world.mourning || world.roster.any { i -> world.bodies[i].act?.kind.let { it == ActKind.SCENE || it == ActKind.GATE || it == ActKind.CLOAK || it == ActKind.RINGS } }
+    private val storyPlaying: Boolean get() = world.mourning || world.roster.any { i -> world.bodies[i].act?.kind.let { it == ActKind.SCENE || it == ActKind.GATE || it == ActKind.CLOAK || it == ActKind.RINGS || it == ActKind.SUIT } }
 
     /** Tengah badan hero di layar (koordinat root). */
     private fun middleOf(i: Int): Offset {

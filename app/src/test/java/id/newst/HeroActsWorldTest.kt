@@ -186,7 +186,7 @@ class HeroActsWorldTest : HeroWorldTestBase() {
             world.runUntil(3_000) { world.kind(i) != null }
             world.kind(i)
         }
-        assertEquals(listOf(ActKind.SCENE, ActKind.FINALE, ActKind.SCENE, ActKind.FINALE), ultimates(iron))
+        assertEquals(listOf(ActKind.SCENE, ActKind.FINALE, ActKind.SUIT, ActKind.FINALE), ultimates(iron))
         assertEquals(listOf(ActKind.ARMS, ActKind.FINALE, ActKind.ARMS, ActKind.FINALE), ultimates(thor))
         assertEquals(listOf(ActKind.RINGS, ActKind.FINALE, ActKind.RINGS, ActKind.FINALE), ultimates(shang))
         assertEquals(List(4) { ActKind.FINALE }, ultimates(cap))
@@ -225,6 +225,29 @@ class HeroActsWorldTest : HeroWorldTestBase() {
             if (kind == ActKind.CLOAK) assertTrue("$name: $behind di belakangnya", behind >= act.back)
             assertTrue("$name: $ahead di depannya", ahead >= minOf(act.front.toFloat(), w / world.unit / 2f))
         }
+    }
+
+    /** Armadanya lebar: dari tepi layar Iron Man berjalan dulu ke tempat yang memuat semuanya; di Mode Santai ia tetap di tempatnya. */
+    @Test
+    fun ironMansFleetFitsTheScreenFromAnywhere() {
+        for (step in 1..9) {
+            val world = world()
+            val b = world.bodies[iron]
+            world.stand(iron, w * step / 10, facingLeft = step % 2 == 0)
+            world.perform(iron, ActOrder(AnimType.ULTIMATE, asked = true, kind = ActKind.SCENE))
+            assertTrue("$step/10", world.runUntil(6_000) { world.kind(iron) == ActKind.SCENE } > 0)
+            val act = b.act!!
+            val front = if (b.facingLeft) act.back else act.front
+            val back = if (b.facingLeft) act.front else act.back
+            val slack = (DesktopHeroWorld.GOAL_SLACK + 1f) * u
+            assertTrue("$step/10 kiri: ${b.x / u}", b.x - back * u > -slack)
+            assertTrue("$step/10 kanan: ${b.x / u}", b.x + front * u < w + slack)
+        }
+        val still = calm()
+        still.stand(iron, w / 10)
+        still.perform(iron, ActOrder(AnimType.ULTIMATE, asked = true, kind = ActKind.SCENE))
+        assertTrue(still.runUntil(3_000) { still.kind(iron) == ActKind.SCENE } > 0)
+        assertEquals(w / 10, still.bodies[iron].x, 1f)
     }
 
     /** Adegan sepuluh cincin dimainkan di lantai, dan badannya tetap di dalam layar walau ia melangkah dan melompat. */
@@ -487,7 +510,9 @@ class HeroActsWorldTest : HeroWorldTestBase() {
             world.runUntil(3_000) { world.kind(iron) == ActKind.SCENE }
             world.run(3_000)
             fun distance(i: Int) = abs(world.bodies[i].x - dp(180f)) / u
-            fun watching(i: Int) = i != iron && distance(i) < 85f &&
+            // Yang akan berduka menunggu di luar armadanya; di Mode Santai mereka hanya menyingkir sedikit.
+            val reach = if (mode == DesktopMode.REST) 85f else 170f
+            fun watching(i: Int) = i != iron && distance(i) < reach &&
                 world.bodies[i].let { it.phase == BodyPhase.STAND && it.move == Move.STAND && it.act == null && it.bumpMs < 0f }
             val inTheWay = IntArray(everyone)
             val audience = HashSet<Int>()
@@ -498,6 +523,10 @@ class HeroActsWorldTest : HeroWorldTestBase() {
                 audience += walkers.filter(::watching)
             }
             for (i in walkers) assertTrue("$mode $seed: ${world.name(i)} berdiri di depannya ${inTheWay[i]} ms", inTheWay[i] < 1_000)
+            if (mode == DesktopMode.AUTO) {
+                world.run(1_500)
+                for (i in walkers) if (i != iron) assertTrue("$seed: ${world.name(i)} di tengah armadanya: ${distance(i)}", distance(i) > 70f)
+            }
             assertTrue("$mode $seed: ada yang menonton: $audience", audience.size >= 3)
             for (i in walkers.filter(::watching)) assertEquals("$mode $seed ${world.name(i)}", world.bodies[iron].x < world.bodies[i].x, world.bodies[i].facingLeft)
             // Sesudah ia hilang mereka mendekat dan berlutut (HeroVigilTest), tetap di belakangnya.
@@ -540,6 +569,7 @@ class HeroActsWorldTest : HeroWorldTestBase() {
         }
     }
 
+    /** Armadanya bicara lebih dulu dari atasnya, kemudian dia sendiri; dua balon yang tidak bertumpuk, keduanya sebelum jentikan. */
     @Test
     fun ironManSaysHisLineBeforeTheSnap() {
         val world = calm()
@@ -551,15 +581,23 @@ class HeroActsWorldTest : HeroWorldTestBase() {
         var from = -1
         var until = -1
         var snap = -1
-        world.run(9_000) {
+        var fleet = 0
+        world.run(12_000) {
             t += 33
             if (world.speaker == iron) {
+                if (world.saying == "Jarvis always with you") {
+                    assertTrue("dari atasnya", world.sayingY < -40 && from < 0)
+                    fleet += 33
+                    return@run
+                }
                 assertEquals("I am Iron Man.", world.saying)
+                assertEquals("dari badannya sendiri", 0 to 0, world.sayingX to world.sayingY)
                 if (from < 0) from = t
                 until = t
             }
             if (snap < 0 && thumps.any { it.third >= 3 }) snap = t
         }
+        assertTrue("armadanya bicara $fleet ms", fleet in 1_900..2_300)
         assertTrue("bicara $from..$until ms, jentikan di $snap ms", from in 1..snap && until in snap - 200..snap + 900)
         assertTrue("sesudah itu giliran yang mendoakannya", world.speaker != iron)
     }
