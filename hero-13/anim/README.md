@@ -21,7 +21,7 @@ Hasil idle kaku yang lama sudah dihapus dari repo; skripnya (`idle.py`) tetap di
 
 ![](doctor-strange/out/aksi/doctor_strange_scene.gif)
 
-**Adegan, jurus, dan gaya santai** (bagian dari 55 aksi, 4.229 gambar berbeda, 30 gambar per detik; lihat [Jurus, gaya santai, dan adegan](#jurus-gaya-santai-dan-adegan)). GIF ini 15 gambar per detik:
+**Adegan, jurus, dan gaya santai** (bagian dari 59 aksi, 5.361 gambar berbeda, 30 gambar per detik; lihat [Jurus, gaya santai, dan adegan](#jurus-gaya-santai-dan-adegan)). GIF ini 15 gambar per detik:
 
 ![Doctor Strange melihat masa depan, Iron Man menjentikkan jari, dan Thor berganti senjata](preview/hero_adegan.gif)
 
@@ -29,9 +29,17 @@ Hasil idle kaku yang lama sudah dihapus dari repo; skripnya (`idle.py`) tetap di
 
 ![Hero lain mendekat, berlutut, menangis, dan berdoa bergiliran](preview/iron_man_duka.gif)
 
-[Sprite sheet rombongannya](preview/iron_man_duka_rombongan.png): 172 gambar bening ukuran asli, 6 kolom, 500 × 112 px per gambar. Gambar 1-99 batu menyala, jentikan jari, dan hancur jadi partikel (15 per detik), 100-115 yang lain mendekat dan berlutut (10 per detik), 116-135 terisak (10 per detik), 136-172 ia tersusun lagi dan semua bangkit (15 per detik).
+[Sprite sheet rombongannya](preview/iron_man_duka_rombongan.png) (dibuat sebelum armadanya ditambahkan): 172 gambar bening ukuran asli, 6 kolom, 500 × 112 px per gambar. Gambar 1-99 batu menyala, jentikan jari, dan hancur jadi partikel (15 per detik), 100-115 yang lain mendekat dan berlutut (10 per detik), 116-135 terisak (10 per detik), 136-172 ia tersusun lagi dan semua bangkit (15 per detik).
 
-**Jentikan jarinya dari dekat** (4 kali ukuran asli):
+**Memakai zirah nano** (3 kali ukuran asli, [sheet](preview/iron_man_zirah_sheet.png)):
+
+![Zirah terserap ke reaktor, lalu mengalir keluar lagi menutup seluruh badannya](preview/iron_man_zirah.gif)
+
+**Armadanya sebelum jentikan** (3 kali ukuran asli, [sheet](preview/iron_man_armada_sheet.png)):
+
+![Sepuluh zirah datang dari kejauhan, melayang di sekelilingnya, ikut mengangkat tangan, lalu melesat pergi](preview/iron_man_armada.gif)
+
+**Jentikan jarinya dari dekat** (4 kali ukuran asli, direkam sebelum armadanya ditambahkan):
 
 ![Lima batu menyala, Iron Man berdiri, menjentikkan jari, hancur jadi partikel, lalu tersusun lagi](preview/iron_man_jentikan.gif)
 
@@ -153,7 +161,7 @@ Angka di tabel = jumlah gambar berbeda.
 | Captain America | 60: terjang perisai | 57: lempar-tangkap perisai sambil hormat | |
 | Thor | | 59: memutar pedang | 221: pedang ke punggung, palu petir, lalu kapak |
 | Hulk | 76: tepuk guntur, lalu menghantam lantai | 59: memukul dada dan meraung | |
-| Iron Man | 112: bola daya dihantamkan ke lantai | 51: layar cahaya di lengan | 290: batu menyala, jentikan jari, "I am Iron Man.", hancur jadi partikel, tersusun lagi |
+| Iron Man | 112: bola daya dihantamkan ke lantai | 51: layar cahaya di lengan | 351: batu menyala, armada zirahnya datang (`gerak/armada_iron.py`), "I am Iron Man.", jentikan jari, hancur jadi partikel, tersusun lagi (`gerak/jentik.py`); 266: memakai zirah nanonya (`gerak/pakai_zirah.py`) |
 | Black Widow | 73: rentetan tongkat listrik, tendangan putar, sengatan lantai | 64: memutar tongkat, mengibas rambut | |
 | Black Panther | 73: tiga cakaran, lalu ledakan energi | 70: meregang seperti kucing | |
 | Shang-Chi | 123: sepuluh cincin, lima di tiap lengan | 95: memutar cincin | 305: sepuluh cincin raksasa mengikuti tangan dan kakinya (`gerak/cincin_shang.py`, cincinnya dari `sinema/gelang.py`) |
@@ -167,6 +175,7 @@ sama, jadi wajah, kostum, dan senjatanya tidak berubah: menendang bola (36 gamba
 - **Bukan salinan adegan film.** Gerakan dan urutan adegannya disusun sendiri.
 - **Yang dirancang baru:** efek cahaya, batu, kartu harga, dan palu Thor. Kapak Thor dari lembar gerakan pemilik repo. Badan Doctor Strange di adegannya memakai 80 pose lembar pemilik repo dengan urutan yang sama.
 - **Adegan Iron Man** dirangkai `gerak/jentik.py`: badannya dari `sources/ironman_stones_sheet.jpg` (frame 101–172), `sources/ironman_land_dust_sheet.webp` (frame 175–231: jentikannya di 197–199, hancurnya di 215–231), dan gerakan berlutut di sheet geraknya. Yang digambar hanya efeknya: batu, kilat, gelombang, bara, dan partikel. Tiap partikel adalah satu piksel badannya, lepas pada saat piksel itu hilang dari lembarnya; saat kembali, partikel menyusun gambar berlututnya piksel demi piksel.
+- **Zirah nano dan armada Iron Man.** `gerak/zirah_iron.py` memotong frame 184 lembar yang sama menjadi kepala, badan, lengan, dan kaki yang bisa digerakkan. Tiap pikselnya punya saat tibanya sendiri, dihitung dari jarak terpendek di dalam badan sejak reaktornya, jadi alirannya merambat seperti di badan sungguhan. Yang digambar baru hanya kepala tanpa helm dan bajunya. Armadanya memakai boneka yang sama; `gerak/armada_iron.py` hanya mengganti tangga warnanya, memutar, dan mengubah besarnya. Selama melayang diam gambarnya 15 per detik supaya sheet adegannya tetap di bawah batas memori.
 - **Berduka** (`<nama>_duka.png`, semua hero kecuali Iron Man, 234 gambar). Dirangkai `gerak/duka.py` dari gambar yang sudah ada, tanpa menggambar badan baru: dicari urutan yang beda antargambarnya paling kecil, dari pose diam sampai pose berlutut. Lima hero tidak punya gambar berlutut satu kaki (War Machine, Falcon, Doctor Strange, Vision, Captain America); badan mereka diturunkan, dan yang di bawah lantai dipotong. Shang-Chi memakai gambar mendaratnya yang menyamping, dengan cincin api di belakangnya. Air matanya partikel, bukan bagian gambarnya.
 - **Data waktunya** (`HeroActData.kt`) ditulis `gerak/paket_aksi.py`; jangan diubah dengan tangan.
 

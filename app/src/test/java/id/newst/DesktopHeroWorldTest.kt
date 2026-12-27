@@ -6,6 +6,7 @@ import id.newst.ui.components.desktop.ActKind
 import id.newst.ui.components.desktop.BodyPhase
 import id.newst.ui.components.desktop.DesktopHeroWorld
 import id.newst.ui.components.desktop.DesktopMode
+import id.newst.ui.components.desktop.HeroBody
 import id.newst.ui.components.desktop.Ledge
 import id.newst.ui.components.desktop.LedgeKind
 import id.newst.ui.components.desktop.Move
@@ -405,13 +406,26 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
         val world = world()
         val met = mutableSetOf<String>()
         var last = ""
-        world.run(420_000) {
-            for (d in HeroStageMath.DUETS) {
+        var playing: HeroStageMath.Duet? = null
+        val began = mutableSetOf<HeroBody>()
+        // Duet yang pasangannya sedang sibuk dilewati, jadi butuh lebih dari satu putaran sampai semuanya kebagian.
+        world.run(840_000) {
+            world.duet?.let {
+                playing = it
+                began.clear()
+            }
+            playing?.let { d ->
                 val a = world.bodies[idx(d.lead.heroId)]
                 val b = world.bodies[idx(d.partner.heroId)]
-                if (d.lead.kind == null || a.act?.kind != d.lead.kind || b.act?.kind != d.partner.kind || a.actAge != d.lead.beat) continue
+                // Sesudah salah satu aksinya habis, mereka bisa saja menyerang sendiri-sendiri di tempat yang sama.
+                if (began.any { it.act == null }) {
+                    playing = null
+                    return@let
+                }
+                began += listOf(a, b).filter { it.act != null }
+                if (d.lead.kind == null || a.act?.kind != d.lead.kind || b.act?.kind != d.partner.kind || a.actAge != d.lead.beat) return@let
                 // Dua hero ini juga bisa kebetulan menyerang bersamaan di tempat lain.
-                if (abs(abs(a.x - b.x) - 2 * d.gap * u) > 6f * u) continue
+                if (abs(abs(a.x - b.x) - 2 * d.gap * u) > 6f * u) return@let
                 assertEquals(d.label, d.partner.beat, b.actAge)
                 assertEquals("${d.label}: arah hadap", (b.x < a.x) != d.apart, a.facingLeft)
                 assertEquals("${d.label}: arah lawannya", !a.facingLeft, b.facingLeft)

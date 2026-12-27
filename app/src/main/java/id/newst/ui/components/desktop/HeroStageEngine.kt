@@ -176,7 +176,8 @@ internal class HeroStageEngine(
         showGame()
         speech = world.bodies.getOrNull(world.speaker)?.let { b ->
             val middle = if (b.aloft) b.y else b.y - BODY_MIDDLE * world.unit
-            HeroSpeech((b.x + b.actX * world.unit).roundToInt(), middle.roundToInt(), world.saying)
+            val aside = if (b.facingLeft) -world.sayingX else world.sayingX
+            HeroSpeech((b.x + (b.actX + aside) * world.unit).roundToInt(), (middle + world.sayingY * world.unit).roundToInt(), world.saying)
         }
         kickUpDust()
         weep()
@@ -241,7 +242,8 @@ internal class HeroStageEngine(
         for (i in order) {
             val p = poses[i]
             poseHero(i, p, u)
-            p.inSky = i == world.held || p.turn != 0 || p.web || p.y + p.top * u < band.top || p.y + p.bottom * u > band.bottom
+            p.inSky = i == world.held || p.turn != 0 || p.web || p.y + p.top * u < band.top || p.y + p.bottom * u > band.bottom ||
+                heroes[i] == HeroStageMath.ID_SPIDER_MAN && behindTheSky(i, p, u)
             if (p.inSky) sky = sky * 31 + p.signature() else lane = lane * 31 + p.signature()
         }
         particles.pool.forEachActive { p ->
@@ -258,6 +260,12 @@ internal class HeroStageEngine(
             skyHash = sky
             skyTick++
         }
+    }
+
+    /** Kanvas langit di atas jalur bawah: Spider-Man ikut ke sana bila ada hero di langit yang bisa menutupinya. */
+    private fun behindTheSky(i: Int, p: HeroPose, u: Int): Boolean = order.any { j ->
+        val o = poses[j]
+        j != i && o.inSky && o.y + o.top * u < p.y + p.bottom * u && o.y + o.bottom * u > p.y + p.top * u
     }
 
     fun inBand(y: Float): Boolean = y >= band.top && y < band.bottom
@@ -480,7 +488,7 @@ internal class HeroStageEngine(
     }
 
     /** Adegan panjang di panggung (juga saat yang lain berduka untuk Iron Man) tidak dipotong adegan jurus. */
-    private val storyPlaying: Boolean get() = world.mourning || world.roster.any { i -> world.bodies[i].act?.kind.let { it == ActKind.SCENE || it == ActKind.GATE || it == ActKind.CLOAK || it == ActKind.RINGS } }
+    private val storyPlaying: Boolean get() = world.mourning || world.roster.any { i -> world.bodies[i].act?.kind.let { it == ActKind.SCENE || it == ActKind.GATE || it == ActKind.CLOAK || it == ActKind.RINGS || it == ActKind.SUIT } }
 
     /** Tengah badan hero di layar (koordinat root). */
     private fun middleOf(i: Int): Offset {

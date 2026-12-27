@@ -69,10 +69,20 @@ def adegan(S):
         for i in range(lama): F.append(daftar[min(len(daftar)-1,int(i*len(daftar)/lama))])
     tambah([G(DIAM)],1); tambah([G(i) for i in range(135,116,-1)],19); tambah([G(117),G(116)],3)
     tambah([b[n] for n in range(107,113)],4,'nyala1'); [tambah([b[n] for n in range(113+12*k,125+12*k)],8,'batu%d'%k) for k in range(5)]
-    tambah([u[n] for n in range(175,185)],15,'berdiri'); tambah([u[n] for n in range(185,190)],10,'tangan'); tambah([u[n] for n in range(190,197)],25,'daya'); tambah([u[197]],7,'jepit')
+    tambah([u[n] for n in range(175,185)],15,'berdiri')
+    def tony(dx,dy,turun):
+        """berdiri di frame 184, kepalanya mendongak dan dadanya naik turun"""
+        o=np.zeros((H_+4,W_,4),np.uint8); o[4:]=Z_; o[4:][M_]=0
+        if turun: a=o[:30].copy(); o[:30]=0; b=a.any(-1); o[1:31][b[:30]]=a[b]
+        for j in range(0,dy-1,-1) or (0,):
+            for y,x in zip(*np.where(M_)): o[4+y+j+turun,x+dx]=Z_[y,x]
+        return o,20,42
+    from zirah_iron import Z as Z_,M_KEPALA as M_,H as H_,W as W_; from armada_iron import Armada,DATANG,PUTAR
+    dongak=lambda t:(1 if 26<t<44 else 0,-1 if 7<t<DATANG-6 else 0); tambah([tony(*dongak(t),0) for t in range(DATANG)],DATANG,'datang'); tambah([tony(0,0,1 if 6<=t%PUTAR<18 else 0) for t in range(3*PUTAR)],3*PUTAR,'setia')
+    tambah([u[n] for n in range(185,190)],10,'tangan'); tambah([u[n] for n in range(190,197)],25,'daya'); tambah([u[197]],7,'jepit')
     tambah([u[198]],3,'jentik'); tambah([u[199]],3,'kilat'); tambah([u[n] for n in range(200,207)],20,'ledak'); tambah([u[n] for n in range(207,215)],16,'hangus')
     tambah([u[n] for n in range(215,232)],51,'urai'); T['hilang']=T['urai']+21; tambah([None],32,'kosong'); tambah([None],26,'nyala'); tambah([G(117)],5,'utuh'); tambah([G(i) for i in range(117,136)],19,'bangkit'); tambah([G(DIAM)],2)
-    T['ucap']=T['jentik']-44; T['tahan']=T['nyala']-25; PUTARAN=24      # bagian yang diulang aplikasi selama ia didoakan: GONE di DesktopHeroWorld.kt
+    T['ucap']=T['jentik']-44; T['ucap2']=T['setia']+2; armada=Armada(CX,L0,T); T['tahan']=T['nyala']-25; PUTARAN=24      # bagian yang diulang aplikasi selama ia didoakan: GONE di DesktopHeroWorld.kt
     HX,HY=CX+12,L0-25; KX,KY=CX+12,L0-19      # tangan saat berdiri, dan saat berlutut
     asalX=[-26,25,-15,36,-35]; ts=T['kilat']; R=np.random.default_rng(4); bara=[(R.uniform(0,6.28),R.uniform(.45,1),int(R.integers(5)),R.uniform(30,72),R.uniform(0,6.28)) for _ in range(56)]
     debu=fx.Puffs([(ts,CX-10,72,-2.0,.3,2.2,14),(ts,CX+12,72,2.0,.3,2.2,14)],DEBU); asap=fx.Puffs([(T['hangus']+4+i*6,CX+13,L0-22+i,.16,.7,1.5,15) for i in range(2)],DEBU)
@@ -169,8 +179,11 @@ def adegan(S):
     for t,q in enumerate(F):
         bd=np.zeros((86,120,4),np.uint8)
         if q: f,x,y=q; X,Y=CX-x,L0-y; bd[Y:Y+f.shape[0],X:X+f.shape[1]]=f; bd[L0:]=0
-        un={}; ov={}; efek(t,un,ov); fr.append(stage(bd,un,ov))
-    S.add('adegan',fr,saat={k:T[k] for k in ('ucap','jentik','hilang','nyala')}); print('adegan',len(F),'tick',T); return S
+        s=t//2*2 if T['setia']<=t<T['jentik'] and not T['tangan']<=t<T['daya'] else t      # melayang diam: 15 gambar per detik cukup
+        un={}; ov={}
+        if T['datang']<=t<T['kilat']+25: armada.gambar(s,un,ov)
+        efek(s,un,ov); fr.append(stage(bd,un,ov))
+    S.add('adegan',fr,saat={k:T[k] for k in ('ucap2','ucap','jentik','hilang','nyala')}); print('adegan',len(F),'tick',T); return S
 if __name__=='__main__':
     from aksi import Aksi; S=adegan(Aksi('iron')); v=S.seq['adegan']; I=[f for f,h in zip(v['frames'],v['hold']) for _ in range(h)]; a,b,l=map(int,sys.argv[2:5]) if len(sys.argv)>4 else (0,999,4); P=list(range(a,min(b,len(I)),l)); k=3 if l<4 else 2; W,H=150,92; o=Image.new('RGB',(8*W*k,-(-len(P)//8)*H*k),(221,243,233)); from PIL import ImageDraw; d=ImageDraw.Draw(o)
     for n,t in enumerate(P):
