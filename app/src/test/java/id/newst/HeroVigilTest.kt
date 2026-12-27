@@ -57,6 +57,23 @@ class HeroVigilTest : HeroWorldTestBase() {
     }
 
     @Test
+    fun spiderManIsAlwaysInFront() {
+        val spider = idx(HeroStageMath.ID_SPIDER_MAN)
+        for (crowd in listOf(6, everyone)) for (seed in 1..16) {
+            val world = stage(crowd, seed)
+            world.sacrifice()
+            assertTrue("$crowd hero, benih $seed", world.runUntil(21_000) {
+                assertEquals("tidak tertutup siapa pun", spider, world.drawOrder().last())
+                world.others().all(world::weeping)
+            } > 0)
+            fun distance(i: Int) = abs(world.bodies[i].x - world.bodies[iron].x)
+            val side = world.others().filter { (world.bodies[it].x < world.bodies[iron].x) == (world.bodies[spider].x < world.bodies[iron].x) }
+            assertEquals("$crowd hero, benih $seed: paling dekat di sisinya", spider, side.minByOrNull(::distance))
+            assertTrue("$crowd hero, benih $seed: ${distance(spider) / u}", distance(spider) < dp(50f))
+        }
+    }
+
+    @Test
     fun startingAGameEndsTheMourningAndNobodyMournsDuringOne() {
         val world = stage()
         world.sacrifice()

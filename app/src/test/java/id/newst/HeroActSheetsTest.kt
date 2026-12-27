@@ -249,6 +249,27 @@ class HeroActSheetsTest {
         }
     }
 
+    @Test
+    fun spiderManIsDrawnOverAShowThatReachesTheSky() {
+        val engine = engine()
+        val iron = heroes.indexOf(HeroStageMath.ID_IRON_MAN)
+        val spider = heroes.indexOf(HeroStageMath.ID_SPIDER_MAN)
+        for (i in listOf(iron, spider)) engine.world.bodies[i].run {
+            halt()
+            phase = BodyPhase.STAND
+            ledge = engine.world.floor.id
+            x = 400f
+            y = engine.world.floor.topAt(400f)
+            play(Move.STAND)
+        }
+        engine.pose()
+        engine.world.pickUp(iron)
+        engine.pose()
+        assertTrue("yang dipegang digambar di kanvas langit", engine.poses[iron].inSky)
+        assertTrue("Spider-Man ikut ke sana", engine.poses[spider].inSky)
+        assertEquals(spider, engine.order.last())
+    }
+
     // ------------------------------------------------------------------ memori
 
     private fun loader(budget: Int, inUse: () -> Set<String> = { emptySet() }, load: suspend (HeroAct) -> ActSheet?) =

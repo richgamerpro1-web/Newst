@@ -23,6 +23,7 @@ import kotlin.math.abs
 class HeroActsWorldTest : HeroWorldTestBase() {
     private val strange = idx(HeroStageMath.ID_DOCTOR_STRANGE)
     private val iron = idx(HeroStageMath.ID_IRON_MAN)
+    private val spider = idx(HeroStageMath.ID_SPIDER_MAN)
     private val thor = idx(HeroStageMath.ID_THOR)
     private val shang = idx(HeroStageMath.ID_SHANG_CHI)
     private val hulk = idx(HeroStageMath.ID_HULK)
@@ -518,7 +519,7 @@ class HeroActsWorldTest : HeroWorldTestBase() {
             val audience = HashSet<Int>()
             world.run(1_200) {
                 assertEquals(ActKind.SCENE, world.kind(iron))
-                assertEquals("tidak tertutup hero lain", iron, world.drawOrder().last())
+                assertEquals("hanya Spider-Man yang di depannya", listOf(iron, spider), world.drawOrder().takeLast(2))
                 for (i in walkers) if (i != iron && world.bodies[i].phase == BodyPhase.STAND && distance(i) < 39f) inTheWay[i] += 33
                 audience += walkers.filter(::watching)
             }
@@ -532,7 +533,7 @@ class HeroActsWorldTest : HeroWorldTestBase() {
             // Sesudah ia hilang mereka mendekat dan berlutut (HeroVigilTest), tetap di belakangnya.
             world.run(8_000) {
                 assertEquals(ActKind.SCENE, world.kind(iron))
-                assertEquals("tidak tertutup hero lain", iron, world.drawOrder().last())
+                assertEquals("hanya Spider-Man yang di depannya", listOf(iron, spider), world.drawOrder().takeLast(2))
             }
         }
     }
@@ -610,7 +611,7 @@ class HeroActsWorldTest : HeroWorldTestBase() {
             world.run(2_000)
             world.foresee()
             assertTrue("$mode segera mulai", world.runUntil(1_000) { world.kind(strange) == ActKind.SCENE } in 1..500)
-            assertEquals("tidak tertutup hero lain", strange, world.drawOrder().last())
+            assertEquals("hanya Spider-Man yang di depannya", listOf(strange, spider), world.drawOrder().takeLast(2))
             var t = 0
             var from = -1
             var until = -1

@@ -242,7 +242,8 @@ internal class HeroStageEngine(
         for (i in order) {
             val p = poses[i]
             poseHero(i, p, u)
-            p.inSky = i == world.held || p.turn != 0 || p.web || p.y + p.top * u < band.top || p.y + p.bottom * u > band.bottom
+            p.inSky = i == world.held || p.turn != 0 || p.web || p.y + p.top * u < band.top || p.y + p.bottom * u > band.bottom ||
+                heroes[i] == HeroStageMath.ID_SPIDER_MAN && behindTheSky(i, p, u)
             if (p.inSky) sky = sky * 31 + p.signature() else lane = lane * 31 + p.signature()
         }
         particles.pool.forEachActive { p ->
@@ -259,6 +260,12 @@ internal class HeroStageEngine(
             skyHash = sky
             skyTick++
         }
+    }
+
+    /** Kanvas langit di atas jalur bawah: Spider-Man ikut ke sana bila ada hero di langit yang bisa menutupinya. */
+    private fun behindTheSky(i: Int, p: HeroPose, u: Int): Boolean = order.any { j ->
+        val o = poses[j]
+        j != i && o.inSky && o.y + o.top * u < p.y + p.bottom * u && o.y + o.bottom * u > p.y + p.top * u
     }
 
     fun inBand(y: Float): Boolean = y >= band.top && y < band.bottom

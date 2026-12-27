@@ -408,7 +408,8 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
         var last = ""
         var playing: HeroStageMath.Duet? = null
         val began = mutableSetOf<HeroBody>()
-        world.run(420_000) {
+        // Duet yang pasangannya sedang sibuk dilewati, jadi butuh lebih dari satu putaran sampai semuanya kebagian.
+        world.run(840_000) {
             world.duet?.let {
                 playing = it
                 began.clear()

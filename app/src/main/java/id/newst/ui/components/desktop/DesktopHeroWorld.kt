@@ -1759,7 +1759,7 @@ class DesktopHeroWorld(
 
     /**
      * Adegan pengorbanan dimulai: tiap hero mendapat tempat di kiri atau kanan Iron Man, sebanyak ruang di sisi itu, dan
-     * tidak perlu saling melewati. Mode Santai: mereka menyingkir dan menonton seperti biasa, lalu berlutut di tempatnya.
+     * tidak perlu saling melewati, kecuali Spider-Man yang selalu paling dekat dengannya. Mode Santai: mereka menyingkir dan menonton seperti biasa, lalu berlutut di tempatnya.
      */
     private fun callMourners(i: Int, asked: Boolean) {
         val at = bodies[i].x
@@ -1771,15 +1771,23 @@ class DesktopHeroWorld(
         val room = max(1f, roomLeft + roomRight)
         val left = (others.size * roomLeft / room).roundToInt()
         val spots = HashMap<Int, Float>()
-        /** Berjajar menjauh dari Iron Man mulai dari yang terdekat; yang badannya lebar mendapat jarak lebih besar. */
+        /**
+         * Berjajar menjauh dari Iron Man mulai dari yang terdekat; yang badannya lebar mendapat jarak lebih besar. Bila sempit
+         * mereka merapat, tetapi tidak ke Spider-Man.
+         */
         fun line(side: List<Int>, sign: Float, room: Float) {
             var end = 0f
             val far = side.mapIndexed { n, j -> if (n > 0) end += (breadth(heroes[side[n - 1]]) + breadth(heroes[j])) / 2f * unit; end }
-            val fit = if (end > room) room / end else 1f
-            side.forEachIndexed { n, j -> spots[j] = (at + sign * (gap + far[n] * fit)).coerceIn(restLeft, restRight) }
+            val free = if (side.size > 1 && heroes[side[0]] == HeroStageMath.ID_SPIDER_MAN) min(far[1], room) else 0f
+            val fit = if (end > room) (room - free) / (end - free) else 1f
+            side.forEachIndexed { n, j ->
+                val away = if (n == 0) 0f else free + (far[n] - free) * fit
+                spots[j] = (at + sign * (gap + away)).coerceIn(restLeft, restRight)
+            }
         }
-        line(others.take(left).asReversed(), -1f, roomLeft)
-        line(others.drop(left), 1f, roomRight)
+        fun spiderManFirst(side: List<Int>) = side.sortedBy { heroes[it] != HeroStageMath.ID_SPIDER_MAN }
+        line(spiderManFirst(others.take(left).asReversed()), -1f, roomLeft)
+        line(spiderManFirst(others.drop(left)), 1f, roomRight)
         for (j in spots.keys) {
             bodies[j].acts[ActKind.MOURN]?.let(library::request)
             bodies[j].waitMs = min(bodies[j].waitMs, 700f * rnd.nextFloat())
@@ -2379,10 +2387,11 @@ class DesktopHeroWorld(
         return -1
     }
 
-    /** Terbang di belakang, lalu yang di tombol/kartu, yang di lantai, yang beraksi, yang tampil dalam adegan, dan yang dipegang. */
+    /** Terbang di belakang, lalu yang di tombol/kartu, yang di lantai, yang beraksi, yang tampil dalam adegan, dan yang dipegang. Spider-Man selalu paling depan. */
     fun drawOrder(): List<Int> = roster.sortedBy { i ->
         val b = bodies[i]
         when {
+            heroes[i] == HeroStageMath.ID_SPIDER_MAN -> 6
             i == held -> 5
             i == seer || b.act?.isShow == true -> 4
             b.act != null && b.act?.kind != ActKind.STYLE -> 3
