@@ -4,10 +4,11 @@ import android.app.Application
 import android.graphics.BitmapFactory
 import androidx.test.core.app.ApplicationProvider
 import id.newst.ui.components.HeroStageMath
-import id.newst.ui.components.desktop.DesktopHeroLooks
-import id.newst.ui.components.desktop.HeroMoveData
+import id.newst.ui.components.desktop.ActCells
+import id.newst.ui.components.desktop.HeroActData
 import id.newst.ui.components.desktop.Move
 import id.newst.ui.reader.ArticlePush
+import id.newst.ui.reader.PushMove
 import id.newst.ui.swipe.SwipeDeckMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -17,79 +18,87 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.math.abs
 
-/** Ke-14 hero mendorong artikel: letak telapak, giliran, ucapan, dan gambarnya. */
+/** Ke-14 hero mendorong artikel dengan jurusnya sendiri: gambarnya, letaknya, giliran, dan ucapannya. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ArticlePushTest {
     private val half = 540f
     private val k = ArticlePush.scale(half * 2f)
+    private fun name(move: PushMove) = HeroActData.of(move.heroId).getValue(move.kind).sheet
 
     @Test
-    fun everyHeroTakesATurnAndLoopsWithoutASeam() {
+    fun everyHeroPushesWithASkillOfHisOwn() {
         assertEquals("semua hero, masing-masing sekali", HeroStageMath.HERO_IDS, ArticlePush.heroIds.sorted())
         assertEquals("masing-masing punya kalimatnya sendiri", ArticlePush.turns.size, ArticlePush.turns.map { it.line }.toSet().size)
         assertTrue("kalimatnya muat di balon dua baris", ArticlePush.turns.all { it.line.length in 5..36 })
         assertEquals("Mode Swipe: lima hero sudah punya peran", 9, ArticlePush.deck.size)
+        assertEquals("jurusnya milik hero itu sendiri", ArticlePush.turns.map { it.heroId }, ArticlePush.turns.map { it.act.heroId })
         for (move in ArticlePush.turns) {
-            val shown = (0 until move.size * 2).map { move.frameAt((it + 0.5f) * Move.FRAME_MS) }
-            assertEquals("tiap gambar satu kali per putaran", (0 until move.size).toList() + (0 until move.size), shown)
-            assertTrue("gambarnya ada di sheet", move.cells.all { it in 0 until HeroMoveData.of(move.heroId).cells })
+            assertTrue("${name(move)}: kena selagi kartunya masih di layar, ${move.hitMs} ms", move.hitMs in 0f..200f)
+            assertTrue("${name(move)}: tidak lama menutupi artikel berikutnya, ${move.strikeMs} ms", move.strikeMs in 350f..850f)
         }
     }
 
-    /** Titik telapak diukur dari gambarnya: di situ memang ujung tangannya. */
+    /** Diukur dari pikselnya: serangannya memang sampai ke tepi kartu, setinggi titik percikannya, dan badannya tidak menembus kartu. */
     @Test
-    fun thePalmIsWhereTheHandIsDrawn() {
-        val res = ApplicationProvider.getApplicationContext<Application>().resources
-        for (move in ArticlePush.turns.filter { !it.onFoot }) {
-            val m = HeroMoveData.of(move.heroId)
-            val sheet = BitmapFactory.decodeResource(res, DesktopHeroLooks.of(move.heroId).sheet, BitmapFactory.Options().apply { inScaled = false })
-            for ((i, cell) in move.cells.withIndex()) {
-                val left = cell % m.columns * m.frameWidth
-                val top = cell / m.columns * m.frameHeight
-                val reach = (-1..1).maxOf { dy ->
-                    (0 until m.frameWidth).lastOrNull { sheet.getPixel(left + it, top + m.footY + move.palmY[i] + dy) ushr 24 != 0 } ?: -1
-                } + 1 - m.footX
-                assertTrue("hero ${move.heroId} gambar $i: ujung tangan di $reach, dicatat ${move.palmX[i]}", abs(reach - move.palmX[i]) <= 1)
+    fun theSkillReallyReachesTheCard() {
+        val assets = ApplicationProvider.getApplicationContext<Application>().assets
+        for (move in ArticlePush.turns) {
+            val cells = ActCells(assets.open("atlas/${move.act.sheet}.txt").bufferedReader().use { it.readText() })
+            val image = assets.open("atlas/${move.act.sheet}.png").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inScaled = false })!! }
+            /** Piksel terdepan gambar ke-[frame] di antara [rows] px di atas titik pijak, dari badannya. */
+            fun front(frame: Int, rows: IntRange): Int {
+                val c = move.act.cells[frame]
+                return (0 until cells.height(c)).filter { -(it + cells.top(c)) in rows }.maxOfOrNull { y ->
+                    (cells.width(c) - 1 downTo 0).firstOrNull { x -> image.getPixel(cells.x(c) + x, cells.y(c) + y) ushr 24 > 100 }?.let { it + cells.left(c) + 1 } ?: -99
+                }?.minus(move.act.bodyX[frame]) ?: -99
             }
-        }
-    }
-
-    /** Yang berjalan memegang kartu di jarak tetap: tangannya sampai di sana, dan badannya tidak menembus ke dalam kartu. */
-    @Test
-    fun walkersReachTheCardWithoutWalkingThroughIt() {
-        val res = ApplicationProvider.getApplicationContext<Application>().resources
-        for (move in ArticlePush.turns.filter { it.onFoot }) {
-            val m = HeroMoveData.of(move.heroId)
-            val sheet = BitmapFactory.decodeResource(res, DesktopHeroLooks.of(move.heroId).sheet, BitmapFactory.Options().apply { inScaled = false })
-            val front = move.cells.map { cell ->
-                val left = cell % m.columns * m.frameWidth
-                val top = cell / m.columns * m.frameHeight
-                (0 until m.frameWidth).last { x -> (0 until m.footY - 10).count { y -> sheet.getPixel(left + x, top + y) ushr 24 > 128 } >= 2 } + 1 - m.footX
-            }
-            assertEquals("jarak tetap, badannya tidak bergetar", 1, move.palmX.toSet().size)
-            val reach = move.palmX[0]
-            assertTrue("hero ${move.heroId}: menyentuh kartu di sebagian langkahnya, $front", front.count { it >= reach - 1 } >= front.size / 4)
-            assertTrue("hero ${move.heroId}: paling jauh ${front.max() - reach} px di atas kartu", front.max() - reach <= 13)
+            val rows = move.reach - 6..move.reach + 6
+            val struck = move.strike.maxOf { front(it, rows) }
+            assertTrue("${name(move)}: serangannya sampai $struck px, kartunya di ${move.tip}", struck >= move.tip - 3)
+            if (move.hits) assertTrue("${name(move)}: sudah mengenai kartu selagi ditahan", move.hold.maxOf { front(it, rows) } >= move.tip - 3)
+            // Kepalanya di luar kartu: yang masuk paling banyak ujung tangan atau efeknya.
+            val head = move.hold.minOf { front(it, 36..52) }
+            if (!move.beam) assertTrue("${name(move)}: kepalanya sampai $head px, kartunya di ${move.tip}", head <= move.tip)
         }
     }
 
     @Test
-    fun theHeroStartsOffScreenAndHisPalmEndsOnTheCardEdge() {
+    fun theHeroComesFromOffScreenAndHoldsTheEdge() {
         assertEquals(0f, ArticlePush.approach(0f), 0f)
         assertEquals("menempel sebelum artikelnya pindah", 1f, ArticlePush.approach(-0.7f), 0.001f)
-        for (move in ArticlePush.turns) for (frame in 0 until move.size) {
-            val (hidden, _) = ArticlePush.foot(0f, frame, 500f, 30f, half, k, move)
-            assertTrue("belum terlihat", hidden - move.palmX[frame] * k > half)
-            for (edge in listOf(500f, 100f, -900f)) {
-                val (x, y) = ArticlePush.foot(1f, frame, edge, 30f, half, k, move)
-                // Ia menghadap kiri, jadi telapaknya di kiri titik pijaknya.
-                assertEquals(edge, x - move.palmX[frame] * k, 0.01f)
-                assertEquals(30f, y + move.palmY[frame] * k, 0.01f)
+        for (move in ArticlePush.turns) {
+            assertTrue("${name(move)}: belum terlihat", ArticlePush.body(move, 0f, 500f, half, k) - move.tip * k > half)
+            assertEquals("${name(move)}: menempel di tepinya", 500f + move.tip * k, ArticlePush.body(move, 1f, 500f, half, k), 0.01f)
+            val far = ArticlePush.body(move, 1f, -200f, half, k)
+            if (move.beam) assertTrue("${name(move)}: berhenti di tempat, sinarnya yang memanjang", far > half - 40 * k && far < half)
+            else assertEquals("${name(move)}: ikut mendorong", -200f + move.tip * k, far, 0.01f)
+            // Selama ditahan badannya tidak maju mundur, walau di gambarnya ia menerjang.
+            val held = (0 until move.hold.size).map { ArticlePush.dragged(move, 1f, (it + 0.5f) * Move.FRAME_MS, 300f, half, k) }
+            assertTrue("jurusnya yang diputar", held.all { it.inAct })
+            assertEquals(1, held.mapIndexed { n, p -> p.x - move.act.bodyX[move.hold[n]] * k }.map { Math.round(it) }.toSet().size)
+        }
+    }
+
+    /** Dari jari dilepas sampai ia pergi: badannya tidak pernah meloncat, dan akhirnya di luar layar. */
+    @Test
+    fun theStrikeStartsWhereHeStoodAndHeRunsOffTheScreen() {
+        for (move in ArticlePush.turns) for (from in listOf(half + 30f * k, half - 10f * k, 0f)) {
+            val total = move.strikeMs + ArticlePush.LEAVE_MS
+            val frames = (0..(total / 16f).toInt()).map { it * 16f }
+            val body = frames.map { ms ->
+                val p = ArticlePush.striking(move, ms, ms, from, half, k)
+                if (p.inAct) p.x - move.act.bodyX[move.strike[(ms / Move.FRAME_MS).toInt().coerceAtMost(move.strike.size - 1)]] * k else p.x
             }
-            // Saat kartunya berhenti di luar layar, heronya juga sudah keluar seluruhnya.
-            val (gone, _) = ArticlePush.foot(1f, frame, -ArticlePush.EXIT_WIDTHS * half * 2f + half, 0f, half, k, move)
-            assertTrue("sudah keluar", gone + 34 * k < -half)
+            val dash = move.strike.maxOf { move.act.bodyX[it] } - move.act.bodyX[move.strike[0]]
+            assertEquals("${name(move)}: mulai di tempatnya berdiri", from, body[0], 0.01f)
+            val steps = body.zipWithNext { a, b -> abs(b - a) }
+            assertTrue("${name(move)}: meloncat ${steps.max() / k} px", steps.max() <= 15f * k)
+            assertTrue("${name(move)}: menerjang paling jauh $dash px", dash <= 45)
+            val gone = ArticlePush.striking(move, total, total, from, half, k)
+            assertTrue("${name(move)}: berbalik lalu pergi", gone.away && !gone.inAct && gone.x - move.tip * k > half)
+            val hit = ArticlePush.striking(move, move.hitMs + 1f, 0f, from, half, k)
+            assertTrue("${name(move)}: percikannya mulai saat kena", hit.spark in 0f..0.05f)
         }
     }
 

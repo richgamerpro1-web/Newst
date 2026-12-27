@@ -93,8 +93,8 @@ seperti sebelumnya.
 | ![Doctor Strange beraura api emas](hero-13/anim/preview/swipe_empty_strange_aura.gif) |
 | Empat lembar gambar pemilik repo bergantian, masing-masing diputar maju lalu mundur: mandala (100 gambar), Iron Man dengan lima batu (72), gerbang besar (100), dan api emas (48). Kalau "Hapus animasi" aktif, tampil emoji 🎉. |
 
-**Selama kartunya masih digeser**, satu hero berlari di belakangnya dan membantu mendorong, ke kiri maupun ke kanan. Sembilan hero
-bergantian: Iron Man, Vision, Hulk, Black Widow, Black Panther, Shang-Chi, Hawkeye, Scarlet Witch, dan Falcon (lima lainnya sudah
+**Selama kartunya masih digeser**, satu hero datang dan membantu mendorong dengan jurusnya sendiri, ke kiri maupun ke kanan; begitu
+jarinya lepas, jurus itu melempar kartunya keluar (jurusnya ada di tabel di bawah). Sembilan hero bergantian: Iron Man, Vision, Hulk, Black Widow, Black Panther, Shang-Chi, Hawkeye, Scarlet Witch, dan Falcon (lima lainnya sudah
 punya peran di atas). Kalau geserannya dibatalkan ia mundur dan Spider-Man menarik kartunya pulang; War Machine datang untuk tombol
 Lewati. Setiap hero yang beraksi mengatakan sesuatu lewat balon ucapan.
 
@@ -109,10 +109,22 @@ Keterangan:
 
 ## Semua hero mendorong artikel
 
-Di layar baca, artikel yang digeser didorong keluar oleh ke-14 hero bergantian, masing-masing dengan kalimatnya sendiri. Iron Man,
-Vision, dan War Machine terbang dan mendorong di tengah tepinya; yang lain berjalan di lantai. Heronya masuk mengikuti jari,
-menempel di tepi artikel, dan mundur lagi bila geserannya dibatalkan. Tombol panah di bawah memanggilnya juga, dan gilirannya
-diteruskan di artikel berikutnya. Gambarnya sama persis dengan yang berjalan di layar utama.
+Di layar baca, artikel yang digeser didorong keluar oleh ke-14 hero bergantian, masing-masing **dengan jurusnya sendiri**:
+
+| Hero | Jurusnya | Hero | Jurusnya |
+|---|---|---|---|
+| Iron Man | Sinar repulsor | Black Widow | Tongkat listrik |
+| Vision | Sinar dari dahi, sambil melayang | Black Panther | Cakaran beruntun |
+| Spider-Man | Pukulan, lalu tendangan | Shang-Chi | Cincin yang terbang dan kembali |
+| Hulk | Tinju | Hawkeye | Panah listrik: ditarik selama digeser, lepas saat jarinya lepas |
+| Captain America | Lemparan perisai, lalu ditangkap lagi | Scarlet Witch | Bola sihir |
+| War Machine | Tembakan beruntun | Falcon | Hempasan sayap |
+| Thor | Petir ke lantai | Doctor Strange | Mandala api |
+
+Ia datang mengikuti jari sambil bersiap, menahan tepi artikelnya, dan mundur lagi bila geserannya dibatalkan. Begitu jarinya lepas,
+jurusnya melempar artikel itu keluar, lalu ia berbalik dan pergi. Menggeser lagi dengan cepat membuatnya segera menyingkir. Tombol
+panah di bawah memanggilnya juga, dan gilirannya diteruskan di artikel berikutnya. Semua gambarnya dari lembar jurus yang sudah
+dipakai di layar utama; hanya percikan di tepi artikelnya yang digambar aplikasi.
 
 ![Ke-14 hero bergantian mendorong artikel](hero-13/anim/preview/artikel_dorong_14_hero.gif)
 

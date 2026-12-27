@@ -25,8 +25,8 @@ import id.newst.data.KategoriPromo
 import id.newst.data.StockStatus
 import id.newst.data.local.PromoItem
 import id.newst.ui.animation.liquid.LiquidSwipeTransition
-import id.newst.ui.components.desktop.HeroMoveSheets
 import id.newst.ui.reader.ArticlePush
+import id.newst.ui.reader.PushSheets
 import id.newst.ui.reader.ArticleReader
 import id.newst.ui.theme.MallHuntTheme
 import kotlinx.coroutines.runBlocking
@@ -146,7 +146,7 @@ class ArticleSwipeMotionTest {
     private fun says(n: Int) = compose.onAllNodesWithText(ArticlePush.turn(n).line, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
     /** Sheet dimuat lebih dulu dan dipegang, supaya tes tidak menunggu pemuatan di latar. */
-    private val sheets = runBlocking { (0..5).map { HeroMoveSheets.load(ApplicationProvider.getApplicationContext(), ArticlePush.turn(it).heroId) } }
+    private val sheets = runBlocking { (0..5).map { PushSheets.load(ApplicationProvider.getApplicationContext(), ArticlePush.turn(it)) } }
 
     @Before fun fromTheFirstTurn() {
         ArticlePush.next = 0
@@ -161,9 +161,10 @@ class ArticleSwipeMotionTest {
             assertEquals("giliran ke-$n", listOf(ArticlePush.turn(n).heroId), pushers())
             run(150)
             assertTrue("mengatakan \"${ArticlePush.turn(n).line}\"", says(n))
-            touch { up() }; run(64)
-            assertEquals("ikut keluar bersama kartunya", listOf(ArticlePush.turn(n).heroId), pushers())
-            run(700)
+            touch { up() }; run(450)
+            compose.onNodeWithTag("reader_card_leaving").assertDoesNotExist()
+            assertEquals("kartunya sudah terlempar, ia masih menyelesaikan jurusnya", listOf(ArticlePush.turn(n).heroId), pushers())
+            run(850)
             assertEquals("lalu pergi", emptyList<Int>(), pushers())
             assertTrue("kalimatnya masih sempat dibaca", says(n))
             run(1_500)
@@ -190,8 +191,26 @@ class ArticleSwipeMotionTest {
         compose.onNodeWithTag("btn_reader_next").performClick(); run(48)
         assertEquals(1, pushers().size)
         position("6 / 20")
-        run(1_000)
+        val before = leavingX()
+        run(96)
+        assertTrue("ia menggeser kartunya dulu, seperti jari", leavingX() < before)
+        run(1_600)
         assertEquals(emptyList<Int>(), pushers())
+    }
+
+    /** Membaca cepat: hero sebelumnya tidak menumpuk di atas artikel yang sedang digeser. */
+    @Test fun aNewSwipeClearsTheHeroBefore() {
+        openReader(4)
+        repeat(3) { n ->
+            drag(widths = -0.4f, ms = 96)
+            touch { up() }; run(48)
+            assertTrue("giliran ke-$n", ArticlePush.turn(n).heroId in pushers())
+        }
+        drag(widths = -0.4f, ms = 192)
+        assertEquals("tinggal yang sedang mendorong", listOf(ArticlePush.turn(3).heroId), pushers())
+        touch { up() }; run(1_600)
+        assertEquals(emptyList<Int>(), pushers())
+        position("9 / 20")
     }
 
     // ---- Radar Berita (gelombang cair)

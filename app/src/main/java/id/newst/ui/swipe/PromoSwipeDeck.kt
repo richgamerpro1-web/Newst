@@ -6,7 +6,6 @@ import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -83,9 +82,8 @@ import id.newst.ui.motion.pressScale
 import id.newst.ui.motion.rememberReduceMotion
 import id.newst.ui.reader.ArticlePush
 import id.newst.ui.reader.PushLine
-import id.newst.ui.reader.PushMove
-import id.newst.ui.reader.PushedCard
-import id.newst.ui.reader.drawPusher
+import id.newst.ui.reader.PushScene
+import id.newst.ui.reader.PushStriker
 import id.newst.ui.reader.rememberPushSheets
 import id.newst.ui.reader.rememberPushTalk
 import kotlin.math.roundToInt
@@ -348,11 +346,23 @@ private fun SwipeStack(
         var boltOnRight by remember { mutableStateOf(false) }
         var boltTargetX by remember { mutableFloatStateOf(0f) }
 
-        // Hero yang membantu mendorong selama kartunya digeser. [running] = yang masih berlari keluar di belakang kartu sebelumnya.
+        // Hero yang membantu mendorong selama kartunya digeser. [running] = yang jurusnya sedang melempar kartunya keluar.
         var helps by remember { mutableIntStateOf(ArticlePush.nextInDeck) }
         val helper = ArticlePush.turn(helps, ArticlePush.deck)
         val helperSheets = rememberPushSheets(helps, wanted = heroes, among = ArticlePush.deck)
-        var running by remember { mutableStateOf<RunningHelper?>(null) }
+        var running by remember { mutableStateOf<PushStriker?>(null) }
+        val scene = remember(widthPx, heightPx, density.density) {
+            PushScene(widthPx, widthPx, heightPx * CARD_HEIGHT, 14f * density.density, { SwipeDeckMath.rotationY(it, widthPx) }, { x, grip -> SwipeDeckMath.rotationZ(x, widthPx, grip) })
+        }
+
+        /** Pembantu sebelumnya menyingkir begitu kartu berikutnya disentuh atau dilempar. */
+        fun clearRunning() {
+            val old = running ?: return
+            if (old.alpha == 1f) scope.launch {
+                old.fade()
+                if (running === old) running = null
+            }
+        }
 
         val top = deck[index]
 
@@ -360,6 +370,7 @@ private fun SwipeStack(
         fun fling(decision: SwipeDecision, vx: Float, vy: Float = 0f) {
             if (busy) return
             busy = true
+            clearRunning()
             val fast = heroes && HeroReactionMath.isFastFling(vx, widthPx)
             // Digeser dengan jari: hero yang sudah mendorong menyelesaikannya. Lewat tombol: War Machine yang datang.
             val helped = helper.takeIf { heroes && it.heroId in helperSheets && offsetX.value != 0f && (offsetX.value > 0f) == (decision == SwipeDecision.SAVE) }
@@ -393,22 +404,22 @@ private fun SwipeStack(
                 val speed = if (heroSkip) offsetX.velocity else vx
                 val exitMs = if (heroSkip) HeroReactionMath.PUSH_EXIT_MS else SwipeDeckMath.exitMs(distance, speed)
                 val start = SwipeDeckMath.startSlope(distance, speed, exitMs)
-                launch { offsetY.animateDecay(vy, exponentialDecay(EXIT_FRICTION)) }
-                offsetX.animateTo(target, tween(exitMs, easing = Easing { SwipeDeckMath.carry(it, start, end = 1.7f) }))
-                offsetY.stop()
                 if (helped != null) {
-                    // Kartunya sudah tidak terlihat dan digantikan yang berikutnya; heronya meneruskan larinya sampai keluar juga.
-                    val runner = RunningHelper(helped, offsetX.value, offsetY.value, grip)
-                    val rest = widthPx * HELPER_RUN * (if (decision == SwipeDecision.SAVE) 1f else -1f)
-                    val ms = (rest / distance * exitMs / 1.7f).roundToInt().coerceIn(60, 260)
-                    running = runner
+                    val card = offsetX
+                    val saved = decision == SwipeDecision.SAVE
+                    // Saat menyimpan, kiri bawah milik Captain America: ia menyelesaikan jurusnya lebih cepat.
+                    val striker = PushStriker(helped, card.value, grip, { card.value }, strikeMs = if (saved) minOf(helped.strikeMs, exitMs.toFloat()) else helped.strikeMs)
+                    running = striker
                     helps++
                     ArticlePush.nextInDeck = helps
                     scope.launch {
-                        animate(target, target + rest, animationSpec = tween(ms, easing = LinearEasing)) { v, _ -> runner.x = v }
-                        if (running === runner) running = null
+                        striker.play()
+                        if (running === striker) running = null
                     }
                 }
+                launch { offsetY.animateDecay(vy, exponentialDecay(EXIT_FRICTION)) }
+                offsetX.animateTo(target, tween(exitMs, easing = Easing { SwipeDeckMath.carry(it, start, end = 1.7f) }))
+                offsetY.stop()
                 onDecided(top, decision)
             }
         }
@@ -460,6 +471,7 @@ private fun SwipeStack(
                                     holding = !busy
                                     if (holding) {
                                         homing?.cancel()
+                                        clearRunning()
                                         scope.launch { webMs.snapTo(HeroReactionMath.WEB_TOTAL_MS.toFloat()) }
                                         if (abs(offsetX.value) < 1f) grip = SwipeDeckMath.gripAt(at.y / size.height)
                                         tracker.resetTracking()
@@ -532,28 +544,33 @@ private fun SwipeStack(
                     val start = withFrameMillis { it }
                     while (true) withFrameMillis { clock.floatValue = (it - start).toFloat() }
                 }
-                Canvas(Modifier.matchParentSize().testTag("deck_helper_${(running?.move ?: helper).heroId}")) {
-                    fun draw(move: PushMove, x: Float, y: Float, grip: Float, approach: Float) {
-                        val sheet = helperSheets[move.heroId] ?: return
-                        val card = PushedCard(
-                            SwipeDeckMath.rotationY(x, widthPx), SwipeDeckMath.rotationZ(x, widthPx, grip), 14f * density.density,
-                            size.width, size.height * CARD_HEIGHT
-                        )
-                        drawPusher(move, sheet, move.frameAt(clock.floatValue), x, y, x < 0f, approach, card, widthPx)
-                    }
-                    running?.let { draw(it.move, it.x, it.y, it.grip, 1f) }
-                    if (offsetX.value != 0f) {
+                val shown = running
+                Canvas(Modifier.matchParentSize().testTag("deck_helper_${(shown?.move ?: helper).heroId}")) {
+                    if (shown != null) {
+                        val sheets = helperSheets[shown.move.heroId] ?: return@Canvas
+                        scene.draw(this, shown.move, sheets, scene.striking(shown, clock.floatValue), shown.cardX, shown.grip, shown.right, shown.alpha)
+                    } else if (offsetX.value != 0f && !busy) {
+                        val sheets = helperSheets[helper.heroId] ?: return@Canvas
                         // Begitu Spider-Man menempelkan jaringnya untuk menarik kartu pulang, pendorongnya sudah mundur.
                         val web = webMs.value
                         val giving = if (web < HeroReactionMath.WEB_TOTAL_MS) (1f - web / HeroReactionMath.WEB_ATTACH_MS).coerceAtLeast(0f) else 1f
-                        draw(helper, offsetX.value, offsetY.value, grip, minOf(giving, ArticlePush.approach(progress())))
+                        val x = offsetX.value
+                        scene.draw(this, helper, sheets, scene.dragged(helper, x, grip, minOf(giving, ArticlePush.approach(progress())), clock.floatValue), x, grip, right = x < 0f)
                     }
                 }
             }
             val talking by rememberPushTalk {
-                running?.move ?: helper.takeIf { !saying && it.heroId in helperSheets && ArticlePush.approach(progress()) >= ArticlePush.TALK_AT }
+                running?.move ?: helper.takeIf { !saying && !busy && it.heroId in helperSheets && ArticlePush.approach(progress()) >= ArticlePush.TALK_AT }
             }
-            PushLine(talking.takeIf { !saying }, { running?.x ?: offsetX.value }, widthPx, CARD_HEIGHT)
+            PushLine(talking.takeIf { !saying }, foot = {
+                val striker = running
+                val x = offsetX.value
+                when {
+                    striker != null -> scene.striking(striker, 0f).takeIf { !it.away }?.let { if (striker.right) it.x else -it.x }
+                    x != 0f -> scene.dragged(helper, x, grip, ArticlePush.approach(progress()), 0f).let { if (x < 0f) it.x else -it.x }
+                    else -> null
+                }
+            }, k = scene.k, cardHeight = CARD_HEIGHT)
         }
         val pulling by remember(webMs) { derivedStateOf { webMs.value < HeroReactionMath.WEB_TOTAL_MS } }
         if (pulling) SpiderManPull(elapsedMs = { webMs.value }, card = card, fromLeft = webFromLeft, acts = acts)
@@ -561,14 +578,6 @@ private fun SwipeStack(
         if (striking) ThorStrike(elapsedMs = { boltMs.value }, onRight = boltOnRight, targetX = boltTargetX, acts = acts)
     }
 }
-
-/** Pendorong yang kartunya sudah keluar, dan letak kartu itu seandainya masih ada. */
-private class RunningHelper(val move: PushMove, x: Float, val y: Float, val grip: Float) {
-    var x by mutableFloatStateOf(x)
-}
-
-/** Sejauh ini lagi (lebar layar) sesudah kartunya keluar, pendorongnya juga sudah tidak terlihat. */
-private const val HELPER_RUN = 0.4f
 
 /** Tinggi kartu terhadap wadahnya. */
 private const val CARD_HEIGHT = 0.88f

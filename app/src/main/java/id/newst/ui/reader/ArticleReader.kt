@@ -4,11 +4,11 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
@@ -197,6 +197,13 @@ fun ArticleReader(
         var pushes by remember { mutableIntStateOf(ArticlePush.next) }
         val heroSheets = rememberPushSheets(pushes, wanted = entered && !reduceMotion && ids.size > 1)
         val hero = ArticlePush.turn(pushes)
+        /** Hero yang jurusnya sedang melempar kartu keluar; ia pergi sendiri sesudahnya. */
+        val strikers = remember { mutableStateListOf<PushStriker>() }
+        val cardWidthPx = with(LocalDensity.current) { minOf(CARD_MAX_WIDTH.toPx(), widthPx - CARD_SIDE.toPx() * 2f) }
+        val camera = READER_CAMERA * LocalDensity.current.density
+        val scene = remember(widthPx, cardWidthPx, cardHeight, camera) {
+            PushScene(widthPx, cardWidthPx, cardHeight.toFloat(), camera, { readerRotationY(it, widthPx) }, { x, grip -> readerRotationZ(x, widthPx, grip) })
+        }
         /** Hero yang mampir ke bawah layar untuk menanggapi tombol. */
         var cameo by remember { mutableStateOf<CameoCue?>(null) }
         var cameos by remember { mutableIntStateOf(0) }
@@ -220,6 +227,14 @@ fun ArticleReader(
             homing = null
         }
 
+        /** Hero sebelumnya menyingkir begitu kartu berikutnya disentuh atau dilempar. */
+        fun clearStrikers() {
+            for (s in strikers.toList()) if (s.alpha == 1f) scope.launch {
+                s.fade()
+                strikers.remove(s)
+            }
+        }
+
         /** Lempar kartu atas ke samping. Artikel berikutnya langsung menjadi kartu atas dan sudah bisa digeser. */
         fun go(step: Int, velocity: Float = 0f) {
             val next = index + step
@@ -228,18 +243,31 @@ fun ArticleReader(
             haptic()
             // Artikel tujuan bisa jadi masih dalam perjalanan keluar: ambil kembali.
             leaving.filter { it.id == ids[next] }.forEach { it.motion?.cancel(); leaving.remove(it) }
+            clearStrikers()
             if (!reduceMotion) {
-                val card = LeavingCard(ids[index], offset, grip, hero)
+                val card = LeavingCard(ids[index], offset, grip)
                 leaving += card
+                val byButton = offset == 0f && velocity == 0f
+                val nudge = -step * widthPx * ArticlePush.NUDGE_WIDTHS
+                val from = if (byButton) nudge else offset
+                if (hero.heroId in heroSheets) {
+                    // Dilempar sangat cepat, geserannya bisa masih nol: arahnya tetap arah kartunya.
+                    val striker = PushStriker(hero, if (from == 0f) -step.toFloat() else from, grip, { card.x }, early = byButton)
+                    strikers += striker
+                    scope.launch {
+                        striker.play()
+                        strikers.remove(striker)
+                    }
+                }
                 pushes++
                 ArticlePush.next = pushes
-                val byButton = offset == 0f && velocity == 0f
-                val distance = -step * widthPx * ArticlePush.EXIT_WIDTHS - offset
-                val ms = SwipeDeckMath.exitMs(distance, velocity)
-                val start = SwipeDeckMath.startSlope(distance, velocity, ms)
-                val from = offset
+                // Lewat tombol heronya datang dan menggesernya dulu, makin cepat, lalu lemparannya meneruskan kecepatan itu.
+                val speed = if (byButton) 2f * nudge / ArticlePush.ARRIVE_MS * 1000f else velocity
+                val distance = -step * widthPx * ArticlePush.EXIT_WIDTHS - from
+                val ms = SwipeDeckMath.exitMs(distance, speed)
+                val start = SwipeDeckMath.startSlope(distance, speed, ms)
                 card.motion = scope.launch {
-                    if (byButton) animate(0f, -step.toFloat(), animationSpec = tween(ArticlePush.ARRIVE_MS, easing = LinearOutSlowInEasing)) { v, _ -> card.arrived = v }
+                    if (byButton) animate(0f, nudge, animationSpec = tween(ArticlePush.ARRIVE_MS, easing = Easing { it * it })) { v, _ -> card.x = v }
                     animate(from, from + distance, animationSpec = tween(ms, easing = Easing { SwipeDeckMath.carry(it, start, end = 1.7f) })) { v, _ -> card.x = v }
                     leaving.remove(card)
                 }
@@ -288,7 +316,7 @@ fun ArticleReader(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp)
+                    .padding(horizontal = CARD_SIDE)
                     .padding(top = 4.dp, bottom = 34.dp)
                     .onSizeChanged { cardHeight = it.height }
                     .draggable(
@@ -302,6 +330,7 @@ fun ArticleReader(
                         },
                         onDragStarted = { at ->
                             release()
+                            clearStrikers()
                             dragging = true
                             if (abs(offset) < 1f && cardHeight > 0) grip = SwipeDeckMath.gripAt(at.y / cardHeight)
                         },
@@ -395,31 +424,42 @@ fun ArticleReader(
                     }
                 }
 
-                // Satu hero mendorong kartu yang digeser, lalu ikut keluar bersamanya.
-                val cardWidthPx = with(LocalDensity.current) { CARD_MAX_WIDTH.toPx() }
-                val moving by remember { derivedStateOf { offset != 0f || leaving.isNotEmpty() } }
-                if (moving && heroSheets.isNotEmpty()) {
-                    val clock = remember { mutableFloatStateOf(0f) }
+                // Satu hero mendorong kartu yang digeser dengan jurusnya, dan melemparnya keluar begitu dilepas.
+                val helping = towards != 0 && index + towards in ids.indices && hero.heroId in heroSheets
+                val clock = remember { mutableFloatStateOf(0f) }
+                if (helping || strikers.isNotEmpty()) {
                     LaunchedEffect(Unit) {
                         val start = withFrameMillis { it }
                         while (true) withFrameMillis { clock.floatValue = (it - start).toFloat() }
                     }
-                    if (towards != 0 && index + towards in ids.indices) {
-                        PushingHero(hero, heroSheets[hero.heroId], { clock.floatValue }, { offset }, { grip }, widthPx, cardWidthPx)
+                    heroSheets[hero.heroId]?.takeIf { helping }?.let { sheets ->
+                        Canvas(Modifier.matchParentSize().testTag("reader_push_${hero.heroId}")) {
+                            val x = offset
+                            if (x == 0f) return@Canvas
+                            val pose = scene.dragged(hero, x, grip, ArticlePush.approach(SwipeDeckMath.progress(x, widthPx)), clock.floatValue)
+                            scene.draw(this, hero, sheets, pose, x, grip, right = x < 0f)
+                        }
                     }
-                    leaving.forEach { card ->
-                        key(card.id) {
-                            PushingHero(card.hero, heroSheets[card.hero.heroId], { clock.floatValue }, { card.x }, { card.grip }, widthPx, cardWidthPx, { card.arrived })
+                    strikers.forEach { striker ->
+                        val sheets = heroSheets[striker.move.heroId] ?: return@forEach
+                        key(striker) {
+                            Canvas(Modifier.matchParentSize().testTag("reader_push_${striker.move.heroId}")) {
+                                scene.draw(this, striker.move, sheets, scene.striking(striker, clock.floatValue), striker.cardX, striker.grip, striker.right, striker.alpha)
+                            }
                         }
                     }
                 }
                 val talking by rememberPushTalk {
-                    leaving.lastOrNull()?.hero ?: hero.takeIf {
-                        towards != 0 && index + towards in ids.indices && it.heroId in heroSheets &&
-                            ArticlePush.approach(SwipeDeckMath.progress(offset, widthPx)) >= ArticlePush.TALK_AT
-                    }
+                    strikers.lastOrNull()?.move ?: hero.takeIf { helping && ArticlePush.approach(SwipeDeckMath.progress(offset, widthPx)) >= ArticlePush.TALK_AT }
                 }
-                PushLine(talking, { leaving.lastOrNull()?.x ?: offset }, cardWidthPx)
+                PushLine(talking, foot = {
+                    val striker = strikers.lastOrNull()
+                    when {
+                        striker != null -> scene.striking(striker, 0f).takeIf { !it.away }?.let { if (striker.right) it.x else -it.x }
+                        offset != 0f -> scene.dragged(hero, offset, grip, ArticlePush.approach(SwipeDeckMath.progress(offset, widthPx)), 0f).let { if (offset < 0f) it.x else -it.x }
+                        else -> null
+                    }
+                }, k = scene.k)
             }
 
             if (ids.size > 1) {
@@ -446,11 +486,8 @@ fun ArticleReader(
 }
 
 /** Kartu yang sudah dilempar dan masih keluar layar. */
-private class LeavingCard(val id: String, x: Float, val grip: Float, val hero: PushMove) {
+private class LeavingCard(val id: String, x: Float, val grip: Float) {
     var x by mutableFloatStateOf(x)
-
-    /** Hero yang datang lebih dulu sebelum kartunya bergerak (lewat tombol): -1..0 dari kanan, 0..1 dari kiri. */
-    var arrived by mutableFloatStateOf(0f)
     var motion: Job? = null
 }
 
@@ -477,6 +514,7 @@ internal fun readerRotationY(x: Float, widthPx: Float): Float = SwipeDeckMath.ro
 internal fun readerRotationZ(x: Float, widthPx: Float, grip: Float): Float = SwipeDeckMath.rotationZ(x, widthPx, grip) * 0.6f
 
 private val CARD_MAX_WIDTH = 640.dp
+private val CARD_SIDE = 14.dp
 
 @Composable
 private fun ReaderCard(modifier: Modifier, content: @Composable () -> Unit) {

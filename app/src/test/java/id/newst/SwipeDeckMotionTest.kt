@@ -13,8 +13,8 @@ import id.newst.data.EffortLevel
 import id.newst.data.KategoriPromo
 import id.newst.data.StockStatus
 import id.newst.data.local.PromoItem
-import id.newst.ui.components.desktop.HeroMoveSheets
 import id.newst.ui.reader.ArticlePush
+import id.newst.ui.reader.PushSheets
 import id.newst.ui.swipe.DeckFilter
 import id.newst.ui.swipe.DeckLine
 import id.newst.ui.swipe.PromoSwipeDeckScreen
@@ -124,7 +124,7 @@ class SwipeDeckMotionTest {
     // ---- hero yang membantu mendorong
 
     /** Sheet dimuat lebih dulu dan dipegang, supaya tes tidak menunggu pemuatan di latar. */
-    private val sheets = runBlocking { (0..3).map { HeroMoveSheets.load(ApplicationProvider.getApplicationContext(), ArticlePush.turn(it, ArticlePush.deck).heroId) } }
+    private val sheets = runBlocking { (0..3).map { PushSheets.load(ApplicationProvider.getApplicationContext(), ArticlePush.turn(it, ArticlePush.deck)) } }
     private fun helpers() = ArticlePush.heroIds.filter { id -> compose.onAllNodesWithTag("deck_helper_$id").fetchSemanticsNodes().isNotEmpty() }
     private fun says(line: String) = compose.onAllNodesWithText(line, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
@@ -137,8 +137,10 @@ class SwipeDeckMotionTest {
         assertEquals(listOf(first.heroId), helpers())
         assertTrue("mengatakan \"${first.line}\"", says(first.line))
         touch { up() }
-        run(2_500)
+        run(420)
         assertTrue("kartunya dilewati", counter(2))
+        assertEquals("ia masih menyelesaikan jurusnya", listOf(first.heroId), helpers())
+        run(2_100)
         assertEquals("ia ikut keluar", emptyList<Int>(), helpers())
         val second = ArticlePush.turn(ArticlePush.nextInDeck, ArticlePush.deck)
         assertNotEquals("bergantian", first.heroId, second.heroId)
