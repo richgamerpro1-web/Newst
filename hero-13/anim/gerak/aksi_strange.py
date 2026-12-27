@@ -5,6 +5,7 @@ import strange as m
 from adegan_strange import adegan
 from gerbang_strange import gerbang as gerbang_besar
 from jubah_strange import jubah
+from batin_strange import batin
 EM=(252,205,72); EO=(236,140,44); ET=(255,240,190); EB=(176,84,30)
 def tgn(P,n):
     b=rnd(P['b']); sh=(48.6-.6*P['tw'],44.6+b) if n else (60.6+.5*P['tw'],44.6+b); _,w=m.armN.joints(sh,*P['aN' if n else 'aF']); a=math.radians(P['aN' if n else 'aF'][1]); return w[0]+math.sin(a)*3,w[1]+math.cos(a)*3
@@ -114,6 +115,6 @@ def gaya(S):
             for j in range(min(3,n)): ov[(52+j*4,18)]=A(ET); ov[(53+j*4,18)]=A(ET); ov[(52+j*4,17)]=A(ET); ov[(53+j*4,17)]=A(ET)
         if 64<=t<70: garis_laju(un,40,34,46,7,DEBU[0],t,3,2,-1)
     rakit(S,'gaya',K,T,lambda P,t:S.G(P,0,kn(t)),efek)
-def buat(): S=Aksi('strange'); serang(S); udara(S); jurus(S); gaya(S); adegan(S); gerbang_besar(S); jubah(S); return S
+def buat(): S=Aksi('strange'); serang(S); udara(S); jurus(S); gaya(S); adegan(S); gerbang_besar(S); jubah(S); batin(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',[0,6,10,14,18,24,28,31,33,35,37,40,46,52,57,61,65,68,70,72,73,74,77,82,88,94,102,112],k=3,cols=6); lihat(S,'gaya',[0,8,14,20,26,31,34,36,37,40,45,50,52,54,58,62,65,68,72,80,90,104],k=4,cols=8)

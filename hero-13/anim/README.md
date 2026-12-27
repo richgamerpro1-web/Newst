@@ -21,7 +21,7 @@ Hasil idle kaku yang lama sudah dihapus dari repo; skripnya (`idle.py`) tetap di
 
 ![](doctor-strange/out/aksi/doctor_strange_scene.gif)
 
-**Adegan, jurus, dan gaya santai** (bagian dari 59 aksi, 5.361 gambar berbeda, 30 gambar per detik; lihat [Jurus, gaya santai, dan adegan](#jurus-gaya-santai-dan-adegan)). GIF ini 15 gambar per detik:
+**Adegan, jurus, dan gaya santai** (bagian dari 61 aksi, 5.965 gambar berbeda, 30 gambar per detik; lihat [Jurus, gaya santai, dan adegan](#jurus-gaya-santai-dan-adegan)). GIF ini 15 gambar per detik:
 
 ![Doctor Strange melihat masa depan, Iron Man menjentikkan jari, dan Thor berganti senjata](preview/hero_adegan.gif)
 
@@ -30,6 +30,10 @@ Hasil idle kaku yang lama sudah dihapus dari repo; skripnya (`idle.py`) tetap di
 ![Hero lain mendekat, berlutut, menangis, dan berdoa bergiliran](preview/iron_man_duka.gif)
 
 [Sprite sheet rombongannya](preview/iron_man_duka_rombongan.png) (dibuat sebelum armadanya ditambahkan): 172 gambar bening ukuran asli, 6 kolom, 500 × 112 px per gambar. Gambar 1-99 batu menyala, jentikan jari, dan hancur jadi partikel (15 per detik), 100-115 yang lain mendekat dan berlutut (10 per detik), 116-135 terisak (10 per detik), 136-172 ia tersusun lagi dan semua bangkit (15 per detik).
+
+**Doctor Strange membaca hati Spider-Man** ([sheet](preview/strange_batin_sheet.png)):
+
+![Kenangan Spider-Man mengitari mereka sebagai kartu, pecah satu per satu, dan yang terakhir berubah emas](preview/strange_batin.gif)
 
 **Memakai zirah nano** (3 kali ukuran asli, [sheet](preview/iron_man_zirah_sheet.png)):
 
@@ -153,8 +157,8 @@ Angka di tabel = jumlah gambar berbeda.
 |---|---|---|---|
 | War Machine | 114: rentetan meriam bahu, tembakan pergelangan, roket kecil | 63: memeriksa senjata | |
 | Falcon | 127: tebasan sayap, hantaman angin, drone menembak | 130: meregangkan sayap, drone hinggap di lengan | |
-| Doctor Strange | 120: perisai mandala, lalu pukulan lewat dua gerbang | 116: jubahnya usil menepuk pipinya | 355: melihat masa depan, dengan babak trans di tengahnya (`gerak/trans_strange.py`); 186: gerbang api (`gerak/gerbang_strange.py`); 194: syal menjadi jubah (`gerak/jubah_strange.py`). Lembarnya dicetak `gerak/cetak_adegan.py` |
-| Spider-Man | 125: sapuan kaki, *handspring*, pukulan naik, salto mundur | 127: jongkok, firasat bahaya, garuk kepala | |
+| Doctor Strange | 120: perisai mandala, lalu pukulan lewat dua gerbang | 116: jubahnya usil menepuk pipinya | 355: melihat masa depan, dengan babak trans di tengahnya (`gerak/trans_strange.py`); 186: gerbang api (`gerak/gerbang_strange.py`); 194: syal menjadi jubah (`gerak/jubah_strange.py`); 353: membaca hati Spider-Man (`gerak/batin_strange.py`). Lembarnya dicetak `gerak/cetak_adegan.py` |
+| Spider-Man | 125: sapuan kaki, *handspring*, pukulan naik, salto mundur | 127: jongkok, firasat bahaya, garuk kepala | 251: dipegang Doctor Strange (`gerak/batin_strange.py`) |
 | Vision | 132: sinar dari dahi, lalu memadat dan jatuh menghantam | 135: menembus lantai dan muncul lagi | |
 | Hawkeye | 104: panah biasa, listrik, dan peledak | 76: memutar dan melempar-tangkap panah | |
 | Scarlet Witch | 83: dua bola sihir menyatu lalu dilontarkan | 77: bola sihir berpindah tangan | |
@@ -172,7 +176,8 @@ sama, jadi wajah, kostum, dan senjatanya tidak berubah: menendang bola (36 gamba
 
 - **Gerak Shang-Chi mengalir.** `gerak/luwes.py` menyambung pose kuncinya dengan kurva yang tidak berhenti di tiap kunci; lengan bawah, kepala, dan condong badan menyusul seperti digantung pegas. Gelangnya yang lepas digambar `gerak/logam.py` sebagai cincin tiga dimensi, bukan keping.
 - **Menyambung tanpa loncatan.** Gambar pertama dan terakhir tiap aksi sama persis dengan gambar pertama pose diamnya, dan badannya kembali ke titik berangkat. `HeroActSheetsTest` memeriksanya dari piksel sheet.
-- **Bukan salinan adegan film.** Gerakan dan urutan adegannya disusun sendiri.
+- **Bukan salinan adegan film.** Gerakan dan urutan adegannya disusun sendiri. Kecuali isi kartu kenangan di bawah ini: itu cuplikan video.
+- **Adegan membaca hati** digambar `gerak/batin_strange.py` sebagai dua sheet yang diputar bersamaan, dari rig yang dipakai semua gerak mereka. Jari Doctor Strange yang menutupi kepala Spider-Man ada di sheet Spider-Man, karena ia selalu digambar paling depan. Isi kartunya (`assets/atlas/batin/`, 410 gambar, 23,976 per detik) dipotong dari video pemilik repo oleh `gerak/kartu_batin.py`: hanya bingkainya yang dipotong dan ukurannya dikecilkan. Hak cuplikan itu tetap milik pembuatnya. Orbit, pecah, dan kartu emasnya dihitung aplikasi (`MindCards.kt`).
 - **Yang dirancang baru:** efek cahaya, batu, kartu harga, dan palu Thor. Kapak Thor dari lembar gerakan pemilik repo. Badan Doctor Strange di adegannya memakai 80 pose lembar pemilik repo dengan urutan yang sama.
 - **Adegan Iron Man** dirangkai `gerak/jentik.py`: badannya dari `sources/ironman_stones_sheet.jpg` (frame 101–172), `sources/ironman_land_dust_sheet.webp` (frame 175–231: jentikannya di 197–199, hancurnya di 215–231), dan gerakan berlutut di sheet geraknya. Yang digambar hanya efeknya: batu, kilat, gelombang, bara, dan partikel. Tiap partikel adalah satu piksel badannya, lepas pada saat piksel itu hilang dari lembarnya; saat kembali, partikel menyusun gambar berlututnya piksel demi piksel.
 - **Zirah nano dan armada Iron Man.** `gerak/zirah_iron.py` memotong frame 184 lembar yang sama menjadi kepala, badan, lengan, dan kaki yang bisa digerakkan. Tiap pikselnya punya saat tibanya sendiri, dihitung dari jarak terpendek di dalam badan sejak reaktornya, jadi alirannya merambat seperti di badan sungguhan. Yang digambar baru hanya kepala tanpa helm dan bajunya. Armadanya memakai boneka yang sama; `gerak/armada_iron.py` hanya mengganti tangga warnanya, memutar, dan mengubah besarnya. Selama melayang diam gambarnya 15 per detik supaya sheet adegannya tetap di bawah batas memori.
@@ -188,6 +193,7 @@ python3 kotlin.py            # salin sheet gerak ke aplikasi dan tulis HeroMoveD
 # serangan, jurus, gaya santai, dan adegan (boleh dibagi ke beberapa proses), lalu HeroActData.kt dari ke-14 hasilnya
 python3 paket_aksi.py war falcon strange spider vision hawk scarlet cap thor hulk iron widow panther shang
 python3 paket_aksi.py kotlin
+python3 kartu_batin.py video.mp4 1080:720:0:840    # cuplikan di kartu kenangan; butuh ffmpeg dan videonya, yang tidak disimpan di sini
 python3 duka.py              # gerakan berduka dan MournData.kt; jalankan sesudah kotlin.py dan paket_aksi.py
 python3 pratinjau_aksi.py    # GIF adegan, jurus, dan gaya santai -> ../preview/
 ```

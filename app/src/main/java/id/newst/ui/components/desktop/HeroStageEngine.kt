@@ -25,6 +25,9 @@ internal class HeroPose {
     var moves: HeroMoves? = null
     var act: HeroAct? = null
 
+    /** Tick sejak adegan [ActKind.MIND] mulai, untuk kartu-kartunya ([MindCards]); 0 di luar adegan itu. */
+    var age = 0
+
     /** Nomor sel di sheet geraknya, atau nomor potongannya di [ActCells]. */
     var cell = 0
 
@@ -54,6 +57,7 @@ internal class HeroPose {
     fun signature(): Int {
         var h = act?.sheet?.hashCode() ?: moves?.heroId ?: 0
         h = h * 31 + cell
+        h = h * 31 + age
         h = h * 31 + x
         h = h * 31 + y
         h = h * 31 + turn * 2 + (if (flip) 1 else 0)
@@ -274,6 +278,7 @@ internal class HeroStageEngine(
         val b = world.bodies[i]
         val act = b.act
         p.act = act
+        p.age = if (act?.kind == ActKind.MIND) b.actAge else 0
         p.turn = world.tumble(i)
         p.flip = b.facingLeft
         // x,y badan = titik pijaknya, atau pusat badannya selama terbang.
@@ -488,7 +493,7 @@ internal class HeroStageEngine(
     }
 
     /** Adegan panjang di panggung (juga saat yang lain berduka untuk Iron Man) tidak dipotong adegan jurus. */
-    private val storyPlaying: Boolean get() = world.mourning || world.roster.any { i -> world.bodies[i].act?.kind.let { it == ActKind.SCENE || it == ActKind.GATE || it == ActKind.CLOAK || it == ActKind.RINGS || it == ActKind.SUIT } }
+    private val storyPlaying: Boolean get() = world.mourning || world.roster.any { i -> world.bodies[i].act?.kind.let { it == ActKind.SCENE || it == ActKind.MIND || it == ActKind.HELD || it == ActKind.GATE || it == ActKind.CLOAK || it == ActKind.RINGS || it == ActKind.SUIT } }
 
     /** Tengah badan hero di layar (koordinat root). */
     private fun middleOf(i: Int): Offset {
