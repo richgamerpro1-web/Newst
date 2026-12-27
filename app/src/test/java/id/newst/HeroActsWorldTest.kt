@@ -24,6 +24,7 @@ class HeroActsWorldTest : HeroWorldTestBase() {
     private val strange = idx(HeroStageMath.ID_DOCTOR_STRANGE)
     private val iron = idx(HeroStageMath.ID_IRON_MAN)
     private val thor = idx(HeroStageMath.ID_THOR)
+    private val shang = idx(HeroStageMath.ID_SHANG_CHI)
     private val hulk = idx(HeroStageMath.ID_HULK)
     private val cap = idx(HeroStageMath.ID_CAPTAIN_AMERICA)
     private val vision = idx(HeroStageMath.ID_VISION)
@@ -187,6 +188,7 @@ class HeroActsWorldTest : HeroWorldTestBase() {
         }
         assertEquals(listOf(ActKind.SCENE, ActKind.FINALE, ActKind.SCENE, ActKind.FINALE), ultimates(iron))
         assertEquals(listOf(ActKind.ARMS, ActKind.FINALE, ActKind.ARMS, ActKind.FINALE), ultimates(thor))
+        assertEquals(listOf(ActKind.RINGS, ActKind.FINALE, ActKind.RINGS, ActKind.FINALE), ultimates(shang))
         assertEquals(List(4) { ActKind.FINALE }, ultimates(cap))
     }
 
@@ -222,6 +224,23 @@ class HeroActsWorldTest : HeroWorldTestBase() {
             val ahead = w / world.unit - behind
             if (kind == ActKind.CLOAK) assertTrue("$name: $behind di belakangnya", behind >= act.back)
             assertTrue("$name: $ahead di depannya", ahead >= minOf(act.front.toFloat(), w / world.unit / 2f))
+        }
+    }
+
+    /** Adegan sepuluh cincin dimainkan di lantai, dan badannya tetap di dalam layar walau ia melangkah dan melompat. */
+    @Test
+    fun theRingShowStaysOnTheFloorAndOnTheScreen() {
+        val world = calm()
+        val b = world.bodies[shang]
+        for (left in listOf(true, false)) for (step in 1..9) {
+            world.stand(shang, w * step / 10, facingLeft = left)
+            world.perform(shang, ActOrder(AnimType.ULTIMATE, asked = true, kind = ActKind.RINGS))
+            assertTrue(world.runUntil(4_000) { world.kind(shang) == ActKind.RINGS } > 0)
+            val act = b.act!!
+            val side = if (b.facingLeft) -1 else 1
+            assertFalse("di lantai", b.aloft)
+            for (x in act.bodyX) assertTrue("$step/10: $x", b.x + side * x * world.unit in 0f..w)
+            assertTrue("selesai", world.runUntil(15_000) { b.act == null } > 0)
         }
     }
 
@@ -440,11 +459,11 @@ class HeroActsWorldTest : HeroWorldTestBase() {
     // ------------------------------------------------------------------ adegan
 
     @Test
-    fun theThreeShowsTakeTurnsByThemselves() {
+    fun theShowsTakeTurnsByThemselves() {
         val world = world()
         val shows = mutableListOf<Int>()
         val last = arrayOfNulls<Any>(everyone)
-        world.run(150_000) {
+        world.run(200_000) {
             for (i in world.roster) {
                 val act = world.bodies[i].act?.takeIf { it.isShow }
                 if (act != null && last[i] == null) shows += i
@@ -452,7 +471,7 @@ class HeroActsWorldTest : HeroWorldTestBase() {
             }
             assertTrue("satu per satu", world.roster.count { world.bodies[it].act?.isShow == true } <= 1)
         }
-        assertEquals("bergiliran: $shows", listOf(strange, iron, thor, strange), shows.take(4))
+        assertEquals("bergiliran: $shows", listOf(strange, iron, thor, shang, strange), shows.take(5))
         world.quiet = true
         world.run(20_000)
         world.run(60_000) { assertTrue(world.roster.none { world.bodies[it].act?.isShow == true }) }

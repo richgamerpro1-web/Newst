@@ -585,24 +585,32 @@ internal object HeroActData {
         14 to listOf(
             // shang_chi_serang: 45 gambar
             HeroAct(
-                heroId = 14, sheet = "aksi/shang_chi_serang", width = 1920, height = 119, front = 106, back = 26, top = -60, bottom = 0,
+                heroId = 14, sheet = "aksi/shang_chi_serang", width = 1920, height = 120, front = 106, back = 26, top = -61, bottom = 1,
                 "serang|0-44 0|1*46|0*10 2 3*16 2 3 2 3 2 2 1 1 0*11|0*46|15:K",
             ),
             // shang_chi_jurus: 123 gambar
             HeroAct(
-                heroId = 14, sheet = "aksi/shang_chi_jurus", width = 1704, height = 508, front = 136, back = 38, top = -64, bottom = 12,
+                heroId = 14, sheet = "aksi/shang_chi_jurus", width = 1728, height = 508, front = 136, back = 38, top = -64, bottom = 12,
                 "jurus|0-122 0|1*124|0*48 1*3 2*42 -1 0*3 1*3 2*6 1*3 0*15|0*124|17:K 56:K 61:K 66:K 71:K 76:K 93:K 96:G2",
             ),
             // shang_chi_pamungkas: 129 gambar
             HeroAct(
-                heroId = 14, sheet = "aksi/shang_chi_pamungkas", width = 1056, height = 1073, front = 136, back = 41, top = -109, bottom = 18,
+                heroId = 14, sheet = "aksi/shang_chi_pamungkas", width = 992, height = 1136, front = 136, back = 41, top = -109, bottom = 18,
                 "pamungkas|0-128 0|1*130|0*79 1 2 2 3*15 2 2 1 0*30|0*28 -3 -6 -9 -11 -14 -16 -17 -19 -20 -21 -22 -23 -23 -24*7 " +
                     "-23*5 -22*7 -23*3 -24 -24 -25*6 -26*3 -27*4 -26 -26 -25 -23 -21 -19 -16 -13 -9 -5 0*42|29:G1 79:K 88:G1 101:G3",
             ),
             // shang_chi_gaya: 95 gambar
             HeroAct(
-                heroId = 14, sheet = "aksi/shang_chi_gaya", width = 1120, height = 326, front = 40, back = 22, top = -92, bottom = 0,
+                heroId = 14, sheet = "aksi/shang_chi_gaya", width = 1128, height = 324, front = 41, back = 22, top = -90, bottom = 0,
                 "gaya|0-94 0|1*96|0*96|0*96|",
+            ),
+            // shang_chi_cincin: 305 gambar
+            HeroAct(
+                heroId = 14, sheet = "aksi/shang_chi_cincin", width = 1896, height = 1644, front = 73, back = 74, top = -112, bottom = 14,
+                "cincin|0-304 0|1*306|0*11 -1*10 1 2 3*3 4 5 5 6*3 5 5 1 -1 -3*5 -2 -2 -1 1 2*4 1*4 0*20 -1*3 -2 -2 -3*5 -2 -2 " +
+                    "-1 -1 0 0 1 1 2 2 3*6 2*3 1*3 0*6 1*3 2*3 3*15 2 2 1 0 -1 -2 -2 -3*3 -2 -2 -1 0 1 1 2 2 3 3 2*3 1*3 0*49 -1*5 " +
+                    "-2*4 -1*3 0 0 1*3 2*4 1*5 0*73|0*170 -5 -10 -13 -17 -19 -21 -23 -24 -25*7 -23 -20 -15 -8 0*117|23:K 52:K 189:G3 " +
+                    "256:K",
             ),
             // shang_chi_tendang: 35 gambar
             HeroAct(

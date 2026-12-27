@@ -61,7 +61,7 @@ def _permukaan(r):
 
 def lukis(un, ov, L, f, lidah=1., cahaya=1.):
     """menggambar semua cincin di L sekaligus, saling menutupi menurut kedalamannya.
-    Tiap cincin: pusat, n, R, h, t, put, p, aura (empat warna), depan ('lantai' = yang di depan hero, 'tangan' = separuh dekat, None = selalu di belakang),
+    Tiap cincin: pusat, n, R, h, t, put, p, aura (empat warna), depan ('lantai' = yang di depan hero, 'tangan' = separuh dekat, 'semua' = selalu di depan, None = selalu di belakang),
     bodi (enam warna logam), ujung + bara (warna logam di ujung yang jauh dari sumbu x = 128, dan seberapa kuat)"""
     T_, L_ = un.a.shape; X, Y, Z, V, I, D = [], [], [], [], [], []
     for i, r in enumerate(L):
@@ -69,7 +69,7 @@ def lukis(un, ov, L, f, lidah=1., cahaya=1.):
         for P, v in _permukaan(r):
             x, y, z = P.T; Yd = -(y - 112.) * CM + z * SM; Zd = -(y - 112.) * SM - z * CM; tampak = np.ones(len(x), bool)
             if r.get('tanah'): tampak = Yd > .3          # yang masih terbenam tidak kelihatan
-            d = {'lantai': Zd < -1.5, 'tangan': z > r['pusat'][2] + .05, None: np.zeros(len(x), bool)}[r.get('depan')]
+            d = {'lantai': Zd < -1.5, 'tangan': z > r['pusat'][2] + .05, 'semua': np.ones(len(x), bool), None: np.zeros(len(x), bool)}[r.get('depan')]
             X.append(x[tampak]); Y.append(y[tampak]); Z.append(z[tampak]); V.append(v[tampak]); I.append(np.full(tampak.sum(), i)); D.append(d[tampak])
     if not X: return
     X, Y, Z, V, I, D = map(np.concatenate, (X, Y, Z, V, I, D)); xi, yi = np.floor(X + .5).astype(int), np.floor(Y + .5).astype(int); ok = (xi >= 0) & (xi < L_) & (yi >= 0) & (yi < T_)
