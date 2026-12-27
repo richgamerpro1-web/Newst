@@ -115,11 +115,18 @@ object SwipeDeckMath {
      * perspektif [cameraDistance] (nilai graphicsLayer). [half] = setengah lebar kartu; negatif = tepi kiri.
      */
     fun tiltedEdge(half: Float, rotationY: Float, rotationZ: Float, cameraDistance: Float): Pair<Float, Float> {
+        return tiltedPoint(half, 0f, rotationY, rotationZ, cameraDistance)
+    }
+
+    /** Letak titik ([px], [py]) kartu (terhadap tengahnya, saat tegak) di layar sesudah kartunya miring. */
+    fun tiltedPoint(px: Float, py: Float, rotationY: Float, rotationZ: Float, cameraDistance: Float): Pair<Float, Float> {
         val y = rotationY * (Math.PI / 180).toFloat()
         val z = rotationZ * (Math.PI / 180).toFloat()
         val camera = cameraDistance * CAMERA_PX
-        val near = camera / (camera + half * cos(z) * sin(y))
-        return half * cos(z) * cos(y) * near to half * sin(z) * near
+        val x1 = px * cos(z) - py * sin(z)
+        val y1 = px * sin(z) + py * cos(z)
+        val near = camera / (camera + x1 * sin(y))
+        return x1 * cos(y) * near to y1 * near
     }
 
     /** 1 = dipegang di atas atau tengah, turun halus sampai -0,7 di tepi bawah. [y] 0..1 dari atas kartu. */

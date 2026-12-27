@@ -139,6 +139,10 @@ import id.newst.ui.components.AiSettingsSheet
 import id.newst.ui.components.HeroSpot
 import id.newst.ui.components.HeroStageController
 import id.newst.ui.components.HeroStageEvent
+import id.newst.ui.components.FeedSignals
+import id.newst.ui.components.HeroCue
+import id.newst.ui.components.HeroCues
+import id.newst.ui.components.press
 import id.newst.ui.components.HeroStageMath
 import id.newst.ui.components.PromoCard
 import id.newst.ui.components.PromoTrustSection
@@ -176,6 +180,9 @@ import kotlinx.coroutines.launch
 
 /** Tinggi jalur hero berjalan di atas bar bawah; setinggi tombol + di sebelahnya. */
 private val HERO_LANE = 58.dp
+
+/** Jeda sesudah sinkron selesai sebelum hasilnya dihitung. */
+private const val SYNC_SETTLE_MS = 1_200L
 
 /** Tinggi seluruh daerah hero di atas bar bawah: yang berjalan dan yang terbang di atas kepalanya. */
 private val HERO_SKY = 150.dp
@@ -480,6 +487,8 @@ fun MallHuntApp(viewModel: RadarViewModel) {
         if (lastSavedCount >= 0 && state.totalSavedCount > lastSavedCount && SystemClock.uptimeMillis() > heroStageReadyAt) {
             heroStage.emit(HeroStageEvent.PromoSaved(AppTab.SAVED.barPosition))
             confettiKey++
+        } else if (state.totalSavedCount < lastSavedCount && SystemClock.uptimeMillis() > heroStageReadyAt) {
+            heroStage.emit(HeroStageEvent.Cue(HeroCue.UNSAVED))
         }
         lastSavedCount = state.totalSavedCount
     }
@@ -498,9 +507,34 @@ fun MallHuntApp(viewModel: RadarViewModel) {
         lastHeroTab = state.activeTab
     }
     val isSyncing = syncState is OperationUiState.Loading
+    val syncFailed by rememberUpdatedState(syncState is OperationUiState.Error)
+    val infoCount by rememberUpdatedState(state.totalFeedCount)
+    var countAtSync by remember { mutableIntStateOf(-1) }
     LaunchedEffect(isSyncing) {
-        if (isSyncing) heroStage.emit(HeroStageEvent.SyncStarted)
+        if (isSyncing) {
+            countAtSync = infoCount
+            heroStage.emit(HeroStageEvent.SyncStarted)
+        } else if (countAtSync >= 0) {
+            delay(SYNC_SETTLE_MS) // hasilnya ditulis ke database sesaat sesudah status sinkronnya selesai
+            if (syncFailed) heroStage.emit(HeroStageEvent.Cue(HeroCue.SYNC_FAILED))
+            else if (infoCount <= countAtSync) heroStage.emit(HeroStageEvent.Cue(HeroCue.SYNC_SAME))
+            countAtSync = -1
+        }
     }
+    HeroCues(
+        heroStage, heroStageReadyAt,
+        FeedSignals(
+            tab = state.activeTab.name, category = state.category.name, sort = state.sortMode.name,
+            // Dari pilihan pengguna, bukan dari wilayah feed: mencari "kopi bandung" tidak memindahkannya.
+            place = state.prefs.location.let { "${it.regionId}/${it.district}" },
+            filtersOpen = filtersOpen, hidden = hiddenNotice, reading = readerCovers, atEnd = {
+                val list = scrollStates.of(state.feedKey)
+                state.visibleFeed.isNotEmpty() && feedTail.key == state.feedKey && feedTail.status == FeedTail.Status.END &&
+                    list.canScrollBackward && !list.canScrollForward
+            },
+            hasMusic = musicState.hasMedia, musicPlaying = musicState.isPlaying, song = musicState.currentMediaId,
+        ),
+    )
     // Black Widow dilepas di atas kartu: tunggu denyut Widow's Bite, lalu buka detail kartu itu.
     val feedForScan by rememberUpdatedState(state.filteredFeed)
     LaunchedEffect(heroStage) {
@@ -785,7 +819,10 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                                         onQueryChange = viewModel::updateSearchQuery,
                                         placeholder = "Cari promo, mall, @akun",
                                         modifier = Modifier.weight(1f),
-                                        onSearch = viewModel::submitSearch
+                                        onSearch = {
+                                            heroStage.emit(HeroStageEvent.Cue(HeroCue.SEARCH))
+                                            viewModel.submitSearch()
+                                        }
                                     )
                                 }
                                 if (state.activeTab != AppTab.SAVED) {
@@ -955,7 +992,10 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                             )
                     ) {
                         GlasmioPillSurface(
-                            onClick = { viewModel.openChatbotSheet() },
+                            onClick = {
+                                heroStage.press(HeroSpot.CHAT, HeroCue.CHAT)
+                                viewModel.openChatbotSheet()
+                            },
                             prominent = true,
                             tintColor = glassColors.content,
                             modifier = Modifier
@@ -971,7 +1011,10 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                         }
 
                         GlasmioPillSurface(
-                            onClick = { viewModel.openAddSheet() },
+                            onClick = {
+                                heroStage.press(HeroSpot.ADD, HeroCue.ADD)
+                                viewModel.openAddSheet()
+                            },
                             prominent = true,
                             tintColor = glassColors.accent,
                             modifier = Modifier
@@ -992,7 +1035,10 @@ fun MallHuntApp(viewModel: RadarViewModel) {
                         GlasmioFloatingBottomBar(
                             items = destinations,
                             selectedTab = state.activeTab,
-                            onSelectTab = openTab,
+                            onSelectTab = { tab ->
+                                heroStage.emit(HeroStageEvent.Press(HeroSpot.BAR, tab.barPosition))
+                                openTab(tab)
+                            },
                             modifier = Modifier.align(Alignment.BottomCenter),
                             selectedBrush = CategoryStyles.of(state.activeTab).brush,
                             pillModifier = Modifier.heroSpot(heroStage, HeroSpot.BAR)

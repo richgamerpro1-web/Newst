@@ -82,6 +82,25 @@ internal class HeroStageEngine(
     val world = DesktopHeroWorld(heroes, heroOfDay, seed, onAct = ::sparkle, onLand = ::dust, onThump = ::shock, onPray = { i, asked -> onPray(heroes[i], asked) })
     val poses: List<HeroPose> = heroes.map { HeroPose() }
 
+    /** Tanggapan hero atas tombol dan kejadian di feed, dan obrolan mereka sendiri. */
+    val replies = HeroReplies(world, seed).also { it.onFx = ::showFx }
+
+    /** Efek yang sedang diputar di samping seorang hero; null bila tidak ada. */
+    var fx by mutableStateOf<StageFx?>(null)
+        private set
+    private var fxTurn = 0
+
+    /** Efek [id] di depan hero ke-[i], ke arah ia menghadap. */
+    private fun showFx(i: Int, id: String) {
+        val b = world.bodies[i]
+        val foot = if (b.aloft) b.y + DesktopHeroWorld.HOVER_FOOT * world.unit else b.y
+        fx = StageFx(id, b.x.roundToInt(), foot.roundToInt(), b.facingLeft, ++fxTurn)
+    }
+
+    fun fxDone(turn: Int) {
+        if (fx?.turn == turn) fx = null
+    }
+
     var order: List<Int> = emptyList()
         private set
     var laneTick by mutableIntStateOf(0)
@@ -173,6 +192,7 @@ internal class HeroStageEngine(
         if (particles.pool.active > 0) particles.tick(dtMs.roundToInt().coerceIn(1, 50))
         waiting?.let { if (world.play.start(it)) waiting = null }
         world.tick(dtMs)
+        replies.step()
         showGame()
         speech = world.bodies.getOrNull(world.speaker)?.let { b ->
             val middle = if (b.aloft) b.y else b.y - BODY_MIDDLE * world.unit
@@ -460,7 +480,7 @@ internal class HeroStageEngine(
         rubFrom = x
         if (++rubTurns < RUB_TURNS) return false
         rubTurns = 0
-        return world.tickle(i)
+        return world.tickle(i).also { if (it) replies.tickled(i) }
     }
 
     override fun tap(position: Offset): Boolean {
@@ -537,6 +557,7 @@ internal class HeroStageEngine(
             }
         }
         world.release(velocityPxPerMs.x * 1000f, velocityPxPerMs.y * 1000f)
+        if (velocityPxPerMs.getDistance() > THROW_DP_PER_MS * density) replies.thrown(i)
     }
 
     companion object {
@@ -548,6 +569,9 @@ internal class HeroStageEngine(
         const val BAND_BELOW = 20
 
         const val GAME_STEPS = 60
+
+        /** Dilepas secepat ini = dilempar, dan ia berkomentar begitu mendarat. */
+        private const val THROW_DP_PER_MS = 0.5f
 
         /** Mengusap: sekian kali berbalik arah, tiap kali sejauh ini, tanpa keluar dari badannya (px sprite). */
         private const val RUB_TURNS = 2

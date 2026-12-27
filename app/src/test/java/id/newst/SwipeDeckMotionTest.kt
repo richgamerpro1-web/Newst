@@ -3,17 +3,25 @@ package id.newst
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ApplicationProvider
 import id.newst.data.EffortLevel
 import id.newst.data.KategoriPromo
 import id.newst.data.StockStatus
 import id.newst.data.local.PromoItem
+import id.newst.ui.components.desktop.HeroMoveSheets
+import id.newst.ui.reader.ArticlePush
 import id.newst.ui.swipe.DeckFilter
+import id.newst.ui.swipe.DeckLine
 import id.newst.ui.swipe.PromoSwipeDeckScreen
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -111,5 +119,59 @@ class SwipeDeckMotionTest {
         run(900)
         assertEquals("kartu tidak direbut dari jari", held, cardX(), 1f)
         touch { up() }
+    }
+
+    // ---- hero yang membantu mendorong
+
+    /** Sheet dimuat lebih dulu dan dipegang, supaya tes tidak menunggu pemuatan di latar. */
+    private val sheets = runBlocking { (0..3).map { HeroMoveSheets.load(ApplicationProvider.getApplicationContext(), ArticlePush.turn(it, ArticlePush.deck).heroId) } }
+    private fun helpers() = ArticlePush.heroIds.filter { id -> compose.onAllNodesWithTag("deck_helper_$id").fetchSemanticsNodes().isNotEmpty() }
+    private fun says(line: String) = compose.onAllNodesWithText(line, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    @Test fun aHeroHelpsPushTheCardWhileTheFingerIsStillDown() {
+        assertEquals(4, sheets.size)
+        val first = ArticlePush.turn(ArticlePush.nextInDeck, ArticlePush.deck)
+        assertEquals("diam: tidak ada yang mendorong", emptyList<Int>(), helpers())
+        drag(widths = -0.35f, ms = 400)
+        run(150)
+        assertEquals(listOf(first.heroId), helpers())
+        assertTrue("mengatakan \"${first.line}\"", says(first.line))
+        touch { up() }
+        run(2_500)
+        assertTrue("kartunya dilewati", counter(2))
+        assertEquals("ia ikut keluar", emptyList<Int>(), helpers())
+        val second = ArticlePush.turn(ArticlePush.nextInDeck, ArticlePush.deck)
+        assertNotEquals("bergantian", first.heroId, second.heroId)
+        drag(widths = 0.35f, ms = 400)
+        run(150)
+        assertEquals(listOf(second.heroId), helpers())
+        touch { up() }
+        run(1_000)
+        assertEquals(listOf("p2"), saved)
+        assertTrue("Captain America menjaganya", says(DeckLine.SAVE.text))
+    }
+
+    @Test fun aCancelledSwipeSendsTheHelperAwayAndBringsSpiderMan() {
+        drag(widths = 0.2f, ms = 640)
+        run(200)
+        assertEquals(1, helpers().size)
+        touch { up() }
+        run(300)
+        assertTrue(says(DeckLine.CANCEL.text))
+        run(2_500)
+        assertEquals(emptyList<Int>(), helpers())
+        assertFalse("ucapannya selesai", says(DeckLine.CANCEL.text))
+        assertTrue("kartunya masih yang pertama", counter(1))
+    }
+
+    @Test fun theButtonsMakeTheirHeroesTalk() {
+        compose.onNodeWithTag("btn_deck_skip").performClick()
+        run(200)
+        assertTrue(says(DeckLine.SKIP.text))
+        assertEquals("War Machine sendirian", emptyList<Int>(), helpers())
+        run(2_000)
+        compose.onNodeWithTag("btn_deck_undo").performClick()
+        run(200)
+        assertTrue(says(DeckLine.UNDO.text))
     }
 }

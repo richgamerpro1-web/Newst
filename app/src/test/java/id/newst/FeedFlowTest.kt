@@ -151,6 +151,7 @@ class FeedFlowTest {
         assertTrue(state.filteredFeed.all { it.kategori == KategoriPromo.GIVEAWAY } && state.filteredFeed.size == 6)
         assertEquals("header tidak ikut turun", stripTop, bounds("category_strip").top, 1f)
         // Baris pertama di filter ini adalah korsel "Paling panas".
+        until("korsel tidak tampil") { compose.onAllNodesWithText("Paling panas", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         val first = compose.onNodeWithText("Paling panas", useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
         val gap = first - bounds("category_strip").bottom
         assertTrue("isi mulai di bawah filter, celah $gap px", gap in 0f..80f)

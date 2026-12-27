@@ -92,6 +92,27 @@ class HeroPlayTest : HeroWorldTestBase() {
     }
 
     @Test
+    fun everyBallGameHasKicksAndTheFlyersComeDownToPlay() {
+        val flyers = HashSet<Int>()
+        for (seed in 1..20) {
+            val world = world(seed = seed, heroOfDay = 1 + seed % everyone)
+            world.run(2_000)
+            world.play.start(HeroGame.BALL)
+            var kicks = 0
+            var was = emptySet<Int>()
+            world.run(30_000) {
+                val now = world.roster.filter { world.kind(it) == ActKind.KICK }.toSet()
+                kicks += (now - was).size
+                was = now
+                now.filter { world.bodies[it].flyer }.forEach { flyers += world.heroes[it] }
+            }
+            // Bolanya tidak disundul terus-menerus: selalu ada yang turun sampai bisa ditendang.
+            assertTrue("permainan $seed hanya $kicks tendangan", kicks >= 2)
+        }
+        assertEquals("semua yang terbang pernah ikut menendang", setOf(1, 2, 3, 5), flyers)
+    }
+
+    @Test
     fun theBallFollowsTheFingerAndFliesWhereItIsThrown() {
         val world = started(HeroGame.BALL)
         val play = world.play

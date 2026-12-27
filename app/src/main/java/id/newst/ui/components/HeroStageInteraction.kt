@@ -47,6 +47,17 @@ sealed interface HeroStageEvent {
 
     /** Feed di-refresh (tarik ke bawah atau tombol sinkron): Doctor Strange melihat masa depan, Thor menyambar. */
     data object SyncStarted : HeroStageEvent
+
+    /** Pengguna menekan sesuatu, atau sesuatu terjadi: seorang hero menanggapinya dengan aksi dan ucapan. */
+    data class Cue(val cue: HeroCue) : HeroStageEvent
+
+    /** Tombol [spot] ditekan: hero yang berdiri di atasnya terpental. [position] = letak tekanannya (0 kiri .. 1 kanan). */
+    data class Press(val spot: HeroSpot, val position: Float = 0.5f) : HeroStageEvent
+}
+
+/** Kejadian yang ditanggapi hero dengan aksi dan ucapan; siapa dan kalimatnya ada di HeroReplies. */
+enum class HeroCue {
+    UNSAVED, HIDDEN, SEARCH, FILTER, SORT, CATEGORY, ADD, CHAT, PLAY, PAUSE, NEXT_SONG, SYNC_SAME, SYNC_FAILED, FEED_END, CAME_BACK, PLACE
 }
 
 /** Posisi kartu feed di layar (koordinat root), supaya hero bisa berdiri di kartu dan Black Widow bisa memindainya. */

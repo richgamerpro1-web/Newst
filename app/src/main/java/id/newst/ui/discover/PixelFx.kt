@@ -37,6 +37,11 @@ object PixelFxId {
     const val CONFETTI = "confetti"
     const val HOLOGRAM = "hologram"
     const val CAMPFIRE = "campfire"
+    const val BEAM = "arcane-beam"
+    const val LIGHTNING = "chain-lightning"
+    const val DISINTEGRATE = "disintegrate"
+    const val SHIELD = "shield-block"
+    const val PORTAL = "portal"
 }
 
 /**
@@ -60,12 +65,14 @@ private val fxCache = ConcurrentHashMap<String, SoftReference<HeroFxSheet>>()
 /**
  * Memutar satu efek pixelfx. Gambar tetap tajam (nearest-neighbor) dan berhenti di frame tengah
  * bila pengguna mematikan animasi. [playKey] baru = efek sekali-jalan diputar ulang dari awal.
+ * [once] = efek yang biasanya berputar terus pun hanya dimainkan satu putaran.
  */
 @Composable
 fun PixelFx(
     id: String,
     modifier: Modifier = Modifier,
     playKey: Any = Unit,
+    once: Boolean = false,
     onFinished: () -> Unit = {}
 ) {
     val context = LocalContext.current.applicationContext
@@ -84,16 +91,17 @@ fun PixelFx(
     val paused = LocalAmbientPaused.current
     LaunchedEffect(sheet, playKey, reduceMotion, paused) {
         val s = sheet ?: return@LaunchedEffect
-        if (paused && s.loop) return@LaunchedEffect
+        val loop = s.loop && !once
+        if (paused && loop) return@LaunchedEffect
         if (reduceMotion) {
-            if (s.loop) frameIndex = s.frames.size / 2 else { done = true; finished() }
+            if (loop) frameIndex = s.frames.size / 2 else { done = true; finished() }
             return@LaunchedEffect
         }
         val start = withFrameMillis { it }
         while (true) {
             val elapsed = withFrameMillis { it } - start
             val raw = (elapsed * s.fps / 1000L).toInt()
-            if (s.loop) {
+            if (loop) {
                 frameIndex = raw % s.frames.size
             } else if (raw >= s.frames.size) {
                 done = true

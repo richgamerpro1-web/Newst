@@ -93,23 +93,36 @@ seperti sebelumnya.
 | ![Doctor Strange beraura api emas](hero-13/anim/preview/swipe_empty_strange_aura.gif) |
 | Empat lembar gambar pemilik repo bergantian, masing-masing diputar maju lalu mundur: mandala (100 gambar), Iron Man dengan lima batu (72), gerbang besar (100), dan api emas (48). Kalau "Hapus animasi" aktif, tampil emoji 🎉. |
 
+**Selama kartunya masih digeser**, satu hero berlari di belakangnya dan membantu mendorong, ke kiri maupun ke kanan. Sembilan hero
+bergantian: Iron Man, Vision, Hulk, Black Widow, Black Panther, Shang-Chi, Hawkeye, Scarlet Witch, dan Falcon (lima lainnya sudah
+punya peran di atas). Kalau geserannya dibatalkan ia mundur dan Spider-Man menarik kartunya pulang; War Machine datang untuk tombol
+Lewati. Setiap hero yang beraksi mengatakan sesuatu lewat balon ucapan.
+
+![Hero bergantian mendorong kartu Mode Swipe](hero-13/anim/preview/swipe_dorong_hero.gif)
+
 Keterangan:
-- GIF di atas adalah **simulasi**, bukan rekaman HP, dan dibuat sebelum gerakan 30 gambar per detik dipasang. Di aplikasi gerakannya lebih halus,
+- GIF di dalam tabel adalah **simulasi**, bukan rekaman HP, dan dibuat sebelum gerakan 30 gambar per detik dipasang. Di aplikasi gerakannya lebih halus,
   dan halaman terakhirnya memutar empat lembar, bukan satu. Pembuatnya [`hero-13/anim/make_swipe_previews.py`](hero-13/anim/make_swipe_previews.py).
 - Kode reaksi ada di `ui/swipe/HeroReactions.kt` dan `ui/swipe/HeroReactionMath.kt` (diuji di `HeroReactionMathTest`).
 - Asal setiap lembar gambar dijelaskan di
   [`hero-13/anim/README.md`](hero-13/anim/README.md).
 
-## Iron Man dan Vision mendorong artikel
+## Semua hero mendorong artikel
 
-Di layar baca, artikel yang digeser didorong keluar oleh Iron Man, lalu Vision, bergantian. Heronya terbang masuk mengikuti
-jari, telapaknya menempel di tepi artikel, dan ia mundur lagi bila geserannya dibatalkan. Tombol panah di bawah memanggilnya
-juga. Gambarnya sama persis dengan yang berjalan di layar utama. Kalau "Hapus animasi" aktif, heronya tidak muncul.
+Di layar baca, artikel yang digeser didorong keluar oleh ke-14 hero bergantian, masing-masing dengan kalimatnya sendiri. Iron Man,
+Vision, dan War Machine terbang dan mendorong di tengah tepinya; yang lain berjalan di lantai. Heronya masuk mengikuti jari,
+menempel di tepi artikel, dan mundur lagi bila geserannya dibatalkan. Tombol panah di bawah memanggilnya juga, dan gilirannya
+diteruskan di artikel berikutnya. Gambarnya sama persis dengan yang berjalan di layar utama.
 
-![Iron Man dan Vision bergantian mendorong artikel](hero-13/anim/preview/artikel_dorong_iron_man_vision.gif)
+![Ke-14 hero bergantian mendorong artikel](hero-13/anim/preview/artikel_dorong_14_hero.gif)
 
-GIF ini difoto dari layar baca aplikasi dengan sentuhan simulasi, bukan rekaman HP. Kodenya di `ui/reader/ArticlePush.kt`
-(diuji di `ArticlePushTest` dan `ArticleSwipeMotionTest`).
+Hero juga mampir ke layar baca untuk menanggapi tombolnya: ia melompat masuk dari kiri bawah, beraksi, mengatakan sesuatu, lalu
+melompat keluar. Itu terjadi saat artikel disimpan atau dilepas, dibagikan, sumbernya dibuka, stoknya dilaporkan, dan saat
+digeser melewati artikel pertama atau terakhir. Di Roda Makan dan Kartu Gosok mereka datang merayakan hasilnya.
+
+Kalau "Hapus animasi" aktif, semuanya tidak muncul. Kedua GIF di atas difoto dari layar aplikasi dengan sentuhan simulasi, bukan
+rekaman HP. Kodenya di `ui/reader/ArticlePush.kt` dan `ui/components/desktop/HeroCameo.kt` (diuji di `ArticlePushTest`,
+`ArticleSwipeMotionTest`, `SwipeDeckMotionTest`, dan `HeroCameoTest`).
 
 ## Hero berjalan di atas ikon aplikasi
 
@@ -155,16 +168,37 @@ berjalan. Tidak ada kotak atau latar gelap di belakang mereka.
 | **Usap badan hero bolak-balik** | Hero kegelian, dan muncul hati kecil. Usapan sekali lewat tetap milik feed. |
 | **Jatuhkan hero di atas hero lain** | Keduanya berhadapan, lalu beraksi berdua. |
 | **Goyang HP** | Hero yang berpijak terlempar lalu mendarat lagi, dan yang terbang terombang-ambing. |
-| Charger dicolok | Thor memanggil petir, dan Iron Man memeriksa dayanya. |
+| Charger dicolok | Thor memanggil petir berantai, dan Iron Man memeriksa dayanya. |
 | Musik diputar, atau layar 12 detik tidak disentuh | Hero lebih sering bergaya santai. |
 | **Bawa Black Widow ke kartu promo** | Bidikan pixel muncul di jari. Kalau dilepas di atas kartu, kartunya dipindai lalu detail promonya terbuka. |
-| Pindah tab | Penjaga tab berlari ke ikon tabnya: Semua → Iron Man, Mall → Black Panther, Promo → Black Widow, Makan → Thor, Gratisan → Hulk, AI → Vision, Tersimpan → Captain America |
-| Promo disimpan | Captain America berlari ke ikon Simpan |
-| Item baru masuk setelah sinkronisasi | Vision menyorot; kalau ada 5 item atau lebih, Spider-Man ikut |
+| Pindah tab | Penjaga tab berlari ke ikon tabnya: Semua → Iron Man, Mall → Black Panther, Promo → Black Widow, Makan → Thor, Gratisan → Hulk, AI → Vision, Tersimpan → Captain America. Sesampainya di sana ia mengatakan sesuatu. |
+| Promo disimpan | Captain America berlari ke ikon Simpan dan memasang perisai cahaya |
+| Item baru masuk setelah sinkronisasi | Vision menyorot dan menyebut jumlahnya; kalau ada 5 item atau lebih, Spider-Man ikut |
 | **Feed di-refresh** (tarik ke bawah atau tombol sinkron) | Doctor Strange melihat masa depan, lalu berkata "Aku sudah melihat 19 juta kemungkinan". Kalau ia sedang tidak dipilih di toolbar, ia datang sebentar lalu pergi lagi. Thor menyambar. |
 | Feed digulir cepat | Hero terbang ikut melesat |
 | Sesekali | Duet dua hero, dan ultimate dari **hero hari ini**. Ke-13 hero mendapat giliran dalam 13 hari. |
 | Malam (22.00–05.00), mode hemat daya, atau baterai ≤15% | Hero lebih santai, tanpa duet, ultimate, dan adegan otomatis. Tap dan refresh tetap bekerja. Saat hemat baterai, animasinya 15 fps dan goyangan HP tidak dibaca. |
+
+**Tombol yang ditekan juga dijawab.** Satu hero yang sedang bebas beraksi sambil bicara; kalau yang biasanya menjawab sedang sibuk
+atau tidak tampil, hero lain menggantikannya. Mereka tidak menyela permainan atau hero yang berduka.
+
+| Tombol atau kejadian | Yang menjawab |
+|---|---|
+| Cari | Scarlet Witch menembakkan sinar sihir, Hawkeye, atau Falcon |
+| Sembunyikan kartu | Hulk atau Thor; di depannya sebuah patung hancur jadi debu |
+| Filter, urutan, kategori | Black Widow, Doctor Strange; Black Panther, Shang-Chi; Spider-Man, Falcon, War Machine, Hawkeye |
+| Tambah (+) dan chat | Hero yang berdiri di atas tombolnya terpental, lalu Spider-Man, Iron Man, atau Vision menjawab |
+| Bar bawah dan tombol hero | Hero di dekat ikon yang ditekan terpental kecil |
+| Musik: putar, jeda, lagu berikutnya | Berjoget bergantian; saat dijeda ada yang protes |
+| Sinkron selesai tanpa kabar baru, atau gagal | Falcon, Hawkeye; War Machine, Iron Man |
+| Simpanan dilepas, lokasi diganti | Captain America, Black Widow; Falcon, Doctor Strange dengan portalnya |
+| Feed digulir sampai habis, kembali dari artikel | Spider-Man, Captain America; Iron Man, Black Panther, Shang-Chi, Hulk |
+| Hero dilempar atau diusap | Ia berkomentar begitu mendarat, atau tertawa |
+| Tidak ada apa-apa | Kira-kira tiap 45 detik seseorang mengobrol (tidak saat malam atau hemat baterai) |
+
+![Hero menjawab tombol di feed](hero-13/anim/preview/hero_jawab_tombol.gif)
+
+Kalimat dan pemerannya di `ui/components/desktop/HeroReplies.kt` (diuji di `HeroRepliesTest` dan `HeroCuesTest`).
 
 **Kipas aksi** ada di kiri bawah, di tombol bergambar wajah hero hari ini. Ditekan, gelembung-gelembungnya memantul keluar
 melengkung di sekitar tombol. Gelembungnya bisa diketuk, atau tombolnya langsung digeser ke gelembung yang dimau lalu dilepas.
@@ -172,7 +206,7 @@ Di layar pendek (HP dimiringkan) gelembungnya sebaris dan bisa digeser.
 
 | Permainan | Lama | Yang terjadi |
 |---|---|---|
-| **Bola** | 40 detik | Bola memantul di layar. Lempar bolanya, hero di dekatnya menendang balik. |
+| **Bola** | 40 detik | Bola memantul di layar. Lempar bolanya, hero di dekatnya menendang atau menyundulnya balik; yang terbang bergantian turun ikut menendang. |
 | **Cahaya** | 30 detik | Setitik cahaya terbang ke sana kemari. Geser cahayanya, semua hero mengejar. |
 | **Bintang** | 24 detik | Bintang berjatuhan. Ketuk sebelum ditangkap hero. |
 | **Balon** | 30 detik | Beberapa hero naik terbawa balon. Ketuk balonnya sampai meletus, heronya jatuh lalu mendarat. |

@@ -1,9 +1,12 @@
 package id.newst.ui.swipe
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
@@ -35,6 +39,7 @@ import id.newst.ui.components.desktop.ActSheet
 import id.newst.ui.components.desktop.HeroAct
 import id.newst.ui.components.desktop.drawCel
 import id.newst.ui.pixel.PixelSpriteSpec
+import id.newst.ui.reader.PixelLine
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
@@ -280,3 +285,53 @@ internal fun IronManIntro(enabled: Boolean, modifier: Modifier = Modifier) {
         )
     }
 }
+
+// ---------------------------------------------------------------------- ucapan
+
+/** Yang dikatakan hero saat ia beraksi di Mode Swipe. */
+internal enum class DeckLine(val text: String) {
+    SKIP("Kudorong keluar!"),
+    SAVE("Simpananmu kujaga!"),
+    UNDO("Kembali ke sini."),
+    CANCEL("Eits, sini lagi!"),
+    FAST("Kilat menyambar!"),
+    ASSEMBLE("Sepuluh lagi! Kumpul!"),
+}
+
+/** [line] dikatakan di sisi [right]; [turn] membedakan ucapan yang sama dua kali berturut-turut. */
+internal class DeckSaid(val line: DeckLine, val right: Boolean, val turn: Int)
+
+/** Balon ucapan di atas kepala hero yang sedang beraksi; hanya satu yang tampil. */
+@Composable
+internal fun DeckSpeech(said: DeckSaid?, modifier: Modifier = Modifier) {
+    val last = remember { arrayOfNulls<DeckSaid>(1) }
+    if (said != null) last[0] = said
+    val at = last[0] ?: return
+    AnimatedVisibility(visible = said != null, enter = fadeIn(tween(110)), exit = fadeOut(tween(180)), modifier = modifier) {
+        PixelLine(
+            text = at.line.text,
+            modifier = Modifier.testTag("deck_line_${at.line.name}"),
+            place = { bubble, area ->
+                val k = HeroReactionMath.pixelScale(area.width.toFloat(), HERO_WIDTH, 0.30f)
+                val side = (area.width * 0.2f - bubble.width / 2f).roundToInt()
+                val x = when (at.line) {
+                    DeckLine.UNDO, DeckLine.ASSEMBLE -> (area.width - bubble.width) / 2
+                    else -> if (at.right) area.width - bubble.width - side else side
+                }
+                val y = when (at.line) {
+                    DeckLine.SKIP -> area.height / 2 - 34 * k - bubble.height
+                    DeckLine.UNDO -> area.height / 12
+                    DeckLine.ASSEMBLE -> area.height / 2 - bubble.height
+                    else -> area.height - HERO_TALL * k - bubble.height
+                }
+                IntOffset(x, y)
+            },
+        )
+    }
+}
+
+/** Dari lantai sampai sedikit di atas kepala (px sprite). */
+private const val HERO_TALL = 54
+
+/** Lama satu ucapan tampil. */
+internal const val DECK_LINE_MS = 1_400L

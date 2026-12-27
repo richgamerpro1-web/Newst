@@ -104,6 +104,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.newst.data.local.PromoItem
 import id.newst.ui.discover.CategoryStyles
+import id.newst.ui.components.desktop.CameoCue
+import id.newst.ui.components.desktop.HeroCameo
 import id.newst.ui.discover.PixelFx
 import id.newst.ui.discover.PixelFxId
 import id.newst.ui.discover.dealTemperature
@@ -189,6 +191,7 @@ internal fun FoodWheelPage(
                 onStop = { spinning = false; winner = it; wins++ }
             )
             if (wins > celebrated) PixelFx(PixelFxId.CONFETTI, Modifier.fillMaxWidth().heightIn(max = 320.dp).matchParentSize(), playKey = wins, onFinished = { celebrated = wins })
+            HeroCameo(CameoCue.WON, wins, Modifier.matchParentSize())
         }
         AnimatedContent(
             winner,

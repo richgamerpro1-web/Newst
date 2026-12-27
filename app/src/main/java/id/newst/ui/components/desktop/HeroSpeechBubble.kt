@@ -107,7 +107,7 @@ private val TAIL_H = 8.dp
 private val HERO_TOP = 27.dp
 
 /** Persegi dengan dua anak tangga di tiap sudut. */
-private object PixelCorners : Shape {
+internal object PixelCorners : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val s = with(density) { CORNER.toPx() }
         val w = size.width

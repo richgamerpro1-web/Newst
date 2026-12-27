@@ -46,11 +46,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.newst.pixelengine.engine.AnimType
 import id.newst.pixelengine.engine.SceneClock
 import id.newst.pixelworlds.core.renderer.dither.BayerDither
+import id.newst.ui.components.HeroCue
 import id.newst.ui.components.HeroSpot
 import id.newst.ui.components.HeroStageController
 import id.newst.ui.components.HeroStageEvent
 import id.newst.ui.components.HeroStageMath
 import id.newst.ui.components.heroSpot
+import id.newst.ui.discover.PixelFxId
 import id.newst.ui.motion.LocalAmbientPaused
 import id.newst.ui.glasmio.LocalGlassAppearance
 import id.newst.ui.motion.rememberReduceMotion
@@ -165,6 +167,7 @@ fun DesktopHeroStage(
         OnCharging {
             phone = readPhoneCondition(context)
             engine.world.charge()
+            engine.replies.expect(HeroStageMath.ID_THOR, "Petir untuk bateraimu!", PixelFxId.LIGHTNING)
         }
     }
     LaunchedEffect(acts, visible, crowd) {
@@ -221,6 +224,7 @@ fun DesktopHeroStage(
                 drawPlay(engine.world)
                 drawWidowScan(engine, controller)
             }
+            StageFxLayer(engine.fx, engine.world.unit.toInt(), engine::fxDone)
             HeroSpeechBubble(engine.speech)
         }
         HeroDock(
@@ -256,7 +260,10 @@ fun DesktopHeroStage(
                 },
             ),
             open = dockOpen,
-            onToggle = { dockOpen = !dockOpen },
+            onToggle = {
+                dockOpen = !dockOpen
+                controller.emit(HeroStageEvent.Press(HeroSpot.TOOLS))
+            },
             modifier = Modifier.align(Alignment.BottomStart).padding(dockPadding),
             buttonModifier = Modifier.heroSpot(controller, HeroSpot.TOOLS),
             menuModifier = Modifier.heroSpot(controller, HeroSpot.MENU),
@@ -265,6 +272,12 @@ fun DesktopHeroStage(
         )
     }
 }
+
+/** Tekanan di bar terasa oleh hero yang berdiri sedekat ini dengannya. */
+private const val KNOCK_REACH_DP = 46f
+
+/** Selama ini sesudah pencarian dimulai, sinkronnya dianggap bagian dari pencarian itu. */
+private const val SEARCH_FLOOR_MS = 2_500L
 
 /** Banyaknya hero yang dipanggil bila permainan dipilih selagi semuanya disembunyikan. */
 private const val GAME_CROWD = 6
@@ -283,6 +296,7 @@ private fun FeedReactions(controller: HeroStageController, engine: HeroStageEngi
     LaunchedEffect(controller, engine) {
         val world = engine.world
         var lastSwoop = 0L
+        var lastSearch = 0L
         fun toIcon(heroId: Int, position: Float) {
             val bar = controller.spots[HeroSpot.BAR]
             val hero = heroId - 1
@@ -300,15 +314,44 @@ private fun FeedReactions(controller: HeroStageController, engine: HeroStageEngi
                         world.swoop()
                     }
                 }
-                is HeroStageEvent.PromoSaved -> toIcon(HeroStageMath.ID_CAPTAIN_AMERICA, event.position)
+                is HeroStageEvent.PromoSaved -> {
+                    toIcon(HeroStageMath.ID_CAPTAIN_AMERICA, event.position)
+                    engine.replies.expect(HeroStageMath.ID_CAPTAIN_AMERICA, "Kujaga simpananmu!", PixelFxId.SHIELD)
+                }
                 is HeroStageEvent.NewItems -> {
                     world.act(HeroStageMath.ID_VISION - 1, AnimType.SPECIAL)
+                    engine.replies.expect(HeroStageMath.ID_VISION, "Ada ${event.count} info baru.")
                     if (event.count >= 5) world.act(HeroStageMath.ID_SPIDER_MAN - 1, AnimType.SPECIAL)
                 }
-                is HeroStageEvent.TabChanged -> toIcon(HeroStageMath.tabHeroId(event.tabName), event.position)
+                is HeroStageEvent.TabChanged -> {
+                    val keeper = HeroStageMath.tabHeroId(event.tabName)
+                    toIcon(keeper, event.position)
+                    engine.replies.expect(keeper, HeroReplies.tabLine(event.tabName))
+                }
                 HeroStageEvent.SyncStarted -> {
                     world.act(HeroStageMath.ID_THOR - 1, AnimType.ATTACK)
-                    world.foresee()
+                    // Mencari sesuatu juga menyinkronkan: yang menjawab pencarian tidak dipotong Doctor Strange.
+                    if (SystemClock.uptimeMillis() - lastSearch > SEARCH_FLOOR_MS) world.foresee()
+                }
+                is HeroStageEvent.Cue -> {
+                    if (event.cue == HeroCue.SEARCH) lastSearch = SystemClock.uptimeMillis()
+                    engine.replies.cue(event.cue)
+                }
+                is HeroStageEvent.Press -> {
+                    // Selama pemutar musik tampil, hero berjalan di atasnya dan bukan di atas bar.
+                    val spot = controller.spots[event.spot]
+                    val ledge = when (event.spot) {
+                        HeroSpot.ADD -> "add"
+                        HeroSpot.CHAT -> "chat"
+                        HeroSpot.TOOLS -> "tools"
+                        HeroSpot.PLAYER -> "floor"
+                        HeroSpot.BAR -> if (controller.spots[HeroSpot.PLAYER] == null) "floor" else null
+                        else -> null
+                    }
+                    if (spot != null && ledge != null) {
+                        val reach = if (ledge == "floor") KNOCK_REACH_DP * density else spot.width
+                        engine.replies.knock(ledge, spot.left + spot.width * event.position - engine.root.x, reach)
+                    }
                 }
             }
         }

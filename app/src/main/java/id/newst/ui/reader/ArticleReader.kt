@@ -79,7 +79,8 @@ import id.newst.data.StockStatus
 import id.newst.data.local.PromoItem
 import id.newst.smartfeed.FeedAction
 import id.newst.ui.components.PromoDetailBody
-import id.newst.ui.components.desktop.rememberMoveSheets
+import id.newst.ui.components.desktop.CameoCue
+import id.newst.ui.components.desktop.HeroCameo
 import id.newst.ui.discover.CategoryStyles
 import id.newst.ui.glasmio.GlasmioTheme
 import id.newst.ui.icons.MhIcons
@@ -97,7 +98,7 @@ internal fun returnTargets(ids: List<String>, startIndex: Int, index: Int): List
     if (index == startIndex) emptyList() else ids.subList(0, index + 1).asReversed()
 
 /**
- * Layar baca artikel: tumpukan kartu 3D. Geser kiri = berikutnya, geser kanan = sebelumnya. Kartunya didorong Iron Man atau Vision.
+ * Layar baca artikel: tumpukan kartu 3D. Geser kiri = berikutnya, geser kanan = sebelumnya. Kartunya didorong ke-14 hero bergantian.
  *
  * Berpindah artikel hanya mengubah state di dalam layar ini. Feed di belakang diam dan baru diberi tahu lewat
  * [onClosing] saat pengguna kembali. Urutan artikel dikunci saat dibuka supaya sinkron otomatis tidak menggesernya.
@@ -192,10 +193,17 @@ fun ArticleReader(
         var warm by remember { mutableStateOf(setOf(index)) }
         var lastStep by remember { mutableIntStateOf(1) }
         var cardHeight by remember { mutableIntStateOf(0) }
-        val heroSheets = rememberMoveSheets(ArticlePush.heroIds, wanted = entered && !reduceMotion && ids.size > 1)
-        /** Banyaknya artikel yang sudah didorong; Iron Man dan Vision bergantian. */
-        var pushes by remember { mutableIntStateOf(0) }
-        val hero = ArticlePush.turns[pushes % ArticlePush.turns.size]
+        /** Giliran mendorong; dilanjutkan saat artikel lain dibuka. */
+        var pushes by remember { mutableIntStateOf(ArticlePush.next) }
+        val heroSheets = rememberPushSheets(pushes, wanted = entered && !reduceMotion && ids.size > 1)
+        val hero = ArticlePush.turn(pushes)
+        /** Hero yang mampir ke bawah layar untuk menanggapi tombol. */
+        var cameo by remember { mutableStateOf<CameoCue?>(null) }
+        var cameos by remember { mutableIntStateOf(0) }
+        fun react(cue: CameoCue) {
+            cameo = cue
+            cameos++
+        }
 
         LaunchedEffect(index, entered) {
             if (!entered) return@LaunchedEffect
@@ -224,6 +232,7 @@ fun ArticleReader(
                 val card = LeavingCard(ids[index], offset, grip, hero)
                 leaving += card
                 pushes++
+                ArticlePush.next = pushes
                 val byButton = offset == 0f && velocity == 0f
                 val distance = -step * widthPx * ArticlePush.EXIT_WIDTHS - offset
                 val ms = SwipeDeckMath.exitMs(distance, velocity)
@@ -306,6 +315,7 @@ fun ArticleReader(
                             if (step != 0 && index + step in ids.indices) {
                                 go(step, velocity)
                             } else if (offset != 0f) {
+                                if (step != 0) react(if (step > 0) CameoCue.LAST else CameoCue.FIRST)
                                 homing = scope.launch {
                                     animate(offset, 0f, velocity, spring(0.75f, Spring.StiffnessMediumLow)) { v, _ -> offset = v }
                                     homing = null
@@ -353,6 +363,7 @@ fun ArticleReader(
                                 item = item,
                                 onToggleSave = {
                                     edited[item.id] = item.copy(isSaved = !item.isSaved)
+                                    react(if (item.isSaved) CameoCue.UNSAVED else CameoCue.SAVED)
                                     onToggleSave(item)
                                 },
                                 onDeleteSaved = {
@@ -361,10 +372,12 @@ fun ArticleReader(
                                 },
                                 onUpdateStock = { status ->
                                     edited[item.id] = item.copy(statusStok = status)
+                                    react(CameoCue.STOCK)
                                     onUpdateStock(item, status)
                                 },
                                 active = i == index,
                                 onOpenSource = { url ->
+                                    react(CameoCue.SOURCE)
                                     onInteract(item, FeedAction.SOURCE_CLICK)
                                     onOpenSource(url)
                                 },
@@ -372,14 +385,18 @@ fun ArticleReader(
                                     onInteract(item, FeedAction.SOURCE_CLICK)
                                     onOpenInAppThreads(item, url)
                                 },
-                                onShared = { onInteract(item, FeedAction.SHARE) },
+                                onShared = {
+                                    react(CameoCue.SHARED)
+                                    onInteract(item, FeedAction.SHARE)
+                                },
                                 trustSection = { trustSection(item) }
                             )
                         }
                     }
                 }
 
-                // Iron Man atau Vision mendorong kartu yang digeser, lalu ikut keluar bersamanya.
+                // Satu hero mendorong kartu yang digeser, lalu ikut keluar bersamanya.
+                val cardWidthPx = with(LocalDensity.current) { CARD_MAX_WIDTH.toPx() }
                 val moving by remember { derivedStateOf { offset != 0f || leaving.isNotEmpty() } }
                 if (moving && heroSheets.isNotEmpty()) {
                     val clock = remember { mutableFloatStateOf(0f) }
@@ -387,7 +404,6 @@ fun ArticleReader(
                         val start = withFrameMillis { it }
                         while (true) withFrameMillis { clock.floatValue = (it - start).toFloat() }
                     }
-                    val cardWidthPx = with(LocalDensity.current) { CARD_MAX_WIDTH.toPx() }
                     if (towards != 0 && index + towards in ids.indices) {
                         PushingHero(hero, heroSheets[hero.heroId], { clock.floatValue }, { offset }, { grip }, widthPx, cardWidthPx)
                     }
@@ -397,6 +413,13 @@ fun ArticleReader(
                         }
                     }
                 }
+                val talking by rememberPushTalk {
+                    leaving.lastOrNull()?.hero ?: hero.takeIf {
+                        towards != 0 && index + towards in ids.indices && it.heroId in heroSheets &&
+                            ArticlePush.approach(SwipeDeckMath.progress(offset, widthPx)) >= ArticlePush.TALK_AT
+                    }
+                }
+                PushLine(talking, { leaving.lastOrNull()?.x ?: offset }, cardWidthPx)
             }
 
             if (ids.size > 1) {
@@ -418,6 +441,7 @@ fun ArticleReader(
                 }
             }
         }
+        HeroCameo(cameo, cameos)
     }
 }
 

@@ -81,6 +81,8 @@ import androidx.compose.ui.unit.sp
 import id.newst.data.local.PromoItem
 import id.newst.ui.discover.CategoryStyles
 import id.newst.ui.discover.MeshBackdrop
+import id.newst.ui.components.desktop.CameoCue
+import id.newst.ui.components.desktop.HeroCameo
 import id.newst.ui.discover.PixelFx
 import id.newst.ui.discover.PixelFxId
 import id.newst.ui.discover.deadlineLabel
@@ -142,6 +144,7 @@ internal fun ScratchPage(promos: List<PromoItem>, onOpenPromo: (PromoItem, List<
                 }
             }
             if (wins > celebrated) PixelFx(PixelFxId.CONFETTI, Modifier.matchParentSize(), playKey = wins, onFinished = { celebrated = wins })
+            HeroCameo(CameoCue.WON, wins, Modifier.matchParentSize())
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             if (revealed) ToolButton("Buka promonya", { onOpenPromo(current, listOf(current)) }, Modifier.weight(1.25f).testTag("scratch_open"), icon = MhIcons.OpenInNew)

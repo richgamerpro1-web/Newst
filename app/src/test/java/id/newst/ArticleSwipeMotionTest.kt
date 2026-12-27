@@ -15,6 +15,7 @@ import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -24,14 +25,15 @@ import id.newst.data.KategoriPromo
 import id.newst.data.StockStatus
 import id.newst.data.local.PromoItem
 import id.newst.ui.animation.liquid.LiquidSwipeTransition
-import id.newst.ui.components.HeroStageMath
 import id.newst.ui.components.desktop.HeroMoveSheets
 import id.newst.ui.reader.ArticlePush
 import id.newst.ui.reader.ArticleReader
 import id.newst.ui.theme.MallHuntTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -138,40 +140,47 @@ class ArticleSwipeMotionTest {
         position("5 / 20")
     }
 
-    // ---- Iron Man dan Vision mendorong artikelnya
+    // ---- hero mendorong artikelnya
 
-    private val ironMan = "reader_push_${HeroStageMath.ID_IRON_MAN}"
-    private val vision = "reader_push_${HeroStageMath.ID_VISION}"
-    private fun shown(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().size
+    private fun pushers() = ArticlePush.heroIds.filter { id -> compose.onAllNodesWithTag("reader_push_$id").fetchSemanticsNodes().isNotEmpty() }
+    private fun says(n: Int) = compose.onAllNodesWithText(ArticlePush.turn(n).line, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
     /** Sheet dimuat lebih dulu dan dipegang, supaya tes tidak menunggu pemuatan di latar. */
-    private val sheets = runBlocking { ArticlePush.heroIds.map { HeroMoveSheets.load(ApplicationProvider.getApplicationContext(), it) } }
+    private val sheets = runBlocking { (0..5).map { HeroMoveSheets.load(ApplicationProvider.getApplicationContext(), ArticlePush.turn(it).heroId) } }
 
-    @Test fun ironManThenVisionPushTheArticle() {
-        assertEquals(2, sheets.size)
+    @Before fun fromTheFirstTurn() {
+        ArticlePush.next = 0
+    }
+
+    @Test fun theHeroesTakeTurnsPushingAndTheySaySomething() {
+        assertEquals(6, sheets.size)
         openReader(4)
-        assertEquals("diam: tidak ada hero", 0, shown(ironMan) + shown(vision))
-        drag(widths = -0.4f, ms = 160)
-        assertEquals("ikut selama digeser", 1, shown(ironMan))
-        touch { up() }; run(64)
-        assertEquals("ikut keluar bersama kartunya", 1, shown(ironMan))
-        run(1_000)
-        assertEquals("lalu pergi", 0, shown(ironMan) + shown(vision))
-        position("6 / 20")
-        drag(widths = 0.4f, ms = 160)
-        assertEquals("giliran Vision", listOf(0, 1), listOf(shown(ironMan), shown(vision)))
-        touch { up() }; run(1_000)
+        assertEquals("diam: tidak ada hero", emptyList<Int>(), pushers())
+        for (n in 0 until 4) {
+            drag(widths = if (n % 2 == 0) -0.4f else 0.4f, ms = 160)
+            assertEquals("giliran ke-$n", listOf(ArticlePush.turn(n).heroId), pushers())
+            run(150)
+            assertTrue("mengatakan \"${ArticlePush.turn(n).line}\"", says(n))
+            touch { up() }; run(64)
+            assertEquals("ikut keluar bersama kartunya", listOf(ArticlePush.turn(n).heroId), pushers())
+            run(700)
+            assertEquals("lalu pergi", emptyList<Int>(), pushers())
+            assertTrue("kalimatnya masih sempat dibaca", says(n))
+            run(1_500)
+            assertFalse("lalu diam", says(n))
+        }
         position("5 / 20")
+        assertEquals("giliran berikutnya diteruskan di artikel lain", 4, ArticlePush.next)
     }
 
     @Test fun theHeroLeavesWhenTheSwipeIsCancelledAndNeverComesWithoutAnArticle() {
         openReader(0)
         drag(widths = -0.15f, ms = 320); run(200)
-        assertEquals(1, shown(ironMan))
+        assertEquals(1, pushers().size)
         touch { up() }; run(1_500)
-        assertEquals("batal: hero mundur", 0, shown(ironMan))
+        assertEquals("batal: hero mundur", emptyList<Int>(), pushers())
         drag(widths = 0.4f, ms = 160)
-        assertEquals("tidak ada artikel sebelumnya", 0, shown(ironMan) + shown(vision))
+        assertEquals("tidak ada artikel sebelumnya", emptyList<Int>(), pushers())
         touch { up() }; run(1_500)
         position("1 / 20")
     }
@@ -179,10 +188,10 @@ class ArticleSwipeMotionTest {
     @Test fun theButtonsBringTheHeroToo() {
         openReader(4)
         compose.onNodeWithTag("btn_reader_next").performClick(); run(48)
-        assertEquals(1, shown(ironMan))
+        assertEquals(1, pushers().size)
         position("6 / 20")
         run(1_000)
-        assertEquals(0, shown(ironMan))
+        assertEquals(emptyList<Int>(), pushers())
     }
 
     // ---- Radar Berita (gelombang cair)

@@ -917,6 +917,14 @@ class DesktopHeroWorld(
         b.queued = order
     }
 
+    /** Hero terbang [i] turun ikut bermain di sekitar [x]; sesudahnya ia lepas landas lagi atas kemauannya sendiri. */
+    internal fun joinOnFoot(i: Int, x: Float) {
+        val b = bodies[i]
+        if (!b.aloft || !ready(i) || b.approach != null || landed() >= MAX_LANDED) return
+        b.clearGoal()
+        approach(i, clampOn(floor, x), hurry = true)
+    }
+
     /** Tempat terdekat di lantai yang tidak menimpa hero lain dan tidak di tengah aksi panjang hero lain. */
     private fun nearestSpot(i: Int): Float {
         val here = bodies[i].x.coerceIn(restLeft, restRight)
@@ -1926,7 +1934,7 @@ class DesktopHeroWorld(
 
     // ------------------------------------------------------------------ sutradara: ultimate, duet, kumpul
 
-    private fun inDuet(i: Int): Boolean = duet?.let { heroes[i] == it.lead.heroId || heroes[i] == it.partner.heroId } ?: false
+    internal fun inDuet(i: Int): Boolean = duet?.let { heroes[i] == it.lead.heroId || heroes[i] == it.partner.heroId } ?: false
 
     /** Bebas diperintah: tampil, tidak dipegang, tidak sedang atau akan beraksi, dan tidak di udara. */
     internal fun ready(i: Int): Boolean {
@@ -2196,11 +2204,14 @@ class DesktopHeroWorld(
     }
 
     /** Hero [i] mengatakan [text] sebentar. */
-    internal fun announce(i: Int, text: String) {
+    internal fun announce(i: Int, text: String, forMs: Float = SHORT_SPEECH_MS) {
         if (seer >= 0) return
         speak(i, text)
-        speechEndsMs = nowMs + SHORT_SPEECH_MS
+        speechEndsMs = nowMs + forMs
     }
+
+    /** Doctor Strange sedang melihat masa depan, atau sedang melaporkan hasilnya. */
+    internal val foreseeing: Boolean get() = seer >= 0
 
     /** Balon ucapan bertahan sebentar, atau sampai sebentar setelah adegannya selesai. Diganggu = berhenti bicara. */
     private fun speak() {

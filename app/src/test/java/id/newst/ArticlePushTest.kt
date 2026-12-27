@@ -17,7 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.math.abs
 
-/** Iron Man dan Vision mendorong artikel: letak telapak, giliran, dan gambarnya. */
+/** Ke-14 hero mendorong artikel: letak telapak, giliran, ucapan, dan gambarnya. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ArticlePushTest {
@@ -25,8 +25,11 @@ class ArticlePushTest {
     private val k = ArticlePush.scale(half * 2f)
 
     @Test
-    fun ironManAndVisionTakeTurnsAndLoopWithoutASeam() {
-        assertEquals(listOf(HeroStageMath.ID_IRON_MAN, HeroStageMath.ID_VISION), ArticlePush.heroIds)
+    fun everyHeroTakesATurnAndLoopsWithoutASeam() {
+        assertEquals("semua hero, masing-masing sekali", HeroStageMath.HERO_IDS, ArticlePush.heroIds.sorted())
+        assertEquals("masing-masing punya kalimatnya sendiri", ArticlePush.turns.size, ArticlePush.turns.map { it.line }.toSet().size)
+        assertTrue("kalimatnya muat di balon dua baris", ArticlePush.turns.all { it.line.length in 5..36 })
+        assertEquals("Mode Swipe: lima hero sudah punya peran", 9, ArticlePush.deck.size)
         for (move in ArticlePush.turns) {
             val shown = (0 until move.size * 2).map { move.frameAt((it + 0.5f) * Move.FRAME_MS) }
             assertEquals("tiap gambar satu kali per putaran", (0 until move.size).toList() + (0 until move.size), shown)
@@ -38,7 +41,7 @@ class ArticlePushTest {
     @Test
     fun thePalmIsWhereTheHandIsDrawn() {
         val res = ApplicationProvider.getApplicationContext<Application>().resources
-        for (move in ArticlePush.turns) {
+        for (move in ArticlePush.turns.filter { !it.onFoot }) {
             val m = HeroMoveData.of(move.heroId)
             val sheet = BitmapFactory.decodeResource(res, DesktopHeroLooks.of(move.heroId).sheet, BitmapFactory.Options().apply { inScaled = false })
             for ((i, cell) in move.cells.withIndex()) {
@@ -49,6 +52,25 @@ class ArticlePushTest {
                 } + 1 - m.footX
                 assertTrue("hero ${move.heroId} gambar $i: ujung tangan di $reach, dicatat ${move.palmX[i]}", abs(reach - move.palmX[i]) <= 1)
             }
+        }
+    }
+
+    /** Yang berjalan memegang kartu di jarak tetap: tangannya sampai di sana, dan badannya tidak menembus ke dalam kartu. */
+    @Test
+    fun walkersReachTheCardWithoutWalkingThroughIt() {
+        val res = ApplicationProvider.getApplicationContext<Application>().resources
+        for (move in ArticlePush.turns.filter { it.onFoot }) {
+            val m = HeroMoveData.of(move.heroId)
+            val sheet = BitmapFactory.decodeResource(res, DesktopHeroLooks.of(move.heroId).sheet, BitmapFactory.Options().apply { inScaled = false })
+            val front = move.cells.map { cell ->
+                val left = cell % m.columns * m.frameWidth
+                val top = cell / m.columns * m.frameHeight
+                (0 until m.frameWidth).last { x -> (0 until m.footY - 10).count { y -> sheet.getPixel(left + x, top + y) ushr 24 > 128 } >= 2 } + 1 - m.footX
+            }
+            assertEquals("jarak tetap, badannya tidak bergetar", 1, move.palmX.toSet().size)
+            val reach = move.palmX[0]
+            assertTrue("hero ${move.heroId}: menyentuh kartu di sebagian langkahnya, $front", front.count { it >= reach - 1 } >= front.size / 4)
+            assertTrue("hero ${move.heroId}: paling jauh ${front.max() - reach} px di atas kartu", front.max() - reach <= 13)
         }
     }
 

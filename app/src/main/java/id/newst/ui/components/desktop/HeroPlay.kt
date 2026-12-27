@@ -83,6 +83,13 @@ class HeroPlay internal constructor(private val world: DesktopHeroWorld) {
     private val points = IntArray(bodies.size)
     private val cooldownMs = FloatArray(bodies.size)
 
+    /** Berapa kali tiap hero terbang sudah turun untuk menendang bola, dan kapan yang berikutnya boleh turun. */
+    private val joins = IntArray(bodies.size)
+    private var nextJoinMs = 0f
+
+    /** Sundulan beruntun; sesudah [MAX_HEADERS] bolanya dibiarkan jatuh supaya ada yang menendangnya. */
+    private var headers = 0
+
     /** Ada yang harus digambar di luar heronya. */
     val visible: Boolean get() = game != null || balloons.isNotEmpty() || floaters.any { it.alive }
 
@@ -113,6 +120,8 @@ class HeroPlay internal constructor(private val world: DesktopHeroWorld) {
                 ballVx = (rnd.nextFloat() - 0.5f) * 160f * u
                 ballVy = 0f
                 ballSpin = 0f
+                headers = 0
+                nextJoinMs = now + JOIN_MS / 2
             }
             HeroGame.LIGHT -> {
                 lightX = world.width / 2f
@@ -122,7 +131,10 @@ class HeroPlay internal constructor(private val world: DesktopHeroWorld) {
             HeroGame.STARS -> nextStarMs = now + 300f
             HeroGame.BALLOON -> for (i in roster) cooldownMs[i] = now + 200f + 2_200f * rnd.nextFloat()
             HeroGame.RACE -> lineUp()
-            HeroGame.WAVE -> wave(world.restLeft, now + 500f)
+            HeroGame.WAVE -> {
+                wave(world.restLeft, now + 500f)
+                callDown(2) { bodies[it].x }
+            }
             HeroGame.DANCE, HeroGame.MOON -> Unit
         }
         return true
@@ -247,10 +259,15 @@ class HeroPlay internal constructor(private val world: DesktopHeroWorld) {
             for (i in roster) if (i != world.held) touchBall(i)
         }
         val low = world.floor.top - ballY < 46f * u
+        // Dari langit bergantian ada yang turun ke dekat bola dan ikut menendang.
+        if (low && !grabbed && now >= nextJoinMs) {
+            nextJoinMs = now + JOIN_MS
+            callDown(1) { ballX }
+        }
         // Dua yang terdekat mengejar; yang lain menonton dan siap menyundul.
-        val team = roster.filter { !bodies[it].flyer && it != world.held }
-        val near = team.filter { free(it) }.sortedBy { abs(bodies[it].x - ballX) }
-        for ((n, i) in near.withIndex()) {
+        val near = roster.filter { !bodies[it].aloft && it != world.held && free(it) }.sortedBy { abs(bodies[it].x - ballX) }
+        val (guests, team) = near.partition { bodies[it].flyer }
+        for ((n, i) in team.withIndex() + guests.map { IndexedValue(1, it) }) {
             val b = bodies[i]
             val far = ballX - b.x
             if (n < 2 && low && grounded(i) && abs(far) in (4f * u)..(KICK_REACH * u) && abs(ballVx) < 90f * u && !grabbed) {
@@ -263,6 +280,14 @@ class HeroPlay internal constructor(private val world: DesktopHeroWorld) {
             } else {
                 watch(i, ballX)
             }
+        }
+    }
+
+    /** [count] hero terbang yang paling jarang turun mendarat di dekat titik yang diminta, supaya ikut bermain di lantai. */
+    private fun callDown(count: Int, at: (i: Int) -> Float) {
+        roster.filter { bodies[it].aloft && free(it) }.sortedWith(compareBy({ joins[it] }, { abs(bodies[it].x - at(it)) })).take(count).forEach { i ->
+            joins[i]++
+            world.joinOnFoot(i, at(i))
         }
     }
 
@@ -318,9 +343,11 @@ class HeroPlay internal constructor(private val world: DesktopHeroWorld) {
             if (free(i) && ActKind.AIR in b.acts) world.perform(i, ActOrder(AnimType.ATTACK, short = true, kind = ActKind.AIR))
             return
         }
+        if (headers >= MAX_HEADERS) return
         val head = b.y + (b.actY - DesktopHeroWorld.BODY_H) * u
         if (ballVy <= 0f || abs(ballX - b.x - b.actX * u) > 17f * u || ballY + BALL_R * u !in (head - 6f * u)..(head + 12f * u)) return
         cooldownMs[i] = now + 420f
+        headers++
         ballVy = -(280f + 110f * rnd.nextFloat()) * u
         ballVx += (rnd.nextFloat() - 0.5f) * 190f * u
         points[i]++
@@ -336,6 +363,7 @@ class HeroPlay internal constructor(private val world: DesktopHeroWorld) {
         val ahead = (ballX - b.x) * side / u
         if (ahead !in -8f..(KICK_REACH + 12f) || world.floor.top - ballY > 54f * u) return
         cooldownMs[i] = now + 500f
+        headers = 0
         ballVx = side * (110f + 170f * rnd.nextFloat()) * u
         ballVy = -(300f + 150f * rnd.nextFloat()) * u
         points[i]++
@@ -725,6 +753,7 @@ class HeroPlay internal constructor(private val world: DesktopHeroWorld) {
     fun release(vx: Float, vy: Float) {
         if (!grabbed) return
         grabbed = false
+        headers = 0
         lightHomeMs = now
         if (game != HeroGame.BALL) return
         val cap = MAX_BALL * u
@@ -825,6 +854,10 @@ class HeroPlay internal constructor(private val world: DesktopHeroWorld) {
         const val BALL_GRAVITY = 640f
         const val MAX_BALL = 760f
         const val KICK_REACH = 30f
+
+        /** Jeda antara dua hero terbang yang turun ikut bermain bola. */
+        const val JOIN_MS = 6_000f
+        const val MAX_HEADERS = 3
 
         const val STAR_SPEED = 84f
         const val MAX_STARS = 8

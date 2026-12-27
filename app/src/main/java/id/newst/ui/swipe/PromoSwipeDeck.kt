@@ -6,10 +6,12 @@ import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -50,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -78,6 +81,14 @@ import id.newst.ui.components.desktop.rememberMoveSheets
 import id.newst.ui.icons.MhIcons
 import id.newst.ui.motion.pressScale
 import id.newst.ui.motion.rememberReduceMotion
+import id.newst.ui.reader.ArticlePush
+import id.newst.ui.reader.PushLine
+import id.newst.ui.reader.PushMove
+import id.newst.ui.reader.PushedCard
+import id.newst.ui.reader.drawPusher
+import id.newst.ui.reader.rememberPushSheets
+import id.newst.ui.reader.rememberPushTalk
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -94,7 +105,8 @@ private fun deckGradient(item: PromoItem): List<Color> = when {
 
 /**
  * Mode Swipe 3D: kartu promo bertumpuk yang bisa digeser. Kanan = simpan (promo makanan memicu semburan
- * emoji), kiri = lewati. Kartu atas miring 3D mengikuti jari, kartu di belakang naik dengan pegas halus.
+ * emoji), kiri = lewati. Kartu atas miring 3D mengikuti jari, kartu di belakang naik dengan pegas halus. Selama kartunya
+ * digeser satu hero membantu mendorong ([ArticlePush.deck]), dan hero yang beraksi mengatakan sesuatu ([DeckLine]).
  */
 @Composable
 fun PromoSwipeDeckScreen(
@@ -127,6 +139,17 @@ fun PromoSwipeDeckScreen(
     var undoTick by remember { mutableIntStateOf(0) }
     var emergeIndex by remember { mutableIntStateOf(-1) }
     var assembleTick by remember { mutableIntStateOf(0) }
+    var said by remember { mutableStateOf<DeckSaid?>(null) }
+    var lines by remember { mutableIntStateOf(0) }
+    fun say(line: DeckLine, right: Boolean) {
+        if (heroes) said = DeckSaid(line, right, ++lines)
+    }
+    LaunchedEffect(said) {
+        if (said != null) {
+            delay(DECK_LINE_MS)
+            said = null
+        }
+    }
     val acts = rememberSwipeActs(heroes)
     // Sheet semua hero hanya dipegang di sekitar simpanan kesepuluh.
     var assembling by remember { mutableStateOf(false) }
@@ -202,7 +225,12 @@ fun PromoSwipeDeckScreen(
                                 burstEmoji = SwipeDeckMath.themeEmoji(item)
                                 burstKey++
                                 saveTick++
-                                if (HeroReactionMath.shouldAssemble(savedCount)) assembleTick++
+                                if (HeroReactionMath.shouldAssemble(savedCount)) {
+                                    assembleTick++
+                                    say(DeckLine.ASSEMBLE, right = false)
+                                } else {
+                                    say(DeckLine.SAVE, right = false)
+                                }
                             }
                             emergeIndex = -1
                             history.add(index)
@@ -214,13 +242,16 @@ fun PromoSwipeDeckScreen(
                         command = deckCommand,
                         onCommandHandled = { deckCommand = null },
                         emergeIndex = emergeIndex,
-                        emergeTick = undoTick
+                        emergeTick = undoTick,
+                        onSay = ::say,
+                        saying = said != null
                     )
                 }
                 EmojiBurst(key = burstKey, emoji = burstEmoji)
                 if (heroes) {
                     CapShieldReaction(trigger = saveTick, acts = acts)
                     AssembleReaction(trigger = assembleTick, sheets = crowd)
+                    DeckSpeech(said, Modifier.matchParentSize())
                 }
                 IronManIntro(enabled = heroes)
             }
@@ -243,6 +274,7 @@ fun PromoSwipeDeckScreen(
                     if (heroes) {
                         emergeIndex = index
                         undoTick++
+                        say(DeckLine.UNDO, right = false)
                     }
                 }
                 DeckButton("♥", "Simpan", Color(0xFF30C26A), enabled = index < deck.size, tag = "btn_deck_save") {
@@ -276,7 +308,10 @@ private fun SwipeStack(
     command: DeckCommand? = null,
     onCommandHandled: () -> Unit = {},
     emergeIndex: Int = -1,
-    emergeTick: Int = 0
+    emergeTick: Int = 0,
+    onSay: (line: DeckLine, right: Boolean) -> Unit = { _, _ -> },
+    /** Hero lain sedang bicara: pendorong kartunya diam. */
+    saying: Boolean = false
 ) {
     val reduceMotion = rememberReduceMotion()
     val scope = rememberCoroutineScope()
@@ -313,6 +348,12 @@ private fun SwipeStack(
         var boltOnRight by remember { mutableStateOf(false) }
         var boltTargetX by remember { mutableFloatStateOf(0f) }
 
+        // Hero yang membantu mendorong selama kartunya digeser. [running] = yang masih berlari keluar di belakang kartu sebelumnya.
+        var helps by remember { mutableIntStateOf(ArticlePush.nextInDeck) }
+        val helper = ArticlePush.turn(helps, ArticlePush.deck)
+        val helperSheets = rememberPushSheets(helps, wanted = heroes, among = ArticlePush.deck)
+        var running by remember { mutableStateOf<RunningHelper?>(null) }
+
         val top = deck[index]
 
         /** Kartu atas keluar (SAVE kanan / SKIP kiri) meneruskan kecepatan jari, dengan reaksi hero bila aktif. */
@@ -320,8 +361,12 @@ private fun SwipeStack(
             if (busy) return
             busy = true
             val fast = heroes && HeroReactionMath.isFastFling(vx, widthPx)
-            val heroSkip = heroes && decision == SwipeDecision.SKIP && !fast
+            // Digeser dengan jari: hero yang sudah mendorong menyelesaikannya. Lewat tombol: War Machine yang datang.
+            val helped = helper.takeIf { heroes && it.heroId in helperSheets && offsetX.value != 0f && (offsetX.value > 0f) == (decision == SwipeDecision.SAVE) }
+            val heroSkip = heroes && decision == SwipeDecision.SKIP && !fast && helped == null
+            if (heroSkip) onSay(DeckLine.SKIP, true)
             if (fast) {
+                onSay(DeckLine.FAST, decision == SwipeDecision.SAVE)
                 // Di sisi yang dituju kartu: saat menyimpan, kiri bawah milik Captain America.
                 boltOnRight = decision == SwipeDecision.SAVE
                 boltTargetX = offsetX.value
@@ -351,6 +396,19 @@ private fun SwipeStack(
                 launch { offsetY.animateDecay(vy, exponentialDecay(EXIT_FRICTION)) }
                 offsetX.animateTo(target, tween(exitMs, easing = Easing { SwipeDeckMath.carry(it, start, end = 1.7f) }))
                 offsetY.stop()
+                if (helped != null) {
+                    // Kartunya sudah tidak terlihat dan digantikan yang berikutnya; heronya meneruskan larinya sampai keluar juga.
+                    val runner = RunningHelper(helped, offsetX.value, offsetY.value, grip)
+                    val rest = widthPx * HELPER_RUN * (if (decision == SwipeDecision.SAVE) 1f else -1f)
+                    val ms = (rest / distance * exitMs / 1.7f).roundToInt().coerceIn(60, 260)
+                    running = runner
+                    helps++
+                    ArticlePush.nextInDeck = helps
+                    scope.launch {
+                        animate(target, target + rest, animationSpec = tween(ms, easing = LinearEasing)) { v, _ -> runner.x = v }
+                        if (running === runner) running = null
+                    }
+                }
                 onDecided(top, decision)
             }
         }
@@ -366,6 +424,7 @@ private fun SwipeStack(
             homing = scope.launch {
                 if (heroes && abs(offsetX.value) > widthPx * HeroReactionMath.WEB_MIN_PULL) {
                     webFromLeft = offsetX.value > 0f
+                    onSay(DeckLine.CANCEL, !webFromLeft)
                     launch {
                         webMs.snapTo(0f)
                         webMs.animateTo(HeroReactionMath.WEB_TOTAL_MS.toFloat(), tween(HeroReactionMath.WEB_TOTAL_MS, easing = LinearEasing))
@@ -465,12 +524,54 @@ private fun SwipeStack(
         if (pushing) {
             WarMachinePush(approach = { pushApproach.value }, elapsedMs = { pushMs.value }, card = card, acts = acts)
         }
+        val moving by remember(offsetX) { derivedStateOf { offsetX.value != 0f || running != null } }
+        if (heroes && !pushing) {
+            if (moving && helperSheets.isNotEmpty()) {
+                val clock = remember { mutableFloatStateOf(0f) }
+                LaunchedEffect(Unit) {
+                    val start = withFrameMillis { it }
+                    while (true) withFrameMillis { clock.floatValue = (it - start).toFloat() }
+                }
+                Canvas(Modifier.matchParentSize().testTag("deck_helper_${(running?.move ?: helper).heroId}")) {
+                    fun draw(move: PushMove, x: Float, y: Float, grip: Float, approach: Float) {
+                        val sheet = helperSheets[move.heroId] ?: return
+                        val card = PushedCard(
+                            SwipeDeckMath.rotationY(x, widthPx), SwipeDeckMath.rotationZ(x, widthPx, grip), 14f * density.density,
+                            size.width, size.height * CARD_HEIGHT
+                        )
+                        drawPusher(move, sheet, move.frameAt(clock.floatValue), x, y, x < 0f, approach, card, widthPx)
+                    }
+                    running?.let { draw(it.move, it.x, it.y, it.grip, 1f) }
+                    if (offsetX.value != 0f) {
+                        // Begitu Spider-Man menempelkan jaringnya untuk menarik kartu pulang, pendorongnya sudah mundur.
+                        val web = webMs.value
+                        val giving = if (web < HeroReactionMath.WEB_TOTAL_MS) (1f - web / HeroReactionMath.WEB_ATTACH_MS).coerceAtLeast(0f) else 1f
+                        draw(helper, offsetX.value, offsetY.value, grip, minOf(giving, ArticlePush.approach(progress())))
+                    }
+                }
+            }
+            val talking by rememberPushTalk {
+                running?.move ?: helper.takeIf { !saying && it.heroId in helperSheets && ArticlePush.approach(progress()) >= ArticlePush.TALK_AT }
+            }
+            PushLine(talking.takeIf { !saying }, { running?.x ?: offsetX.value }, widthPx, CARD_HEIGHT)
+        }
         val pulling by remember(webMs) { derivedStateOf { webMs.value < HeroReactionMath.WEB_TOTAL_MS } }
         if (pulling) SpiderManPull(elapsedMs = { webMs.value }, card = card, fromLeft = webFromLeft, acts = acts)
         val striking by remember(boltMs) { derivedStateOf { boltMs.value < HeroReactionMath.BOLT_TOTAL_MS } }
         if (striking) ThorStrike(elapsedMs = { boltMs.value }, onRight = boltOnRight, targetX = boltTargetX, acts = acts)
     }
 }
+
+/** Pendorong yang kartunya sudah keluar, dan letak kartu itu seandainya masih ada. */
+private class RunningHelper(val move: PushMove, x: Float, val y: Float, val grip: Float) {
+    var x by mutableFloatStateOf(x)
+}
+
+/** Sejauh ini lagi (lebar layar) sesudah kartunya keluar, pendorongnya juga sudah tidak terlihat. */
+private const val HELPER_RUN = 0.4f
+
+/** Tinggi kartu terhadap wadahnya. */
+private const val CARD_HEIGHT = 0.88f
 
 /** Kembali: Doctor Strange membuka portal di belakang kartu yang dikembalikan. Hanya bagian ini yang disusun ulang tiap gambar. */
 @Composable
@@ -512,7 +613,7 @@ private fun DeckCard(
         shadowElevation = 14.dp,
         onClick = onClick ?: {},
         enabled = onClick != null,
-        modifier = modifier.fillMaxWidth().fillMaxHeight(0.88f)
+        modifier = modifier.fillMaxWidth().fillMaxHeight(CARD_HEIGHT)
     ) {
         Box(Modifier.fillMaxSize()) {
             val image = item.imageUrls.firstOrNull()
