@@ -83,6 +83,8 @@ def gaya(S):
             for n in (True,False): x,y=th(P,n); kilat(ov,x,y,[1,2,3,4,3,2,1,1][t-40],PT)
         if 54<=t<62: x,y=th(P,True); kilat(ov,x+1,y,[1,2,4,5,4,3,2,1][t-54],PT); 
     rakit(S,'gaya',K,T,lambda P,t:gambar_panther(P),efek)
-def buat(): S=Aksi('panther'); serang(S); jurus(S); gaya(S); return S
+def buat():
+    from kisah_panther import kisah
+    S=Aksi('panther'); serang(S); jurus(S); gaya(S); kisah(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',[0,5,8,11,13,16,18,20,21,23,25,27,28,30,33,35,37,41,45,48,50,51,52,54,57,61,65,69],k=3,cols=6); lihat(S,'gaya',[0,6,12,20,28,33,38,43,47,52,57,64],k=4,cols=6)

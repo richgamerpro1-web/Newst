@@ -138,6 +138,8 @@ def gambar_gaya(P,an):
     if lama: f.part(shift(tilt(m.BOWF,55,P['tl'],16),rnd(P['hx']),rnd(P['hy'])))
     else: f.part(art('jj\nfj',rnd(wr[0])-1,rnd(wr[1])-1))
     return f
-def buat(): S=Aksi('hawk'); serang(S); jurus(S); gaya(S); return S
+def buat():
+    from kisah_hawk import kisah
+    S=Aksi('hawk'); serang(S); jurus(S); gaya(S); kisah(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',[0,3,6,9,12,15,18,21,25,29,30,31,33,37,41,47,50,51,53,60,66,72,76,77,79,81,82,83,85,88,92,96],k=3,cols=6); lihat(S,'gaya',[0,4,8,11,14,18,20,22,24,26,30,34,38,41,44,46,48,50,53,56,59,63,67,72],k=4,cols=8)

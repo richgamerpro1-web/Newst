@@ -10,7 +10,7 @@ from PIL import Image
 from kotlin import rentang,ulang,pecah,P,APP
 ORDER=['war','falcon','strange','spider','vision','hawk','scarlet','cap','thor','hulk','iron','widow','panther','shang']
 NAMES={'war':'war_machine','falcon':'falcon','strange':'doctor_strange','spider':'spider_man','vision':'vision','hawk':'hawkeye','scarlet':'scarlet_witch','cap':'captain_america','thor':'thor','hulk':'hulk','iron':'iron_man','widow':'black_widow','panther':'black_panther','shang':'shang_chi'}
-JENIS=['serang','udara','spesial','jurus','pamungkas','gaya','senjata','adegan','batin','dipegang','gerbang','jubah','cincin','zirah','tendang','joget','sorak','geli']; OUT=APP+'assets/atlas/aksi/'
+JENIS=['serang','udara','spesial','jurus','pamungkas','gaya','senjata','adegan','batin','dipegang','gerbang','jubah','cincin','zirah','kisah','tendang','joget','sorak','geli']; OUT=APP+'assets/atlas/aksi/'
 # kejadian yang dirasakan dunia: G = lantai bergetar (1 ringan .. 3 dahsyat), K = benturan, B = mulai bicara (Bx,y = yang bicara ada di x,y dari tengah badannya)
 SAAT={('cap','jurus'):dict(kena='K',hantam='G2'),('thor','senjata'):dict(palu='G1',hantam='G3',kapak='K',tebas='G2'),('hulk','jurus'):dict(tepuk='G1',hantam='G3'),('hulk','gaya'):dict(raung='G1'),
       ('widow','jurus'):dict(kena='K',tendang='K',hantam='G1'),('panther','jurus'):dict(kena='K',ledak='G2'),('hawk','jurus'):dict(lepas1='K',lepas2='K',lepas3='K',ledak='G1'),('scarlet','jurus'):dict(lepas='K',ledak='G2'),
@@ -21,6 +21,11 @@ SAAT={('cap','jurus'):dict(kena='K',hantam='G2'),('thor','senjata'):dict(palu='G
       ('cap','serang'):dict(kena='K',tangkap='K'),('cap','spesial'):dict(dorong='K'),('cap','pamungkas'):dict(hantam='G2'),('thor','serang'):dict(sambar='K',hantam='G2'),('thor','spesial'):dict(sambar='K',hentak='G1'),('thor','pamungkas'):dict(hantam='G3'),
       ('shang','serang'):dict(kena='K'),('shang','jurus'):dict(lepas='K',pukul1='K',pukul2='K',pukul3='K',pukul4='K',pukul5='K',sembur='K',ledak='G2'),('shang','cincin'):dict(lepas='K',tendang='K',hantam='G3',pulang='K'),('shang','pamungkas'):dict(lepas='G1',hempas='K',mendarat='G1',ledak='G3'),
       ('iron','serang'):dict(tembak='K'),('iron','spesial'):dict(sinar='K'),('iron','pamungkas'):dict(misil='K',sinar='K',mendarat='G1')}
+SAAT.update({(h,'kisah'):v for h,v in dict(
+    war=dict(ucap='B',satu='K',dua='K',tiga='K',empat='K',lima='K',jatuh='G1',ledak='G2'),falcon=dict(ucap='B',satu='K',dua='K',tiga='K',mendarat='G1'),spider=dict(ucap='B',timpa='G3',tegak='K',pecah='G2'),
+    vision=dict(ucap='B',kena1='K',kena2='K',kena3='K',sinar='K'),hawk=dict(ucap='B',satu='K',dua='K',tiga='K',jatuh='G1',ledak='K'),scarlet=dict(ucap='B',retak='G1',tumbuk='K',buka='G2'),
+    cap=dict(ucap='B',kena='K',jatuh='G1',sambar='G1',pukul='K',tembus='K',hantam='G3',ledak='K',tangkap='K'),hulk=dict(ucap='B',tangkap='G1',remuk='K',p1='G1',p2='G1',p3='G2',p4='G2',lompat='G1',jatuh='G3'),
+    widow=dict(ucap='B',setrum='K',ledak1='K',kena='K'),panther=dict(ucap='B',bangkit='K',cakar1='K',cakar2='K',darat='G1',aum='G1',masuk='K')).items()})
 for _q in ORDER: SAAT[(_q,'tendang')]=dict(kena='K')
 def rak(uk,W):
     """susun potongan di rak, dari yang tertinggi; -> letak dan tinggi sheet"""

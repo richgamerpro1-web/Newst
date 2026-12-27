@@ -125,6 +125,8 @@ def gaya(S):
         for q,c in sp.at(t).items(): ov[q]=c
         fr.append(stage(f,un,ov))
     S.add('gaya',fr)
-def buat(): S=Aksi('cap'); serang(S); jurus(S); gaya(S); lembar.semua(S); return S
+def buat():
+    from kisah_cap import kisah
+    S=Aksi('cap'); serang(S); jurus(S); gaya(S); lembar.semua(S); kisah(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',list(range(0,62,3))[:21],k=4,cols=5); lihat(S,'gaya',list(range(0,66,4)),k=5,cols=9)

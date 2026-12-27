@@ -163,6 +163,8 @@ def gaya(S):
         if 65<=t<72: q=t-65; x,y=pos(65); lingkar(ov,x,y,2+2.2*q,A(MM,240-34*q),1); kilat(ov,x,y,max(1,5-q),MM) if q<4 else None
         for z,c in sp.at(t).items(): ov.setdefault(z,c)
     rakit(S,'gaya',K,T,lambda P,t:compose(aura2(fas(t),1),gambar_scarlet(P).rgba()),efek)
-def buat(): S=Aksi('scarlet'); serang(S); jurus(S); gaya(S); return S
+def buat():
+    from kisah_scarlet import kisah
+    S=Aksi('scarlet'); serang(S); jurus(S); gaya(S); kisah(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',[0,1,5,8,12,16,20,24,28,32,36,40,43,46,48,49,50,52,54,56,57,58,60,63,66,69,72,76,80,82],k=3,cols=6); lihat(S,'gaya',[0,1,6,10,13,16,20,24,28,31,34,40,46,52,58,60,65,67,70,76],k=4,cols=7)
