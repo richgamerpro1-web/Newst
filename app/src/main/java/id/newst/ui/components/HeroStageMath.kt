@@ -56,14 +56,44 @@ object HeroStageMath {
     fun tapMove(tapsInCombo: Int, turn: Int): TapMove =
         if (tapsInCombo >= ULTIMATE_TAPS) TapMove.FINALE else TAP_TURNS[turn.mod(TAP_TURNS.size)]
 
-    /** Hero yang punya adegan panjang, menurut giliran tampilnya. */
-    val SHOW_IDS: List<Int> get() = listOf(ID_DOCTOR_STRANGE, ID_IRON_MAN, ID_THOR, ID_SHANG_CHI)
+    /** Hero dengan adegan panjangnya masing-masing; Doctor Strange dan Iron Man punya lebih dari satu. */
+    val STAR_IDS: List<Int> = listOf(ID_DOCTOR_STRANGE, ID_IRON_MAN, ID_THOR, ID_SHANG_CHI)
+
+    /** Sepuluh hero lainnya, masing-masing dengan satu cerita ([ActKind.STORY]). */
+    val STORY_IDS: List<Int> = HERO_IDS - STAR_IDS.toSet()
+
+    /**
+     * Siapa yang mendapat giliran adegan panjang ke-[turn] di antara yang [present]: satu dari [STAR_IDS], lalu satu dari [STORY_IDS], dan
+     * seterusnya, supaya adegan Doctor Strange yang banyak tetap sering tampil. Ceritanya dimulai dari hero ke-[first], yang
+     * berganti tiap hari. null = tidak ada yang bisa tampil.
+     */
+    fun showAt(turn: Int, present: Collection<Int>, first: Int = 0): Int? {
+        val stars = STAR_IDS.filter { it in present }
+        val start = first.mod(STORY_IDS.size)
+        val stories = (STORY_IDS.drop(start) + STORY_IDS.take(start)).filter { it in present }
+        return when {
+            stars.isEmpty() && stories.isEmpty() -> null
+            stars.isEmpty() -> stories[turn.mod(stories.size)]
+            stories.isEmpty() -> stars[turn.mod(stars.size)]
+            turn % 2 == 0 -> stars[(turn / 2).mod(stars.size)]
+            else -> stories[(turn / 2).mod(stories.size)]
+        }
+    }
 
     /** Kalimat ke-[turn] di tengah adegan hero [heroId]: di adegan Iron Man armadanya bicara lebih dulu, baru ia sendiri. */
-    fun lineOf(heroId: Int, turn: Int = 0): String = when {
-        heroId != ID_IRON_MAN -> FORESEE_LINE
-        turn == 0 -> FLEET_LINE
-        else -> SNAP_LINE
+    fun lineOf(heroId: Int, turn: Int = 0): String = when (heroId) {
+        ID_WAR_MACHINE -> "Semua sasaran terkunci."
+        ID_FALCON -> "Langit ini wilayahku."
+        ID_SPIDER_MAN -> "Aku\u2026 nggak boleh\u2026 nyerah!"
+        ID_VISION -> "Yang rapuh justru yang indah."
+        ID_HAWKEYE -> "Nggak pernah meleset."
+        ID_SCARLET_WITCH -> "Kekacauan ini milikku."
+        ID_CAPTAIN_AMERICA -> "Aku sanggup begini seharian."
+        ID_HULK -> "HULK\u2026 HANCURKAN!"
+        ID_BLACK_WIDOW -> "Cuma segini pengamanannya?"
+        ID_BLACK_PANTHER -> "Leluhurku berlari bersamaku."
+        ID_IRON_MAN -> if (turn == 0) FLEET_LINE else SNAP_LINE
+        else -> FORESEE_LINE
     }
 
     /** Doa hero [heroId] untuk Iron Man yang gugur, satu balon tiap barisnya; kalimat Spider-Man dibagi dua supaya balonnya pendek. */

@@ -94,6 +94,8 @@ def gaya(S):
         if 29<=t<=36: x,y=uj(P,True); setrum(ov,x,y,5,t,2,4)
         if 43<=t<49: x=66+(t-43)*.4; kilat(ov,63,40,max(1,[2,4,5,4,2,1][t-43]),PUTIH) if False else None
     rakit(S,'gaya',K,T,lambda P,t:gambar_widow(P),efek)
-def buat(): S=Aksi('widow'); serang(S); jurus(S); gaya(S); return S
+def buat():
+    from kisah_widow import kisah
+    S=Aksi('widow'); serang(S); jurus(S); gaya(S); kisah(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',[0,6,9,11,13,15,17,18,20,22,23,25,27,28,29,31,33,35,38,42,44,46,48,49,51,55,59,63,66,69],k=3,cols=6); lihat(S,'gaya',[0,8,12,14,16,18,22,30,34,40,43,45,48,51,55,60],k=4,cols=8)

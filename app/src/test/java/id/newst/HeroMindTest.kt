@@ -159,9 +159,9 @@ class HeroMindTest : HeroWorldTestBase() {
             }
             return shows
         }
-        assertEquals(listOf(ActKind.SCENE, ActKind.MIND, ActKind.GATE, ActKind.CLOAK), shows(7, 700_000).take(4))
+        assertEquals(listOf(ActKind.SCENE, ActKind.MIND, ActKind.GATE, ActKind.CLOAK), shows(7, 1_100_000).take(4))
         // Spider-Man yang sedang sibuk ditunggu sebentar, jadi gilirannya jarang terlewat.
-        val second = (1..10).map { shows(it, 280_000).getOrNull(1) }
+        val second = (1..10).map { shows(it, 380_000).getOrNull(1) }
         assertTrue("$second", second.count { it == ActKind.MIND } >= 8 && null !in second)
     }
 
@@ -177,7 +177,7 @@ class HeroMindTest : HeroWorldTestBase() {
         world.run(20_000) { world.checkPair() }
         assertFalse(world.together())
         assertNull(world.duet?.takeIf { it.touching })
-        assertTrue("ia bermain lagi", world.runUntil(60_000) { world.kind(strange) != null } >= 0)
+        assertTrue("ia bermain lagi", world.runUntil(330_000) { world.kind(strange) != null } >= 0)
     }
 
     // ------------------------------------------------------------------ kartu

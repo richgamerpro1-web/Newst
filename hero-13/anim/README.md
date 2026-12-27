@@ -21,9 +21,19 @@ Hasil idle kaku yang lama sudah dihapus dari repo; skripnya (`idle.py`) tetap di
 
 ![](doctor-strange/out/aksi/doctor_strange_scene.gif)
 
-**Adegan, jurus, dan gaya santai** (bagian dari 61 aksi, 5.965 gambar berbeda, 30 gambar per detik; lihat [Jurus, gaya santai, dan adegan](#jurus-gaya-santai-dan-adegan)). GIF ini 15 gambar per detik:
+**Adegan, jurus, dan gaya santai** (bagian dari 71 aksi, 8.158 gambar berbeda, 30 gambar per detik; lihat [Jurus, gaya santai, dan adegan](#jurus-gaya-santai-dan-adegan)). GIF ini 15 gambar per detik:
 
 ![Doctor Strange melihat masa depan, Iron Man menjentikkan jari, dan Thor berganti senjata](preview/hero_adegan.gif)
+
+**Cerita sepuluh hero** (7–8 detik per cerita, 30 gambar per detik, 2 kali ukuran asli; tiap GIF punya lembar bernomor `preview/<nama>_kisah_sheet.png`):
+
+| | |
+|---|---|
+| ![Enam dron dikunci satu per satu, lalu ditembak jatuh](preview/war_machine_kisah.gif) | ![Falcon berputar penuh di udara dan memotong dron dengan sayapnya](preview/falcon_kisah.gif) |
+| ![Spider-Man tertimpa beton, lalu mengangkat dan melemparnya](preview/spider_man_kisah.gif) | ![Jaring cahaya Vision menahan peluru, lalu sinarnya menembus langit](preview/vision_kisah.gif) |
+| ![Tiga sasaran, tiga panah tepat di tengah, dan satu panah yang jatuh dari langit](preview/hawkeye_kisah.gif) | ![Sembilan batu dilebur menjadi satu titik, lalu mekar menjadi kupu-kupu](preview/scarlet_witch_kisah.gif) |
+| ![Captain America bertahan, lalu palu petir terbang ke tangannya](preview/captain_america_kisah.gif) | ![Hulk meremukkan batu, melompat ke langit, dan jatuh seperti meteor](preview/hulk_kisah.gif) |
+| ![Black Widow melewati laser dan melumpuhkan tiangnya](preview/black_widow_kisah.gif) | ![Roh pantera bangkit dan menerkam bersama Black Panther](preview/black_panther_kisah.gif) |
 
 **Berduka untuk Iron Man** (panggung aplikasi yang dirender di komputer, 14 gambar per detik):
 
@@ -155,19 +165,19 @@ Angka di tabel = jumlah gambar berbeda.
 
 | Hero | Jurus | Gaya santai | Adegan |
 |---|---|---|---|
-| War Machine | 114: rentetan meriam bahu, tembakan pergelangan, roket kecil | 63: memeriksa senjata | |
-| Falcon | 127: tebasan sayap, hantaman angin, drone menembak | 130: meregangkan sayap, drone hinggap di lengan | |
+| War Machine | 114: rentetan meriam bahu, tembakan pergelangan, roket kecil | 63: memeriksa senjata | 214: enam dron mengepungnya, dikunci satu per satu, lalu dijatuhkan dengan meriam bahu, tembakan tanpa menoleh, dan roket kawanan (`gerak/kisah_war.py`) |
+| Falcon | 127: tebasan sayap, hantaman angin, drone menembak | 130: meregangkan sayap, drone hinggap di lengan | 210: berputar penuh di udara sambil ditembaki, dua dron dipotong sayapnya, satu ditembak dronenya (`gerak/kisah_falcon.py`) |
 | Doctor Strange | 120: perisai mandala, lalu pukulan lewat dua gerbang | 116: jubahnya usil menepuk pipinya | 355: melihat masa depan, dengan babak trans di tengahnya (`gerak/trans_strange.py`); 186: gerbang api (`gerak/gerbang_strange.py`); 194: syal menjadi jubah (`gerak/jubah_strange.py`); 353: membaca hati Spider-Man (`gerak/batin_strange.py`). Lembarnya dicetak `gerak/cetak_adegan.py` |
-| Spider-Man | 125: sapuan kaki, *handspring*, pukulan naik, salto mundur | 127: jongkok, firasat bahaya, garuk kepala | 251: dipegang Doctor Strange (`gerak/batin_strange.py`) |
-| Vision | 132: sinar dari dahi, lalu memadat dan jatuh menghantam | 135: menembus lantai dan muncul lagi | |
-| Hawkeye | 104: panah biasa, listrik, dan peledak | 76: memutar dan melempar-tangkap panah | |
-| Scarlet Witch | 83: dua bola sihir menyatu lalu dilontarkan | 77: bola sihir berpindah tangan | |
-| Captain America | 60: terjang perisai | 57: lempar-tangkap perisai sambil hormat | |
+| Spider-Man | 125: sapuan kaki, *handspring*, pukulan naik, salto mundur | 127: jongkok, firasat bahaya, garuk kepala | 251: dipegang Doctor Strange (`gerak/batin_strange.py`); 218: tertimpa bongkahan beton, mengangkatnya sedikit demi sedikit, lalu melemparnya (`gerak/kisah_spider.py`) |
+| Vision | 132: sinar dari dahi, lalu memadat dan jatuh menghantam | 135: menembus lantai dan muncul lagi | 225: jaring cahaya menahan peluru, dilipat menjadi sinar ke langit, satu kepingnya mendarat di telapaknya (`gerak/kisah_vision.py`) |
+| Hawkeye | 104: panah biasa, listrik, dan peledak | 76: memutar dan melempar-tangkap panah | 206: tiga panah ke tiga arah, dan panah keempat jatuh tepat di dron yang mengendap di belakangnya (`gerak/kisah_hawk.py`) |
+| Scarlet Witch | 83: dua bola sihir menyatu lalu dilontarkan | 77: bola sihir berpindah tangan | 225: lantai retak, sembilan batu mengorbit, lebur menjadi satu titik, lalu mekar menjadi kupu-kupu (`gerak/kisah_scarlet.py`) |
+| Captain America | 60: terjang perisai | 57: lempar-tangkap perisai sambil hormat | 231: terdesak sinar sampai berlutut, berdiri lagi, palu petir datang, perisainya dipukul menembus dron (`gerak/kisah_cap.py`) |
 | Thor | | 59: memutar pedang | 221: pedang ke punggung, palu petir, lalu kapak |
-| Hulk | 76: tepuk guntur, lalu menghantam lantai | 59: memukul dada dan meraung | |
+| Hulk | 76: tepuk guntur, lalu menghantam lantai | 59: memukul dada dan meraung | 219: menangkap dan meremukkan batu, meninju lantai, melompat ke langit, dan jatuh seperti meteor (`gerak/kisah_hulk.py`) |
 | Iron Man | 112: bola daya dihantamkan ke lantai | 51: layar cahaya di lengan | 351: batu menyala, armada zirahnya datang (`gerak/armada_iron.py`), "I am Iron Man.", jentikan jari, hancur jadi partikel, tersusun lagi (`gerak/jentik.py`); 266: memakai zirah nanonya (`gerak/pakai_zirah.py`) |
-| Black Widow | 73: rentetan tongkat listrik, tendangan putar, sengatan lantai | 64: memutar tongkat, mengibas rambut | |
-| Black Panther | 73: tiga cakaran, lalu ledakan energi | 70: meregang seperti kucing | |
+| Black Widow | 73: rentetan tongkat listrik, tendangan putar, sengatan lantai | 64: memutar tongkat, mengibas rambut | 218: melompati, meliuk di bawah, dan menyelam di antara laser, lalu melumpuhkan kedua tiangnya (`gerak/kisah_widow.py`) |
+| Black Panther | 73: tiga cakaran, lalu ledakan energi | 70: meregang seperti kucing | 227: kostumnya menyerap tembakan, roh pantera bangkit, menerkam bersamanya, dan mengaum (`gerak/kisah_panther.py`, rohnya `gerak/roh_pantera.py`) |
 | Shang-Chi | 123: sepuluh cincin, lima di tiap lengan | 95: memutar cincin | 305: sepuluh cincin raksasa mengikuti tangan dan kakinya (`gerak/cincin_shang.py`, cincinnya dari `sinema/gelang.py`) |
 
 **Gerakan bermain** (`_tendang`, `_joget`, `_sorak`, `_geli`; 14 hero × 4 = 56 sheet) dibuat `gerak/aksi_main.py` dengan rig yang
@@ -181,6 +191,7 @@ sama, jadi wajah, kostum, dan senjatanya tidak berubah: menendang bola (36 gamba
 - **Yang dirancang baru:** efek cahaya, batu, kartu harga, dan palu Thor. Kapak Thor dari lembar gerakan pemilik repo. Badan Doctor Strange di adegannya memakai 80 pose lembar pemilik repo dengan urutan yang sama.
 - **Adegan Iron Man** dirangkai `gerak/jentik.py`: badannya dari `sources/ironman_stones_sheet.jpg` (frame 101–172), `sources/ironman_land_dust_sheet.webp` (frame 175–231: jentikannya di 197–199, hancurnya di 215–231), dan gerakan berlutut di sheet geraknya. Yang digambar hanya efeknya: batu, kilat, gelombang, bara, dan partikel. Tiap partikel adalah satu piksel badannya, lepas pada saat piksel itu hilang dari lembarnya; saat kembali, partikel menyusun gambar berlututnya piksel demi piksel.
 - **Zirah nano dan armada Iron Man.** `gerak/zirah_iron.py` memotong frame 184 lembar yang sama menjadi kepala, badan, lengan, dan kaki yang bisa digerakkan. Tiap pikselnya punya saat tibanya sendiri, dihitung dari jarak terpendek di dalam badan sejak reaktornya, jadi alirannya merambat seperti di badan sungguhan. Yang digambar baru hanya kepala tanpa helm dan bajunya. Armadanya memakai boneka yang sama; `gerak/armada_iron.py` hanya mengganti tangga warnanya, memutar, dan mengubah besarnya. Selama melayang diam gambarnya 15 per detik supaya sheet adegannya tetap di bawah batas memori.
+- **Cerita sepuluh hero** (`<nama>_kisah.png`) selalu dimainkan di lantai; yang bisa terbang mendarat dulu. Badannya rig hero itu sendiri dengan sprite aslinya. Yang digambar baru hanya lawan dan efeknya: dron, batu, beton, tiang laser, papan sasaran, kupu-kupu, dan roh pantera. Alat bersamanya di `gerak/kisah.py`: pecahan yang jatuh menurut gravitasi, putaran badan tanpa piksel cacat, dan tepi kanvas yang memudar supaya yang datang dari langit tidak terpotong garis lurus. Palu yang dipinjam Captain America adalah palu Thor dari `gerak/aksi_thor.py`.
 - **Berduka** (`<nama>_duka.png`, semua hero kecuali Iron Man, 234 gambar). Dirangkai `gerak/duka.py` dari gambar yang sudah ada, tanpa menggambar badan baru: dicari urutan yang beda antargambarnya paling kecil, dari pose diam sampai pose berlutut. Lima hero tidak punya gambar berlutut satu kaki (War Machine, Falcon, Doctor Strange, Vision, Captain America); badan mereka diturunkan, dan yang di bawah lantai dipotong. Shang-Chi memakai gambar mendaratnya yang menyamping, dengan cincin api di belakangnya. Air matanya partikel, bukan bagian gambarnya.
 - **Data waktunya** (`HeroActData.kt`) ditulis `gerak/paket_aksi.py`; jangan diubah dengan tangan.
 
@@ -196,6 +207,7 @@ python3 paket_aksi.py kotlin
 python3 kartu_batin.py video.mp4 1080:720:0:840    # cuplikan di kartu kenangan; butuh ffmpeg dan videonya, yang tidak disimpan di sini
 python3 duka.py              # gerakan berduka dan MournData.kt; jalankan sesudah kotlin.py dan paket_aksi.py
 python3 pratinjau_aksi.py    # GIF adegan, jurus, dan gaya santai -> ../preview/
+python3 cetak_adegan.py kisah_hulk kisah_widow    # GIF dan lembar bernomor cerita sepuluh hero (kisah_war, kisah_falcon, dan seterusnya) -> ../preview/
 ```
 
 ## Aset aplikasi (Mode Swipe)

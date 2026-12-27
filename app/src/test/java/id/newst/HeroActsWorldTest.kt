@@ -191,7 +191,9 @@ class HeroActsWorldTest : HeroWorldTestBase() {
         assertEquals(listOf(ActKind.SCENE, ActKind.FINALE, ActKind.SUIT, ActKind.FINALE), ultimates(iron))
         assertEquals(listOf(ActKind.ARMS, ActKind.FINALE, ActKind.ARMS, ActKind.FINALE), ultimates(thor))
         assertEquals(listOf(ActKind.RINGS, ActKind.FINALE, ActKind.RINGS, ActKind.FINALE), ultimates(shang))
-        assertEquals(List(4) { ActKind.FINALE }, ultimates(cap))
+        assertEquals(listOf(ActKind.STORY, ActKind.FINALE, ActKind.STORY, ActKind.FINALE), ultimates(cap))
+        // Yang tidak punya pamungkas sendiri bergantian dengan jurusnya.
+        assertEquals(listOf(ActKind.STORY, ActKind.SKILL, ActKind.STORY, ActKind.SKILL), ultimates(hulk))
     }
 
     /** Empat adegan Doctor Strange bergiliran, diselingi jurusnya; adegan lamanya tetap yang pertama. */
@@ -370,19 +372,23 @@ class HeroActsWorldTest : HeroWorldTestBase() {
     fun hulksFinaleShakesTheWholeScreenAndEveryoneJoinsTheAttack() {
         val world = calm()
         world.run(3_000)
-        walkers.forEachIndexed { n, i -> world.stand(i, dp(70f) + n * dp(23f)) }
-        world.tapped(hulk, TapMove.FINALE)
-        assertTrue(world.runUntil(3_000) { world.kind(hulk) == ActKind.SKILL } > 0)
-        val bounced = mutableSetOf<Int>()
-        acts.clear()
-        world.runUntil(6_000) {
-            bounced += walkers.filter { world.bodies[it].phase == BodyPhase.HOP }
-            world.bodies[hulk].act == null
+        // Lima ketukan pertama memainkan ceritanya, lima berikutnya jurusnya.
+        for (kind in listOf(ActKind.STORY, ActKind.SKILL)) {
+            walkers.forEachIndexed { n, i -> world.stand(i, dp(70f) + n * dp(23f)) }
+            world.tapped(hulk, TapMove.FINALE)
+            assertTrue("$kind", world.runUntil(3_000) { world.kind(hulk) == kind } > 0)
+            val bounced = mutableSetOf<Int>()
+            acts.clear()
+            world.runUntil(10_000) {
+                bounced += walkers.filter { world.bodies[it].phase == BodyPhase.HOP }
+                world.bodies[hulk].act == null
+            }
+            assertEquals("$kind: semua yang berpijak terpental", walkers.toSet() - hulk, bounced)
+            world.run(900) // yang masih mendarat menyusul
+            val attacking = acts.filter { it.second == AnimType.ATTACK }.map { it.first }.toSet()
+            assertTrue("$kind, ikut menyerang: $attacking", attacking.size >= world.roster.size - 3 && hulk !in attacking)
+            world.run(6_000)
         }
-        assertEquals("semua yang berpijak terpental", walkers.toSet() - hulk, bounced)
-        world.run(900) // yang masih mendarat menyusul
-        val attacking = acts.filter { it.second == AnimType.ATTACK }.map { it.first }.toSet()
-        assertTrue("ikut menyerang: $attacking", attacking.size >= world.roster.size - 3 && hulk !in attacking)
     }
 
     @Test
@@ -392,8 +398,8 @@ class HeroActsWorldTest : HeroWorldTestBase() {
         world.run(3_000)
         walkers.forEachIndexed { n, i -> world.stand(i, dp(70f) + n * dp(23f)) }
         world.tapped(panther, TapMove.FINALE)
-        assertTrue(world.runUntil(3_000) { world.kind(panther) == ActKind.SKILL } > 0)
-        assertTrue(world.runUntil(6_000) { world.bodies[panther].act == null } > 0)
+        assertTrue(world.runUntil(3_000) { world.kind(panther) == ActKind.STORY } > 0)
+        assertTrue(world.runUntil(10_000) { world.bodies[panther].act == null } > 0)
         val cheering = mutableSetOf<Int>()
         world.run(1_500) {
             for (i in walkers) if (world.bodies[i].phase == BodyPhase.HOP) {
@@ -504,7 +510,8 @@ class HeroActsWorldTest : HeroWorldTestBase() {
             }
             assertTrue("satu per satu", world.roster.count { world.bodies[it].act?.isShow == true } <= 1)
         }
-        assertEquals("bergiliran: $shows", listOf(strange, iron, thor, shang, strange), shows.take(5))
+        val turns = List(5) { HeroStageMath.showAt(it, HeroStageMath.HERO_IDS, first = 7) }
+        assertEquals("bergiliran: $shows", turns, shows.take(5).map { world.heroes[it] })
         world.quiet = true
         world.run(20_000)
         world.run(60_000) { assertTrue(world.roster.none { world.bodies[it].act?.isShow == true }) }
