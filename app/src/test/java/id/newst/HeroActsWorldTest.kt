@@ -41,6 +41,7 @@ class HeroActsWorldTest : HeroWorldTestBase() {
     fun everyActStartsAndEndsInTheIdlePoseOnTheSameSpot() {
         val world = calm()
         for (i in world.roster) for (act in world.bodies[i].acts.values) {
+            if (act.kind.partner != null) continue // selalu berdua: HeroMindTest
             val b = world.bodies[i]
             val name = "${world.name(i)} ${act.kind}"
             if (act.kind != ActKind.SCENE || !b.flyer) world.stand(i, w / 2)
@@ -193,20 +194,28 @@ class HeroActsWorldTest : HeroWorldTestBase() {
         assertEquals(List(4) { ActKind.FINALE }, ultimates(cap))
     }
 
-    /** Tiga adegan Doctor Strange bergiliran, diselingi jurusnya; adegan lamanya tetap yang pertama. */
+    /** Empat adegan Doctor Strange bergiliran, diselingi jurusnya; adegan lamanya tetap yang pertama. */
     @Test
-    fun strangePlaysHisThreeShowsInTurn() {
+    fun strangePlaysHisFourShowsInTurn() {
         val world = calm()
         val b = world.bodies[strange]
-        val seen = List(8) {
+        fun shows(count: Int) = List(count) {
             world.stand(strange, w / 2)
             world.act(strange, AnimType.ULTIMATE)
-            assertTrue(world.runUntil(4_000) { b.act != null } > 0)
-            world.kind(strange).also { world.runUntil(15_000) { b.act == null } }
+            assertTrue(world.runUntil(12_000) { b.act != null } > 0) // Spider-Man dijemput dulu
+            world.kind(strange).also { world.runUntil(25_000) { b.act == null } }
         }
+        world.stand(spider, w / 2 + 80 * u)
         assertEquals(
-            listOf(ActKind.SCENE, ActKind.SKILL, ActKind.GATE, ActKind.SKILL, ActKind.CLOAK, ActKind.SKILL, ActKind.SCENE, ActKind.SKILL), seen,
+            listOf(
+                ActKind.SCENE, ActKind.SKILL, ActKind.MIND, ActKind.SKILL, ActKind.GATE, ActKind.SKILL,
+                ActKind.CLOAK, ActKind.SKILL, ActKind.SCENE, ActKind.SKILL,
+            ),
+            shows(10),
         )
+        // Spider-Man sedang dipegang pengguna: adegan berdua dilewati.
+        world.pickUp(spider)
+        assertEquals(listOf(ActKind.GATE, ActKind.SKILL), shows(2))
     }
 
     /** Gerbang dan jubahnya dimainkan di lantai, dan seluruh gambarnya tetap di dalam layar dari mana pun ia berdiri. */

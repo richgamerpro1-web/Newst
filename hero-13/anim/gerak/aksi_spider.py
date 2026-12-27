@@ -105,6 +105,8 @@ def gaya(S):
         if 42<=t<46: kilat(ov,62,26+rnd(P['bh'])*.5,[2,4,3,1][t-42],MR)
         if 93<=t<108 and t%3==0: ov[(40,24)]=A(PT,200); ov[(38,27)]=A(PT,150)
     rakit(S,'gaya',K,T,gbr,efek)
-def buat(): S=Aksi('spider'); serang(S); jurus(S); gaya(S); return S
+def buat():
+    from batin_strange import dipegang
+    S=Aksi('spider'); serang(S); jurus(S); gaya(S); dipegang(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',[0,6,9,13,16,19,21,23,25,28,31,35,38,40,43,45,48,51,54,57,61,63,65,67,70,75,80,84,90,97,101,104,107,111,115,119],k=3,cols=6); lihat(S,'gaya',[0,6,10,20,30,36,42,48,56,58,59,64,73,80,88,92,95,98,110,120],k=4,cols=7)

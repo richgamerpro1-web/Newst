@@ -269,12 +269,12 @@ class HeroBody(
     /** Adegan panjang terakhir yang dimainkan; yang berikutnya ([nextShow]) adalah giliran sesudahnya. */
     var lastShow: ActKind? = null
 
-    /** Giliran adegan panjangnya, menurut urutan [ActKind]; null = hero ini tidak punya. */
-    val nextShow: ActKind?
-        get() {
-            val shows = acts.keys.filter { it.isShow }.sorted()
-            return if (shows.isEmpty()) null else shows[(shows.indexOf(lastShow) + 1) % shows.size]
-        }
+    /** Giliran adegan panjangnya, menurut urutan [ActKind], di antara yang sekarang [possible]; null = hero ini tidak punya. */
+    fun nextShow(possible: (ActKind) -> Boolean): ActKind? {
+        val shows = acts.keys.filter { it.isShow }.sorted()
+        val from = shows.indexOf(lastShow) + 1
+        return shows.indices.map { shows[(from + it) % shows.size] }.firstOrNull(possible)
+    }
 
     /** Sama untuk spesial: jurusnya bergantian dengan spesial dari lembar gerakannya. */
     var skillNext = true

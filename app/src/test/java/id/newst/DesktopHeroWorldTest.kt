@@ -433,7 +433,7 @@ class DesktopHeroWorldTest : HeroWorldTestBase() {
                 last = d.label
             }
         }
-        val expected = HeroStageMath.DUETS.filter { it.lead.kind != null }.map { it.label }.toSet()
+        val expected = (HeroStageMath.DUETS + HeroStageMath.MIND_DUET).filter { it.lead.kind != null }.map { it.label }.toSet()
         assertEquals("terakhir: $last", expected, met)
     }
 

@@ -387,6 +387,7 @@ private fun DrawScope.drawHeroes(engine: HeroStageEngine, sprites: HeroSprites, 
 private fun DrawScope.drawHero(pose: HeroPose, sprites: HeroSprites, acts: HeroActSheets, u: Int) {
     val act = pose.act
     val sheet = (if (act != null) acts[act] else pose.moves?.let { sprites[it.heroId] }) ?: return
+    sheet.film?.let { with(MindCards) { drawMindCards(it, pose.age, pose.x, pose.y, u, pose.flip) } }
     withTransform({
         if (pose.turn != 0) rotate(90f * pose.turn, Offset(pose.x.toFloat(), (pose.y - HeroStageEngine.BODY_MIDDLE * u).toFloat()))
     }) {
