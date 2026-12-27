@@ -917,12 +917,13 @@ class DesktopHeroWorld(
         b.queued = order
     }
 
-    /** Hero terbang [i] turun ikut bermain di sekitar [x]; sesudahnya ia lepas landas lagi atas kemauannya sendiri. */
-    internal fun joinOnFoot(i: Int, x: Float) {
+    /** Hero terbang [i] turun ikut bermain di sekitar [x]; sesudahnya ia lepas landas lagi atas kemauannya sendiri. false = sedang tidak bisa. */
+    internal fun joinOnFoot(i: Int, x: Float): Boolean {
         val b = bodies[i]
-        if (!b.aloft || !ready(i) || b.approach != null || landed() >= MAX_LANDED) return
+        if (!b.aloft || !ready(i) || b.approach != null || landed() >= MAX_LANDED) return false
         b.clearGoal()
         approach(i, clampOn(floor, x), hurry = true)
+        return true
     }
 
     /** Tempat terdekat di lantai yang tidak menimpa hero lain dan tidak di tengah aksi panjang hero lain. */
@@ -973,7 +974,7 @@ class DesktopHeroWorld(
     }
 
     /** Hero terbang yang sedang berpijak naik lagi; yang masih melangkah berhenti dulu. */
-    private fun takeOff(i: Int) {
+    internal fun takeOff(i: Int) {
         val b = bodies[i]
         if (b.phase != BodyPhase.STAND) return
         b.phase = BodyPhase.ASCEND

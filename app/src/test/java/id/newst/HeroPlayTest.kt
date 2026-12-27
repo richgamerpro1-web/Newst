@@ -102,6 +102,7 @@ class HeroPlayTest : HeroWorldTestBase() {
             var was = emptySet<Int>()
             world.run(30_000) {
                 val now = world.roster.filter { world.kind(it) == ActKind.KICK }.toSet()
+                assertTrue("menendang bergantian, tidak saling menutupi", now.size <= 1)
                 kicks += (now - was).size
                 was = now
                 now.filter { world.bodies[it].flyer }.forEach { flyers += world.heroes[it] }
