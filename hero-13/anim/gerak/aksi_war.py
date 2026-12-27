@@ -122,6 +122,8 @@ def gaya(S):
             a=im[...,:3].astype(int); e=(a[...,0]>170)&(a[...,1]<120)&(im[...,3]>0); e[44+rnd(P['b']):]=False; im[e,:3]=(255,90,84) if t%6<4 else (255,190,170)
         return im
     rakit(S,'gaya',K,T,gbr,efek)
-def buat(): S=Aksi('war'); serang(S); udara(S); jurus(S); gaya(S); return S
+def buat():
+    from kisah_war import kisah
+    S=Aksi('war'); serang(S); udara(S); jurus(S); gaya(S); kisah(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',[0,5,11,12,13,15,18,22,27,34,38,43,46,47,48,49,53,55,59,62,69,73,75,79,84,88,92,93,95,98,101,105],k=3,cols=6); lihat(S,'gaya',[0,6,12,16,22,27,29,31,33,36,40,45,50,54,56,62,68],k=4,cols=6)

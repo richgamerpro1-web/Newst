@@ -142,4 +142,39 @@ class HeroStageMathTest {
         assertEquals(n - 1, frames.max())
         assertEquals(0, HeroStageMath.pingPongFrame(5_000L, 60, 1))
     }
+
+    /** Adegan panjang: satu bintang, satu cerita, dan seterusnya. Tiap hari hero yang bercerita lebih dulu berganti. */
+    @Test
+    fun theLongShowsAlternateBetweenStarsAndStories() {
+        val all = HeroStageMath.HERO_IDS
+        val stars = HeroStageMath.STAR_IDS
+        val stories = HeroStageMath.STORY_IDS
+        assertEquals(all.toSet(), (stars + stories).toSet())
+        assertEquals(10, stories.size)
+        val turns = List(20) { HeroStageMath.showAt(it, all) }
+        assertEquals(List(10) { stars[it % 4] }, turns.filterIndexed { i, _ -> i % 2 == 0 })
+        assertEquals(stories, turns.filterIndexed { i, _ -> i % 2 == 1 })
+        assertEquals(stories.toSet(), (0..9).map { HeroStageMath.showAt(1, all, first = it) }.toSet())
+        // Hanya yang dipilih di toolbar yang mendapat giliran.
+        val few = listOf(HeroStageMath.ID_HULK, HeroStageMath.ID_THOR, HeroStageMath.ID_FALCON)
+        for (first in 0..13) {
+            val order = List(4) { HeroStageMath.showAt(it, few, first) }
+            assertEquals(listOf(HeroStageMath.ID_THOR, HeroStageMath.ID_THOR), listOf(order[0], order[2]))
+            assertEquals(setOf(HeroStageMath.ID_HULK, HeroStageMath.ID_FALCON), setOf(order[1], order[3]))
+        }
+        assertEquals(List(5) { stars[it % 4] }, List(5) { HeroStageMath.showAt(it, stars) })
+        assertEquals(stories + stories.first(), List(11) { HeroStageMath.showAt(it, stories) })
+        assertNull(HeroStageMath.showAt(3, emptyList()))
+    }
+
+    @Test
+    fun everyHeroSaysHisOwnLineInHisShow() {
+        val lines = HeroStageMath.STORY_IDS.map { HeroStageMath.lineOf(it) }
+        assertEquals(lines.size, lines.toSet().size)
+        assertTrue("$lines", lines.all { it.length in 12..30 })
+        assertTrue(HeroStageMath.FORESEE_LINE !in lines)
+        assertEquals(HeroStageMath.FORESEE_LINE, HeroStageMath.lineOf(HeroStageMath.ID_DOCTOR_STRANGE))
+        assertEquals(HeroStageMath.FLEET_LINE, HeroStageMath.lineOf(HeroStageMath.ID_IRON_MAN, 0))
+        assertEquals(HeroStageMath.SNAP_LINE, HeroStageMath.lineOf(HeroStageMath.ID_IRON_MAN, 1))
+    }
 }

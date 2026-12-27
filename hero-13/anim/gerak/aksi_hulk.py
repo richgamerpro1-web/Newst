@@ -100,6 +100,8 @@ def gaya(S):
                 r=8+((q*2.6+j*11)%44); fx.ring(un,64,31-1,r,r,A(ANGIN,230*(1-r/54)*min(1,q/3)*min(1,(60-t)/5)),-46,38,w=2 if r<20 else 1)
             for z,c in fx.Puffs([(43,40,69,-1.6,.3,2.6,14),(43,72,69,1.6,.3,2.6,14)],[(196,202,190),(150,158,150),(104,112,108)]).at(t,72).items(): un.setdefault(z,c)
     rakit(S,'gaya',K,T,lambda P,t:gambar_hulk(P,43<=t<60)[0],efek,saat=dict(raung=43))
-def buat(): S=Aksi('hulk'); serang(S); jurus(S); gaya(S); return S
+def buat():
+    from kisah_hulk import kisah
+    S=Aksi('hulk'); serang(S); jurus(S); gaya(S); kisah(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',[0,6,12,14,15,16,17,19,22,26,33,37,43,46,48,49,50,52,56,60,65,70],k=3,cols=6); lihat(S,'gaya',[0,5,7,10,12,14,16,18,38,41,43,46,50,56,60,66],k=4,cols=8)

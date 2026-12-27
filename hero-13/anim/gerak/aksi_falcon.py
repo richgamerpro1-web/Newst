@@ -158,6 +158,8 @@ def gaya(S):
         if 84<=t<104 and (t//5)%2==0: kilat(ov,x+8,y+1,2,SN)          # lampu drone berkedip: laporan masuk
         if 106<=t<111: garis_laju(un,x,y-2,y+4,9,PT,t,3,2,1)
     rakit(S,'gaya',K,T,gbr,efek)
-def buat(): S=Aksi('falcon'); serang(S); udara(S); jurus(S); gaya(S); return S
+def buat():
+    from kisah_falcon import kisah
+    S=Aksi('falcon'); serang(S); udara(S); jurus(S); gaya(S); kisah(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',[0,6,10,12,15,18,20,22,24,26,29,34,38,43,47,49,51,53,57,62,68,72,77,81,83,86,92,98,103,108,114,122],k=3,cols=6); lihat(S,'gaya',[0,8,14,20,27,33,40,46,50,54,58,62,67,71,74,78,86,96,106,110,116,122],k=4,cols=8)

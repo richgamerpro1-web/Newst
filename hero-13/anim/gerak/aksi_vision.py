@@ -91,6 +91,8 @@ def gaya(S):
         if 100<=t<105: kilat(ov,*dahi(P),[3,5,4,2,1][t-100],KU)
         if 12<=t<26 and t%4<2: x,y=62,40; ov[(x+(t%7),y-(t%5))]=A(HB,200)
     rakit(S,'gaya',K,T,gbr,efek)
-def buat(): S=Aksi('vision'); serang(S); udara(S); jurus(S); gaya(S); return S
+def buat():
+    from kisah_vision import kisah
+    S=Aksi('vision'); serang(S); udara(S); jurus(S); gaya(S); kisah(S); return S
 if __name__=='__main__':
     S=buat(); lihat(S,'jurus',[0,8,14,20,28,34,38,41,43,46,52,58,64,69,74,82,88,91,93,94,96,99,103,109,116,126],k=3,cols=6); lihat(S,'gaya',[0,8,14,22,30,38,46,52,58,63,68,74,82,86,90,95,102,108,120],k=4,cols=7)

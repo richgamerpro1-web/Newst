@@ -78,7 +78,7 @@ class HeroActSheetsTest {
         image.asAndroidBitmap().pixels(cells.x(cell), cells.y(cell), cells.width(cell), cells.height(cell), cells.left(cell), cells.top(cell))
 
     @Test
-    fun everyHeroCanAttackAndRelaxAndSomeOfThemHaveAShow() {
+    fun everyHeroCanAttackAndRelaxAndHasAShow() {
         for (hero in heroes) {
             val kinds = HeroActData.of(hero).keys
             assertTrue(name(hero), ActKind.STYLE in kinds)
@@ -88,7 +88,8 @@ class HeroActSheetsTest {
             assertTrue("${name(hero)} bisa main bareng", kinds.containsAll(listOf(ActKind.KICK, ActKind.DANCE, ActKind.JOY, ActKind.TICKLE)))
             assertFalse("${name(hero)}: gerakan Mode Swipe bukan aksi panggung", ActKind.SWIPE in kinds)
         }
-        assertEquals(HeroStageMath.SHOW_IDS.toSet(), all.filter { it.second.isShow }.map { it.first }.toSet())
+        assertEquals(heroes.toSet(), all.filter { it.second.isShow }.map { it.first }.toSet())
+        assertEquals(HeroStageMath.STORY_IDS, all.filter { it.second.kind == ActKind.STORY }.map { it.first })
         assertTrue(SwipeActData.all.all { it.kind == ActKind.SWIPE })
     }
 

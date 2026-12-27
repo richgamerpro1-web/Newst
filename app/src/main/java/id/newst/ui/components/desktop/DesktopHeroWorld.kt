@@ -1392,10 +1392,10 @@ class DesktopHeroWorld(
             b.queued = order
             return
         }
-        // Armada Iron Man selebar separuh layar: dari tepi ia berjalan dulu ke tempat yang memuat semuanya.
-        if (act?.kind == ActKind.SCENE && !b.aloft && mode != DesktopMode.REST) {
+        // Armada Iron Man selebar separuh layar, dan cerita hero lain tidak kalah lebar: dari tepi ia berjalan dulu ke tempat yang memuat semuanya.
+        if ((act?.kind == ActKind.SCENE || act?.kind == ActKind.STORY) && !b.aloft && mode != DesktopMode.REST) {
             val x = inViewX(b, act)
-            if (abs(x - b.x) > GOAL_SLACK * unit && walkTo(i, x, floor.left + MARGIN * unit, floor.right - MARGIN * unit, run = true)) {
+            if (abs(x - b.x) > GOAL_SLACK * unit && walkIntoView(i, act, x)) {
                 b.clearGoal()
                 b.queued = order
                 return
@@ -1419,9 +1419,17 @@ class DesktopHeroWorld(
         if (act.kind.ownsStage) makeRoom(i)
     }
 
+    /** Berjalan ke [x]. Kalau layarnya lega, sedikit lebih ke dalam: ia berhenti dengan langkah penuh, jadi tidak selalu tepat di [x]. */
+    private fun walkIntoView(i: Int, act: HeroAct, x: Float): Boolean {
+        val edge = (max(act.front, act.back) + STEP_SLACK) * unit // ia bisa berbalik arah untuk berjalan ke sana
+        val goal = if (width > 2f * edge) x.coerceIn(edge, width - edge) else x
+        return walkTo(i, goal, floor.left + MARGIN * unit, floor.right - MARGIN * unit, run = true)
+    }
+
     /** Aksi tanpa gambar sendiri: hero terbang keliling layar, Spider-Man berayun, yang lain meloncat di tempat. */
     private fun move(i: Int, type: AnimType) {
         val b = bodies[i]
+        if (type == AnimType.ULTIMATE) b.sceneNext = true
         if (b.aloft) {
             lap(i)
             return
@@ -1714,7 +1722,11 @@ class DesktopHeroWorld(
     private fun enters(star: Int, from: Float, to: Float): Boolean =
         abs(to - stageX(star)) < stageHalf(star) || (from - stageX(star)) * (to - stageX(star)) < 0f
 
-    private fun stageHalf(i: Int): Float = (if (bodies[i].aloft) SKY_STAGE else FLOOR_STAGE) * unit
+    private fun stageHalf(i: Int): Float = when {
+        bodies[i].aloft -> SKY_STAGE
+        performing(i)?.kind == ActKind.STORY -> STORY_STAGE
+        else -> FLOOR_STAGE
+    } * unit
 
     private fun stageX(i: Int): Float {
         val b = bodies[i]
@@ -1990,6 +2002,7 @@ class DesktopHeroWorld(
         if (assembleUntilMs > 0f) {
             if (nowMs >= assembleUntilMs || roster.all { settled(it) }) {
                 assembleUntilMs = 0f
+                saveStory(heroOfDay)
                 // Semuanya serentak, jadi memakai serangan cepat; hanya hero hari ini yang menampilkan pamungkasnya.
                 roster.forEachIndexed { n, i ->
                     val type = if (i == heroOfDay) AnimType.ULTIMATE else if (n % 2 == 0) AnimType.SPECIAL else AnimType.ATTACK
@@ -2035,18 +2048,24 @@ class DesktopHeroWorld(
         } else if (nowMs >= nextUltimateMs && ready(heroOfDay) && stageFree()) {
             nextUltimateMs = nowMs + ULTIMATE_GAP_MS
             // Adegan panjangnya punya jadwal sendiri.
-            perform(heroOfDay, ActOrder(AnimType.ULTIMATE, short = bodies[heroOfDay].acts.values.any { it.isShow }))
+            saveStory(heroOfDay)
+            perform(heroOfDay, ActOrder(AnimType.ULTIMATE, short = heroes[heroOfDay] in HeroStageMath.STAR_IDS))
         }
     }
 
-    /** Adegan panjang bergiliran: Doctor Strange, Iron Man, Thor, lalu Shang-Chi; Doctor Strange dan Iron Man memainkan adegan-adegannya sendiri bergantian. */
+    /** Pamungkas hero [i] berikutnya yang biasa, bukan ceritanya: itu untuk gilirannya sendiri ([startShow]) dan untuk lima ketukan pengguna. */
+    private fun saveStory(i: Int) {
+        if (ActKind.STORY in bodies[i].acts) bodies[i].sceneNext = false
+    }
+
+    /** Adegan panjang bergiliran menurut [HeroStageMath.showAt]; Doctor Strange dan Iron Man memainkan adegan-adegannya sendiri bergantian. */
     private fun startShow(): Boolean {
-        val stars = HeroStageMath.SHOW_IDS.map(heroes::indexOf).filter { it in roster }
-        if (stars.isEmpty()) {
+        val star = HeroStageMath.showAt(showTurn, roster.map(heroes::get), first = heroOfDay)
+        if (star == null) {
             nextSceneMs = nowMs + SCENE_GAP_MS
             return false
         }
-        val i = stars[showTurn % stars.size]
+        val i = heroes.indexOf(star)
         if (!ready(i) || !stageFree()) return false
         // Spider-Man sedang berayun atau beraksi: ditunggu sebentar, baru dilewati dengan adegan lain.
         val kind = nextShow(i)
@@ -2077,9 +2096,9 @@ class DesktopHeroWorld(
         var from = restLeft + room
         var to = restRight - room
         if (d.touching) {
-            // Seluruh gambarnya harus muat di layar; dimuat sekarang supaya siap begitu mereka bertemu.
-            from = max(from, d.reach * unit)
-            to = min(to, width - d.reach * unit)
+            // Seluruh gambarnya harus muat di layar, juga bila langkahnya berhenti sedikit meleset; dimuat sekarang supaya siap begitu mereka bertemu.
+            from = max(from, (d.reach + STEP_SLACK) * unit)
+            to = min(to, width - (d.reach + STEP_SLACK) * unit)
             for ((body, part) in listOf(a to d.lead, b to d.partner)) body.acts[part.kind]?.let(library::request)
         }
         val mid = if (d.touching && from > to) width / 2f else ((a.x + b.x) / 2f).coerceIn(from, max(from, to))
@@ -2270,6 +2289,14 @@ class DesktopHeroWorld(
         sayingX = mark.x
         sayingY = mark.y
         if (mark.y != 0) speechEndsMs = nowMs + FLEET_SPEECH_MS
+        bodies[i].act?.takeIf { it.kind == ActKind.STORY }?.let { speechEndsMs = nowMs + storySpeechMs(it, mark) }
+    }
+
+    /** Balonnya hilang sebelum kejadian berikutnya di cerita itu, supaya tidak menutupinya; paling cepat setelah kalimatnya sempat dibaca. */
+    private fun storySpeechMs(act: HeroAct, mark: ActMark): Float {
+        val next = act.marks.filter { it.frame > mark.frame }.minOfOrNull { it.frame } ?: return FLEET_SPEECH_MS
+        val ticks = (mark.frame until next).sumOf { act.hold[it] }
+        return (ticks * Move.FRAME_MS).coerceIn(STORY_SPEECH_MS, FLEET_SPEECH_MS)
     }
 
     private fun say(i: Int) {
@@ -2648,6 +2675,9 @@ class DesktopHeroWorld(
 
         /** Selama ini duet menunggu pasangannya selesai beraksi, lalu menunggu gambar keduanya siap. */
         const val DUET_PATIENCE_MS = 4_000f
+
+        /** Selisih terjauh antara tujuan dan tempat berhentinya langkah penuh (px sprite). */
+        const val STEP_SLACK = 12f
         const val DUET_CUE_MS = 3_000f
 
         /** Yang harus bertemu tepat boleh lebih lama: Doctor Strange turun dulu dari langit. */
@@ -2702,6 +2732,9 @@ class DesktopHeroWorld(
         /** Kalimat armadanya dua baris; selesai tepat sebelum Iron Man bicara sendiri. */
         const val FLEET_SPEECH_MS = 2_100f
 
+        /** Kalimat di tengah cerita tampil paling sebentar selama ini. */
+        const val STORY_SPEECH_MS = 1_400f
+
         /** Hero sedekat ini dari yang sedang memainkan adegannya (px sprite) berhenti dan menonton. */
         const val AUDIENCE = 90f
 
@@ -2711,6 +2744,9 @@ class DesktopHeroWorld(
         /** Armada zirahnya melayang rendah sampai sejauh ini di kanan kiri Iron Man, sebelum ia menjentikkan jarinya. */
         const val FLEET_STAGE = 84f
         const val SKY_STAGE = 78f
+
+        /** Cerita sepuluh hero penuh sasaran, dron, dan laser di kanan kirinya. */
+        const val STORY_STAGE = 78f
 
         /** Selambat-lambatnya hero mulai menyingkir dari panggung itu. */
         const val REACTION_MS = 300f

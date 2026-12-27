@@ -44,6 +44,9 @@ enum class ActKind(val key: String) {
     /** Iron Man, di lantai: zirah nanonya terserap ke reaktor, lalu mengalir keluar lagi menutup seluruh badannya. */
     SUIT("zirah"),
 
+    /** Adegan sepuluh hero lainnya, satu cerita utuh per hero. Selalu di lantai: yang bisa terbang mendarat dulu. */
+    STORY("kisah"),
+
     /** Main bareng ([HeroPlay]): menendang bola, joget empat ketukan, bersorak dengan dua loncatan, dan kegelian saat diusap. */
     KICK("tendang"),
     DANCE("joget"),
@@ -57,7 +60,7 @@ enum class ActKind(val key: String) {
     SWIPE("geser");
 
     /** Adegan panjang: hero lain berhenti dan menonton. Hero yang punya lebih dari satu memainkannya bergiliran ([HeroBody.nextShow]). */
-    val isShow: Boolean get() = this == SCENE || this == ARMS || this == GATE || this == CLOAK || this == RINGS || this == SUIT || this == MIND
+    val isShow: Boolean get() = this == SCENE || this == ARMS || this == GATE || this == CLOAK || this == RINGS || this == SUIT || this == STORY || this == MIND
 
     /** Butuh panggung sendiri di lantai (atau di udara): hero lain menyingkir, dan hanya satu yang tampil sendiri dalam satu waktu. */
     val ownsStage: Boolean get() = this == SKILL || this == FINALE || isShow
