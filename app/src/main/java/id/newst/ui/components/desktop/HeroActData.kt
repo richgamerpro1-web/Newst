@@ -121,6 +121,11 @@ internal object HeroActData {
                 heroId = 3, sheet = "aksi/doctor_strange_adegan", width = 1960, height = 1507, front = 83, back = 85, top = -85, bottom = 18,
                 "adegan|0-354 0|1*356|0*356|0*356|292:B",
             ),
+            // doctor_strange_batin: 353 gambar
+            HeroAct(
+                heroId = 3, sheet = "aksi/doctor_strange_batin", width = 1648, height = 885, front = 49, back = 32, top = -69, bottom = 10,
+                "batin|0-182 115-182 115-182 115-182 115-352 0|2 1*620 3 1*3 4|0*626|0*626|505:B",
+            ),
             // doctor_strange_gerbang: 186 gambar
             HeroAct(
                 heroId = 3, sheet = "aksi/doctor_strange_gerbang", width = 1496, height = 1231, front = 121, back = 46, top = -88, bottom = 2,
@@ -175,6 +180,13 @@ internal object HeroActData {
             HeroAct(
                 heroId = 4, sheet = "aksi/spider_man_gaya", width = 368, height = 375, front = 17, back = 15, top = -50, bottom = 0,
                 "gaya|0-29 10 30-126 0|1*19 2 1*11 2 2 1*96|0*129|0*129|",
+            ),
+            // spider_man_dipegang: 251 gambar
+            HeroAct(
+                heroId = 4, sheet = "aksi/spider_man_dipegang", width = 488, height = 437, front = 15, back = 14, top = -44, bottom = 0,
+                "dipegang|0-98 80 99-108 42-98 80 99-108 42-98 80 99-108 42-98 80 99-108 42-98 80 99-108 42-98 80 99-108 42-46 " +
+                    "109-174 158 175 158 176-182 165 167 183-204 187 205 206 191 207-218 201 202 219 220 187 205-207 221-250 0|2 1*6 " +
+                    "3 1*5 2 1*446 2 1*6 5 3 1*15 2 1*19 2 1*7 2 1*19 2 1*7 2 1*9 2 1*56 2 1 5|0*610|0*610|",
             ),
             // spider_man_tendang: 32 gambar
             HeroAct(

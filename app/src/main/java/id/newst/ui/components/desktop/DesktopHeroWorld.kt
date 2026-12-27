@@ -1360,6 +1360,11 @@ class DesktopHeroWorld(
             else -> Unit
         }
         val act = pick(i, order)
+        if (act?.kind == ActKind.MIND && !(duetOn && duet?.touching == true)) {
+            // Spider-Man dijemput dulu. Kalau ia baru saja sibuk, adegan berikutnya yang tampil.
+            if (canMeet(i)) startDuet(HeroStageMath.MIND_DUET, order.asked) else nextShow(i)?.let { perform(i, order.copy(kind = it)) }
+            return
+        }
         val inTheAir = b.flyer && (act == null || act.kind == ActKind.SCENE || act.kind == ActKind.AIR)
         if (inTheAir != b.aloft) {
             b.clearGoal()
@@ -1427,7 +1432,7 @@ class DesktopHeroWorld(
         val type = order.type
         if (type == AnimType.MOVEMENT) return null
         val show = b.acts[ActKind.SCENE] ?: b.acts[ActKind.ARMS]
-        val next = b.nextShow?.let(b.acts::get)
+        val next = nextShow(i)?.let(b.acts::get)
         val skill = b.acts[ActKind.SKILL]
         return when {
             order.kind == ActKind.SCENE || order.kind == ActKind.ARMS -> show
@@ -1441,6 +1446,12 @@ class DesktopHeroWorld(
             else -> skill.takeIf { b.skillNext } ?: b.acts[ActKind.SPECIAL] ?: skill
         }
     }
+
+    /** Adegan panjang berikutnya. Yang berdua hanya bila lawan mainnya sedang bebas. */
+    private fun nextShow(i: Int): ActKind? = bodies[i].nextShow { it.partner == null || canMeet(i) }
+
+    private fun canMeet(i: Int): Boolean =
+        duet == null && play.game == null && assembleUntilMs <= 0f && vigil == null && ready(i) && ready(heroes.indexOf(HeroStageMath.MIND_DUET.partner.heroId))
 
     /** Serangan cepat; yang sedang terbang melakukannya di udara. */
     private fun quick(b: HeroBody, type: AnimType): HeroAct? = when {
@@ -1501,6 +1512,10 @@ class DesktopHeroWorld(
     private fun cueUp(i: Int): Boolean {
         val b = bodies[i]
         val act = b.next ?: return false
+        if (act.kind.partner != null && !(duetOn && duet?.touching == true && withPartner(i, act))) {
+            quit(i) // lawan mainnya pergi sebelum mulai
+            return false
+        }
         if (b.move != (if (b.aloft) Move.HOVER else Move.STAND)) return false // masih menapak atau bangkit
         val state = library.request(act)
         if (state == ActState.LOADING && ++b.nextTicks <= ACT_PATIENCE) return false
@@ -1560,11 +1575,33 @@ class DesktopHeroWorld(
         if (act.kind == ActKind.SCENE && heroes[i] == HeroStageMath.ID_IRON_MAN && play.game == null) callMourners(i, order.asked)
     }
 
+    /** Lawan main hero [i] dalam adegan berdua. */
+    private fun mate(i: Int): HeroBody = HeroStageMath.MIND_DUET.let { bodies[heroes.indexOf(if (heroes[i] == it.lead.heroId) it.partner.heroId else it.lead.heroId)] }
+
+    /** Lawan mainnya masih memainkan (atau menunggu) bagian pasangan [act]. */
+    private fun withPartner(i: Int, act: HeroAct): Boolean = mate(i).let { it.act ?: it.next }?.kind == act.kind.partner
+
+    /** Berhenti di tengah jalan: kembali berdiri, lalu mengerjakan yang tertunda. */
+    private fun quit(i: Int) {
+        val b = bodies[i]
+        b.stopAct()
+        b.waitMs = restMs()
+        settle(i)
+    }
+
     /** Satu tick aksi. Bila ada yang menunggu, atau gayanya menghalangi yang sedang tampil, sisanya dipercepat, bukan dipotong. */
     private fun playAct(i: Int) {
         val b = bodies[i]
-        val hurry = b.queued != null || b.hasGoal || (b.act?.kind == ActKind.STYLE && onStage(i, b.x))
-        var ticks = if (hurry) ACT_RUSH else 1
+        val now = b.act ?: return
+        val mate = if (now.kind.partner != null) mate(i) else null
+        if (mate != null && !withPartner(i, now)) {
+            // Selesai bersama, atau salah satunya diangkat pengguna: tangannya tidak boleh memegang udara.
+            if (now.kind == ActKind.HELD) finish(i) else quit(i)
+            return
+        }
+        val hurry = b.queued != null || b.hasGoal || (now.kind == ActKind.STYLE && onStage(i, b.x)) || mate != null && (mate.queued != null || mate.hasGoal)
+        // Yang dipegang mengikuti yang memegang, gambar demi gambar.
+        var ticks = if (now.kind == ActKind.HELD && mate != null) mate.actAge - b.actAge else if (hurry) ACT_RUSH else 1
         while (ticks-- > 0) {
             val loop = if (hurry) null else holdOn(i)
             if (loop == null && b.act?.kind == ActKind.MOURN && (hurry || frameNo >= riseFrame + i * 5 % RISE_SPREAD)) b.leaveLoop()
@@ -2002,9 +2039,13 @@ class DesktopHeroWorld(
         }
         val i = stars[showTurn % stars.size]
         if (!ready(i) || !stageFree()) return false
+        // Spider-Man sedang berayun atau beraksi: ditunggu sebentar, baru dilewati dengan adegan lain.
+        val kind = nextShow(i)
+        val alone = kind != bodies[i].nextShow { true } && heroes.indexOf(HeroStageMath.MIND_DUET.partner.heroId) in roster
+        if (alone && nowMs < nextSceneMs + DUET_PATIENCE_MS) return false
         showTurn++
         nextSceneMs = nowMs + SCENE_GAP_MS
-        perform(i, ActOrder(AnimType.ULTIMATE, kind = bodies[i].nextShow))
+        perform(i, ActOrder(AnimType.ULTIMATE, kind = kind))
         return true
     }
 
@@ -2019,12 +2060,20 @@ class DesktopHeroWorld(
         duet = d
         duetAsked = asked
         duetOn = false
-        duetDeadlineMs = nowMs + 5_000f
+        duetDeadlineMs = nowMs + if (d.touching) TOUCH_PATIENCE_MS else 5_000f
         val half = (restRight - restLeft) / 2f
         val gap = min(d.gap * unit, half)
         // Yang beradu punggung butuh ruang ke dua arah, jadi tempatnya di sekitar tengah layar.
         val room = if (d.apart) min(half, SKILL_REACH * unit) else gap
-        val mid = ((a.x + b.x) / 2f).coerceIn(restLeft + room, max(restLeft + room, restRight - room))
+        var from = restLeft + room
+        var to = restRight - room
+        if (d.touching) {
+            // Seluruh gambarnya harus muat di layar; dimuat sekarang supaya siap begitu mereka bertemu.
+            from = max(from, d.reach * unit)
+            to = min(to, width - d.reach * unit)
+            for ((body, part) in listOf(a to d.lead, b to d.partner)) body.acts[part.kind]?.let(library::request)
+        }
+        val mid = if (d.touching && from > to) width / 2f else ((a.x + b.x) / 2f).coerceIn(from, max(from, to))
         val side = if (a.x <= b.x) -1f else 1f
         meet(lead, mid + side * gap, d.lead.kind)
         meet(partner, mid - side * gap, d.partner.kind)
@@ -2054,12 +2103,19 @@ class DesktopHeroWorld(
         val a = bodies[lead]
         val b = bodies[partner]
         if (!duetOn) {
-            if (nowMs <= duetDeadlineMs && !(settled(lead) && settled(partner))) return
+            val late = nowMs > duetDeadlineMs
+            if (d.touching) {
+                if (late) {
+                    miss(d)
+                    return
+                }
+                if (!settled(lead) || !settled(partner) || !closeIn(a, b, partner, d)) return
+            } else if (!late && !(settled(lead) && settled(partner))) return
             a.facingLeft = (b.x < a.x) != d.apart
             b.facingLeft = !a.facingLeft
             duetOn = true
             duetFrame = -1
-            duetDeadlineMs = nowMs + DUET_CUE_MS
+            duetDeadlineMs = nowMs + if (d.touching) 2 * DUET_CUE_MS else DUET_CUE_MS
             duetPartnerAtMs = nowMs + d.delay * Move.FRAME_MS
             take(lead, d.lead)
             if (d.partner.kind != null) take(partner, d.partner)
@@ -2068,14 +2124,34 @@ class DesktopHeroWorld(
             take(partner, d.partner)
             duet = null
         } else if (b.next == null && b.queued == null || nowMs > duetDeadlineMs) {
-            duet = null
+            if (d.touching && b.act == null) miss(d) else duet = null
         }
+    }
+
+    /** Yang saling menyentuh berdiri tepat berhadapan: lawan mainnya merapikan jaraknya dulu. true = sudah tepat. */
+    private fun closeIn(a: HeroBody, b: HeroBody, partner: Int, d: HeroStageMath.Duet): Boolean {
+        if (a.phase != BodyPhase.STAND || b.phase != BodyPhase.STAND || a.ledge != floor.id || b.ledge != floor.id) return false
+        val x = a.x.roundToInt() + (if (a.x <= b.x) 2 else -2) * d.gap * unit
+        if (abs(x - b.x) > unit) {
+            goTo(partner, x, null, slack = 1f)
+            return false
+        }
+        a.x = a.x.roundToInt().toFloat()
+        b.x = x
+        return true
+    }
+
+    /** Adegan berdua yang tidak jadi: gilirannya dilewati, dan adegan lain boleh segera tampil. */
+    private fun miss(d: HeroStageMath.Duet) {
+        duet = null
+        bodies[heroes.indexOf(d.lead.heroId)].lastShow = d.lead.kind
+        nextSceneMs = min(nextSceneMs, nowMs + DUET_PATIENCE_MS)
     }
 
     /** Memainkan bagiannya dalam duet. Yang berupa gambar menunggu tick yang tepat di [waitsForPartner]. */
     private fun take(i: Int, part: HeroStageMath.Part) {
         val kind = if (part.kind == ActKind.SKILL) skillOf(bodies[i]) else part.kind
-        val type = if (kind == null) AnimType.MOVEMENT else if (part.kind == ActKind.SKILL) AnimType.SPECIAL else AnimType.ATTACK
+        val type = if (kind == null) AnimType.MOVEMENT else if (part.kind == ActKind.SKILL) AnimType.SPECIAL else if (kind.isShow) AnimType.ULTIMATE else AnimType.ATTACK
         perform(i, ActOrder(type, aim = false, short = true, asked = duetAsked, kind = kind))
     }
 
@@ -2170,6 +2246,11 @@ class DesktopHeroWorld(
 
     /** Waktunya bicara di tengah adegan. Doctor Strange hanya melaporkan hasilnya bila ditanya: feed di-refresh atau ia ditap. */
     private fun talk(i: Int, mark: ActMark) {
+        if (bodies[i].act?.kind == ActKind.MIND) {
+            speak(i, HeroStageMath.STRONGEST_LINE)
+            speechEndsMs = nowMs + SPEECH_MS
+            return
+        }
         if (heroes[i] == HeroStageMath.ID_DOCTOR_STRANGE) {
             if (i != seer && bodies[i].order?.asked != true) return
             seer = i
@@ -2556,6 +2637,9 @@ class DesktopHeroWorld(
         /** Selama ini duet menunggu pasangannya selesai beraksi, lalu menunggu gambar keduanya siap. */
         const val DUET_PATIENCE_MS = 4_000f
         const val DUET_CUE_MS = 3_000f
+
+        /** Yang harus bertemu tepat boleh lebih lama: Doctor Strange turun dulu dari langit. */
+        const val TOUCH_PATIENCE_MS = 9_000f
 
         /** Jangkauan jurus terjauh (px sprite). */
         const val SKILL_REACH = 142f

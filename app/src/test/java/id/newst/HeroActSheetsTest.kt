@@ -164,6 +164,7 @@ class HeroActSheetsTest {
                 quick -> 30..60
                 drawn -> 30..130
                 hero == HeroStageMath.ID_IRON_MAN && act.kind == ActKind.SCENE -> 50..450 // armadanya datang dan bicara dulu
+                act.kind == ActKind.MIND || act.kind == ActKind.HELD -> 550..660 // semua kenangannya terlihat, lalu ia bicara
                 act.kind == ActKind.SCENE || act.kind == ActKind.RINGS || act.kind == ActKind.SUIT -> 50..360
                 else -> 50..260
             }

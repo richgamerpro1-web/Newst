@@ -18,8 +18,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-/** Gambar satu sheet yang sudah dimuat, dengan letak potongan-potongannya. */
-class ActSheet(val image: ImageBitmap, val cells: ActCells)
+/** Gambar satu sheet yang sudah dimuat, dengan letak potongan-potongannya. [film] = cuplikan di kartu-kartunya ([ActKind.MIND]). */
+class ActSheet internal constructor(val image: ImageBitmap, val cells: ActCells, internal val film: MindFilm? = null)
 
 /**
  * Menggambar potongan [cell] dengan titik pijak di ([footX], [footY]) px layar. Diperbesar dengan kelipatan bulat tanpa
@@ -73,7 +73,7 @@ internal class HeroActSheets(
                 // Scope pemanggil belum tentu melanjutkan di main thread, padahal daftar ini dibaca di sana setiap kali menggambar.
                 withContext(Dispatchers.Main.immediate) {
                     loading -= key
-                    if (sheet == null) missing += key else ready[key] = Loaded(sheet, act.bytes)
+                    if (sheet == null) missing += key else ready[key] = Loaded(sheet, act.bytes + (sheet.film?.bytes ?: 0))
                     trim(budget, keep = key)
                 }
             }
@@ -102,12 +102,25 @@ internal class HeroActSheets(
         const val BUDGET = 24 * 1024 * 1024
 
         /** Gambar di assets dengan piksel 1:1, tanpa diskalakan menurut kerapatan layar. */
-        private fun decode(context: Context, path: String): Bitmap {
+        private fun decode(context: Context, path: String, config: Bitmap.Config = Bitmap.Config.ARGB_8888): Bitmap {
             val options = BitmapFactory.Options().apply {
                 inScaled = false
-                inPreferredConfig = Bitmap.Config.ARGB_8888
+                inPreferredConfig = config
             }
             return context.assets.open(path).use { BitmapFactory.decodeStream(it, null, options) } ?: throw IOException("Gagal decode $path")
+        }
+
+        /** Cuplikan di kartu-kartu kenangan: satu lembar per babak, buatan hero-13/anim/gerak/kartu_batin.py. */
+        private fun film(context: Context): MindFilm {
+            val lines = context.assets.open("atlas/batin/film.txt").bufferedReader().use { it.readLines() }.filter { it.isNotBlank() }
+            return MindFilm(
+                lines.mapIndexed { n, line ->
+                    val word = line.split(' ', limit = 4)
+                    val image = decode(context, "atlas/batin/${n + 1}.webp", Bitmap.Config.RGB_565).asImageBitmap()
+                    image.prepareToDraw()
+                    MindClip(image, word[0].toInt(), word[1].toInt(), word[2].toInt(), MoveScript.runs(word[3]))
+                },
+            ).also { check(it.clips.size == MindCards.COUNT) { "${it.clips.size} babak" } }
         }
 
         suspend fun load(context: Context, act: HeroAct): ActSheet? = withContext(Dispatchers.IO) {
@@ -117,7 +130,7 @@ internal class HeroActSheets(
                 check(image.width == act.width && image.height == act.height) { "ukurannya ${image.width}x${image.height}" }
                 check(cells.size == act.cells.max() + 1) { "${cells.size} potongan" }
                 image.prepareToDraw()
-                ActSheet(image, cells)
+                ActSheet(image, cells, if (act.kind == ActKind.MIND) film(context) else null)
             }.onFailure { Log.e("HeroActSheets", "Gambar aksi ${act.sheet} gagal dimuat", it) }.getOrNull()
         }
     }

@@ -1,6 +1,7 @@
 package id.newst.ui.components.desktop
 
 import id.newst.pixelengine.engine.AnimType
+import id.newst.ui.components.HeroStageMath
 
 /** Jenis aksi, semuanya 30 gambar per detik. [key] = namanya di [HeroActData] dan nama filenya. */
 enum class ActKind(val key: String) {
@@ -26,6 +27,13 @@ enum class ActKind(val key: String) {
     /** Adegan: Doctor Strange melihat masa depan (melayang), Iron Man menjentikkan jari. */
     SCENE("adegan"),
 
+    /**
+     * Doctor Strange memegang kepala Spider-Man dan melihat isi hatinya ([MindCards]), dan bagian Spider-Man yang dipegang.
+     * Selalu berdua dan setiap gambarnya bersamaan ([HeroStageMath.MIND_DUET]).
+     */
+    MIND("batin"),
+    HELD("dipegang"),
+
     /** Doctor Strange, di lantai: membuka gerbang api dengan tangannya, dan syal yang ia tarik menjadi jubahnya. */
     GATE("gerbang"),
     CLOAK("jubah"),
@@ -49,10 +57,17 @@ enum class ActKind(val key: String) {
     SWIPE("geser");
 
     /** Adegan panjang: hero lain berhenti dan menonton. Hero yang punya lebih dari satu memainkannya bergiliran ([HeroBody.nextShow]). */
-    val isShow: Boolean get() = this == SCENE || this == ARMS || this == GATE || this == CLOAK || this == RINGS || this == SUIT
+    val isShow: Boolean get() = this == SCENE || this == ARMS || this == GATE || this == CLOAK || this == RINGS || this == SUIT || this == MIND
 
     /** Butuh panggung sendiri di lantai (atau di udara): hero lain menyingkir, dan hanya satu yang tampil sendiri dalam satu waktu. */
     val ownsStage: Boolean get() = this == SKILL || this == FINALE || isShow
+
+    /** Bagian lawan mainnya; null = aksi ini bisa dimainkan sendiri. */
+    val partner: ActKind? get() = when (this) {
+        MIND -> HELD
+        HELD -> MIND
+        else -> null
+    }
 }
 
 /**

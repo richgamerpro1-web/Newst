@@ -1,6 +1,7 @@
 package id.newst.ui.components
 
 import id.newst.ui.components.desktop.ActKind
+import id.newst.ui.components.desktop.MindCards
 import kotlin.math.abs
 
 /**
@@ -19,6 +20,9 @@ object HeroStageMath {
     const val FLEET_LINE = "Jarvis always with you"
     /** Kata Iron Man tepat sebelum menjentikkan jarinya. */
     const val SNAP_LINE = "I am Iron Man."
+
+    /** Kata Doctor Strange setelah melihat isi hati Spider-Man. */
+    const val STRONGEST_LINE = "Kamu manusia paling kuat yang aku kenal."
     /** Tahan sekian lama untuk mengangkat hero (menggeser lebih cepat = scroll feed biasa). */
     const val LONG_PRESS_MS = 320L
 
@@ -115,8 +119,12 @@ object HeroStageMath {
      * Dua hero beraksi bersama. [partner] mulai [delay] tick setelah [lead], sehingga kedua aksinya bertemu tepat pada saat
      * yang sama. [gap] = jarak masing-masing dari titik tengah (px sprite), diukur dari gambarnya: perisai berbalik tepat di
      * ujung tebasan, panah sampai tepat di cakar. [apart] = punggung ke punggung, menyerang ke dua arah.
+     *
+     * [reach] > 0 = saling menyentuh: jaraknya harus tepat sampai satu piksel, dan gambarnya menjangkau sejauh itu ke tiap sisi titik
+     * tengahnya. Kalau tidak bisa tepat, duetnya batal.
      */
-    data class Duet(val lead: Part, val partner: Part, val gap: Int, val label: String, val apart: Boolean = false) {
+    data class Duet(val lead: Part, val partner: Part, val gap: Int, val label: String, val apart: Boolean = false, val reach: Int = 0) {
+        val touching: Boolean get() = reach > 0
         val delay: Int get() = lead.beat - partner.beat
 
         fun pairs(a: Int, b: Int): Boolean =
@@ -134,11 +142,14 @@ object HeroStageMath {
         Duet(Part(ID_DOCTOR_STRANGE, ActKind.QUICK, 18), Part(ID_SHANG_CHI, ActKind.QUICK, 15), 72, "Lima gelang Shang-Chi ditahan mandala Strange"),
     )
 
+    /** Adegan panjang berdua: jari Doctor Strange di kepala Spider-Man, dengan kartu-kartu kenangannya di sekeliling mereka. */
+    val MIND_DUET = Duet(Part(ID_DOCTOR_STRANGE, ActKind.MIND), Part(ID_SPIDER_MAN, ActKind.HELD), 12, "Doctor Strange membaca hati Spider-Man", reach = MindCards.REACH)
+
     fun duetAt(n: Int): Duet = DUETS[n.mod(DUETS.size)]
 
     /** Duet untuk dua hero yang dipertemukan pengguna: pasangan aslinya bila ada, selain itu mereka beradu punggung dan mengeluarkan jurus. */
     fun duetOf(firstId: Int, secondId: Int): Duet =
-        DUETS.firstOrNull { it.pairs(firstId, secondId) }
+        (DUETS + MIND_DUET).firstOrNull { it.pairs(firstId, secondId) }
             ?: Duet(Part(firstId, ActKind.SKILL, 9), Part(secondId, ActKind.SKILL), 17, "Dipertemukan pengguna", apart = true)
 
     /** Jeda sebelum duet berikutnya: 13–20 detik, berbeda tiap putaran. */
